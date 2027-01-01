@@ -16,6 +16,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.message.MessageCatalogue;
@@ -24,6 +25,7 @@ import de.planmarshall.api.process.NodeState;
 import de.planmarshall.api.process.ProcessEnded;
 import de.planmarshall.api.process.ProcessNode;
 import de.planmarshall.api.process.ProcessTree;
+import de.planmarshall.api.process.RouteFolds;
 import de.planmarshall.operator.ChatRevisionText;
 import de.planmarshall.operator.planview.PlanRoute.Kind;
 import de.planmarshall.operator.planview.PlanRoute.Part;
@@ -54,6 +56,7 @@ public final class PlanViewLevel {
     public static final String ALL_STEPS_ROW_ID = PlanRoute.ALL_STEPS_ID;
 
     private static final String TOKENS_PREFIX = "tokens:";
+    private static final String EMPTY_ID = "plan:empty";
     private static final String CHILD_INDENT = "  ";
     private static final String DETAIL_INDENT = "      ";
     private static final String STATUS_FAILED = "failed";
@@ -163,11 +166,14 @@ public final class PlanViewLevel {
 
     /** @return the row the view opens on: the place where the plan is, in an ended plan how it ended */
     public String initialRowId() {
-        var route = route("en");
-        var parts = parts(route);
+        if (tree.nodes().isEmpty()) {
+            return EMPTY_ID;
+        }
         if (isEnded() && !allSteps) {
             return PlanRoute.END_ID;
         }
+        var route = route("en");
+        var parts = parts(route);
         var way = route.position(parts);
         return way.isEmpty() ? parts.getFirst().id() : way.getLast().id();
     }
@@ -183,7 +189,7 @@ public final class PlanViewLevel {
         var before = place();
         this.tree = Objects.requireNonNull(fresh, "fresh");
         this.facts = Objects.requireNonNull(freshFacts, "freshFacts");
-        if (!before.equals(place())) {
+        if (RouteFolds.TABLE.endsWhenMovedIn() && !before.equals(place())) {
             unfoldTheWay(routeFolds, false);
             unfoldTheWay(stepFolds, true);
         }
@@ -231,21 +237,25 @@ public final class PlanViewLevel {
      *         ends at the plan where the selected row is none (CR2-351)
      */
     public String breadcrumb(String locale, @Nullable String selectedRowId) {
-        var route = route(locale);
-        var step = new ArrayList<String>();
-        if (selectedRowId != null && collectWay(parts(route), selectedRowId, step) && !step.isEmpty()) {
-            return PlanPath.of(tree, locale, step.getLast());
-        }
-        return PlanPath.of(tree, locale, null);
+        var way = selectedRowId == null ? List.<String>of() : way(parts(route(locale)), selectedRowId);
+        return PlanPath.of(tree, locale, way.isEmpty() ? null : way.getLast());
     }
 
     /**
      * @param locale the interface locale
      * @param taskId a task of the plan
-     * @return the path to the step the task belongs to, which the task's own level goes on from
+     * @return the path to the phase the task belongs to, which the task's own level goes on from; it is the
+     *         same wherever the task was opened (CR2-110)
      */
     public String pathOfTask(String locale, String taskId) {
-        return breadcrumb(locale, TASK_PREFIX + taskId);
+        // All steps hold every task and every question of the engine, the route only what it has to say.
+        var way = way(route(locale).allSteps(), TASK_PREFIX + taskId);
+        return PlanPath.of(tree, locale, way.isEmpty() ? null : way.getFirst());
+    }
+
+    private static List<String> way(List<Part> parts, String rowId) {
+        var names = new ArrayList<String>();
+        return collectWay(parts, rowId, names) ? names : List.of();
     }
 
     /** Collects the names of the phases and steps from the top down to the row. */
@@ -277,13 +287,15 @@ public final class PlanViewLevel {
         lines.add(new TuiHead.Line(List.of(new TuiSegment(head.sign().glyph(), head.sign().role()),
                             TuiSegment.plain(" " + head.sentence())), command, null));
         head.told().forEach(told -> lines.add(new TuiHead.Line(CHILD_INDENT + told)));
-        lines.add(factsLine(head.facts(), columns - 1 - 2 * CHILD_INDENT.length()));
+        if (!head.facts().isEmpty() || tree.pullRequestNumber() != null) {
+            lines.add(factsLine(head.facts(), columns - 1 - 2 * CHILD_INDENT.length()));
+        }
         var revision = tree.queuedRevision();
         if (revision != null) {
             lines.add(new TuiHead.Line(CHILD_INDENT + ChatRevisionText.line(locale, revision, tree.planId())));
         }
         if (columns >= TuiLayout.DETAIL_COLUMNS) {
-            lines.add(new TuiHead.Line(CHILD_INDENT + spent(locale, columns - 1 - 2 * CHILD_INDENT.length())));
+            spent(locale, columns - 1 - 2 * CHILD_INDENT.length()).forEach(line -> lines.add(new TuiHead.Line(CHILD_INDENT + line)));
         }
         return new TuiHead(lines);
     }
@@ -300,25 +312,36 @@ public final class PlanViewLevel {
             giveWay.add(number);
         }
         giveWay.addAll(facts.subList(Math.min(1, facts.size()), facts.size()));
-        while (!giveWay.isEmpty() && TuiLayout.displayWidth(joined(shown)) > room) {
+        while (!giveWay.isEmpty() && !fits(joined(shown), room)) {
             shown.remove(giveWay.removeFirst());
         }
         var link = number != null && shown.contains(number) ? TuiLink.of(number, tree.pullRequestUrl()) : null;
         return new TuiHead.Line(List.of(TuiSegment.plain(CHILD_INDENT + joined(shown))), "", link);
     }
 
-    /** The tokens and the change so far; where both have no room, the tokens leave their split to {@code t}. */
-    private String spent(String locale, int room) {
+    /**
+     * The tokens and the change so far. Where both have no room on one line the tokens leave their split to
+     * {@code t}, and how many tasks were not measured never goes: then the change has a line of its own.
+     */
+    private List<String> spent(String locale, int room) {
+        var tokens = tree.tokensSoFar();
         var label = MessageCatalogue.format(locale, isEnded() ? "plan.view.tokens_ended" : "plan.view.tokens", Map.of()) + " ";
-        var whole = withChange(locale, label + PlanViewFormatting.tokens(locale, tree.tokensSoFar()));
-        return TuiLayout.displayWidth(whole) <= room ? whole
-                            : withChange(locale, label + PlanViewFormatting.total(locale, tree.tokensSoFar()));
+        var whole = label + PlanViewFormatting.tokens(locale, tokens);
+        var total = label + PlanViewFormatting.withCoverage(locale, tokens, PlanViewFormatting.total(locale, tokens));
+        var alone = fits(whole, room) ? whole : total;
+        if (tree.change() == null) {
+            return List.of(alone);
+        }
+        var change = MessageCatalogue.format(locale, "plan.change.so_far", Map.of()) + " "
+                            + MessageCatalogue.format(locale, "plan.change.size", tree.change().toMap());
+        return Stream.of(whole, total).map(spent -> joined(List.of(spent, change)))
+                            .filter(line -> fits(line, room)).findFirst().map(List::of)
+                            .orElseGet(() -> List.of(alone, change));
     }
 
-    private String withChange(String locale, String tokens) {
-        return tree.change() == null ? tokens
-                            : joined(List.of(tokens, MessageCatalogue.format(locale, "plan.change.so_far", Map.of()) + " "
-                            + MessageCatalogue.format(locale, "plan.change.size", tree.change().toMap())));
+    /** The ASCII table writes some signs and letters as two. */
+    private boolean fits(String line, int room) {
+        return TuiLayout.displayWidth(ascii ? Glyphs.ascii(line) : line) <= room;
     }
 
     /**
@@ -329,10 +352,10 @@ public final class PlanViewLevel {
     public List<TuiRow> rows(String locale) {
         var rows = new ArrayList<TuiRow>();
         if (tokensVisible) {
-            PlanTokens.lines(tree, locale, true).forEach(line -> rows.add(TuiRow.leaf(TOKENS_PREFIX + rows.size(), line)));
+            PlanTokens.lines(tree, locale, isEnded(), true).forEach(line -> rows.add(TuiRow.leaf(TOKENS_PREFIX + rows.size(), line)));
         }
         if (tree.nodes().isEmpty()) {
-            rows.add(TuiRow.message("plan:empty", MessageCatalogue.format(locale, "plan.view.load_failed", Map.of())));
+            rows.add(TuiRow.message(EMPTY_ID, MessageCatalogue.format(locale, "plan.view.load_failed", Map.of())));
             return rows;
         }
         for (var part : parts(route(locale))) {
@@ -468,11 +491,16 @@ public final class PlanViewLevel {
     /**
      * Shows or hides the tokens by phase and by role.
      *
-     * @return the row to select: the first of them, or the place where the plan is once they are hidden
+     * @param selectedRowId the row the selection is on, or {@code null}
+     * @return the row to select: the first of them, once they are hidden the row selected before, or the
+     *         place where the plan is when that was one of them
      */
-    public String toggleTokens() {
+    public String toggleTokens(@Nullable String selectedRowId) {
         tokensVisible = !tokensVisible;
-        return tokensVisible ? TOKENS_PREFIX + 0 : initialRowId();
+        if (tokensVisible) {
+            return TOKENS_PREFIX + 0;
+        }
+        return selectedRowId == null || selectedRowId.startsWith(TOKENS_PREFIX) ? initialRowId() : selectedRowId;
     }
 
     /**

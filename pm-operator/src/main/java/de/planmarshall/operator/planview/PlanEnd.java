@@ -19,6 +19,7 @@ import de.planmarshall.api.process.NodeState;
 import de.planmarshall.api.process.ProcessEnded;
 import de.planmarshall.api.process.ProcessTree;
 import de.planmarshall.operator.planview.PlanViewLevel.EndedInfo;
+import de.planmarshall.operator.tui.Glyphs;
 import lombok.experimental.UtilityClass;
 
 /**
@@ -28,6 +29,7 @@ import lombok.experimental.UtilityClass;
 final class PlanEnd {
 
     private static final Set<String> REACHED = Set.of("completed", "merged", "no_change", "released", "handed_back");
+    private static final Set<String> MISSED = Set.of("cancelled", "abandoned", "returned", "aborted");
 
     /**
      * @param locale  the interface locale
@@ -42,11 +44,14 @@ final class PlanEnd {
     /**
      * @param outcome the outcome as the runtime sent it
      * @param ascii   whether the sign comes from the ASCII table
-     * @return its sign; its word stands beside it as the name of the line
+     * @return its sign, a neutral one for an outcome that says neither success nor failure; its word stands beside it as the name of the line
      */
     RouteSign sign(String outcome, boolean ascii) {
-        var reached = REACHED.contains(outcome.strip().toLowerCase(Locale.ROOT));
-        var sign = RouteSign.of(reached ? NodeState.DONE : NodeState.FAILED, ascii);
+        var known = outcome.strip().toLowerCase(Locale.ROOT);
+        if (!REACHED.contains(known) && !MISSED.contains(known)) {
+            return new RouteSign(ascii ? Glyphs.ascii(Glyphs.SQUARE) : Glyphs.SQUARE, null, null);
+        }
+        var sign = RouteSign.of(REACHED.contains(known) ? NodeState.DONE : NodeState.FAILED, ascii);
         return new RouteSign(sign.glyph(), sign.role(), null);
     }
 
@@ -57,12 +62,16 @@ final class PlanEnd {
      */
     @Nullable
     ProcessEnded of(ProcessTree tree, @Nullable EndedInfo info) {
-        if (tree.ended() != null) {
-            return tree.ended();
-        }
+        var served = tree.ended();
         if (info != null) {
-            return new ProcessEnded(info.outcome(), info.reason(), info.endedAt());
+            return served == null ? new ProcessEnded(info.outcome(), info.reason(), info.endedAt())
+                                : new ProcessEnded(ProcessEnded.UNNAMED.equals(served.outcome()) ? info.outcome() : served.outcome(),
+                                                    served.reason() == null ? info.reason() : served.reason(),
+                                                    served.endedAt() == null ? info.endedAt() : served.endedAt());
         }
-        return "ended".equalsIgnoreCase(tree.phaseState()) ? new ProcessEnded("ended", null, null) : null;
+        if (served != null) {
+            return served;
+        }
+        return "ended".equalsIgnoreCase(tree.phaseState()) ? new ProcessEnded(ProcessEnded.UNNAMED, null, null) : null;
     }
 }

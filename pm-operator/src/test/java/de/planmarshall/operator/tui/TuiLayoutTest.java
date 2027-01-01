@@ -74,9 +74,9 @@ class TuiLayoutTest {
     void filterEditingLooksDifferent() {
         var row = TuiRow.leaf("a", "alpha");
         var editing = new TuiScreen("Running work", TuiLevel.Kind.OVERVIEW, List.of(row), 0, "fix", false, true,
-                            0, null, null, null, 0, 0, 0, null, true);
+                            0, null, null, null, 0, 0, 0, null, true, null);
         var applied = new TuiScreen("Running work", TuiLevel.Kind.OVERVIEW, List.of(row), 0, "fix", false, true,
-                            0, null, null, null, 0, 0, 0, null, false);
+                            0, null, null, null, 0, 0, 0, null, false, null);
         var editingLines = plainLines(layout.render(editing, 80, 10));
         var appliedLines = plainLines(layout.render(applied, 80, 10));
 
@@ -96,7 +96,7 @@ class TuiLayoutTest {
     @DisplayName("a filter without a match writes what it found and how to get back (CR2-060)")
     void filterNoMatchNamesIt() {
         var screen = new TuiScreen("Running work", TuiLevel.Kind.OVERVIEW, List.of(), -1, "zzz", false, true,
-                            0, null, null, null, 0, 0, 0, null, false);
+                            0, null, null, null, 0, 0, 0, null, false, null);
         var lines = plainLines(layout.render(screen, 80, 10));
 
         assertAll(

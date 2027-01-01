@@ -87,7 +87,7 @@ final class RouteNode {
 
     private void add(ProcessNode node) {
         ids.add(node.nodeId());
-        runs += node.runCount();
+        runs += hasRun(node) ? node.runCount() : 0;
         seconds += node.durationSeconds();
         if (node.waitsFor() != null && !node.waitsFor().isBlank()) {
             waitsFor = PlanViewFormatting.clean(node.waitsFor());
@@ -110,6 +110,14 @@ final class RouteNode {
                 known.join(sub);
             }
         }
+    }
+
+    /** An answer that leaves the count out reads as one run, which its time or its state has to confirm. */
+    private static boolean hasRun(ProcessNode node) {
+        return node.runCount() > 1 || node.durationSeconds() > 0 || switch (NodeState.fromValue(node.state())) {
+            case DONE, RUNNING, WAITING_FOR_OPERATOR, FAILED -> true;
+            case PLANNED, NOT_TAKEN, NOT_IN_PLAN -> false;
+        };
     }
 
     /** The state of several entries is that of the one that says most about the present. */
@@ -198,8 +206,7 @@ final class RouteNode {
 
     /** @return whether the runtime has begun it, whatever became of it */
     boolean begun() {
-        // An answer that leaves the count out reads as one run, which its time has to confirm.
-        return runs > 1 || runs == 1 && seconds > 0 || state == NodeState.DONE || active();
+        return runs > 0 || state == NodeState.DONE || active();
     }
 
     /** @return whether something of it is at work, waits, or failed */

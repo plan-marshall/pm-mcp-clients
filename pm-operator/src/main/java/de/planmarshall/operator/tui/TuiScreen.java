@@ -51,38 +51,11 @@ String filter, boolean help, boolean connected, int reportsCount, @Nullable Stri
      * @param help          whether the help overlay is shown
      * @param connected     whether the event stream is open
      * @param reportsCount  the number of unread reports
-     * @param footerText    the footer to draw, or {@code null}
-     * @param menu          the modal menu, or {@code null}
-     * @param banner        a progress line, or {@code null}
-     * @param needsCount    how many items need the operator
-     * @param runsCount     how many plans run
-     * @param pausedCount   how many plans are paused
-     * @param status        the text of the status row, or {@code null}
-     * @param filterEditing whether the filter bar is being edited
-     */
-    public TuiScreen(String breadcrumb, TuiLevel.Kind kind, List<TuiRow> rows, int selectedIndex,
-                        String filter, boolean help, boolean connected, int reportsCount,
-                        @Nullable String footerText, @Nullable TuiMenu menu, @Nullable String banner,
-                        int needsCount, int runsCount, int pausedCount, @Nullable String status,
-                        boolean filterEditing) {
-        this(breadcrumb, kind, rows, selectedIndex, filter, help, connected, reportsCount, footerText, menu,
-                            banner, needsCount, runsCount, pausedCount, status, filterEditing, null);
-    }
-
-    /**
-     * @param breadcrumb    the header's left side
-     * @param kind          the kind of level
-     * @param rows          the visible rows
-     * @param selectedIndex the index of the selected row, or {@code -1}
-     * @param filter        the filter text
-     * @param help          whether the help overlay is shown
-     * @param connected     whether the event stream is open
-     * @param reportsCount  the number of unread reports
      */
     public TuiScreen(String breadcrumb, TuiLevel.Kind kind, List<TuiRow> rows, int selectedIndex,
                         String filter, boolean help, boolean connected, int reportsCount) {
         this(breadcrumb, kind, rows, selectedIndex, filter, help, connected, reportsCount, null, null, null,
-                            0, 0, 0, null, false);
+                            0, 0, 0, null, false, null);
     }
 
     /**
@@ -100,7 +73,7 @@ String filter, boolean help, boolean connected, int reportsCount, @Nullable Stri
                         String filter, boolean help, boolean connected, int reportsCount,
                         @Nullable String footerText) {
         this(breadcrumb, kind, rows, selectedIndex, filter, help, connected, reportsCount, footerText, null,
-                            null, 0, 0, 0, null, false);
+                            null, 0, 0, 0, null, false, null);
     }
 
     /**
@@ -119,7 +92,7 @@ String filter, boolean help, boolean connected, int reportsCount, @Nullable Stri
                         String filter, boolean help, boolean connected, int reportsCount,
                         @Nullable String footerText, @Nullable TuiMenu menu) {
         this(breadcrumb, kind, rows, selectedIndex, filter, help, connected, reportsCount, footerText, menu, null,
-                            0, 0, 0, null, false);
+                            0, 0, 0, null, false, null);
     }
 
     /**
@@ -139,7 +112,7 @@ String filter, boolean help, boolean connected, int reportsCount, @Nullable Stri
                         String filter, boolean help, boolean connected, int reportsCount,
                         @Nullable String footerText, @Nullable TuiMenu menu, @Nullable String banner) {
         this(breadcrumb, kind, rows, selectedIndex, filter, help, connected, reportsCount, footerText, menu,
-                            banner, 0, 0, 0, null, false);
+                            banner, 0, 0, 0, null, false, null);
     }
 
     /**
@@ -163,7 +136,7 @@ String filter, boolean help, boolean connected, int reportsCount, @Nullable Stri
                         @Nullable String footerText, @Nullable TuiMenu menu, @Nullable String banner,
                         int needsCount, int runsCount, int pausedCount) {
         this(breadcrumb, kind, rows, selectedIndex, filter, help, connected, reportsCount, footerText, menu,
-                            banner, needsCount, runsCount, pausedCount, null, false);
+                            banner, needsCount, runsCount, pausedCount, null, false, null);
     }
 
     /**
@@ -188,7 +161,7 @@ String filter, boolean help, boolean connected, int reportsCount, @Nullable Stri
                         @Nullable String footerText, @Nullable TuiMenu menu, @Nullable String banner,
                         int needsCount, int runsCount, int pausedCount, boolean filterEditing) {
         this(breadcrumb, kind, rows, selectedIndex, filter, help, connected, reportsCount, footerText, menu,
-                            banner, needsCount, runsCount, pausedCount, null, filterEditing);
+                            banner, needsCount, runsCount, pausedCount, null, filterEditing, null);
     }
 
     /**
@@ -201,15 +174,6 @@ String filter, boolean help, boolean connected, int reportsCount, @Nullable Stri
         }
         return new TuiScreen(breadcrumb, kind, rows, selectedIndex, filter, help, connected, reportsCount,
                             footerText, menu, banner, needsCount, runsCount, pausedCount, status, editing, head);
-    }
-
-    /**
-     * @param lines the lines that stand above the rows and never scroll, or {@code null}
-     * @return the screen with that head
-     */
-    public TuiScreen withHead(@Nullable TuiHead lines) {
-        return new TuiScreen(breadcrumb, kind, rows, selectedIndex, filter, help, connected, reportsCount,
-                            footerText, menu, banner, needsCount, runsCount, pausedCount, status, filterEditing, lines);
     }
 
     public TuiScreen {

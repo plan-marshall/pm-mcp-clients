@@ -11,6 +11,7 @@ package de.planmarshall.operator.planview;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import de.cuioss.test.generator.Generators;
@@ -139,5 +140,26 @@ class PlanFactsReaderTest {
 
         assertEquals(new PlanFacts.Asked(PlanFacts.Asked.What.DECISION, "Q-014 " + question, "answer Q-014",
                             Instant.parse("2026-10-20T11:30:00Z")), read("waiting_for_you", null).asked());
+    }
+
+    @Test
+    @DisplayName("an id with a control sequence reaches neither the line nor the command")
+    void idWithAControlSequence() throws Exception {
+        var question = Generators.letterStrings(8, 16).next();
+
+        var asked = read("waiting_for_you", null, need(planId, "%1B%5B31mQ-014", question)).asked();
+
+        assertAll(
+                            () -> assertEquals("Q-014 " + question, asked.text()),
+                            () -> assertFalse(asked.command().contains("\u001b"), asked.command()));
+    }
+
+    @Test
+    @DisplayName("a decision without a label is named by its id")
+    void decisionWithoutALabel() throws Exception {
+        servePlan(waiting("decision", ",\"subject\":{\"kind\":\"decision\",\"address\":\"/api/v1/plans/" + planId
+                            + "/decisions/Q-014\"}"));
+
+        assertEquals("Q-014", read("waiting_for_you", null).asked().text());
     }
 }

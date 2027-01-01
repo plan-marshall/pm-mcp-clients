@@ -55,6 +55,8 @@ class PlanViewCommandTest {
     private RuntimeFixture fixture;
     private StringWriter out;
     private StringWriter err;
+    /** The task whose activity the runtime serves beside the process. */
+    private String activityOf = "none";
 
     @BeforeEach
     void setUp() throws IOException {
@@ -139,8 +141,28 @@ class PlanViewCommandTest {
                                                 out.toString()));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"TASK-001", "TASK-003"})
+    @DisplayName("--activity has the path the view has: the phase of the task by its name (CR2-110)")
+    void activityHasTheOnePath(String task) throws Exception {
+        activityOf = task;
+        serveFixRelay();
+
+        int code = execute("plan", "fix-relay", "--activity", task);
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertEquals("pm-mcp-clients \u203a relay-hardening \u203a Fix Relay Transport \u203a execute \u203a " + task,
+                                                TestText.plain(out.toString()).lines().findFirst().orElse("")));
+    }
+
     private void serveFixRelay() throws IOException {
         fixture.start((request, response) -> {
+            if (("/api/v1/plans/fix-relay/tasks/" + activityOf + "/activity").equals(request.target())) {
+                response.json(200, ActivityKindsFixture.activity("", ActivityKindsFixture.entry(1, "14:02:11", "harness", "text",
+                                    "\"text\":\"Reading.\"")).replace("TASK-003", activityOf));
+                return;
+            }
             if ("/api/v1/plans/fix-relay/process".equals(request.target()) && "GET".equals(request.method())) {
                 response.json(200, """
                                     {

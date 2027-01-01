@@ -9,7 +9,6 @@
  */
 package de.planmarshall.api.process;
 
-import java.io.IOException;
 import java.time.DateTimeException;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -17,7 +16,6 @@ import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
-import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
 
 /**
@@ -31,6 +29,9 @@ public record ProcessEnded(String outcome, @Nullable String reason, @Nullable In
 
     /** The member of the process that carries this record. */
     public static final String MEMBER = "ended";
+
+    /** The outcome of an end that names none. */
+    public static final String UNNAMED = "ended";
 
     private static final String FIELD_OUTCOME = "outcome";
     private static final String FIELD_REASON = "reason";
@@ -59,26 +60,26 @@ public record ProcessEnded(String outcome, @Nullable String reason, @Nullable In
     }
 
     /**
+     * Reads the end of a plan. That it ended stands in the record itself, so what is missing in it or cannot
+     * be read costs that part only, never the plan: an outcome reads {@value #UNNAMED}, a time as none.
+     *
      * @param map the JSON object
      * @return the record
-     * @throws IOException if the object carries no outcome or a time that is none
      */
-    public static ProcessEnded fromMap(Map<String, Object> map) throws IOException {
+    public static ProcessEnded fromMap(Map<String, Object> map) {
         var outcome = JsonTree.string(map, FIELD_OUTCOME);
-        if (outcome == null) {
-            throw new JsonFormatException("Missing outcome in ProcessEnded");
-        }
-        return new ProcessEnded(outcome, JsonTree.string(map, FIELD_REASON), instant(JsonTree.string(map, FIELD_ENDED_AT)));
+        return new ProcessEnded(outcome == null || outcome.isBlank() ? UNNAMED : outcome, JsonTree.string(map, FIELD_REASON),
+                instant(JsonTree.string(map, FIELD_ENDED_AT)));
     }
 
-    private static @Nullable Instant instant(@Nullable String iso) throws JsonFormatException {
+    private static @Nullable Instant instant(@Nullable String iso) {
         if (iso == null) {
             return null;
         }
         try {
             return Instant.parse(iso);
         } catch (DateTimeException _) {
-            throw new JsonFormatException("Malformed ended_at in ProcessEnded");
+            return null;
         }
     }
 }

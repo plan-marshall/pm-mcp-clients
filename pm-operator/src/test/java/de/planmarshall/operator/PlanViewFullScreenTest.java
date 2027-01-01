@@ -166,6 +166,7 @@ class PlanViewFullScreenTest {
     /** What the runtime serves for the plan and its worker; a test changes it before it sends an event. */
     private final AtomicReference<String> fixRelayTree = new AtomicReference<>(FIX_RELAY_TREE);
     private final AtomicReference<String> activity = new AtomicReference<>(ACTIVITY_JSON);
+    private final AtomicReference<String> ended = new AtomicReference<>(ENDED_JSON);
 
     @BeforeEach
     void setUp() throws IOException {
@@ -185,7 +186,7 @@ class PlanViewFullScreenTest {
             } else if ("/api/v1/projects/pm-mcp-clients".equals(path)) {
                 response.json(200, DETAIL_JSON);
             } else if (path.startsWith("/api/v1/projects/pm-mcp-clients/ended")) {
-                response.json(200, ENDED_JSON);
+                response.json(200, ended.get());
             } else if ("/api/v1/plans/fix-relay/process".equals(path)) {
                 response.json(200, fixRelayTree.get());
             } else if ("/api/v1/plans/docs-typo/process".equals(path)) {
@@ -382,6 +383,28 @@ class PlanViewFullScreenTest {
             await(() -> shows(virtual, "2 h 10 min in all"));
 
             assertTrue(shows(virtual, "execute 1/2 \u00b7 2 h 10 min in all \u00b7 #214"), String.join("\n", virtual.screen().lines()));
+            virtual.type("q");
+            join(thread);
+        }
+    }
+
+    @Test
+    @DisplayName("the selection moves off a row with a link without the whole screen being drawn again")
+    void linksDoNotRedrawTheScreen() throws Exception {
+        var url = "https://github.com/plan-marshall/pm-mcp-clients/pull/214";
+        ended.set(ENDED_JSON.replace("\"pull_request_number\":214}", "\"pull_request_number\":214,\"pull_request_url\":\"" + url
+                            + "\"},{\"item_id\":\"fix-docs\",\"kind\":\"plan\",\"title\":\"Fix The Docs\",\"outcome\":\"merged\","
+                            + "\"ended_at\":\"2026-10-18T11:00:00Z\"}"));
+        try (var virtual = VirtualScreenTerminal.create(120, 30)) {
+            var context = createContext(virtual);
+            var thread = start(app(context, virtual, new OverviewFullScreenApp.InitialSelection("pm-mcp-clients", null, true)), new StringWriter());
+            await(() -> selects(virtual, "merged") && shows(virtual, "Fix The Docs"));
+            assertTrue(virtual.awaitOutput("\u001b]8;;" + url + "\u001b\\", 1, 8_000L), virtual.rawOutput());
+            virtual.mark();
+
+            virtual.typeUntil("j", () -> selects(virtual, "Fix The Docs"));
+
+            assertFalse(String.join("\n", virtual.screenSinceMark().lines()).contains("Ended work"), "the header was drawn again");
             virtual.type("q");
             join(thread);
         }

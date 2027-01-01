@@ -20,6 +20,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
@@ -420,6 +421,8 @@ class PlanViewLevelTest {
             var view = view(TREE.substring(0, TREE.indexOf("\"nodes\": [")) + "\"nodes\": [], \"current_position_path\": []}");
 
             assertEquals(List.of("plan:empty"), ids(view));
+            assertEquals("plan:empty", view.initialRowId());
+            assertEquals("plan:empty", view.openAllSteps());
         }
     }
 
@@ -480,7 +483,7 @@ class PlanViewLevelTest {
         }
 
         @Test
-        @DisplayName("has the tokens and the change from 100 columns; where both have no room, the tokens lose their split (CR2-057)")
+        @DisplayName("has the tokens and the change from 100 columns; where both have no room, the tokens lose their split, never the count of tasks not measured (CR2-057)")
         void wide() throws Exception {
             var tree = TREE.replace(POSITION, "\"change\": {\"files\": 12, \"insertions\": 340, \"deletions\": 27, \"unplanned\": 2}, " + POSITION);
 
@@ -488,11 +491,29 @@ class PlanViewLevelTest {
                                 "\u25b6 A model works  6 min",
                                 "  TASK-004 tester",
                                 "  execute 2/4 \u00b7 2 h 10 min in all \u00b7 #214",
-                                "  tokens so far \u2265 412 k \u00b7 change so far 12 files \u00b7 +340 \u221227 \u00b7 2 unplanned"), head(view(tree), "en", 120));
-            assertEquals("  Tokens bisher \u2265 412 Tsd. \u00b7 \u00c4nderung bisher 12 Dateien \u00b7 +340 \u221227 \u00b7 2 ungeplant", head(view(tree), "de", 120).getLast());
+                                "  tokens so far \u2265 412 k \u00b7 1 of 4 tasks not measured \u00b7 change so far 12 files \u00b7 +340 \u221227 \u00b7 2 unplanned"), head(view(tree), "en", 120));
+            assertEquals("  Tokens bisher \u2265 412 Tsd. \u00b7 1 von 4 Aufgaben nicht gemessen \u00b7 \u00c4nderung bisher 12 Dateien \u00b7 +340 \u221227 \u00b7 2 ungeplant", head(view(tree), "de", 120).getLast());
             assertEquals("  tokens so far \u2265 412 k (\u2265 380 k in \u00b7 \u2265 32 k out) \u00b7 1 of 4 tasks not measured \u00b7 change so far 12 files \u00b7 +340 \u221227 \u00b7 2 unplanned",
                                 head(view(tree), "en", 160).getLast());
+            assertEquals(List.of(
+                                "  tokens so far \u2265 412 k (\u2265 380 k in \u00b7 \u2265 32 k out) \u00b7 1 of 4 tasks not measured",
+                                "  change so far 1234 files \u00b7 +340 \u221227 \u00b7 2 unplanned"),
+                                head(view(tree.replace("\"files\": 12,", "\"files\": 1234,")), "en", 100).subList(3, 5));
             assertEquals(3, head(view(tree), "en", 99).size());
+        }
+
+        @Test
+        @DisplayName("keeps the count of tasks not measured at 100 columns, also in German and with what the ASCII table makes longer (CR2-057)")
+        void coverageStaysWhole() throws Exception {
+            var large = TREE.replace("\"total\": 412000, \"input\": 380000, \"output\": 32000", "\"total\": 3720000, \"input\": 3385000, \"output\": 335000")
+                                .replace("\"tasks_total\": 4, \"tasks_measured\": 3", "\"tasks_total\": 161, \"tasks_measured\": 143");
+            var changed = TREE.replace(POSITION, "\"change\": {\"files\": 112, \"insertions\": 1340, \"deletions\": 27, \"unplanned\": 12}, " + POSITION);
+            var ascii = new PlanViewLevel(ProcessTree.fromJson(changed), null, PlanFacts.NONE, CLOCK, true);
+
+            assertAll(
+                                () -> assertTrue(head(view(large), "de", 100).getLast().endsWith("\u00b7 18 von 161 Aufgaben nicht gemessen")),
+                                () -> assertTrue(head(view(large), "de", 100).getLast().length() <= 97, head(view(large), "de", 100).getLast()),
+                                () -> assertTrue(head(ascii, "de", 120).getLast().startsWith("  \u00c4nderung bisher 112 Dateien"), head(ascii, "de", 120).toString()));
         }
 
         @Test
@@ -548,12 +569,52 @@ class PlanViewLevelTest {
 
         @ParameterizedTest
         @CsvSource({"task, en, \u25b6 Pausing after the task \u00b7 a model works  6 min", "phase, en, \u25b6 Pausing after the phase \u00b7 a model works  6 min",
+                    "'', en, \u25b6 Pausing \u00b7 a model works  6 min",
                     "task, de, \u25b6 H\u00e4lt nach der Aufgabe an \u00b7 ein Modell arbeitet  6 min"})
-        @DisplayName("says that the plan is pausing and where, before what still runs (CR2-108)")
+        @DisplayName("says that the plan is pausing, and where when the runtime names it, before what still runs (CR2-108)")
         void pausing(String point, String locale, String sentence) throws Exception {
             var facts = new PlanFacts(null, CLOCK.instant(), null, point);
 
             assertEquals(sentence, head(view(TREE, null, facts), locale, 80).getFirst());
+        }
+
+        @Test
+        @DisplayName("an item that needs the operator gives a plan at work no time of its own")
+        void timeOfAnotherItem() throws Exception {
+            var asked = new PlanFacts.Asked(PlanFacts.Asked.What.OTHER, "a build", "", Instant.parse("2026-10-20T11:13:00Z"));
+            var facts = new PlanFacts(null, CLOCK.instant(), asked, null);
+            var held = TREE.replace("\"phase_state\": \"running\"", "\"phase_state\": \"held\"");
+
+            assertAll(
+                                () -> assertEquals("\u25b6 A model works  6 min", head(view(TREE, null, facts), "en", 80).getFirst()),
+                                () -> assertFalse(head(view(held), "en", 80).getFirst().contains("6 min")));
+        }
+
+        @Test
+        @DisplayName("a pausing plan whose wait has an unknown group says once that it pauses")
+        void pausingInAnUnknownGroup() throws Exception {
+            var wait = "{\"group\": \"" + Generators.letterStrings(10, 12).next() + "\", \"reason\": \"x\", \"since\": \"2026-10-20T11:30:00Z\"}";
+            var known = facts("execute", wait, null);
+            var facts = new PlanFacts(known.resource(), known.readAt(), null, "");
+            var view = view(TREE.replace("\"phase_state\": \"running\"", "\"phase_state\": \"pausing\""), null, facts);
+
+            assertTrue(head(view, "en", 80).getFirst().endsWith("Pausing \u00b7 running  30 min"), head(view, "en", 80).getFirst());
+        }
+
+        @Test
+        @DisplayName("a wait of a group this client does not know leaves the plan its state, never a key or a control sequence")
+        void unknownGroup() throws Exception {
+            var state = Generators.letterStrings(4, 9).next();
+            var wait = "{\"group\": \"" + Generators.letterStrings(10, 12).next() + "\", \"reason\": \"x\", \"since\": \"2026-10-20T11:30:00Z\"}";
+            var odd = TREE.replace("\"phase_state\": \"running\"", "\"phase_state\": \"\\u001b[31m" + state + "\"");
+
+            var known = head(view(TREE, null, facts("execute", wait, null)), "en", 80).getFirst();
+            var unknown = head(view(odd, null, facts("execute", wait, null)), "en", 80).getFirst();
+
+            assertAll(
+                                () -> assertTrue(known.contains("Running  30 min"), known),
+                                () -> assertTrue(unknown.toLowerCase(Locale.ROOT).contains(state.toLowerCase(Locale.ROOT) + "  30 min"), unknown),
+                                () -> assertFalse(unknown.contains("\u001b") || unknown.contains("state.plan"), unknown));
         }
 
         @Test
@@ -624,6 +685,31 @@ class PlanViewLevelTest {
 
             assertEquals("\u2717 Abandoned", head(view, "en", 80).getFirst());
         }
+
+        @ParameterizedTest
+        @CsvSource({"ended", "parked"})
+        @DisplayName("an end that is neither success nor failure has a neutral sign")
+        void neutral(String outcome) throws Exception {
+            assertEquals(Glyphs.SQUARE + " Ended", head(view(TREE, new EndedInfo(outcome, null, null), PlanFacts.NONE), "en", 80).getFirst());
+        }
+
+        @Test
+        @DisplayName("what its process leaves out of the end, the list it was opened from says")
+        void endFromBoth() throws Exception {
+            var view = view(TREE.replace(POSITION, "\"ended\": {\"ended_at\": \"yesterday\"}, " + POSITION),
+                                new EndedInfo("merged", "the change landed", END), PlanFacts.NONE);
+
+            assertEquals(List.of("\u2713 Merged  today 10:44", "  the change landed"), head(view, "en", 80).subList(0, 2));
+        }
+
+        @Test
+        @DisplayName("without a time and a pull request its head has no empty line")
+        void noEmptyLine() throws Exception {
+            var view = view(TREE.replace("\"duration_seconds\": 7800,", "").replaceAll("\"pull_request_[a-z]+\": [^\n]+\n", ""),
+                                new EndedInfo("merged", null, null), PlanFacts.NONE);
+
+            assertEquals(List.of("\u2713 Merged"), head(view, "en", 80));
+        }
     }
 
     @Nested
@@ -642,6 +728,32 @@ class PlanViewLevelTest {
                                 () -> assertEquals(plan + " \u203a finalize", view.breadcrumb("en", "node:finalize")),
                                 () -> assertEquals(plan, view.breadcrumb("en", PlanViewLevel.ALL_STEPS_ROW_ID)),
                                 () -> assertEquals(plan, view.breadcrumb("en", null)));
+        }
+
+        @Test
+        @DisplayName("of a task is the same from all steps as from the route (CR2-110)")
+        void taskFromAllSteps() throws Exception {
+            var view = view();
+            var fromTheRoute = view.pathOfTask("en", "TASK-004");
+
+            view.openAllSteps();
+
+            assertEquals(fromTheRoute, view.pathOfTask("en", "TASK-004"));
+        }
+
+        @Test
+        @DisplayName("of a question the engine asked and of a task still to come names their phase (CR2-110)")
+        void whatTheRouteDoesNotList() throws Exception {
+            var question = "qt-" + Generators.letterStrings(4, 8).next();
+            var leaf = "\"leaf_tasks\": [{\"task_id\": \"%s\", \"role\": \"judge\", \"harness\": \"claude\", \"model\": \"sonnet\","
+                                + " \"attempt\": 1, \"status\": \"%s\", \"duration_seconds\": 0, \"tokens_so_far\": 0}]";
+            var view = view(TREE.replace("\"duration_seconds\": 600}", "\"duration_seconds\": 600, " + leaf.formatted(question, "done") + "}")
+                                .replace("\"title\": \"phase finalize\", \"kind\": \"phase\", \"state\": \"planned\"",
+                                                    "\"title\": \"phase finalize\", \"kind\": \"phase\", \"state\": \"planned\", " + leaf.formatted("TASK-077", "planned")));
+
+            assertAll(
+                                () -> assertTrue(view.pathOfTask("en", question).endsWith(" \u203a refine"), view.pathOfTask("en", question)),
+                                () -> assertTrue(view.pathOfTask("en", "TASK-077").endsWith(" \u203a finalize"), view.pathOfTask("en", "TASK-077")));
         }
 
         @Test
@@ -691,14 +803,17 @@ class PlanViewLevelTest {
         var view = view();
         var before = ids(view);
 
-        var first = view.toggleTokens();
+        var first = view.toggleTokens("task:TASK-004");
         var shown = drawn(view, "en");
-        var after = view.toggleTokens();
+        var after = view.toggleTokens(first);
+        view.toggleTokens(null);
+        var kept = view.toggleTokens("node:finalize");
 
         assertAll(
                             () -> assertEquals("tokens:0", first),
                             () -> assertEquals(List.of(
-                                "tokens so far \u2265 412 k (\u2265 380 k in \u00b7 \u2265 32 k out) \u00b7 1 of 4 tasks not measured",
+                                "tokens so far \u2265 412 k (\u2265 380 k in \u00b7 \u2265 32 k out)",
+                                "1 of 4 tasks not measured",
                                 "by phase",
                                 "  execute  \u2265 93 k",
                                 "by role",
@@ -706,7 +821,52 @@ class PlanViewLevelTest {
                                 "  tester  \u2265 48 k",
                                 "input \u2265 380 k \u00b7 output \u2265 32 k"), shown.subList(0, shown.size() - before.size())),
                             () -> assertEquals("task:TASK-004", after),
+                            () -> assertEquals("node:finalize", kept, "the row selected before stays selected"),
                             () -> assertEquals(before, ids(view)),
                             () -> assertNotEquals(before.size(), shown.size()));
+    }
+
+    @Test
+    @DisplayName("a task two entries of a phase name counts its tokens once, and an ended plan has no tokens so far")
+    void tokensOfOneTaskCountOnce() throws Exception {
+        var again = TREE.replace("{\"node_id\": \"finalize\"", "{\"node_id\": \"execute.again\", \"title\": \"phase execute\","
+                            + " \"kind\": \"phase\", \"state\": \"planned\", \"leaf_tasks\": [{\"task_id\": \"TASK-004\","
+                            + " \"role\": \"tester\", \"harness\": \"opencode\", \"model\": \"deepseek\", \"attempt\": 2,"
+                            + " \"status\": \"running\", \"duration_seconds\": 360, \"tokens_so_far\": 48000}]}, {\"node_id\": \"finalize\"");
+        var view = view(again, new EndedInfo("merged", null, null), PlanFacts.NONE);
+        view.toggleTokens(null);
+
+        var shown = drawn(view, "en");
+
+        assertAll(
+                            () -> assertTrue(shown.getFirst().startsWith("tokens \u2265 412 k"), shown.toString()),
+                            () -> assertTrue(shown.contains("  execute  \u2265 93 k"), shown.toString()),
+                            () -> assertTrue(shown.contains("  tester  \u2265 48 k"), shown.toString()));
+    }
+
+    @Test
+    @DisplayName("entries of a phase that never ran are no runs")
+    void plannedEntriesAreNoRuns() throws Exception {
+        var view = view(TREE.replace("{\"node_id\": \"finalize\"", "{\"node_id\": \"finalize.again\", \"title\": \"phase finalize\","
+                            + " \"kind\": \"phase\", \"state\": \"planned\"}, {\"node_id\": \"finalize\""));
+
+        assertEquals("\u25cb finalize", line(view.rows("en").stream().filter(row -> row.id().startsWith("node:finalize"))
+                            .findFirst().orElseThrow(), 78));
+    }
+
+    @Test
+    @DisplayName("a phase that is over lists each task once, also the one of a step that stands on a line")
+    void tasksStandOnce() throws Exception {
+        var view = view(TREE.replace("\"duration_seconds\": 600}", "\"duration_seconds\": 600, \"leaf_job\": {\"kind\": \"compile\","
+                                                + " \"status\": \"done\"}, \"leaf_tasks\": [{\"task_id\": \"TASK-009\", \"role\": \"reader\","
+                                                + " \"harness\": \"claude\", \"model\": \"sonnet\", \"attempt\": 1, \"status\": \"done\","
+                                                + " \"duration_seconds\": 60, \"tokens_so_far\": 10}]}"));
+        view.expandAll(null);
+
+        var ids = ids(view);
+
+        assertAll(
+                            () -> assertTrue(ids.contains("node:refine.read"), ids.toString()),
+                            () -> assertEquals(1, ids.stream().filter("task:TASK-009"::equals).count(), ids.toString()));
     }
 }

@@ -262,12 +262,12 @@ public final class ChangesLevel {
         if (rowId == null || !rowId.startsWith(FILE_PREFIX) || !(answer.get() instanceof PlanChangesCaptured)) {
             return null;
         }
-        var path = rowId.substring(FILE_PREFIX.length());
+        var wanted = rowId.substring(FILE_PREFIX.length());
         var file = ((PlanChangesCaptured) answer.get()).files().stream()
-                            .filter(candidate -> candidate.path().equals(path))
+                            .filter(candidate -> candidate.path().equals(wanted))
                             .findFirst().orElse(null);
         // A binary file answers no lines: its row shows `binary` and opens nothing.
-        return file != null && !file.binary() ? path : null;
+        return file != null && !file.binary() ? wanted : null;
     }
 
     /**

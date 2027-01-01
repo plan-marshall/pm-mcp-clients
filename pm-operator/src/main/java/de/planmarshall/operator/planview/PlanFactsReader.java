@@ -124,12 +124,12 @@ public class PlanFactsReader {
         for (var item : needs) {
             if (item.plan() != null && planId.equals(item.plan().id())) {
                 var decision = item.kind() == NeedsOperatorKind.DECISION;
-                var id = OverviewFormatting.printedId(item);
+                var id = PlanViewFormatting.clean(OverviewFormatting.printedId(item));
                 var what = item.title() == null || item.title().isBlank()
                                     ? OverviewFormatting.formatNeedsItemKind(item.kind(), locale)
                                     : PlanViewFormatting.clean(item.title());
                 return new Asked(decision ? Asked.What.DECISION : Asked.What.OTHER, id.isEmpty() ? what : id + " " + what,
-                                    id.isEmpty() ? "" : OverviewFormatting.formatNeedsItemCommand(item), item.since());
+                                    id.isEmpty() ? "" : PlanViewFormatting.clean(OverviewFormatting.formatNeedsItemCommand(item)), item.since());
             }
         }
         return null;
@@ -145,7 +145,7 @@ public class PlanFactsReader {
             if (subject != null && subject.knownKind() == WaitSubjectKind.DECISION && subject.address() != null) {
                 var id = PlanViewFormatting.clean(subject.address().substring(subject.address().lastIndexOf('/') + 1));
                 var label = PlanViewFormatting.clean(subject.label());
-                return new Asked(Asked.What.DECISION, label.isEmpty() || label.startsWith(id) ? label : id + " " + label,
+                return new Asked(Asked.What.DECISION, label.startsWith(id) ? label : (id + " " + label).strip(),
                                     OverviewFormatting.commandLine(List.of("answer", id)), wait.since());
             }
         }

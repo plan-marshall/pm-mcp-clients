@@ -42,6 +42,7 @@ import de.planmarshall.operator.ConsoleNoticeBuffer;
 import de.planmarshall.operator.OperatorContext;
 import de.planmarshall.operator.OverviewStateStore;
 import de.planmarshall.operator.reports.ReportsLevel;
+import de.planmarshall.operator.planview.ActivityKindsFixture;
 import de.planmarshall.operator.tui.TuiKeyAction;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiMenu;
@@ -56,6 +57,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 /**
  * What {@code a} opens on the levels of ended work, a plan's activity and completion report, and
@@ -239,6 +242,55 @@ class OverviewActionsMenuTest {
                                                     menu.entries().toString()),
                                 () -> assertEquals(List.of(), callsContaining("/actions"), "an ended plan has no actions to read"));
         }
+
+        @Test
+        @DisplayName("a plan that ends while its changes are open offers the chat alone from then on (CR2-109)")
+        void endsBelowItsChanges() throws Exception {
+            bodyOf.put("/api/v1/plans/" + plan + "/process", process(plan, "running"));
+            bodyOf.put("/api/v1/plans/" + plan + "/changes", changes(plan, "9f3c2ab41d7e", 2, 1));
+            open(OverviewFullScreenApp.InitialSelection.plan(plan));
+            keys.handle(TuiKeyAction.CHANGES);
+            bodyOf.put("/api/v1/plans/" + plan + "/process", process(plan, "ended").replace("\"nodes\":",
+                                "\"ended\":{\"outcome\":\"merged\"},\"nodes\":"));
+
+            keys.handle(TuiKeyAction.RELOAD);
+
+            assertEquals(List.of("chat"), openMenu().entries().stream().map(TuiMenuEntry::action).toList());
+        }
+
+        @ParameterizedTest
+        @EnumSource(value = TuiLevel.Kind.class, names = {"PLAN_ACTIVITY", "PLAN_CHANGES"})
+        @DisplayName("the levels below an ended plan offer the chat alone too (CR2-109)")
+        void belowAnEndedPlan(TuiLevel.Kind kind) throws Exception {
+            bodyOf.put("/api/v1/plans/" + plan + "/process", process(plan, "ended").replace("\"nodes\":",
+                                "\"ended\":{\"outcome\":\"merged\"},\"nodes\":"));
+            bodyOf.put("/api/v1/plans/" + plan + "/changes", changes(plan, "9f3c2ab41d7e", 2, 1));
+            bodyOf.put("/api/v1/plans/" + plan + "/tasks/TASK-1/activity", ActivityKindsFixture.activity("",
+                                ActivityKindsFixture.entry(1, "14:02:11", "harness", "text", "\"text\":\"Reading.\"")));
+            open(OverviewFullScreenApp.InitialSelection.plan(plan));
+            if (kind == TuiLevel.Kind.PLAN_CHANGES) {
+                keys.handle(TuiKeyAction.CHANGES);
+            } else {
+                app.stack().select("node:execute");
+                keys.handle(TuiKeyAction.OPEN);
+                app.stack().select("task:TASK-1");
+                keys.handle(TuiKeyAction.OPEN);
+            }
+            assertEquals(kind, app.stack().level().kind());
+
+            var menu = openMenu();
+
+            assertAll(
+                                () -> assertEquals(List.of("chat"), menu.entries().stream().map(TuiMenuEntry::action).toList()),
+                                () -> assertEquals(List.of(), callsContaining("/actions"), "an ended plan has no actions to read"));
+        }
+    }
+
+    private static String changes(String planId, String head, int added, int removed) {
+        return "{\"plan_id\":\"" + planId + "\",\"state\":\"captured\",\"head\":\"" + head + "\","
+                            + "\"base_ref\":\"main\",\"files\":[{\"path\":\"a/B.java\",\"status\":\"modified\","
+                            + "\"added\":" + added + ",\"removed\":" + removed + ",\"binary\":false,"
+                            + "\"unplanned\":false}]}";
     }
 
     private static String archiveChat(String kind, String subjectId) {

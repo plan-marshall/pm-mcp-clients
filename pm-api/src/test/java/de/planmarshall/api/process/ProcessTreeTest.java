@@ -274,7 +274,7 @@ class ProcessTreeTest {
     }
 
     @Test
-    @DisplayName("should carry how the plan ended through a round-trip and refuse an end without its outcome or with a time that is none")
+    @DisplayName("should carry how the plan ended through a round-trip and read an end that misses its outcome or has a time that is none")
     void shouldRoundTripHowThePlanEnded() throws Exception {
         var planId = Generators.nonBlankStrings().next();
         var ended = new ProcessEnded(Generators.nonBlankStrings().next(), Generators.nonBlankStrings().next(),
@@ -296,8 +296,8 @@ class ProcessTreeTest {
                 () -> assertEquals(ended, ProcessTree.fromJson(parsed.toJson()).ended()),
                 () -> assertEquals(new ProcessEnded("merged", null, null),
                         ProcessEnded.fromMap(new ProcessEnded("merged", null, null).toMap())),
-                () -> assertThrows(JsonFormatException.class, () -> ProcessTree.fromMap(withoutOutcome)),
-                () -> assertThrows(JsonFormatException.class, () -> ProcessTree.fromMap(withoutTime)));
+                () -> assertEquals(new ProcessEnded("ended", planId, null), ProcessTree.fromMap(withoutOutcome).ended()),
+                () -> assertEquals(new ProcessEnded("merged", null, null), ProcessTree.fromMap(withoutTime).ended()));
     }
 
     @Nested

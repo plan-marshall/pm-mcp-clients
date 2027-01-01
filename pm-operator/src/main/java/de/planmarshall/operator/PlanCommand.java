@@ -65,12 +65,13 @@ import de.planmarshall.operator.overview.OverviewFullScreenApp;
 import de.planmarshall.operator.planview.ActivityLines;
 import de.planmarshall.operator.planview.ActivityPages;
 import de.planmarshall.operator.planview.ChangesLevel;
-import de.planmarshall.operator.planview.PlanChangeSizes;
 import de.planmarshall.operator.planview.PlanCompletionLevel;
+import de.planmarshall.operator.planview.PlanFacts;
 import de.planmarshall.operator.planview.PlanFactsReader;
 import de.planmarshall.operator.planview.PlanPath;
 import de.planmarshall.operator.planview.PlanPrint;
 import de.planmarshall.operator.planview.PlanViewFormatting;
+import de.planmarshall.operator.planview.PlanViewLevel;
 import de.planmarshall.operator.tui.FullScreenAvailability;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
@@ -358,9 +359,10 @@ public final class PlanCommand implements Callable<Integer> {
             var taskActivity = ActivityPages.readFurther(first, path, runtime::send);
             var tree = processOf(runtime, planId);
             var step = tree == null ? null : stepOf(tree.nodes(), taskActivity.taskId());
-            out.println(pathOf(tree, planId, context.clientEnvironment().locale())
-                                + (step == null ? "" : PATH_SEPARATOR + OutputSafety.stripControlSequences(step.title()))
-                                + PATH_SEPARATOR + OutputSafety.stripControlSequences(taskActivity.taskId()));
+            var locale = context.clientEnvironment().locale();
+            var above = tree == null ? pathOf(null, planId, locale)
+                                : new PlanViewLevel(tree, null, PlanFacts.NONE, context.clock(), false).pathOfTask(locale, taskActivity.taskId());
+            out.println(above + PATH_SEPARATOR + OutputSafety.stripControlSequences(taskActivity.taskId()));
             printTaskActivity(out, taskActivity, step == null ? null : stateOf(step, taskActivity.taskId()));
             return 0;
         }

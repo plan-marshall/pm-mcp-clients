@@ -64,7 +64,7 @@ public record PlanPrint(OperatorContext context, ProcessTree tree, PlanFacts fac
         printRoute(out, lines, locale);
         if (tokens || components) {
             out.println();
-            PlanTokens.lines(tree, locale, components).forEach(line -> out.println(INDENT + line));
+            PlanTokens.lines(tree, locale, ended != null, components).forEach(line -> out.println(INDENT + line));
         }
         out.println();
         printCommands(out, ended != null, locale);
@@ -76,7 +76,9 @@ public record PlanPrint(OperatorContext context, ProcessTree tree, PlanFacts fac
         out.println(INDENT + painted(head.sign()) + " " + head.sentence());
         var below = INDENT.repeat(2);
         head.told().forEach(told -> out.println(below + told));
-        out.println(below + String.join(PlanViewFormatting.DOT_SEPARATOR, head.facts()));
+        if (!head.facts().isEmpty()) {
+            out.println(below + String.join(PlanViewFormatting.DOT_SEPARATOR, head.facts()));
+        }
         if (tree.pullRequestNumber() != null) {
             var url = tree.pullRequestUrl();
             out.println(below + OperatorStyle.link(context, url, "#" + tree.pullRequestNumber())

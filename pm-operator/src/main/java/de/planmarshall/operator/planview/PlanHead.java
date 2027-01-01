@@ -85,13 +85,19 @@ record PlanHead(RouteSign sign, String state, String time, String command, List<
             var group = groupOf(sentence, wait);
             var words = capital(words(sentence, wait, group));
             if (sentence.pausing()) {
-                var point = facts.pausingPoint() == null || facts.pausingPoint().isEmpty() ? "phase" : facts.pausingPoint();
-                words = capital(text("overview.state.pausing", Map.of("point", point)) + Glyphs.SEP + lower(words));
+                words = capital(pausing() + Glyphs.SEP + lower(words));
             }
             var sign = signOf(group);
-            return new PlanHead(sign, words, time(sentence, wait),
+            return new PlanHead(sign, words, time(sentence, wait, group),
                                 group != TimeGroup.OPERATOR || facts.asked() == null ? "" : facts.asked().command(),
                                 told(sentence, wait, group), progress());
+        }
+
+        /** The point the plan pauses at stands there only where the runtime names one. */
+        private String pausing() {
+            return facts.pausingPoint() == null || facts.pausingPoint().isEmpty()
+                                ? text("overview.state.short.pausing", Map.of())
+                                : text("overview.state.pausing", Map.of("point", facts.pausingPoint()));
         }
 
         private PlanHead endedHead(ProcessEnded ended) {
@@ -145,35 +151,43 @@ record PlanHead(RouteSign sign, String state, String time, String command, List<
                 return PlanViewFormatting.phaseState(locale, "pausing".equals(tree.phaseState()) ? "running"
                                     : tree.phaseState());
             }
-            return text(sentence.key(), Map.of());
+            // The state of a plan whose wait has no known group may be one without a text of its own.
+            // That it is pausing stands before these words already.
+            if (sentence.pausing() && wait != null && wait.knownGroup() == null) {
+                return PlanViewFormatting.phaseState(locale, "running");
+            }
+            var said = text(sentence.key(), Map.of());
+            return said.equals(sentence.key()) ? PlanViewFormatting.phaseState(locale, tree.phaseState()) : said;
         }
 
         private List<OpenWait> waitsOf(TimeGroup group) {
             return facts.waits().stream().filter(wait -> wait.knownGroup() == group).toList();
         }
 
-        private String time(StateSentence sentence, @Nullable OpenWait first) {
-            var now = clock.instant();
-            var asked = facts.asked();
+        private String time(StateSentence sentence, @Nullable OpenWait first, TimeGroup group) {
             var waits = first == null ? List.<OpenWait>of()
                                 : facts.waits().stream().filter(wait -> wait.group().equals(first.group())).toList();
-            var since = switch (sentence.timeFrom()) {
-                case WAIT -> waits.stream().map(OpenWait::since).min(Comparator.naturalOrder()).orElse(null);
-                case HOLD -> asked == null ? null : asked.since();
-                case STATE -> facts.time() == null || facts.time().now() == null ? null : facts.time().now().enteredAt();
-            };
+            var since = since(sentence, waits, group);
             if (since == null) {
-                var task = facts.time() == null ? route.runningTask() : null;
-                since = asked != null && asked.since() != null ? asked.since() : null;
-                if (since == null) {
-                    return task == null || task.durationSeconds() == 0 ? "" : Display.duration(locale, task.durationSeconds());
-                }
+                var task = facts.time() == null && group == TimeGroup.MODELS ? route.runningTask() : null;
+                return task == null || task.durationSeconds() == 0 ? "" : Display.duration(locale, task.durationSeconds());
             }
-            var lasted = PlanWaits.lasting(locale, facts.since(since, now));
+            var lasted = PlanWaits.lasting(locale, facts.since(since, clock.instant()));
             var expected = waits.stream().map(OpenWait::expected).filter(Objects::nonNull).max(Comparator.naturalOrder());
             return expected.map(span -> lasted + Glyphs.SEP + text(first != null && first.knownGroup() == TimeGroup.BUILD
                                 ? "common.time.at_most" : "common.time.expected",
                                 Map.of(DURATION, Display.duration(locale, span.toSeconds())))).orElse(lasted);
+        }
+
+        /** What the operator is asked tells a time of its own only while the plan waits for them. */
+        private @Nullable Instant since(StateSentence sentence, List<OpenWait> waits, TimeGroup group) {
+            var asked = facts.asked() == null || group != TimeGroup.OPERATOR ? null : facts.asked().since();
+            var served = switch (sentence.timeFrom()) {
+                case WAIT -> waits.stream().map(OpenWait::since).min(Comparator.naturalOrder()).orElse(null);
+                case HOLD -> null;
+                case STATE -> facts.time() == null || facts.time().now() == null ? null : facts.time().now().enteredAt();
+            };
+            return served == null ? asked : served;
         }
 
         private List<String> told(StateSentence sentence, @Nullable OpenWait first, TimeGroup group) {

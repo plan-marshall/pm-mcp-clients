@@ -44,6 +44,7 @@ import de.planmarshall.operator.ConsoleNoticeBuffer;
 import de.planmarshall.operator.LoadRefusal;
 import de.planmarshall.operator.OperatorContext;
 import de.planmarshall.operator.OverviewStateStore;
+import de.planmarshall.operator.planview.PlanViewLevel;
 import de.planmarshall.operator.tui.TuiKeyAction;
 import de.planmarshall.operator.tui.TuiKeyRegistry;
 import de.planmarshall.operator.tui.TuiLevel;
@@ -766,6 +767,47 @@ class OverviewKeysTest {
                             () -> assertEquals(TuiLevel.Kind.ENDED, app.stack().level().kind()),
                             () -> assertTrue(screen.breadcrumb().contains(title), screen.breadcrumb()),
                             () -> assertEquals(List.of(nothing), screen.rows().stream().map(TuiRow::line).toList()));
+    }
+
+    @Test
+    @DisplayName("ended work asked for while the projects cannot be read says so, never that nothing has ended")
+    void endedWorkWithoutAnAnswer() throws Exception {
+        failingPath = "/api/v1/projects";
+        open(100, 30, "en_US.UTF-8", new OverviewFullScreenApp.InitialSelection(null, null, true));
+
+        var shown = app.buildScreen().rows().stream().map(TuiRow::line).toList();
+
+        assertAll(
+                            () -> assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind()),
+                            () -> assertFalse(shown.toString().contains("Nothing has ended"), shown.toString()),
+                            () -> assertTrue(shown.toString().contains("The runtime refused the request"), shown.toString()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    @DisplayName("Esc on all steps closes the help or the filter first, then goes back to the route, and only then leaves the plan")
+    void escapeOnAllSteps(boolean help) throws Exception {
+        bodyOf.put("/api/v1/plans/" + PLAN + "/process", process(PLAN).replace("\"nodes\":[]",
+                            "\"nodes\":[{\"node_id\":\"execute\",\"title\":\"phase execute\",\"kind\":\"phase\",\"state\":\"running\"}]"));
+        open(100, 30, "en_US.UTF-8", OverviewFullScreenApp.InitialSelection.plan(PLAN));
+        app.stack().select(PlanViewLevel.ALL_STEPS_ROW_ID);
+        keys.handle(TuiKeyAction.OPEN);
+        if (help) {
+            keys.handle(TuiKeyAction.HELP);
+        } else {
+            keys.filter("exec");
+        }
+
+        keys.handle(TuiKeyAction.BACK);
+        var helpGone = !app.stack().helpVisible() && app.stack().filter().isEmpty();
+        var stillAll = !rowIds().contains(PlanViewLevel.ALL_STEPS_ROW_ID);
+        keys.handle(TuiKeyAction.BACK);
+
+        assertAll(
+                            () -> assertTrue(helpGone, "the first Esc closes what lies over the steps"),
+                            () -> assertTrue(stillAll, "the first Esc leaves all steps open"),
+                            () -> assertTrue(rowIds().contains(PlanViewLevel.ALL_STEPS_ROW_ID), rowIds().toString()),
+                            () -> assertEquals(TuiLevel.Kind.PLAN, app.stack().level().kind()));
     }
 
     @Test

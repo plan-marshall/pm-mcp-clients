@@ -10,6 +10,7 @@
 package de.planmarshall.operator.planview;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -33,18 +34,24 @@ final class PlanTokens {
     /**
      * @param tree       the plan's process
      * @param locale     the interface locale
+     * @param ended      whether the plan has ended
      * @param components whether the raw components of the total are written too
      * @return the lines: the total, then by phase and by role, or that no breakdown is known yet (CR2-001)
      */
-    List<String> lines(ProcessTree tree, String locale, boolean components) {
+    List<String> lines(ProcessTree tree, String locale, boolean ended, boolean components) {
         var tokens = tree.tokensSoFar();
         var lines = new ArrayList<String>();
-        lines.add(text(locale, "plan.view.tokens") + " " + PlanViewFormatting.tokens(locale, tokens));
+        lines.add(text(locale, ended ? "plan.view.tokens_ended" : "plan.view.tokens") + " " + PlanViewFormatting.split(locale, tokens));
+        var coverage = PlanViewFormatting.coverage(locale, tokens);
+        if (!coverage.isEmpty()) {
+            lines.add(coverage);
+        }
         var byRole = new TreeMap<String, Long>();
         var byPhase = new ArrayList<String>();
         for (var node : RouteNode.of(tree.nodes())) {
-            var tasks = new ArrayList<LeafTask>();
-            tree.nodes().stream().filter(served -> node.is(served.nodeId())).forEach(served -> collect(served, tasks));
+            var served = new LinkedHashMap<String, LeafTask>();
+            tree.nodes().stream().filter(entry -> node.is(entry.nodeId())).forEach(entry -> collect(entry, served));
+            var tasks = served.values();
             long total = tasks.stream().mapToLong(LeafTask::tokensSoFar).sum();
             if (total > 0) {
                 byPhase.add(figure(node.name(), total, tokens.floor(), locale));
@@ -68,8 +75,9 @@ final class PlanTokens {
         return lines;
     }
 
-    private static void collect(ProcessNode node, List<LeafTask> tasks) {
-        tasks.addAll(node.leafTasks());
+    /** A phase and its re-entry can name the same task, which has used its tokens once. */
+    private static void collect(ProcessNode node, Map<String, LeafTask> tasks) {
+        node.leafTasks().forEach(task -> tasks.putIfAbsent(task.taskId(), task));
         node.subNodes().forEach(sub -> collect(sub, tasks));
     }
 

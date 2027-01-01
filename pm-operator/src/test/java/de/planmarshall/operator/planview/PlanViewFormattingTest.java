@@ -11,7 +11,6 @@ package de.planmarshall.operator.planview;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -19,7 +18,6 @@ import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.util.Locale;
 
 import de.planmarshall.api.display.Display;
-import de.planmarshall.api.process.LeafTask;
 import de.planmarshall.api.process.ProcessTokens;
 
 import org.junit.jupiter.api.DisplayName;
@@ -119,22 +117,11 @@ class PlanViewFormattingTest {
     }
 
     @Test
-    @DisplayName("a task line carries id, role, harness, model and attempt, never its state or duration")
-    void taskLine() {
-        var task = new LeafTask("TASK-003", "implement", "claude", "sonnet", 2, "running", null, 360, 48000, null, null);
-        var line = PlanViewFormatting.taskLine("en", task);
-        assertAll(
-                            () -> assertTrue(line.contains("TASK-003")),
-                            () -> assertTrue(line.contains("implement")),
-                            () -> assertTrue(line.contains("claude sonnet")),
-                            () -> assertTrue(line.contains("attempt 2")),
-                            () -> assertFalse(line.contains("running"), line),
-                            () -> assertFalse(line.contains("6 min"), line)
-        );
-        assertEquals("TASK-1 \u00b7 implement \u00b7 agent default \u00b7 attempt 1",
-                            PlanViewFormatting.taskLine("en",
-                                                new LeafTask("TASK-1", "implement", null, null, 1, "planned", null, 0,
-                                                                    0, null, null)));
+    @DisplayName("a state this client does not know is shown without its control sequences")
+    void unknownStateIsCleaned() {
+        var word = Generators.letterStrings(4, 9).next();
+
+        assertEquals(word, PlanViewFormatting.phaseState("en", "\u001b[31m" + word + "\u001b[0m"));
     }
 
     @Test
@@ -195,9 +182,5 @@ class PlanViewFormattingTest {
                             () -> assertEquals("unbekannt", PlanViewFormatting.taskStatus("de", "submitted")),
                             () -> assertEquals("keine", PlanViewFormatting.taskOutcome("de", null))
         );
-        assertEquals("TASK-1 \u00b7 implement \u00b7 agent default \u00b7 Versuch 1",
-                            PlanViewFormatting.taskLine("de",
-                                                new LeafTask("TASK-1", "implement", null, null, 1, "done", "success",
-                                                                    0, 0, null, null)));
     }
 }

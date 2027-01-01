@@ -30,6 +30,8 @@ import de.planmarshall.api.process.LeafTask;
 import de.planmarshall.api.process.NodeState;
 import de.planmarshall.api.process.ProcessEnded;
 import de.planmarshall.api.process.ProcessTree;
+import de.planmarshall.api.process.RouteFolds;
+import de.planmarshall.api.process.RouteFolds.Line;
 import de.planmarshall.api.time.OpenWait;
 import de.planmarshall.api.time.PhaseTime;
 import de.planmarshall.api.time.TimeGroup;
@@ -40,8 +42,8 @@ import de.planmarshall.operator.tui.Style;
 /**
  * The route of a plan: what happened, in its order, with the present at its end, and the template one
  * step away ({@code doc/design/shared/plan-route.adoc}). The full-screen view and {@code plan --print}
- * draw the same lines from here; what is open at first is the table <em>What Is Open, What Is Folded</em>
- * of that document, and who draws the lines decides what the person opened or folded since.
+ * draw the same lines from here; what is open at first is the table {@link RouteFolds},
+ * which the web app reads too, and who draws the lines decides what the person opened or folded since.
  *
  * <p>The rounds of a plan are in no answer of the runtime yet, so each phase stands once, with the number
  * of its runs, and neither a round nor a cause is derived.
@@ -55,10 +57,9 @@ final class PlanRoute {
     /** The id of the planning phases that are over, one line together. */
     static final String PLANNING_ID = "route:planning";
 
-    private static final Set<String> PLANNING = Set.of("init", "refine", "outline", "plan");
+    /** What is open and what is folded at first, in the table both clients read. */
+    private static final RouteFolds FOLDS = RouteFolds.TABLE;
     private static final String LANDING = "finalize";
-    /** A step of a phase that is over stands on a line of its own above this time only. */
-    private static final long SHORT_STEP_SECONDS = 5;
     private static final String COUNT = "count";
 
     /** What a line of the route is. */
@@ -90,9 +91,10 @@ final class PlanRoute {
      * @param time  its time, or an empty text
      * @param parts the lines below it
      * @param open  whether it is open at first
+     * @param here  whether the plan is in it, for a phase or a step
      */
     record Part(String id, Kind kind, RouteSign sign, String name, String facts, String time, List<Part> parts,
-    boolean open) {
+    boolean open, boolean here) {
         /**
          * @param id    the id of its row
          * @param kind  what it is
@@ -102,6 +104,7 @@ final class PlanRoute {
          * @param time  its time, or an empty text
          * @param parts the lines below it
          * @param open  whether it is open at first
+         * @param here  whether the plan is in it, for a phase or a step
          */
         Part {
             parts = List.copyOf(parts);
@@ -216,7 +219,7 @@ final class PlanRoute {
      */
     List<Part> position(List<Part> parts) {
         var way = new ArrayList<Part>();
-        var next = parts.stream().filter(Part::open).findFirst().orElse(null);
+        var next = parts.stream().filter(Part::here).findFirst().orElse(null);
         while (next != null) {
             way.add(next);
             next = below(next);
@@ -228,7 +231,7 @@ final class PlanRoute {
         var path = tree.currentPositionPath();
         var onPath = part.parts().stream().filter(below -> below.kind() == Kind.TASK
                             && path.contains(below.id().substring(PlanViewLevel.TASK_PREFIX.length()))).findFirst();
-        return onPath.or(() -> part.parts().stream().filter(Part::open).findFirst())
+        return onPath.or(() -> part.parts().stream().filter(Part::here).findFirst())
                             .or(() -> part.parts().stream().filter(below -> below.kind() == Kind.WAIT).findFirst())
                             .or(() -> part.parts().stream().filter(below -> below.kind() == Kind.TASK && below.active()).findFirst())
                             .orElse(null);
@@ -255,7 +258,7 @@ final class PlanRoute {
         while (planned < phases.size() && isPlanningDone(phases.get(planned))) {
             planned++;
         }
-        if (planned > 1) {
+        if (planned >= FOLDS.oneLineFrom()) {
             parts.add(planning(phases.subList(0, planned)));
         } else {
             planned = 0;
@@ -268,7 +271,7 @@ final class PlanRoute {
             parts.add(end(ended.outcome(), ended.reason(), ended.endedAt()));
         }
         parts.add(new Part(ALL_STEPS_ID, Kind.ALL_STEPS, RouteSign.fold(ascii), text("plan.route.all_steps", Map.of()),
-                            "", "", List.of(), false));
+                            "", "", List.of(), false, false));
         return parts;
     }
 
@@ -284,7 +287,7 @@ final class PlanRoute {
     }
 
     private boolean isPlanningDone(RouteNode node) {
-        return node != present && node.state() == NodeState.DONE && PLANNING.contains(node.name());
+        return node != present && node.state() == NodeState.DONE && FOLDS.planningPhases().contains(node.name());
     }
 
     private Part planning(List<RouteNode> phases) {
@@ -293,7 +296,8 @@ final class PlanRoute {
                             "last", names.getLast()));
         long seconds = phases.stream().mapToLong(this::secondsOf).sum();
         return new Part(PLANNING_ID, Kind.NODE, RouteSign.of(NodeState.DONE, ascii), name, "", duration(seconds),
-                            phases.stream().map(node -> phase(node, false)).toList(), false);
+                            phases.stream().map(node -> phase(node, false)).toList(),
+                            FOLDS.opens(Line.PLANNING_DONE), false);
     }
 
     private Part phase(RouteNode node, boolean afterThePresent) {
@@ -307,7 +311,7 @@ final class PlanRoute {
         if (afterThePresent && node.begun() && !node.active()) {
             told.add(text("plan.route.again", Map.of()));
             return new Part(rowId(node), Kind.NODE, RouteSign.toCome(ascii), node.name(), joined(told),
-                                duration(secondsOf(node)), over(node), false);
+                                duration(secondsOf(node)), over(node, true), FOLDS.opens(Line.PHASE_OVER), false);
         }
         int tasks = node.tasks().size();
         if (tasks > 0 && node.begun()) {
@@ -315,7 +319,7 @@ final class PlanRoute {
         }
         var sign = node.state() == NodeState.PLANNED ? RouteSign.toCome(ascii) : RouteSign.of(node.state(), ascii);
         return new Part(rowId(node), Kind.NODE, sign, node.name(), joined(told), duration(secondsOf(node)),
-                            node.begun() ? over(node) : List.of(), false);
+                            node.begun() ? over(node, true) : List.of(), FOLDS.opens(Line.PHASE_OVER), false);
     }
 
     private Part presentPhase(RouteNode node) {
@@ -337,7 +341,8 @@ final class PlanRoute {
         if (!waitsHaveAPlace(node)) {
             parts.addAll(waits());
         }
-        return new Part(rowId(node), Kind.NODE, onThePath(node), node.name(), joined(told), time, parts, true);
+        return new Part(rowId(node), Kind.NODE, onThePath(node), node.name(), joined(told), time, parts,
+                            FOLDS.opens(Line.POSITION), true);
     }
 
     /** What the process itself says it waits for, where the plan's time does not name the waits. */
@@ -354,16 +359,18 @@ final class PlanRoute {
         return atRest ? RouteSign.here(needsOperator, ascii) : RouteSign.of(NodeState.RUNNING, ascii);
     }
 
-    /** What a phase that is over opens to: its steps of more than five seconds, and its tasks. */
-    private List<Part> over(RouteNode node) {
+    /** What a phase that is over opens to: its steps of more than five seconds, and its tasks, those of its steps too. */
+    private List<Part> over(RouteNode node, boolean withTasks) {
         var parts = new ArrayList<Part>();
         for (var step : node.steps()) {
             if (step.inPlan() && step.begun() && !step.onlyTasks()
-                                && (step.seconds() > SHORT_STEP_SECONDS || step.state() == NodeState.FAILED)) {
-                parts.add(step(step, over(step), false));
+                                && (step.seconds() > FOLDS.shortStepSeconds() || step.state() == NodeState.FAILED)) {
+                parts.add(step(step, over(step, false), false));
             }
         }
-        node.tasks().forEach(task -> parts.add(task(task)));
+        if (withTasks) {
+            node.tasks().forEach(task -> parts.add(task(task)));
+        }
         return parts;
     }
 
@@ -374,10 +381,10 @@ final class PlanRoute {
         var active = steps.stream().filter(step -> step.active() || isOnThePath(step)).toList();
         var open = steps.stream().filter(step -> !done.contains(step) && !active.contains(step)).toList();
         var parts = new ArrayList<Part>();
-        if (done.size() == 1) {
-            parts.add(step(done.getFirst(), over(done.getFirst()), false));
-        } else if (!done.isEmpty()) {
+        if (done.size() >= FOLDS.oneLineFrom()) {
             parts.add(stepsDone(node, done));
+        } else {
+            done.forEach(step -> parts.add(step(step, over(step, false), false)));
         }
         var tasks = withTasks ? node.tasks() : List.<LeafTask>of();
         addTasksDone(parts, node, tasks);
@@ -412,7 +419,14 @@ final class PlanRoute {
         var here = facts.time() == null || facts.time().now() == null ? null : facts.time().now();
         var time = here != null && node.is(here.nodeId()) ? facts.since(here.enteredAt(), now).toSeconds() : node.seconds();
         return new Part(rowId(node), Kind.NODE, onPath ? onThePath(node) : RouteSign.of(node.state(), ascii), node.name(),
-                            joined(told), duration(time), parts, active);
+                            joined(told), duration(time), parts, FOLDS.opens(lineOf(node, active)), active);
+    }
+
+    private static Line lineOf(RouteNode node, boolean active) {
+        if (active) {
+            return Line.POSITION;
+        }
+        return node.phase() ? Line.PHASE_OVER : Line.STEP_OVER;
     }
 
     private Part stepsDone(RouteNode node, List<RouteNode> done) {
@@ -421,33 +435,33 @@ final class PlanRoute {
                             "duration", Display.duration(locale, longest.seconds())));
         long seconds = done.stream().mapToLong(RouteNode::seconds).sum();
         return new Part("done:" + node.id(), Kind.GROUP, RouteSign.of(NodeState.DONE, ascii), name, "", duration(seconds),
-                            done.stream().filter(step -> step.seconds() > SHORT_STEP_SECONDS)
-                                                .map(step -> step(step, over(step), false)).toList(),
-                            false);
+                            done.stream().filter(step -> step.seconds() > FOLDS.shortStepSeconds())
+                                                .map(step -> step(step, over(step, false), false)).toList(),
+                            FOLDS.opens(Line.STEPS_DONE), false);
     }
 
     private Part stepsOpen(RouteNode node, List<RouteNode> open) {
         var name = text("plan.route.steps_open", Map.of(COUNT, open.size(),
                             "landing", LANDING.equals(node.name()) ? "yes" : "no"));
         return new Part("open:" + node.id(), Kind.GROUP, RouteSign.of(NodeState.PLANNED, ascii), name, "", "",
-                            open.stream().map(step -> notRun(step, List.of())).toList(), false);
+                            open.stream().map(step -> notRun(step, List.of())).toList(), FOLDS.opens(Line.STEPS_NOT_REACHED), false);
     }
 
     private Part notRun(RouteNode node, List<Part> parts) {
         var sign = RouteSign.of(node.state(), ascii);
-        return new Part(rowId(node), Kind.NODE, sign, node.name(), word(sign), "", parts, false);
+        return new Part(rowId(node), Kind.NODE, sign, node.name(), word(sign), "", parts, false, false);
     }
 
     private void addTasksDone(List<Part> parts, RouteNode node, List<LeafTask> tasks) {
         var done = tasks.stream().filter(PlanRoute::isDone).toList();
-        if (done.size() == 1) {
-            parts.add(task(done.getFirst()));
-        } else if (!done.isEmpty()) {
-            long seconds = done.stream().mapToLong(LeafTask::durationSeconds).sum();
-            parts.add(new Part("tasks:" + node.id(), Kind.GROUP, RouteSign.of(NodeState.DONE, ascii),
-                                text("plan.route.tasks_done", Map.of(COUNT, done.size())), "", duration(seconds),
-                                done.stream().map(this::task).toList(), false));
+        if (done.size() < FOLDS.oneLineFrom()) {
+            done.forEach(task -> parts.add(task(task)));
+            return;
         }
+        long seconds = done.stream().mapToLong(LeafTask::durationSeconds).sum();
+        parts.add(new Part("tasks:" + node.id(), Kind.GROUP, RouteSign.of(NodeState.DONE, ascii),
+                            text("plan.route.tasks_done", Map.of(COUNT, done.size())), "", duration(seconds),
+                            done.stream().map(this::task).toList(), FOLDS.opens(Line.TASKS_DONE), false));
     }
 
     private void addTasksOpen(List<Part> parts, RouteNode node, List<LeafTask> tasks) {
@@ -458,13 +472,13 @@ final class PlanRoute {
         }
         parts.add(task(open.getFirst()));
         var more = open.subList(1, open.size());
-        if (more.size() == 1) {
-            parts.add(task(more.getFirst()));
-        } else if (!more.isEmpty()) {
-            parts.add(new Part("more:" + node.id(), Kind.GROUP, RouteSign.toDo(ascii),
-                                text("plan.route.tasks_more", Map.of(COUNT, more.size())), "", "",
-                                more.stream().map(this::task).toList(), false));
+        if (more.size() < FOLDS.oneLineFrom()) {
+            more.forEach(task -> parts.add(task(task)));
+            return;
         }
+        parts.add(new Part("more:" + node.id(), Kind.GROUP, RouteSign.toDo(ascii),
+                            text("plan.route.tasks_more", Map.of(COUNT, more.size())), "", "",
+                            more.stream().map(this::task).toList(), FOLDS.opens(Line.TASKS_MORE), false));
     }
 
     private Part task(LeafTask task) {
@@ -484,9 +498,10 @@ final class PlanRoute {
             told.add(PlanViewFormatting.taskOutcome(locale, task.outcome()));
         }
         var id = PlanViewLevel.TASK_PREFIX + task.taskId();
-        var detail = new Part("detail:" + id, Kind.DETAIL, sign.saying(""), taskDetail(task), "", "", List.of(), false);
+        var detail = new Part("detail:" + id, Kind.DETAIL, sign.saying(""), taskDetail(task), "", "", List.of(), false, false);
         return new Part(id, Kind.TASK, sign, PlanViewFormatting.clean(task.taskId()) + " "
-                            + PlanViewFormatting.clean(task.role()), joined(told), duration(taskSeconds(task)), List.of(detail), false);
+                            + PlanViewFormatting.clean(task.role()), joined(told), duration(taskSeconds(task)), List.of(detail),
+                            FOLDS.opens(Line.TASK), false);
     }
 
     private long taskSeconds(LeafTask task) {
@@ -525,7 +540,7 @@ final class PlanRoute {
         return new Part("job:" + node.id(), Kind.WAIT,
                             state == NodeState.PLANNED ? RouteSign.toDo(ascii) : RouteSign.of(state, ascii),
                             text("plan.leaf.job", Map.of("kind", PlanViewFormatting.clean(job.kind()))), joined(told),
-                            duration(job.durationSeconds()), List.of(), false);
+                            duration(job.durationSeconds()), List.of(), false, false);
     }
 
     /** One line for each thing the plan waits for, but for the model whose task stands there already. */
@@ -545,7 +560,7 @@ final class PlanRoute {
                 }
                 parts.add(new Part("wait:" + parts.size(), Kind.WAIT, RouteSign.waits(group, ascii),
                                     PlanWaits.name(locale, wait, facts), joined(told),
-                                    PlanWaits.lasting(locale, facts.since(wait.since(), now)), List.of(), false));
+                                    PlanWaits.lasting(locale, facts.since(wait.since(), now)), List.of(), false, false));
             }
         }
         return parts;
@@ -589,7 +604,7 @@ final class PlanRoute {
         var sign = PlanEnd.sign(outcome, ascii);
         var when = endedAt == null ? "" : Display.time(locale, endedAt, Display.TimeStyle.SHORT, clock);
         return new Part(END_ID, Kind.END, sign, PlanEnd.word(locale, outcome),
-                            reason == null ? "" : OverviewFormatting.clean(reason), when, List.of(), false);
+                            reason == null ? "" : OverviewFormatting.clean(reason), when, List.of(), false, false);
     }
 
     /** @return every phase once in the order of the process, and the parts that are not in this plan at the end */
@@ -616,7 +631,7 @@ final class PlanRoute {
         var active = node == present || isOnThePath(node);
         var step = step(node, parts, active);
         return node == present ? new Part(step.id(), step.kind(), step.sign(), step.name(), step.facts(),
-                            duration(secondsOf(node)), step.parts(), true) : step;
+                            duration(secondsOf(node)), step.parts(), step.open(), true) : step;
     }
 
     private static void collectLeftOut(List<RouteNode> nodes, List<RouteNode> left) {
@@ -637,16 +652,16 @@ final class PlanRoute {
         var parts = new ArrayList<Part>();
         for (var entry : byReason.entrySet()) {
             var names = entry.getValue().stream().map(node -> new Part(rowId(node), Kind.NODE, sign, node.name(), "", "",
-                                List.of(), false)).toList();
+                                List.of(), false, false)).toList();
             if (entry.getKey().isEmpty()) {
                 parts.addAll(names);
             } else {
                 parts.add(new Part("left:" + entry.getKey(), Kind.GROUP, sign, entry.getKey(),
-                                    Integer.toString(names.size()), "", names, false));
+                                    Integer.toString(names.size()), "", names, FOLDS.opens(Line.NOT_IN_PLAN), false));
             }
         }
         return new Part("left:all", Kind.GROUP, sign, text("plan.not_in_plan.group", Map.of()),
-                            Integer.toString(left.size()), "", parts, false);
+                            Integer.toString(left.size()), "", parts, FOLDS.opens(Line.NOT_IN_PLAN), false);
     }
 
     /** The time of all runs of a phase, which the plan's time carries where the runtime serves it. */

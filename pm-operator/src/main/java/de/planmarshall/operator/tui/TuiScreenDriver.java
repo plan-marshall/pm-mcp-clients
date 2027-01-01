@@ -582,13 +582,22 @@ public final class TuiScreenDriver {
                             || previous.help() != screen.help()
                             || !Objects.equals(previous.menu(), screen.menu())
                             // The diff leaves a cell that reads the same as it is, its link included.
-                            || !frame.links().equals(drawnLinks)) {
+                            || !samePlaces(frame.links(), drawnLinks)) {
             display.reset();
         }
         display.update(frame.lines(), 0);
         clearBehindTheSelection(frame.lines(), columns);
         drawLinks(frame.links());
         return screen;
+    }
+
+    /** The selection changes the attributes of a linked word, which is written anew with every frame anyway. */
+    private static boolean samePlaces(List<TuiLayout.PlacedLink> links, List<TuiLayout.PlacedLink> drawn) {
+        return places(links).equals(places(drawn));
+    }
+
+    private static List<List<Object>> places(List<TuiLayout.PlacedLink> links) {
+        return links.stream().map(link -> List.<Object>of(link.line(), link.column(), link.text().toString(), link.url())).toList();
     }
 
     /**

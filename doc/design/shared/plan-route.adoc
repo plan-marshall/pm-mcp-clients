@@ -151,6 +151,8 @@ So one run of `finalize` can hold more than one round. A plan that lands at once
 |—
 |===
 
+The table is also a file both clients read, so that neither has rules of its own: link:../../../pm-api/src/main/resources/route/route-folds.json[`route-folds.json`] in `pm-api` names each line with whether it is open at first, the phases that are one line once they are over, from how many on lines of one state stand together, and the time up to which a step stays in the count. What depends on the rounds joins it when they are served (<<served>>).
+
 What the operator opens or folds stays as they left it while the view is open, in both clients: *a fold stays* until the operator opens it again or the plan moves into another node, whose way is then open. When a new round begins, the one before it folds to its line, unless the operator had opened it. The place where the plan is stays marked, and one key or one click leads back to it.
 
 [#steps]
