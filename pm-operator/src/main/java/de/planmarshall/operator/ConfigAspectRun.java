@@ -351,7 +351,8 @@ final class ConfigAspectRun {
             var row = new ArrayList<>(List.of(value.key(), ConfigCommand.renderedValue(locale, value),
                                 ConfigCommand.levelText(locale, value.origin())));
             var field = fieldOf(value.key());
-            if (field != null && answers.facts().containsKey(field) && source.usedField(field)) {
+            if (field != null && answers.facts().containsKey(field) && source.usedField(field)
+                                && matchesArgument(value.value(), answers.facts().get(field))) {
                 row.add(MessageCatalogue.format(locale, "operator.config.aspect_value_changed",
                                     Map.of("argument", VALUE_FLAG + field + " " + answers.facts().get(field))));
             }
@@ -407,6 +408,13 @@ final class ConfigAspectRun {
     private static @Nullable String fieldOf(String key) {
         var dot = key.lastIndexOf('.');
         return dot < 0 || dot == key.length() - 1 ? null : key.substring(dot + 1);
+    }
+
+    private static boolean matchesArgument(@Nullable Object value, String argument) {
+        if (value instanceof String text) {
+            return text.equals(argument) || text.endsWith("." + argument);
+        }
+        return value != null && String.valueOf(value).equals(argument);
     }
 
     private static Outcome outcome(AspectRunSource source, int exitCode) {

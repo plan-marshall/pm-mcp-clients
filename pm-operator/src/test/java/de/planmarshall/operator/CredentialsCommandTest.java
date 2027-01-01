@@ -544,6 +544,32 @@ class CredentialsCommandTest {
     }
 
     @Test
+    @DisplayName("a credential whose status is gone is omitted from the list")
+    void usageSkipsACredentialThatIsNoLongerPresent() throws Exception {
+        var key = Generators.letterStrings(4, 8).next();
+        PmOperatorTest.writeLiveRecord(fixture);
+        fixture.start((request, response) -> {
+            if ("/api/v1/machine/settings".equals(request.target())) {
+                response.json(200, """
+                                    {"revision":1,"aspects":[],"consents":[],"credentials":[
+                                      {"key":"%s","provider":"GitHub","kind":"fine-grained",
+                                       "expires_in_days":9,"expired":false}]}
+                                    """.formatted(key));
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var code = run(context(""), "credentials");
+
+        var text = TestText.plain(out.toString());
+        assertAll(
+                            () -> assertEquals(0, code, text + err),
+                            () -> assertTrue(text.contains("No credential entry is kept."), text),
+                            () -> assertFalse(text.contains(key), text));
+    }
+
+    @Test
     @DisplayName("an expired credential lists the plan it still holds")
     void usageNamesThePlanAnExpiredCredentialHolds() throws Exception {
         var key = Generators.letterStrings(4, 8).next();

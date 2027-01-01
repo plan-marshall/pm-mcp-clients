@@ -120,6 +120,7 @@ class SetupSettingsDialogueFindingsTest {
     @Test
     @DisplayName("CR2-030: a failed harness check shows every stage with its mark, cause and fix")
     void failedHarnessCheckShowsStagesAndFix() {
+        var harnessName = Generators.letterStrings(4, 10).next();
         var verification = map("stages", map("identity", "passed", "usage", "failed"),
                             "findings", List.of(map("stage", "usage",
                                                 "finding", "no cache figures were reported",
@@ -127,8 +128,9 @@ class SetupSettingsDialogueFindingsTest {
                             "usage", map("coverage", "partial",
                             "figures", map("input", "reported",
                             "cache_write", "not_reported")));
-        var frame = new StateDialogue.Frame("harness.verify-profile", "operator_wait", 3, 8, "Verifying Aider",
-                            map("summary", "Verifying Aider", "verification", verification), List.of());
+        var frame = new StateDialogue.Frame("harness.verify-profile", "operator_wait", 3, 8,
+                            "Verifying " + harnessName,
+                            map("summary", "Verifying " + harnessName, "verification", verification), List.of());
 
         var content = content(frame);
 
@@ -193,22 +195,34 @@ class SetupSettingsDialogueFindingsTest {
 
     @Test
     @DisplayName("CR2-027: a role without a model is marked and not offered for plain acceptance")
-    void roleWithoutModelIsMarked() {
-        var role = map("role", "screener", "class", "zero_tool", "phase", "review",
+    void roleWithoutModelIsMarked() throws Exception {
+        var roleName = Generators.letterStrings(4, 10).next();
+        var role = map("role", roleName, "class", "zero_tool", "phase", "review",
                             "harness_id", "", "model_id", "", "effort", "", "origin", "unmet",
                             "advisory", map("why", "No chosen model is of the fast tier."));
         var frame = new StateDialogue.Frame("roles.review", "operator_wait", 5, 8, "Give every role a harness and a model",
                             map("summary", "Give every role a harness and a model", "roles", List.of(role)),
-                            List.of());
+                            List.of(new StateDialogue.Link("set", "submit", true),
+                                                new StateDialogue.Link("back", "abort", false)));
+        var writer = new StringWriter();
+        var dialogue = dialogue(new FakeSource(frame, finalFrame()), "q\n", writer);
+
+        try {
+            dialogue.run();
+        } catch (Exception _) {
+            // leaving is the expected end of the run
+        }
 
         var content = content(frame);
-
+        var output = writer.toString();
         assertAll(
                             () -> assertTrue(content.contains("\u26a0"), content),
-                            () -> assertTrue(content.contains("screener"), content),
+                            () -> assertTrue(content.contains(roleName), content),
                             () -> assertTrue(content.contains("no tools"), content),
                             () -> assertTrue(content.contains("no harness"), content),
-                            () -> assertTrue(content.contains("No chosen model is of the fast tier."), content));
+                            () -> assertTrue(content.contains("No chosen model is of the fast tier."), content),
+                            () -> assertTrue(output.contains(roleName), output),
+                            () -> assertFalse(output.contains("Record this choice"), output));
     }
 
     @Test

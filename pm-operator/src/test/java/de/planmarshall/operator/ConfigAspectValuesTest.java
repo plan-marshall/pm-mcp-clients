@@ -263,6 +263,37 @@ class ConfigAspectValuesTest {
     }
 
     @Test
+    @DisplayName("a value another client changed is not attributed to this run's argument")
+    void changedByAnotherClientIsNotAttributedToTheArgument() throws Exception {
+        fixture.start((request, response) -> {
+            if ("/api/v1/onboarding/state".equals(request.target())) {
+                response.json(200, ONBOARD_COMPLETED);
+            } else if ("/api/v1/onboarding/step".equals(request.target())) {
+                var body = request.bodyText();
+                if (body.contains("reconfigure:plan-defaults")) {
+                    response.json(200, frame("defaults.review",
+                                        "{\"landing\":\"main\",\"method\":\"test-first\",\"asking\":\"key-points\"}"));
+                } else {
+                    response.json(200, SETTINGS_CHOOSE);
+                }
+            } else if ("/api/v1/config".equals(request.target())) {
+                response.json(200, "[{\"key\":\"plan_defaults.landing\",\"value\":\"files\","
+                                    + "\"origin\":\"machine\",\"revision\":2}]");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = execute("", true, "config", "plan-defaults", "--landing", "main", "--yes");
+
+        var text = out.toString();
+        assertAll(
+                            () -> assertEquals(0, code, text + err),
+                            () -> assertTrue(text.contains("files"), text),
+                            () -> assertFalse(text.contains("(--landing main)"), text));
+    }
+
+    @Test
     @DisplayName("a --no-input stop names the state and the option that answers it")
     void noInputStopNamesStateAndAnsweringOption() throws Exception {
         fixture.start((request, response) -> {

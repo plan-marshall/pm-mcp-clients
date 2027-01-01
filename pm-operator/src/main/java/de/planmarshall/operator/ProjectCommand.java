@@ -564,9 +564,9 @@ public final class ProjectCommand implements Callable<Integer> {
                                 stateId -> new ChoicePrompt(startPrompt, stateId)).style(OperatorStyle.of(context));
             try {
                 if (step != null && !step.isBlank()) {
-                    requireStep(locale, step, null);
+                    requireStepName(locale, step);
                     var opened = source.choose(step);
-                    requireStep(locale, step, opened.stateId());
+                    requireStep(locale, step, opened);
                     dialogue.initialFrame(opened);
                 }
                 // A project setup that ends without reaching its final state did not complete: the
@@ -593,17 +593,38 @@ public final class ProjectCommand implements Callable<Integer> {
             }
         }
 
-        private static void requireStep(String locale, String step, @Nullable String openedState)
+        private static void requireStepName(String locale, String step) throws IOException {
+            if (!step.matches("\\d+") && !STEP_STATES.containsKey(step)) {
+                refuseStep(locale, step);
+            }
+        }
+
+        private static void requireStep(String locale, String step, StateDialogue.Frame opened)
                             throws IOException {
             if (step.matches("\\d+")) {
+                if (opened.step() != parseStep(step)) {
+                    refuseStep(locale, step);
+                }
                 return;
             }
             var accepted = STEP_STATES.get(step);
-            if (accepted == null || (openedState != null && !accepted.contains(openedState))) {
-                throw new OperatorRefusedException(MessageCatalogue.format(locale,
-                                    "project.setup.step_unavailable",
-                                    Map.of("step", OutputSafety.stripControlSequences(step))));
+            if (accepted == null || !accepted.contains(opened.stateId())) {
+                refuseStep(locale, step);
             }
+        }
+
+        private static int parseStep(String step) {
+            try {
+                return Integer.parseInt(step);
+            } catch (NumberFormatException _) {
+                return -1;
+            }
+        }
+
+        private static void refuseStep(String locale, String step) throws IOException {
+            throw new OperatorRefusedException(MessageCatalogue.format(locale,
+                                "project.setup.step_unavailable",
+                                Map.of("step", OutputSafety.stripControlSequences(step))));
         }
     }
 

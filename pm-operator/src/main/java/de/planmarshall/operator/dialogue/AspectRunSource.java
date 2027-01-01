@@ -485,7 +485,7 @@ public final class AspectRunSource implements StateDialogue.Source {
             case "interface" -> List.of("en", "de");
             case "model" -> List.of("same", "en", "de");
             case "landing" -> List.of("pull-request", "main", "files");
-            case "method" -> List.of("test-first", "tests-after", "test-after");
+            case "method" -> List.of("test-first", "tests-after");
             case "asking" -> List.of("every-phase", "key-points", "questions-only");
             case "posture" -> List.of("minimal", "standard", "full", "unset");
             case "store", "current" -> List.of("os", "file");

@@ -899,7 +899,11 @@ public final class StateDialogue {
 
     private List<ChoicePrompt.StateChoice> stateChoices(Frame frame) {
         var choices = new ArrayList<ChoicePrompt.StateChoice>();
+        var openRoles = rolesHaveOpenRole(frame);
         for (var link : frame.links()) {
+            if (openRoles && "set".equals(link.id())) {
+                continue;
+            }
             var key = linkKey(link);
             if ("Enter".equalsIgnoreCase(key) && !link.preselected()) {
                 // Enter always takes the primary link; a second link carries its number.
@@ -909,6 +913,24 @@ public final class StateDialogue {
                                 key, link.preselected()));
         }
         return choices;
+    }
+
+    private static boolean rolesHaveOpenRole(Frame frame) {
+        if (!"roles.review".equals(frame.stateId())
+                            || !(frame.facts().get("roles") instanceof List<?> roles)) {
+            return false;
+        }
+        for (var item : roles) {
+            if (item instanceof Map<?, ?> role && roleUnmet(role)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean roleUnmet(Map<?, ?> role) {
+        return stringOf(role, HARNESS_ID) == null || stringOf(role, MODEL_ID) == null
+                            || "unmet".equals(stringOf(role, "origin"));
     }
 
     private @Nullable String linkKey(Link link) {
@@ -1922,7 +1944,7 @@ public final class StateDialogue {
                 parts.add(format("onboard.roles.review.proposed", Map.of("assignment", change)));
             }
         }
-        var unmet = harness == null || model == null || "unmet".equals(stringOf(map, "origin"));
+        var unmet = roleUnmet(map);
         var line = String.join(Glyphs.SEP, parts);
         if (unmet) {
             var why = map.get("advisory") instanceof Map<?, ?> advisory ? stringOf(advisory, "why") : null;
