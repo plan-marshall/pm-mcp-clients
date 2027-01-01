@@ -24,9 +24,11 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import de.planmarshall.api.display.Display;
+import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.overview.ActiveEpicSummary;
 import de.planmarshall.api.overview.ActivePlanSummary;
 import de.planmarshall.api.overview.NeedsOperatorItem;
@@ -487,6 +489,18 @@ class OverviewFormattingTest {
                             NeedsOperatorKind.CLEANUP_DUE, null, null, null, null, null, "nothing")));
         assertEquals(List.of("plans"), OverviewFormatting.needsItemCommand(new NeedsOperatorItem(
                             NeedsOperatorKind.OTHER, null, null, null, plan, null, "nothing")));
+    }
+
+    @Test
+    @DisplayName("German names every outcome apart, aborted and cancelled among them (CR2-053)")
+    void germanOutcomesAreDistinct() {
+        var words = Stream.of("completed", "merged", "no_change", "handed_back", "returned", "cancelled", "abandoned",
+                            "released", "aborted", "other")
+                            .map(outcome -> MessageCatalogue.format("de", "overview.ended.short." + outcome, Map.of())).toList();
+
+        assertAll(
+                            () -> assertEquals(words.size(), Set.copyOf(words).size(), words.toString()),
+                            () -> assertEquals(List.of("abgebrochen", "gestoppt"), List.of(words.get(5), words.get(8))));
     }
 
     @Test
