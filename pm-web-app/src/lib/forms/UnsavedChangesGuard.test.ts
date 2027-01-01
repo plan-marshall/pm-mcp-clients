@@ -7,7 +7,16 @@ import type * as AppNavigation from '$app/navigation';
 import UnsavedChangesGuard from './UnsavedChangesGuard.svelte';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
-import { passesLeaveGuards, resetLeaveGuards } from './index';
+import { passesBrowserStep, passesLeaveGuards, resetLeaveGuards } from './index';
+import {
+  APP_INDEX,
+  APP_MARK,
+  APP_POSITION,
+  adoptHistoryPosition,
+  currentHistoryPosition,
+  resetHistoryPosition,
+  writeAddress,
+} from '../navigation/history';
 
 /** The navigation SvelteKit hands a `beforeNavigate` callback. */
 type BeforeNavigate = Parameters<Parameters<typeof AppNavigation.beforeNavigate>[0]>[0];
@@ -632,7 +641,7 @@ describe('UnsavedChangesGuard', () => {
     });
   });
 
-  it("does not cancel the browser's Back or Forward: the shell adopts their address whatever is answered", async () => {
+  it("lets SvelteKit's own popstate navigation pass (an entry the app did not write)", async () => {
     render(UnsavedChangesGuard, { props: { dirty: true } });
     const back = navigationTo('popstate', TARGET);
 
@@ -644,5 +653,267 @@ describe('UnsavedChangesGuard', () => {
     const link = navigationTo('link', TARGET);
     navigate(link);
     expect(link.cancel).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a step of the browser over a changed form', () => {
+  /** @param position the position of the entry the browser moved to @returns its popstate event */
+  function popTo(position: number | null): PopStateEvent {
+    return new PopStateEvent('popstate', {
+      state:
+        position === null
+          ? null
+          : {
+              path: '/x',
+              [APP_MARK]: true,
+              [APP_POSITION]: position,
+              [APP_INDEX]: position,
+            },
+    });
+  }
+
+  beforeEach(() => {
+    window.history.replaceState(null, '', '/');
+    resetHistoryPosition();
+    resetLeaveGuards();
+    vi.restoreAllMocks();
+  });
+
+  it('takes the step back by the difference of the positions and asks, staying leaves all as it was', async () => {
+    writeAddress({ route: 'overview' }, 'replace');
+    writeAddress({ route: 'start' }, 'push');
+    writeAddress({ route: 'settings' }, 'push');
+    const go = vi.spyOn(window.history, 'go').mockImplementation(() => {});
+    const adopt = vi.fn();
+    render(UnsavedChangesGuard, { props: { dirty: true } });
+
+    expect(passesBrowserStep(popTo(1), adopt)).toBe(false);
+    await vi.waitFor(() => expect(go).toHaveBeenCalledWith(1));
+    expect(adopt).not.toHaveBeenCalled();
+    const dialog = await screen.findByTestId('unsaved-changes-dialog');
+    expect(dialog).toHaveTextContent('Leave this page?');
+
+    await fireEvent.click(screen.getByTestId('confirm-dialog-cancel'));
+    await waitFor(() => expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull());
+    expect(go).toHaveBeenCalledTimes(1);
+    expect(adopt).not.toHaveBeenCalled();
+
+    // A second Back asks again.
+    expect(passesBrowserStep(popTo(1), adopt)).toBe(false);
+    await vi.waitFor(() => expect(go).toHaveBeenCalledTimes(2));
+    expect(await screen.findByTestId('unsaved-changes-dialog')).toBeInTheDocument();
+  });
+
+  it('takes the same step once on Leave, and adopts the target entry when the browser arrives', async () => {
+    writeAddress({ route: 'overview' }, 'replace');
+    writeAddress({ route: 'start' }, 'push');
+    const go = vi.spyOn(window.history, 'go').mockImplementation(() => {});
+    const adopt = vi.fn();
+    render(UnsavedChangesGuard, { props: { dirty: true } });
+
+    passesBrowserStep(popTo(0), adopt);
+    await vi.waitFor(() => expect(go).toHaveBeenCalledWith(1));
+    await screen.findByTestId('unsaved-changes-dialog');
+    // The restore reaches the origin before the operator answers.
+    expect(passesBrowserStep(popTo(1), adopt)).toBe(false);
+    await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+    await waitFor(() => expect(go).toHaveBeenCalledWith(-1));
+    expect(adopt).not.toHaveBeenCalled();
+
+    expect(passesBrowserStep(popTo(0), adopt)).toBe(true);
+    expect(adopt).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the latest destination of two quick steps, takes one restore step and asks one question', async () => {
+    writeAddress({ route: 'overview' }, 'replace');
+    writeAddress({ route: 'projects' }, 'push');
+    writeAddress({ route: 'start' }, 'push');
+    const go = vi.spyOn(window.history, 'go').mockImplementation(() => {});
+    const adopt = vi.fn();
+    render(UnsavedChangesGuard, { props: { dirty: true } });
+
+    passesBrowserStep(popTo(1), adopt);
+    // The second press arrives before the restore step was taken: one step goes from the entry
+    // the presses reached, entry 0, straight to the origin at 2.
+    passesBrowserStep(popTo(0), adopt);
+    expect(go).not.toHaveBeenCalled();
+    expect(await screen.findAllByTestId('unsaved-changes-dialog')).toHaveLength(1);
+    await vi.waitFor(() => expect(go).toHaveBeenCalledTimes(1));
+    expect(go).toHaveBeenLastCalledWith(2);
+    expect(passesBrowserStep(popTo(2), adopt)).toBe(false);
+    await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+
+    await waitFor(() => expect(go).toHaveBeenLastCalledWith(-2));
+    expect(passesBrowserStep(popTo(0), adopt)).toBe(true);
+    expect(adopt).toHaveBeenCalledOnce();
+  });
+
+  it('does not overshoot into forward entries when a double Back lands behind a restore step', async () => {
+    writeAddress({ route: 'overview' }, 'replace');
+    writeAddress({ route: 'reports' }, 'push');
+    writeAddress({ route: 'start' }, 'push');
+    // Entries 3 and 4 stand ahead in the forward stack of the entry at 2.
+    window.history.replaceState(
+      { path: '/x', [APP_MARK]: true, [APP_POSITION]: 2, [APP_INDEX]: 2 },
+      '',
+      '/x',
+    );
+    adoptHistoryPosition(2);
+    const go = vi.spyOn(window.history, 'go').mockImplementation(() => {});
+    const adopt = vi.fn();
+    render(UnsavedChangesGuard, { props: { dirty: true } });
+
+    passesBrowserStep(popTo(1), adopt);
+    passesBrowserStep(popTo(0), adopt);
+    await vi.waitFor(() => expect(go).toHaveBeenCalledTimes(1));
+    expect(go).toHaveBeenLastCalledWith(2);
+    expect(passesBrowserStep(popTo(2), adopt)).toBe(false);
+    expect(go).toHaveBeenCalledTimes(1);
+    await screen.findByTestId('unsaved-changes-dialog');
+    await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+    await waitFor(() => expect(go).toHaveBeenLastCalledWith(-2));
+    expect(passesBrowserStep(popTo(0), adopt)).toBe(true);
+    expect(adopt).toHaveBeenCalledOnce();
+  });
+
+  it('holds a background address write during the restore and applies it only to the entry it belongs to', async () => {
+    writeAddress({ route: 'overview' }, 'replace');
+    writeAddress({ route: 'start' }, 'push');
+    const go = vi.spyOn(window.history, 'go').mockImplementation(() => {});
+    const adopt = vi.fn();
+    render(UnsavedChangesGuard, { props: { dirty: true } });
+
+    expect(passesBrowserStep(popTo(0), adopt)).toBe(false);
+    await vi.waitFor(() => expect(go).toHaveBeenCalledWith(1));
+    // A background Changes refresh writes the changed form's address while the restore runs.
+    expect(writeAddress({ route: 'settings' }, 'replace')).toBe(false);
+    expect(window.history.state).toMatchObject({ path: '/start' });
+    expect(currentHistoryPosition()).toBe(1);
+
+    // The restore reaches the entry the write belonged to; the held write lands there, and Leave
+    // still takes the step to overview without changing that entry's address.
+    expect(passesBrowserStep(popTo(1), adopt)).toBe(false);
+    expect(window.history.state).toMatchObject({ path: '/settings' });
+    expect(currentHistoryPosition()).toBe(1);
+    await screen.findByTestId('unsaved-changes-dialog');
+    await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+    await waitFor(() => expect(go).toHaveBeenLastCalledWith(-1));
+    expect(passesBrowserStep(popTo(0), adopt)).toBe(true);
+    expect(adopt).toHaveBeenCalledOnce();
+  });
+
+  it('waits for the restore before replaying a Leave confirmed while the restore runs', async () => {
+    writeAddress({ route: 'overview' }, 'replace');
+    writeAddress({ route: 'start' }, 'push');
+    writeAddress({ route: 'settings' }, 'push');
+    const go = vi.spyOn(window.history, 'go').mockImplementation(() => {});
+    const adopt = vi.fn();
+    render(UnsavedChangesGuard, { props: { dirty: true } });
+
+    passesBrowserStep(popTo(1), adopt);
+    passesBrowserStep(popTo(0), adopt);
+    await vi.waitFor(() => expect(go).toHaveBeenCalledTimes(1));
+    expect(go).toHaveBeenLastCalledWith(2);
+    await screen.findByTestId('unsaved-changes-dialog');
+    await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+    // The restore is still on its way: the confirmed step is replayed only once it arrives.
+    expect(go).toHaveBeenCalledTimes(1);
+    expect(adopt).not.toHaveBeenCalled();
+
+    // The restore reaches the origin at 2 and replays the confirmed step to entry 0.
+    expect(passesBrowserStep(popTo(2), adopt)).toBe(false);
+    await waitFor(() => expect(go).toHaveBeenLastCalledWith(-2));
+    expect(adopt).not.toHaveBeenCalled();
+
+    expect(passesBrowserStep(popTo(0), adopt)).toBe(true);
+    expect(adopt).toHaveBeenCalledOnce();
+  });
+
+  it('serializes a double Back that reaches the browser after the restore step was queued', async () => {
+    writeAddress({ route: 'overview' }, 'replace');
+    writeAddress({ route: 'start' }, 'push');
+    writeAddress({ route: 'settings' }, 'push');
+    const go = vi.spyOn(window.history, 'go').mockImplementation(() => {});
+    const adopt = vi.fn();
+    render(UnsavedChangesGuard, { props: { dirty: true } });
+
+    expect(passesBrowserStep(popTo(1), adopt)).toBe(false);
+    await vi.waitFor(() => expect(go).toHaveBeenCalledTimes(1));
+    expect(go).toHaveBeenLastCalledWith(1);
+    // The second Back reaches entry 0 before the queued restore step ran: no second step is
+    // queued, and the queued step's landing moves with the entry the browser is on.
+    expect(passesBrowserStep(popTo(0), adopt)).toBe(false);
+    expect(go).toHaveBeenCalledTimes(1);
+    expect(passesBrowserStep(popTo(1), adopt)).toBe(false);
+    await vi.waitFor(() => expect(go).toHaveBeenCalledTimes(2));
+    expect(go).toHaveBeenLastCalledWith(1);
+    expect(passesBrowserStep(popTo(2), adopt)).toBe(false);
+    expect(adopt).not.toHaveBeenCalled();
+
+    await screen.findByTestId('unsaved-changes-dialog');
+    await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+    await waitFor(() => expect(go).toHaveBeenLastCalledWith(-2));
+    expect(passesBrowserStep(popTo(0), adopt)).toBe(true);
+    expect(adopt).toHaveBeenCalledOnce();
+  });
+
+  it('adopts an entry without position or index when a restore cannot reach its origin', () => {
+    writeAddress({ route: 'overview' }, 'replace');
+    writeAddress({ route: 'start' }, 'push');
+    const go = vi.spyOn(window.history, 'go').mockImplementation(() => {});
+    const adopt = vi.fn();
+    render(UnsavedChangesGuard, { props: { dirty: true } });
+
+    expect(passesBrowserStep(popTo(0), adopt)).toBe(false);
+    expect(passesBrowserStep(popTo(null), adopt)).toBe(true);
+    expect(adopt).toHaveBeenCalledOnce();
+    // The restored question is dropped: no later Leave waits for a restore that cannot arrive.
+    expect(passesBrowserStep(popTo(0), adopt)).toBe(true);
+    expect(adopt).toHaveBeenCalledTimes(2);
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  it('leaves an unchanged form without a question', () => {
+    writeAddress({ route: 'overview' }, 'replace');
+    writeAddress({ route: 'start' }, 'push');
+    const go = vi.spyOn(window.history, 'go').mockImplementation(() => {});
+    const adopt = vi.fn();
+    render(UnsavedChangesGuard, { props: { dirty: false } });
+
+    expect(passesBrowserStep(popTo(0), adopt)).toBe(true);
+    expect(adopt).toHaveBeenCalledOnce();
+    expect(go).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull();
+  });
+
+  it('leaves a step to an entry the app did not write unasked', () => {
+    adoptHistoryPosition(2);
+    const adopt = vi.fn();
+    render(UnsavedChangesGuard, { props: { dirty: true } });
+
+    expect(passesBrowserStep(popTo(null), adopt)).toBe(true);
+    expect(adopt).toHaveBeenCalledOnce();
+    expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull();
+  });
+
+  it('goes on to the step when the form is saved while the question stands', async () => {
+    writeAddress({ route: 'overview' }, 'replace');
+    writeAddress({ route: 'start' }, 'push');
+    const go = vi.spyOn(window.history, 'go').mockImplementation(() => {});
+    const adopt = vi.fn();
+    const { rerender } = render(UnsavedChangesGuard, { props: { dirty: true } });
+
+    passesBrowserStep(popTo(0), adopt);
+    await screen.findByTestId('unsaved-changes-dialog');
+    await vi.waitFor(() => expect(go).toHaveBeenCalledWith(1));
+    await rerender({ dirty: false });
+    await waitFor(() => expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull());
+    // The confirmed step waits for the restore to reach the origin.
+    expect(go).toHaveBeenLastCalledWith(1);
+    expect(passesBrowserStep(popTo(1), adopt)).toBe(false);
+
+    await waitFor(() => expect(go).toHaveBeenLastCalledWith(-1));
+    expect(passesBrowserStep(popTo(0), adopt)).toBe(true);
+    expect(adopt).toHaveBeenCalledOnce();
   });
 });

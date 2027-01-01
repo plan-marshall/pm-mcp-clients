@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { changedPlan } from './decompositionDiff';
+import { changedPlan, cutChanged, workstreamOfPlan } from './decompositionDiff';
 import type { EpicDecomposition, StagedPlanRecord } from '../api/client';
 
 /**
@@ -93,6 +93,55 @@ describe('the plan an instruction changed', () => {
       before: removed,
       after: null,
     });
+  });
+
+  it('names the first plan whose title changed', () => {
+    const first = plan();
+    const edited = { ...first, title: 'Order the cursor first' };
+
+    expect(changedPlan(cut([first]), cut([edited]))).toEqual({
+      planId: 'relay-cursor-order',
+      before: first,
+      after: edited,
+    });
+  });
+
+  it('names a plan that moved to another workstream, keeping its own fields', () => {
+    const first = plan();
+    const before: EpicDecomposition = {
+      ...cut([]),
+      workstreams: [{ id: 'WS-1', name: 'Reconnect', order: 1, staged_plans: [first] }],
+    };
+    const after: EpicDecomposition = {
+      ...cut([]),
+      workstreams: [
+        { id: 'WS-1', name: 'Reconnect', order: 1, staged_plans: [] },
+        { id: 'WS-2', name: 'Auth', order: 2, staged_plans: [first] },
+      ],
+    };
+
+    expect(changedPlan(before, after)).toEqual({
+      planId: 'relay-cursor-order',
+      before: first,
+      after: first,
+    });
+    expect(workstreamOfPlan(before, 'relay-cursor-order')).toEqual({
+      id: 'WS-1',
+      name: 'Reconnect',
+    });
+    expect(workstreamOfPlan(after, 'relay-cursor-order')).toEqual({ id: 'WS-2', name: 'Auth' });
+    expect(workstreamOfPlan(after, 'unknown')).toBeNull();
+  });
+
+  it('tells when a cut changed something no plan diff names, such as a workstream description', () => {
+    const before = cut([plan()]);
+    const after: EpicDecomposition = {
+      ...before,
+      workstreams: [{ ...before.workstreams[0]!, description: 'reconnect first' }],
+    };
+
+    expect(cutChanged(before, before)).toBe(false);
+    expect(cutChanged(before, after)).toBe(true);
   });
 
   it('names no plan when the answer equals the cut', () => {

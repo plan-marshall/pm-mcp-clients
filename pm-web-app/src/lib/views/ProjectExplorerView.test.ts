@@ -3045,6 +3045,98 @@ describe('the one project page', () => {
       expect(other).toHaveAttribute('readonly');
     });
 
+    it('holds the field still while its conflict card stands, so no act on the card replaces typed text', async () => {
+      vi.mocked(apiClient.getProjectSettings).mockResolvedValue(
+        twoValues('landing.main', 'feature/', 7),
+      );
+      const save = vi
+        .mocked(apiClient.saveProjectSettings)
+        .mockResolvedValueOnce({
+          applied: false,
+          conflict: true,
+          revision: 8,
+          current_value: 'other/',
+        })
+        .mockResolvedValue({ applied: true, conflict: false, revision: 9 });
+      onSetupTab();
+      render(ProjectExplorerView);
+      const field = await screen.findByTestId('setting-input-branch_prefix');
+      await fireEvent.input(field, { target: { value: 'fix/' } });
+      await fireEvent.click(screen.getByTestId('save-setting-branch_prefix'));
+      const conflict = await screen.findByTestId('project-conflict');
+      expect(field).toHaveAttribute('readonly');
+
+      await fireEvent.input(field, { target: { value: 'typed while conflicted/' } });
+
+      await fireEvent.click(within(conflict).getByTestId('project-conflict-apply'));
+      await waitFor(() =>
+        expect(save).toHaveBeenLastCalledWith('pm-mcp-clients', 'branch_prefix', 'fix/', 8),
+      );
+    });
+
+    it('never puts an older read of the values back when a later read answered first', async () => {
+      vi.mocked(apiClient.getProjectSettings).mockResolvedValue(
+        twoValues('landing.main', 'feature/', 7),
+      );
+      let answerOlder: (value: ReturnType<typeof twoValues>) => void = () => {};
+      let answerNewer: (value: ReturnType<typeof twoValues>) => void = () => {};
+      const older = new Promise<ReturnType<typeof twoValues>>((resolve) => {
+        answerOlder = resolve;
+      });
+      const newer = new Promise<ReturnType<typeof twoValues>>((resolve) => {
+        answerNewer = resolve;
+      });
+      vi.mocked(apiClient.saveProjectSettings).mockResolvedValue({
+        applied: true,
+        conflict: false,
+        revision: 8,
+      });
+      onSetupTab();
+      render(ProjectExplorerView);
+      const field = await screen.findByTestId('setting-input-branch_prefix');
+      vi.mocked(apiClient.getProjectSettings)
+        .mockReturnValueOnce(older)
+        .mockReturnValueOnce(newer);
+      await fireEvent.input(field, { target: { value: 'fix/' } });
+      await fireEvent.click(screen.getByTestId('save-setting-branch_prefix'));
+      await waitFor(() => expect(apiClient.getProjectSettings).toHaveBeenCalledTimes(2));
+
+      await fireEvent.change(screen.getByTestId('setting-input-landing'), {
+        target: { value: 'landing.files' },
+      });
+      await fireEvent.click(screen.getByTestId('save-setting-landing'));
+      await waitFor(() => expect(apiClient.getProjectSettings).toHaveBeenCalledTimes(3));
+      answerNewer(twoValues('landing.files', 'newer/', 9));
+      await waitFor(() => expect(field).toHaveValue('newer/'));
+
+      answerOlder(twoValues('landing.main', 'older/', 8));
+      await actSettled(older);
+      expect(field).toHaveValue('newer/');
+    });
+
+    it('asks nothing about a typed value of a project that is gone from the list', async () => {
+      let onEvent: ((event: string, data?: unknown) => void) | undefined;
+      vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+        onEvent = callback as (event: string, data?: unknown) => void;
+        return () => {};
+      });
+      await typeAPrefix();
+      expect(leavingAsks()).toBe(true);
+      vi.mocked(apiClient.getProjectExplorer).mockResolvedValue({
+        favourites: [],
+        recent: [],
+        all_projects: [],
+        being_added: [],
+      });
+
+      onEvent?.('project.changed', { project_id: 'pm-mcp-clients' });
+
+      await waitFor(() =>
+        expect(screen.getByTestId('project-page-not-found')).toBeInTheDocument(),
+      );
+      expect(leavingAsks()).toBe(false);
+    });
+
     it('holds a choice still while its save runs', async () => {
       vi.mocked(apiClient.getProjectSettings).mockResolvedValue(
         twoValues('landing.main', 'feature/', 7),
@@ -3397,6 +3489,41 @@ describe('the one project page', () => {
       // The answer is the one of the editor that went: the mark changed here is still unsaved.
       await fireEvent.click(screen.getByRole('tab', { name: 'Work' }));
       expect(await screen.findByTestId('unsaved-changes-dialog')).toBeInTheDocument();
+    });
+
+    it('asks nothing about a changed mark another client replaced, whose fields follow it', async () => {
+      arrangeMarks();
+      let onEvent: ((event: string, data?: unknown) => void) | undefined;
+      vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+        onEvent = callback as (event: string, data?: unknown) => void;
+        return () => {};
+      });
+      runtimeStore.update((held) => ({ ...held, objectTab: 'setup' }));
+      const leavingAsks = (): boolean => {
+        const leaving = new Event('beforeunload', { cancelable: true });
+        window.dispatchEvent(leaving);
+        return leaving.defaultPrevented;
+      };
+      render(ProjectExplorerView);
+      const section = await screen.findByTestId('project-mark-section');
+      await within(section).findByRole('radio', { name: 'Lagoon (proposed)' });
+      await fireEvent.click(within(section).getByRole('radio', { name: 'Rust' }));
+      expect(leavingAsks()).toBe(true);
+
+      vi.mocked(apiClient.getProjectDetail).mockResolvedValue({
+        project_id: 'pm-mcp-clients',
+        display_name: 'pm-mcp-clients',
+        mark: { letters: 'CL', colour: 'pine' },
+        plans: [],
+        epics: [],
+        alongside_landings: [],
+      });
+      onEvent?.('project.mark_changed', { project_id: 'pm-mcp-clients' });
+
+      await waitFor(() =>
+        expect(within(section).getByRole('radio', { name: 'Pine' })).toBeChecked(),
+      );
+      await waitFor(() => expect(leavingAsks()).toBe(false));
     });
 
     it('asks nothing about a changed mark whose fields went with the release of the project', async () => {
