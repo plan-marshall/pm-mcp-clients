@@ -3344,6 +3344,25 @@ describe('the machine settings the store writes', () => {
     expect(result).toBe(false);
     expect(withdraw).toHaveBeenCalledWith('con-telemetry');
   });
+
+  it('reads the settings again and treats a withdrawal answered 404 as done', async () => {
+    // Arrange: another client withdrew the consent, so the runtime no longer holds its id.
+    const absent = Object.assign(new Error('target_not_found'), { status: 404 });
+    const withdraw = vi.spyOn(apiClient, 'withdrawConsent').mockRejectedValue(absent);
+    const read = vi
+      .spyOn(apiClient, 'getMachineSettings')
+      .mockResolvedValue({ revision: 5, consents: [] } as never);
+    vi.spyOn(apiClient, 'getMachineSpeech').mockResolvedValue({ methods: [] } as never);
+
+    // Act
+    const result = await withdrawConsent('con-telemetry', 'telemetry');
+
+    // Assert: the settings are read again and the consent is gone for this page.
+    expect(result).toBe(true);
+    expect(withdraw).toHaveBeenCalledWith('con-telemetry');
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(get(runtimeStore).machineSettings?.revision).toBe(5);
+  });
 });
 
 /**
@@ -5108,7 +5127,7 @@ describe('one aspect of the machine’s setup run again', () => {
       offering('settings.choose', 'reconfigure:store'),
     );
     vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(
-      offering('store.choose', 'back', 'set'),
+      offering('store.choose', 'step_out', 'set'),
     );
     runtimeStore.update((s) => ({ ...s, currentRoute: 'settings', objectTab: 'credentials' }));
 
@@ -5124,7 +5143,7 @@ describe('one aspect of the machine’s setup run again', () => {
     );
     const step = vi
       .spyOn(apiClient, 'stepOnboarding')
-      .mockResolvedValue(offering('language.choose', 'back', 'set'));
+      .mockResolvedValue(offering('language.choose', 'step_out', 'set'));
 
     const opened = await openMachineAspect('language');
 
@@ -5154,7 +5173,7 @@ describe('one aspect of the machine’s setup run again', () => {
       );
       const step = vi
         .spyOn(apiClient, 'stepOnboarding')
-        .mockResolvedValue(offering(answered, 'back', 'set'));
+        .mockResolvedValue(offering(answered, 'step_out', 'set'));
 
       expect(await openMachineAspect(aspect)).toBe(true);
       expect(step).toHaveBeenCalledWith(link, {});
@@ -5168,7 +5187,7 @@ describe('one aspect of the machine’s setup run again', () => {
     const step = vi
       .spyOn(apiClient, 'stepOnboarding')
       .mockResolvedValueOnce(offering('settings.choose', 'reconfigure:roles'))
-      .mockResolvedValueOnce(offering('roles.review', 'back', 'set'));
+      .mockResolvedValueOnce(offering('roles.review', 'step_out', 'set'));
 
     expect(await openMachineAspect('roles')).toBe(true);
     expect(step.mock.calls.map(([link]) => link)).toEqual(['settings', 'reconfigure:roles']);
@@ -5207,7 +5226,7 @@ describe('one aspect of the machine’s setup run again', () => {
       offering('settings.choose', 'reconfigure:language'),
     );
     vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(
-      offering('language.choose', 'back', 'set'),
+      offering('language.choose', 'step_out', 'set'),
     );
 
     expect(await openMachineAspect('language')).toBe(true);
@@ -5217,7 +5236,7 @@ describe('one aspect of the machine’s setup run again', () => {
   describe('from a later run that was left without Back or Set (review F1)', () => {
     it('opens the route at once where the runtime already stands in that aspect’s later run', async () => {
       vi.spyOn(apiClient, 'getOnboardingState').mockResolvedValue(
-        offering('language.choose', 'back', 'set'),
+        offering('language.choose', 'step_out', 'set'),
       );
       const step = vi.spyOn(apiClient, 'stepOnboarding');
 
@@ -5228,18 +5247,35 @@ describe('one aspect of the machine’s setup run again', () => {
       expect(get(runtimeStore).onboardingUnopened).toBeFalsy();
     });
 
-    it('leaves another aspect’s later run by its back, then asks for the aspect', async () => {
+    it('leaves another aspect’s later run by its step_out with a fixed reason, then asks for the aspect', async () => {
       vi.spyOn(apiClient, 'getOnboardingState').mockResolvedValue(
-        offering('language.choose', 'back', 'set'),
+        offering('language.choose', 'step_out', 'set'),
       );
       const step = vi
         .spyOn(apiClient, 'stepOnboarding')
         .mockResolvedValueOnce(offering('settings.choose', 'reconfigure:roles'))
-        .mockResolvedValueOnce(offering('roles.review', 'back', 'set'));
+        .mockResolvedValueOnce(offering('roles.review', 'step_out', 'set'));
 
       expect(await openMachineAspect('roles')).toBe(true);
 
-      expect(step.mock.calls.map(([link]) => link)).toEqual(['back', 'reconfigure:roles']);
+      expect(step.mock.calls.map(([link]) => link)).toEqual(['step_out', 'reconfigure:roles']);
+      expect(step.mock.calls[0][1]).toEqual(expect.objectContaining({ reason: expect.any(String) }));
+      expect(get(runtimeStore).onboarding?.state).toBe('roles.review');
+    });
+
+    it('leaves another aspect’s later run by step_out during a change from the auto result, as Reassign does', async () => {
+      runtimeStore.update((s) => ({ ...s, isOnboarded: false, onboardingChange: true }));
+      vi.spyOn(apiClient, 'getOnboardingState').mockResolvedValue(
+        offering('harness.choose', 'step_out', 'set'),
+      );
+      const step = vi
+        .spyOn(apiClient, 'stepOnboarding')
+        .mockResolvedValueOnce(offering('settings.choose', 'reconfigure:roles'))
+        .mockResolvedValueOnce(offering('roles.review', 'step_out', 'set'));
+
+      expect(await openMachineAspect('roles')).toBe(true);
+
+      expect(step.mock.calls.map(([link]) => link)).toEqual(['step_out', 'reconfigure:roles']);
       expect(get(runtimeStore).onboarding?.state).toBe('roles.review');
     });
 
@@ -5268,13 +5304,13 @@ describe('one aspect of the machine’s setup run again', () => {
 
     it('says that the step did not open where the back is refused, and asks for it once', async () => {
       vi.spyOn(apiClient, 'getOnboardingState').mockResolvedValue(
-        offering('language.choose', 'back', 'set'),
+        offering('language.choose', 'step_out', 'set'),
       );
       const step = vi.spyOn(apiClient, 'stepOnboarding').mockRejectedValue(new Error('refused'));
 
       expect(await openMachineAspect('roles')).toBe(false);
 
-      expect(step.mock.calls.map(([link]) => link)).toEqual(['back']);
+      expect(step.mock.calls.map(([link]) => link)).toEqual(['step_out']);
       expect(get(runtimeStore).onboardingUnopened).toBe('roles');
       // The page says it; the refusal's own line would say it twice.
       expect(get(runtimeStore).onboardingRefusal).toBeFalsy();
@@ -5285,18 +5321,18 @@ describe('one aspect of the machine’s setup run again', () => {
       // read after it finds another aspect's later run.
       vi.spyOn(apiClient, 'getOnboardingState')
         .mockResolvedValueOnce(offering('settings.choose', 'reconfigure:roles'))
-        .mockResolvedValue(offering('language.choose', 'back', 'set'));
+        .mockResolvedValue(offering('language.choose', 'step_out', 'set'));
       const step = vi
         .spyOn(apiClient, 'stepOnboarding')
         .mockRejectedValueOnce(new Error('conflict'))
         .mockResolvedValueOnce(offering('settings.choose', 'reconfigure:roles'))
-        .mockResolvedValueOnce(offering('roles.review', 'back', 'set'));
+        .mockResolvedValueOnce(offering('roles.review', 'step_out', 'set'));
 
       expect(await openMachineAspect('roles')).toBe(true);
 
       expect(step.mock.calls.map(([link]) => link)).toEqual([
         'reconfigure:roles',
-        'back',
+        'step_out',
         'reconfigure:roles',
       ]);
       expect(get(runtimeStore).onboardingRefusal).toBeFalsy();
@@ -5318,7 +5354,7 @@ describe('one aspect of the machine’s setup run again', () => {
       const step = vi
         .spyOn(apiClient, 'stepOnboarding')
         .mockResolvedValueOnce(offering('settings.choose', 'reconfigure:language'))
-        .mockResolvedValueOnce(offering('language.choose', 'back', 'set'));
+        .mockResolvedValueOnce(offering('language.choose', 'step_out', 'set'));
 
       expect(await openMachineAspect('language')).toBe(true);
 
@@ -5383,7 +5419,7 @@ describe('one aspect of the machine’s setup run again', () => {
       );
       const step = vi
         .spyOn(apiClient, 'stepOnboarding')
-        .mockResolvedValue(offering('ecosystems.choose', 'back', 'set'));
+        .mockResolvedValue(offering('ecosystems.choose', 'step_out', 'set'));
 
       expect(await openMachineAspect('ecosystems')).toBe(true);
 
@@ -5398,7 +5434,7 @@ describe('one aspect of the machine’s setup run again', () => {
       const step = vi
         .spyOn(apiClient, 'stepOnboarding')
         .mockResolvedValueOnce(offering('settings.choose', 'reconfigure:providers'))
-        .mockResolvedValueOnce(offering('providers.select', 'back', 'set'));
+        .mockResolvedValueOnce(offering('providers.select', 'step_out', 'set'));
 
       expect(await openMachineAspect('providers')).toBe(true);
 
@@ -5416,7 +5452,7 @@ describe('one aspect of the machine’s setup run again', () => {
         }),
       );
       vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(
-        offering('language.choose', 'back', 'set'),
+        offering('language.choose', 'step_out', 'set'),
       );
       expect(get(runtimeStore).onboardingOpening).toBeFalsy();
 
@@ -5456,7 +5492,7 @@ describe('one aspect of the machine’s setup run again', () => {
       const read = heldRead();
       const step = vi
         .spyOn(apiClient, 'stepOnboarding')
-        .mockResolvedValue(offering('language.choose', 'back', 'set'));
+        .mockResolvedValue(offering('language.choose', 'step_out', 'set'));
 
       const first = openMachineAspect('language');
       const second = openMachineAspect('language');
@@ -5473,7 +5509,7 @@ describe('one aspect of the machine’s setup run again', () => {
       const read = heldRead();
       const step = vi
         .spyOn(apiClient, 'stepOnboarding')
-        .mockResolvedValue(offering('language.choose', 'back', 'set'));
+        .mockResolvedValue(offering('language.choose', 'step_out', 'set'));
 
       const first = openMachineAspect('language');
       const before = get(runtimeStore);
@@ -5499,7 +5535,7 @@ describe('one aspect of the machine’s setup run again', () => {
     it('leaves a person where they went while the step was asked for', async () => {
       const read = heldRead();
       vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(
-        offering('language.choose', 'back', 'set'),
+        offering('language.choose', 'step_out', 'set'),
       );
 
       const opening = openMachineAspect('language');
@@ -5518,7 +5554,7 @@ describe('one aspect of the machine’s setup run again', () => {
       const read = heldRead();
       const step = vi
         .spyOn(apiClient, 'stepOnboarding')
-        .mockResolvedValue(offering('language.choose', 'back', 'set'));
+        .mockResolvedValue(offering('language.choose', 'step_out', 'set'));
 
       const opening = openMachineAspect('language');
       runtimeStore.update((s) => ({ ...s, currentRoute: 'projects' }));
@@ -5536,7 +5572,7 @@ describe('one aspect of the machine’s setup run again', () => {
     it('does not pull back a person who left the settings and came back meanwhile', async () => {
       const read = heldRead();
       vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(
-        offering('language.choose', 'back', 'set'),
+        offering('language.choose', 'step_out', 'set'),
       );
       const startedOn = get(runtimeStore).currentRoute;
 
@@ -5554,7 +5590,7 @@ describe('one aspect of the machine’s setup run again', () => {
     it('does not pull away a person who went to another tab of the settings meanwhile', async () => {
       const read = heldRead();
       vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(
-        offering('language.choose', 'back', 'set'),
+        offering('language.choose', 'step_out', 'set'),
       );
       const startedOn = get(runtimeStore).currentRoute;
 
@@ -5572,7 +5608,7 @@ describe('one aspect of the machine’s setup run again', () => {
     it('takes the later run of another aspect as not opened', async () => {
       const read = heldRead();
       vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(
-        offering('roles.review', 'back', 'set'),
+        offering('roles.review', 'step_out', 'set'),
       );
 
       const opening = openMachineAspect('language');
@@ -5676,7 +5712,7 @@ describe('a route change of the store while a form holds unsaved changes', () =>
       );
       const step = vi
         .spyOn(apiClient, 'stepOnboarding')
-        .mockResolvedValue(offering('language.choose', 'back', 'set'));
+        .mockResolvedValue(offering('language.choose', 'step_out', 'set'));
       await openMachineAspect('language');
       const entries = window.history.length;
 
@@ -5699,7 +5735,7 @@ describe('a route change of the store while a form holds unsaved changes', () =>
       );
       const step = vi
         .spyOn(apiClient, 'stepOnboarding')
-        .mockResolvedValue(offering('language.choose', 'back', 'set'));
+        .mockResolvedValue(offering('language.choose', 'step_out', 'set'));
       await openMachineAspect('language');
       await asked[0]();
       // The page was left a second time, for the projects, while the runtime had not answered.
@@ -5726,7 +5762,7 @@ describe('a route change of the store while a form holds unsaved changes', () =>
       );
       const step = vi
         .spyOn(apiClient, 'stepOnboarding')
-        .mockResolvedValue(offering('language.choose', 'back', 'set'));
+        .mockResolvedValue(offering('language.choose', 'step_out', 'set'));
       const opening = openMachineAspect('language');
       // The person changes a form of the page while the runtime has not answered.
       mountChangedForm();
@@ -5749,7 +5785,7 @@ describe('a route change of the store while a form holds unsaved changes', () =>
         }),
       );
       vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(
-        offering('language.choose', 'back', 'set'),
+        offering('language.choose', 'step_out', 'set'),
       );
       let opening: Promise<boolean> | null = null;
       passesLeaveGuards(() => {
@@ -5773,7 +5809,7 @@ describe('a route change of the store while a form holds unsaved changes', () =>
         }),
       );
       vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(
-        offering('language.choose', 'back', 'set'),
+        offering('language.choose', 'step_out', 'set'),
       );
       const opening = openMachineAspect('language');
       await asked[0]();
@@ -5792,7 +5828,7 @@ describe('a route change of the store while a form holds unsaved changes', () =>
         offering('settings.choose', 'reconfigure:language'),
       );
       vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(
-        offering('language.choose', 'back', 'set'),
+        offering('language.choose', 'step_out', 'set'),
       );
       let opened: Promise<boolean> | null = null;
       // The view asks the forms itself, and makes the act again once the person chose to leave.

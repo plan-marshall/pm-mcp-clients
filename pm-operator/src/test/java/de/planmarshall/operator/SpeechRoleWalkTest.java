@@ -67,14 +67,15 @@ class SpeechRoleWalkTest {
     @DisplayName("walks from the overview through the methods, the model file, each consent and the check, in English")
     void walksTheSpeechRoleInEnglish() throws Exception {
         var outcome = StartTestSupport.runIn("en_US.UTF-8", StandardScenarios.FULLY_ONBOARDED,
-                            "v\n\n1 2\n" + MODEL_FILE + "\nr\ny\nb\nq\n", "config", "roles");
+                            "v\n\n1 2\n" + MODEL_FILE + "\nr\ny\n1\nq\n", "config", "roles");
 
         assertAll(
                             () -> assertEquals(0, outcome.code(), outcome.rendered()),
                             () -> assertWalk(outcome.rendered(),
                                                 "Roles · Change the roles again",
                                                 "  Dictation · the speech role: Off",
-                                                "Record this choice? [Enter]   b) Back   v) Dictation   q) leave   ?   › v",
+                                                "Record this choice? [Enter]   1) Back to the settings   v) Dictation   q) leave",
+                                                "?   › v",
                                                 "Roles · Dictation · the speech role",
                                                 "  The microphone is the web app's; the terminal records no audio.",
                                                 "  1) The browser's recognition",
@@ -106,7 +107,8 @@ class SpeechRoleWalkTest {
                                                 "✓ Dictation: browser, local model",
                                                 "Roles · Change the roles again",
                                                 "  Dictation · the speech role: browser, local model",
-                                                "Record this choice? [Enter]   b) Back   v) Dictation   q) leave   ?   › b"),
+                                                "Record this choice? [Enter]   1) Back to the settings   v) Dictation   q) leave",
+                                                "?   › 1"),
                             () -> assertTrue(lines(outcome.rendered()).stream().anyMatch(line -> line.startsWith(
                                                                     "Allow methods for dictation   Take none? [Enter]")),
                                                 outcome.rendered()),
@@ -117,15 +119,14 @@ class SpeechRoleWalkTest {
     @DisplayName("walks the same way in German, with the German keys")
     void walksTheSpeechRoleInGerman() throws Exception {
         var outcome = StartTestSupport.runIn("de_DE.UTF-8", StandardScenarios.FULLY_ONBOARDED,
-                            "d\n\n1 2\n" + MODEL_FILE + "\nm\nj\nz\nv\n", "config", "roles");
+                            "d\n\n1 2\n" + MODEL_FILE + "\nm\nj\n1\nv\n", "config", "roles");
 
         assertAll(
                             () -> assertEquals(0, outcome.code(), outcome.rendered()),
                             () -> assertWalk(outcome.rendered(),
                                                 "Rollen · Die Rollen erneut ändern",
                                                 "  Diktieren · die Sprach-Rolle: Aus",
-                                                "Diese Auswahl aufnehmen? [Enter]   z) Zurück   d) Diktieren   v) verlassen",
-                                                "?   › d",
+                                                "Diese Auswahl aufnehmen? [Enter]   1) Zurück zu den Einstellungen   d) Diktieren v) verlassen   ?   › d",
                                                 "Rollen · Diktieren · die Sprach-Rolle",
                                                 "  Das Mikrofon gehört zur Web-App; das Terminal nimmt nichts auf.",
                                                 "  1) Die Spracherkennung des Browsers",
@@ -160,15 +161,14 @@ class SpeechRoleWalkTest {
                                                 "✓ Diktieren: Browser, lokales Modell",
                                                 "Rollen · Die Rollen erneut ändern",
                                                 "  Diktieren · die Sprach-Rolle: Browser, lokales Modell",
-                                                "Diese Auswahl aufnehmen? [Enter]   z) Zurück   d) Diktieren   v) verlassen",
-                                                "?   › z"));
+                                                "Diese Auswahl aufnehmen? [Enter]   1) Zurück zu den Einstellungen   d) Diktieren v) verlassen   ?   › 1"));
     }
 
     @Test
     @DisplayName("refuses y at the consent that is only remembered, with the answers it offers")
     void refusesYesWhereOnlyRememberedIsOffered() throws Exception {
         var outcome = StartTestSupport.runIn("en_US.UTF-8", StandardScenarios.FULLY_ONBOARDED,
-                            "v\n\n1\ny\nr\nb\nq\n", "config", "roles");
+                            "v\n\n1\ny\nr\n1\nq\n", "config", "roles");
 
         assertAll(
                             () -> assertEquals(0, outcome.code(), outcome.rendered()),
@@ -184,7 +184,7 @@ class SpeechRoleWalkTest {
     @DisplayName("leaves the role off and says so when the consent is not given")
     void leavesTheRoleOffWithoutTheConsent() throws Exception {
         var outcome = StartTestSupport.runIn("en_US.UTF-8", StandardScenarios.FULLY_ONBOARDED,
-                            "v\n\n1\nn\nb\nq\n", "config", "roles");
+                            "v\n\n1\nn\n1\nq\n", "config", "roles");
 
         assertAll(
                             () -> assertEquals(0, outcome.code(), outcome.rendered()),
@@ -198,7 +198,7 @@ class SpeechRoleWalkTest {
     @DisplayName("goes on to the next consent after a refused one, without saying that nothing was done")
     void goesOnAfterARefusedConsent() throws Exception {
         var outcome = StartTestSupport.runIn("en_US.UTF-8", StandardScenarios.FULLY_ONBOARDED,
-                            "v\n\n1 2\n" + MODEL_FILE + "\nn\ny\nb\nq\n", "config", "roles");
+                            "v\n\n1 2\n" + MODEL_FILE + "\nn\ny\n1\nq\n", "config", "roles");
 
         assertAll(
                             () -> assertEquals(0, outcome.code(), outcome.rendered()),
@@ -220,7 +220,7 @@ class SpeechRoleWalkTest {
         var address = "https://" + lowerLetters() + ".example";
         var model = lowerLetters();
         var outcome = StartTestSupport.runIn("en_US.UTF-8", StandardScenarios.FULLY_ONBOARDED,
-                            String.join("\n", "v", "", "3", id, address, model, id, "r", "b", "q", ""), "config", "roles");
+                            String.join("\n", "v", "", "3", id, address, model, id, "r", "1", "q", ""), "config", "roles");
 
         assertAll(
                             () -> assertEquals(0, outcome.code(), outcome.rendered()),
@@ -257,7 +257,7 @@ class SpeechRoleWalkTest {
                                                 o
                                                 %1$s
                                                 m
-                                                z
+                                                1
                                                 v
                                                 """.formatted(id, address, model),
                             "config", "roles");
@@ -288,7 +288,7 @@ class SpeechRoleWalkTest {
     @DisplayName("says that a model found knows English only")
     void saysAModelThatKnowsEnglishOnly() throws Exception {
         var outcome = StartTestSupport.runIn("en_US.UTF-8", StandardScenarios.FULLY_ONBOARDED,
-                            "v\n\n2\n~/models/ggml-small.en.bin\nr\nb\nq\n", "config", "roles");
+                            "v\n\n2\n~/models/ggml-small.en.bin\nr\n1\nq\n", "config", "roles");
 
         assertWalk(outcome.rendered(), "  ✓  whisper.cpp small.en found · English only", "✓ Dictation: local model");
     }
@@ -314,7 +314,7 @@ class SpeechRoleWalkTest {
     @DisplayName("returns to the methods with the reason of a check that did not pass, and allows nothing")
     void returnsToTheMethodsWithTheReason(String language, String typed, String reason) throws Exception {
         var german = language.startsWith("de");
-        var keys = german ? "d\n\n2\n" + typed + "\nm\nz\nz\nv\n" : "v\n\n2\n" + typed + "\nr\nb\nb\nq\n";
+        var keys = german ? "d\n\n2\n" + typed + "\nm\nz\n1\nv\n" : "v\n\n2\n" + typed + "\nr\nb\n1\nq\n";
         var outcome = StartTestSupport.runIn(language, StandardScenarios.FULLY_ONBOARDED, keys, "config", "roles");
 
         assertAll(
@@ -334,7 +334,7 @@ class SpeechRoleWalkTest {
     @DisplayName("keeps the file of a failed check for the next try with an empty answer")
     void keepsTheFileOfAFailedCheck() throws Exception {
         var outcome = StartTestSupport.runIn("en_US.UTF-8", StandardScenarios.FULLY_ONBOARDED,
-                            "v\n\n2\n~/models/ggml-cancelled.bin\nr\n\n2\n\nb\nb\nq\n", "config", "roles");
+                            "v\n\n2\n~/models/ggml-cancelled.bin\nr\n\n2\n\nb\n1\nq\n", "config", "roles");
 
         assertWalk(outcome.rendered(), "  ✗  the check was cancelled",
                             "Model file [~/models/ggml-cancelled.bin]   q) leave   ?   ›",
@@ -345,7 +345,7 @@ class SpeechRoleWalkTest {
     @DisplayName("goes back from the choice without a line about the role")
     void goesBackFromTheChoice() throws Exception {
         var outcome = StartTestSupport.runIn("en_US.UTF-8", StandardScenarios.FULLY_ONBOARDED,
-                            "v\nb\nb\nq\n", "config", "roles");
+                            "v\nb\n1\nq\n", "config", "roles");
 
         assertAll(
                             () -> assertEquals(0, outcome.code(), outcome.rendered()),

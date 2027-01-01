@@ -6,7 +6,7 @@
   import { currentLocale, t } from '../../i18n';
   import { uniqueId } from '../../utils/uniqueId';
   import WizardFooter from '../../templates/WizardFooter.svelte';
-  import type { ScreenProps } from './screens';
+  import { isWayBackId, type ScreenProps } from './screens';
   import {
     acceptsProviderValue,
     checkLinesOf,
@@ -179,7 +179,7 @@
     });
   }
 
-  const backLink = $derived(view.linkBy('back'));
+  const backLinks = $derived(view.links.filter((link) => isWayBackId(link.id)));
 </script>
 
 <form class="state-card" novalidate onsubmit={allow} data-testid="speech-screen">
@@ -258,16 +258,16 @@
 
   <WizardFooter class="state-card__actions">
     {#snippet back()}
-      {#if backLink}
+      {#each backLinks as link (link.id)}
         <Button
           variant="secondary"
           loading={view.busy}
-          onclick={() => view.onLink(backLink.id)}
-          data-testid="speech-back"
+          onclick={() => view.onLink(link.id)}
+          data-testid={link.id === 'back' ? 'speech-back' : 'speech-step-out'}
         >
-          {view.linkLabel(backLink.id)}
+          {view.linkLabel(link.id)}
         </Button>
-      {/if}
+      {/each}
     {/snippet}
     <Button
       variant="primary"

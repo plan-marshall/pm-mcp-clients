@@ -53,9 +53,10 @@
   const lastRecorded = $derived(Math.max(0, ...completedSteps));
 
   /**
-   * The steps the run has passed, by number: recorded as done, or before the active one. A step
-   * nothing serves is never recorded: it is passed as soon as a later step is done, so that it
-   * does not stand unticked between ticked neighbours in a state of no step.
+   * The steps the run has passed, by number: those the runtime recorded as done, and a step nothing
+   * serves as soon as a later step is done or active, so that it does not stand unticked between
+   * ticked neighbours in a state of no step. A served step before the active one is not ticked on
+   * its own: the automatic run can leave an aspect open while it works on a later one.
    */
   const doneSteps = $derived(
     new Set(
@@ -63,8 +64,7 @@
         .filter(
           (step) =>
             completedSteps.includes(step.num) ||
-            activeStep > step.num ||
-            (!step.opens && lastRecorded > step.num),
+            (!step.opens && (activeStep > step.num || lastRecorded > step.num)),
         )
         .map((step) => step.num),
     ),

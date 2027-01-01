@@ -535,8 +535,17 @@ describe('a harness that holds the step (harness.blocked, PLAN-UI3-27)', () => {
     );
   });
 
-  it('keeps the plain title where no scan named the harness', () => {
+  it('shows the harness id where no scan named it, after a reload or on another device (PLAN-UI3-31)', () => {
     arrange(scenarioState('harness.blocked'));
+
+    render(OnboardingView);
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('opencode is not ready');
+    expect(screen.getByRole('button', { name: 'Check opencode again' })).toBeInTheDocument();
+  });
+
+  it('keeps the plain title only where the state serves no harness at all', () => {
+    arrange(scenarioState('harness.blocked', { harness: undefined }));
 
     render(OnboardingView);
 
@@ -563,6 +572,13 @@ describe('one gender and one word for a harness in German (PLAN-UI3-27)', () => 
     render(OnboardingView);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Ein Harness hinzufügen');
     expect(screen.getByRole('button', { name: 'Dieses Harness prüfen' })).toBeInTheDocument();
+  });
+
+  it('asks for one harness with the neuter "eines", as beside it', () => {
+    const german = loadMessages('de');
+
+    expect(german['onboard.harness.choose.none']).toBe('Wähle mindestens eines');
+    expect(german['onboard.harness.choose.at_least_one']).toBe('Wähle mindestens eines');
   });
 
   it('enrols a harness with the one verb "eintragen"', () => {

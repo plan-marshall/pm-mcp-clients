@@ -405,7 +405,7 @@ test.describe('The Change round trips of the harness and the store (D2)', () => 
     await expect(page.getByTestId('auto-result')).toBeVisible();
   });
 
-  test('returns from a declined harness Change to the choice of its later run', async ({
+  test('stays at the declined harness consent of a later run, as the catalogue keeps the scope', async ({
     page,
     request,
   }) => {
@@ -414,9 +414,12 @@ test.describe('The Change round trips of the harness and the store (D2)', () => 
     await page.getByTestId('auto-result-change-harness').click();
     await page.getByRole('button', { name: 'Not now' }).click();
 
-    await expect(page.getByTestId('harness-choose-screen')).toBeVisible();
-    // The mock keys the later run's form of the state with a mark and serves it as `harness.choose`.
-    await expect.poll(() => mockState(request)).toBe('harness.choose@later');
+    await expect(
+      page.getByRole('heading', { name: 'Look for harnesses on this machine again?' }),
+    ).toBeVisible();
+    await expect(page.getByTestId('harness-choose-screen')).toHaveCount(0);
+    // The mock keys the later run's consent with a mark and serves it as `harness.consent`.
+    await expect.poll(() => mockState(request)).toBe('harness.consent@later');
   });
 
   test('leaves a harness Change by Back to the settings state the scenario names', async ({

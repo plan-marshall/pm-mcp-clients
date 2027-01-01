@@ -40,31 +40,46 @@
   let reading = false;
   /** Whether the listener is being turned off: the act runs once, and its button shows it. */
   let turningOff = false;
+  /** The number of the newest read: an older answer never replaces the state read later. */
+  let loadSequence = 0;
+  let unsubscribeEvents: (() => void) | null = null;
 
   onMount(() => {
     isMounted = true;
+    unsubscribeEvents = apiClient.subscribeEvents((event, data) => {
+      const payload = data as { listener?: unknown; state?: unknown } | null;
+      // The listener changed elsewhere: its addresses and its act are read again.
+      if (event !== 'listener.changed' || payload?.listener !== 'lan') return;
+      if (typeof payload?.state !== 'string') return;
+      void load();
+    });
     void load();
     return () => {
       isMounted = false;
+      if (unsubscribeEvents) {
+        unsubscribeEvents();
+        unsubscribeEvents = null;
+      }
     };
   });
 
   async function load(): Promise<void> {
+    const sequence = ++loadSequence;
     readAttempts += 1;
     reading = true;
     try {
       const next = await apiClient.getConnectionStatus();
-      if (!isMounted) return;
+      if (!isMounted || sequence !== loadSequence) return;
       status = next;
       // The error and its act leave only now, with the answer.
       readError = null;
     } catch (err: unknown) {
-      if (isMounted) {
+      if (isMounted && sequence === loadSequence) {
         status = null;
         readError = errorCodeOf(err);
       }
     } finally {
-      reading = false;
+      if (sequence === loadSequence) reading = false;
     }
   }
 

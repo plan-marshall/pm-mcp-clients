@@ -2,7 +2,7 @@
   import Button from '../../components/Button.svelte';
   import WizardFooter from '../../templates/WizardFooter.svelte';
   import ScreenBack from './ScreenBack.svelte';
-  import type { OnboardingScreenContext } from './screens';
+  import { isWayBackId, type OnboardingScreenContext } from './screens';
 
   /**
    * The acts of a screen in the wizard's footer: one button per link the state offers, _Back_ at the
@@ -21,7 +21,7 @@
 
   let { view, links = view.links, label = view.linkLabel, testid }: Props = $props();
 
-  const acts = $derived(links.filter((link) => link.id !== 'back'));
+  const acts = $derived(links.filter((link) => !isWayBackId(link.id)));
 </script>
 
 {#if links.length > 0}

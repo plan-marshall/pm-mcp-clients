@@ -16,8 +16,16 @@ const openStatus: ConnectionStatus = {
 };
 
 describe('LanListenerModal', () => {
+  /** Sends an event of the runtime to the open dialogue, as the stream does. */
+  let deliver: (event: string, data: unknown) => void = () => {};
+
   beforeEach(() => {
     vi.restoreAllMocks();
+    deliver = () => {};
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((onEvent) => {
+      deliver = onEvent;
+      return () => {};
+    });
   });
 
   it('shows the certificate fingerprint while the network listener is open', async () => {
@@ -211,6 +219,35 @@ describe('LanListenerModal', () => {
       expect(read).toHaveBeenCalledTimes(2);
       expect(screen.queryByTestId('lan-read-failed')).not.toBeInTheDocument();
     });
+  });
+
+  it('reads its state again and follows its addresses and act when the listener changes elsewhere', async () => {
+    const read = vi
+      .spyOn(apiClient, 'getConnectionStatus')
+      .mockResolvedValueOnce(openStatus)
+      .mockResolvedValue({
+        ...openStatus,
+        lan_enabled: false,
+        lan_url: undefined,
+        lan_fingerprint: undefined,
+      });
+
+    render(LanListenerModal, { props: { onClose: () => {}, onChanged: () => {} } });
+    await screen.findByTestId('lan-turn-off-button');
+    expect(screen.getByTestId('lan-addresses')).toBeInTheDocument();
+
+    // Another listener's event changes nothing here.
+    deliver('listener.changed', { listener: 'loopback', state: 'closed', port: 7421 });
+    expect(read).toHaveBeenCalledTimes(1);
+
+    deliver('listener.changed', { listener: 'lan', state: 'closed', port: 7420 });
+
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(screen.getByTestId('lan-listener-state')).toHaveTextContent('Network listener: off'),
+    );
+    expect(screen.queryByTestId('lan-turn-off-button')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('lan-addresses')).not.toBeInTheDocument();
   });
 
   it('says the sentence of the error, not the act’s own words, when turning off fails (WC-147)', async () => {

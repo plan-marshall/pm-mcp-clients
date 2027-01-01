@@ -60,10 +60,11 @@ import { leaveIsRepeated, leaveQuestionStands, passesLeaveGuards } from '../form
 import {
   MACHINE_STEP_COUNT,
   UNSERVED_STEPS,
+  familyOfAspect,
   isLaterRunAnsweredFor,
-  isLaterRunState,
   isLaterRunOf,
   reconfigureNamesOf,
+  servesLaterRun,
   stepOfState,
 } from '../machineSteps';
 import { focusOpenedHeading } from '../navigation/openedHeading';
@@ -136,9 +137,10 @@ export interface RuntimeState {
   /**
    * Whether the state on screen is a step this browser opened from the automatic run's result to
    * change it (`change:<aspect>` on `auto.result`): the engine calls that aspect as a later run
-   * (`onboard_run: reconfigure`) although the first run is not accepted yet, and no member of the
-   * state says so. It holds while the runtime stands in a state of a step and ends with the first
-   * state that is none.
+   * (`onboard_run: reconfigure`) although the first run is not accepted yet. The later run's states
+   * serve their `aspect`; the mark keeps a page that opened the Change before a state carried it.
+   * It holds while the runtime stands in a state of a step and ends with the first state that is
+   * none.
    */
   onboardingChange?: boolean;
   machineSettings?: MachineSettingsRecord | null;
@@ -3085,8 +3087,14 @@ export async function stepOnboarding(
   ownOnboardingSteps += 1;
   const changes =
     link.startsWith(CHANGE_LINK) && get(runtimeStore).onboarding?.state === AUTO_RESULT_STATE;
+  // The implicit link `step_out` requires a reason; the client sends its own fixed text and never
+  // asks the person for one.
+  const taken =
+    link === STEP_OUT_LINK && body.reason === undefined
+      ? { ...body, reason: translate(get(currentLocale), STEP_OUT_REASON_KEY) }
+      : body;
   try {
-    const next = await apiClient.stepOnboarding(link, body);
+    const next = await apiClient.stepOnboarding(link, taken);
     // Marked before the state is applied, which keeps the mark only for a state of a step.
     if (changes) runtimeStore.update((s) => ({ ...s, onboardingChange: true }));
     applyOnboardingState(next, seq);
@@ -3376,7 +3384,14 @@ export async function withdrawConsent(consentId: string, kind: string): Promise<
     markSpeechConsentWithdrawn(kind);
     await loadMachineSettings();
     return true;
-  } catch {
+  } catch (err: unknown) {
+    // A 404 means the record is already gone (another client withdrew it): the withdrawal is
+    // achieved, so the settings are read again and their current list is shown.
+    if ((err as { status?: number } | null)?.status === 404) {
+      markSpeechConsentWithdrawn(kind);
+      await loadMachineSettings();
+      return true;
+    }
     return false;
   }
 }
@@ -3713,8 +3728,11 @@ const CHANGE_LINK = 'change:';
 /** The id of the link that leads from another state of the machine to the settings' own. */
 const SETTINGS_LINK = 'settings';
 
-/** The id of the link that leaves a later run without recording anything. */
-const BACK_LINK = 'back';
+/** The id of the implicit link that leaves a later run without recording anything. */
+const STEP_OUT_LINK = 'step_out';
+
+/** The catalogue key of the fixed reason a step out carries, because the link requires one. */
+const STEP_OUT_REASON_KEY = 'onboard.step_out.reason';
 
 /**
  * @param state a state of the machine's setup
@@ -3753,10 +3771,10 @@ const MOST_SETUP_LINKS = 5;
 
 /**
  * The link that leads from a state towards the settings' own state, where the aspect's link is
- * offered, and that decides nothing: `settings` where the state offers it, and out of another
- * aspect's later run its `back`. No other link is ever taken for the person: a consent is not
- * answered, a stored token not confirmed, a withdrawal not kept (`machine-settings.adoc`, The
- * Aspects).
+ * offered, and that decides nothing: `settings` where the state offers it, and the implicit
+ * `step_out` of another aspect's later run. No other link is ever taken for the person: a consent
+ * is not answered, a stored token not confirmed, a withdrawal not kept (`machine-settings.adoc`,
+ * The Aspects).
  *
  * @param state a state of the machine's setup
  * @returns the link's id, or `null` when the state offers no such way
@@ -3764,8 +3782,7 @@ const MOST_SETUP_LINKS = 5;
 function wayToSettingsOf(state: OnboardingState): string | null {
   const offered = state.links ?? {};
   if (Object.hasOwn(offered, SETTINGS_LINK)) return SETTINGS_LINK;
-  const laterRun = isLaterRunState(get(runtimeStore).isOnboarded, state.state);
-  return laterRun && Object.hasOwn(offered, BACK_LINK) ? BACK_LINK : null;
+  return Object.hasOwn(offered, STEP_OUT_LINK) ? STEP_OUT_LINK : null;
 }
 
 /**
@@ -3785,8 +3802,8 @@ type AspectRun = 'opened' | 'working' | 'closed';
  * offers it, and the state it answers says whether the run opened; a state that leads to the
  * settings by itself (`settings`) is left that way; a state of the aspect's own family on a machine
  * that is set up is its later run already, and nothing is sent; and out of another aspect's later
- * run its `back` is taken ({@link wayToSettingsOf}; the terminal's rule, `AspectRunSource`). A state
- * that offers none of them stays as it is.
+ * run its implicit `step_out` is taken ({@link wayToSettingsOf}; the terminal's rule,
+ * `AspectRunSource`). A state that offers none of them stays as it is.
  *
  * @param aspect the aspect
  * @returns how the `Change` ended
@@ -3816,12 +3833,26 @@ async function nextTowardsAspect(
   aspect: string,
   mayTake: boolean,
 ): Promise<AspectRun | OnboardingState | null> {
-  const onboarded = get(runtimeStore).isOnboarded;
+  const current = get(runtimeStore);
+  // A change opened from the automatic run's result is a later run too, although the machine is
+  // not set up before the result is accepted.
+  const onboarded = current.isOnboarded || current.onboardingChange === true;
   const own = reconfigureLinkOf(state, aspect);
   const leads = own === null && Object.hasOwn(state.links ?? {}, SETTINGS_LINK);
+  const servesTheAspect = (candidate: OnboardingState | null | undefined): boolean =>
+    candidate !== null &&
+    candidate !== undefined &&
+    servesLaterRun(candidate) &&
+    candidate.aspect === familyOfAspect(aspect);
   // A state of the family that offers the settings is a status after a run, or a consent on the
   // way into one: the aspect is asked for from the settings, which answer its first state.
-  if (own === null && !leads && isLaterRunOf(onboarded, state.state, aspect)) return 'opened';
+  if (
+    own === null &&
+    !leads &&
+    (isLaterRunOf(onboarded, state.state, aspect) || servesTheAspect(state))
+  ) {
+    return 'opened';
+  }
   const link = own ?? wayToSettingsOf(state);
   if (link === null) return isAtWork(state) ? 'working' : 'closed';
   if (!mayTake) return 'closed';
@@ -3831,8 +3862,10 @@ async function nextTowardsAspect(
   if (own === null || !step.answered) return step.state;
   // The state the store holds now, not the one this step answered: a read that another client's
   // move answered meanwhile may have replaced it, and the page shows that one.
-  const standsIn = get(runtimeStore).onboarding?.state;
-  return isLaterRunAnsweredFor(onboarded, standsIn, aspect) ? 'opened' : 'closed';
+  const standsIn = get(runtimeStore).onboarding;
+  return isLaterRunAnsweredFor(onboarded, standsIn?.state, aspect) || servesTheAspect(standsIn)
+    ? 'opened'
+    : 'closed';
 }
 
 /** The `Change` under way, so that a second one neither sends a link twice nor crosses the first. */

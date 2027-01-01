@@ -727,6 +727,27 @@ describe('AspectChoice in a later run', () => {
     expect(onRecord).toHaveBeenCalledWith([{ provider: 'github', variant: 'gh' }]);
   });
 
+  it('keeps and names a provider in use that no row names, and sends it with the others', async () => {
+    const onRecord = vi.fn();
+    render(AspectChoice, {
+      kind: 'providers',
+      providers: PROVIDERS,
+      chosen: ['github', 'forgejo'],
+      onRecord,
+    });
+
+    const forgejo = screen.getByRole('checkbox', { name: 'forgejo' });
+    expect(forgejo).toBeChecked();
+    expect(forgejo.closest('li')).toHaveTextContent('forgejo');
+
+    await fireEvent.click(screen.getByTestId('providers-record'));
+
+    expect(onRecord).toHaveBeenCalledWith([
+      { provider: 'github', variant: 'gh' },
+      { provider: 'forgejo' },
+    ]);
+  });
+
   it('does not offer an OS store that is not available where the state has no way to it', () => {
     render(AspectChoice, {
       kind: 'store',

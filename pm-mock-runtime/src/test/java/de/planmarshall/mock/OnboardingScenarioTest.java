@@ -335,7 +335,7 @@ class OnboardingScenarioTest {
                 var auth = Map.of("Authorization", "Bearer " + runtime.token());
 
                 assertEquals("harness.consent", step(client, auth, "change:harness").get("state"));
-                assertEquals("settings.choose", step(client, auth, LINK_SETTINGS).get("state"));
+                assertEquals("settings.choose", step(client, auth, "step_out").get("state"));
                 assertEquals("language.choose", step(client, auth, "reconfigure:language").get("state"));
 
                 // The run from the result ended with the way to the settings: this one is the settings'.
@@ -375,7 +375,7 @@ class OnboardingScenarioTest {
         }
 
         @Test
-        @DisplayName("keeps the harness reconfigure state when the Change's consent is declined")
+        @DisplayName("keeps the harness consent when the Change's consent is declined, as the catalogue keeps the scope")
         void shouldReturnADeclinedHarnessChangeToItsReconfigureState() throws Exception {
             try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
                 runtime.goToState("auto.result");
@@ -391,7 +391,7 @@ class OnboardingScenarioTest {
                 assertEquals("/api/v1/onboarding/harness/scan",
                         JsonTree.string(JsonTree.asObject(links.get("yes")), "href"));
 
-                assertEquals("harness.choose", step(client, auth, "no").get("state"));
+                assertEquals("harness.consent", step(client, auth, "no").get("state"));
             }
         }
 
@@ -452,7 +452,7 @@ class OnboardingScenarioTest {
         }
 
         @Test
-        @DisplayName("leaves a harness Change by back to the settings state the scenario names")
+        @DisplayName("leaves a harness Change by step_out to the settings state the scenario names")
         void shouldLeaveAHarnessChangeByBack() throws Exception {
             try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
                 runtime.goToState("auto.result");
@@ -461,8 +461,8 @@ class OnboardingScenarioTest {
 
                 assertEquals("harness.consent", step(client, auth, "change:harness").get("state"));
                 assertEquals("harness.choose", step(client, auth, "yes").get("state"));
-                // `back` is the later run's step out, so the scenario's settings return stands.
-                assertEquals("settings.choose", step(client, auth, "back").get("state"));
+                // `step_out` is the later run's way out, so the scenario's settings return stands.
+                assertEquals("settings.choose", step(client, auth, "step_out").get("state"));
             }
         }
 
@@ -483,7 +483,7 @@ class OnboardingScenarioTest {
         }
 
         @Test
-        @DisplayName("leaves a store Change by back to the settings state the scenario names")
+        @DisplayName("leaves a store Change by step_out to the settings state the scenario names")
         void shouldLeaveAStoreChangeByBack() throws Exception {
             try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
                 runtime.goToState("auto.result");
@@ -491,7 +491,7 @@ class OnboardingScenarioTest {
                 var auth = Map.of("Authorization", "Bearer " + runtime.token());
 
                 assertEquals("store.choose", step(client, auth, "change:store").get("state"));
-                assertEquals("settings.choose", step(client, auth, "back").get("state"));
+                assertEquals("settings.choose", step(client, auth, "step_out").get("state"));
             }
         }
 
@@ -1085,10 +1085,10 @@ class OnboardingScenarioTest {
                     // The choice has one act: no provider has a check or a token state of its own beside
                     // the catalogue's path (providers.credentials, providers.verify-consent).
                     () -> assertEquals(List.of("set"), linkIds(scenario, "providers.select")),
-                    () -> assertEquals(List.of("yes", "yes_remember", "no", LINK_SETTINGS),
+                    () -> assertEquals(List.of("yes", "yes_remember", "no", "step_out"),
                             linkIds(scenario, "harness.consent@later")),
                     // The later run's consent has one shape in both scenarios.
-                    () -> assertEquals(List.of("yes", "yes_remember", "no", LINK_SETTINGS),
+                    () -> assertEquals(List.of("yes", "yes_remember", "no", "step_out"),
                             linkIds(ScenarioLoader.load(StandardScenarios.FULLY_ONBOARDED),
                                     "harness.consent@later")),
                     () -> assertEquals(List.of("yes", "no"), linkIds(scenario, "auto.consent")),
@@ -1138,7 +1138,7 @@ class OnboardingScenarioTest {
 
         @ParameterizedTest
         @ValueSource(strings = {"settings.store-credential", STATE_VERIFY_PROVIDERS, "providers.verified",
-                "settings.withdraw", "harness.consent@later"})
+                "settings.withdraw"})
         @DisplayName("offers the way to the settings, preselected nowhere, on every state of a set-up machine that waits")
         void shouldOfferTheWayToTheSettingsFromAWaitingState(String stateId) throws Exception {
             for (var name : List.of(StandardScenarios.ONBOARDING, StandardScenarios.FULLY_ONBOARDED)) {
@@ -1162,6 +1162,31 @@ class OnboardingScenarioTest {
                 runtime.goToState(stateId);
 
                 var answered = step(client, Map.of("Authorization", "Bearer " + runtime.token()), LINK_SETTINGS);
+
+                assertEquals("settings.choose", answered.get("state"));
+            }
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"harness.consent@later", "roles.consent@later"})
+        @DisplayName("offers step_out, preselected nowhere, on the consent of a later run, and it returns to the settings")
+        void shouldOfferStepOutFromALaterRunConsent(String stateId) throws Exception {
+            for (var name : List.of(StandardScenarios.ONBOARDING, StandardScenarios.FULLY_ONBOARDED)) {
+                var scenario = ScenarioLoader.load(name);
+                if (!scenario.states().containsKey(stateId)) {
+                    continue;
+                }
+                var links = linkIds(scenario, stateId);
+                assertAll(name + " " + stateId,
+                        () -> assertTrue(links.contains("step_out"), links.toString()),
+                        () -> assertFalse(links.contains("settings"), links.toString()),
+                        () -> assertEquals("settings.choose", linkNext(scenario, stateId, "step_out")));
+            }
+            try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                runtime.goToState(stateId);
+
+                var answered = step(client, Map.of("Authorization", "Bearer " + runtime.token()), "step_out");
 
                 assertEquals("settings.choose", answered.get("state"));
             }

@@ -55,6 +55,8 @@
   export let busy = false;
   /** Why the consent cannot be given; the accept act is then disabled with this reason. */
   export let acceptNotOffered: string | undefined = undefined;
+  /** Why the consent cannot be declined; the decline act is then disabled with this reason. */
+  export let declineNotOffered: string | undefined = undefined;
   /** A kind that only accepts the remembered grant offers no one-run choice. */
   export let rememberedOnly = false;
 
@@ -238,7 +240,13 @@
           {backLabel ?? $t('common.action.back')}
         </Button>
       {/if}
-      <Button variant="ghost" on:click={onDecline} disabled={busy}>
+      <Button
+        variant="ghost"
+        on:click={onDecline}
+        disabled={busy || declineNotOffered !== undefined}
+        disabledReason={declineNotOffered}
+        data-testid="consent-decline"
+      >
         {declineLabel ?? $t('common.consent.no')}
       </Button>
     {/snippet}
