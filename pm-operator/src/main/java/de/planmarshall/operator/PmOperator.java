@@ -80,7 +80,7 @@ public final class PmOperator implements Callable<Integer> {
     private static final String VERB = "verb";
 
     /** Exit code of a failed verb. */
-    public static final int EXIT_FAILURE = 1;
+    static final int EXIT_FAILURE = 1;
 
     static final String PROGRAM_NAME = "pm-operator";
     private static final String OPERATOR_NAME_SPACE = PROGRAM_NAME + " ";
@@ -193,6 +193,14 @@ public final class PmOperator implements Callable<Integer> {
         stdout.flush();
         stderr.flush();
         return code;
+    }
+
+    /**
+     * @param exitCode the exit code of a command
+     * @return whether the command was refused, by the runtime or by the operator checks
+     */
+    public static boolean isRefusal(int exitCode) {
+        return exitCode == EXIT_FAILURE || exitCode == OperatorGate.EXIT_OPERATOR_CHECKS;
     }
 
     /**

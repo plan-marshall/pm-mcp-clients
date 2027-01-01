@@ -212,7 +212,8 @@ class TuiInputTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"[B,q,LEFT", "OP,q,LEFT", "[15~,q,LEFT", "[B,\u0003,INTERRUPTED"})
+    @CsvSource({"[B,q,LEFT", "OP,q,LEFT", "[15~,q,LEFT", "[[E,q,LEFT", "'\u001b[B',q,LEFT",
+                        "[B,'\u0003',INTERRUPTED", "[,'\u0003',INTERRUPTED", "O,'\u0003',INTERRUPTED"})
     @DisplayName("a key pressed right after the arrow that closed the output is the view's (CR2-004)")
     void keyBehindTheArrowReachesTheView(String arrow, String next, TuiScreenDriver.Result expected) throws Exception {
         try (var virtual = VirtualScreenTerminal.create(120, 30)) {

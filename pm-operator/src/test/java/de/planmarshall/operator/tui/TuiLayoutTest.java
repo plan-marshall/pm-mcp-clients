@@ -932,6 +932,18 @@ class TuiLayoutTest {
     }
 
     @Test
+    @DisplayName("a long warning goes on the next line as well and keeps its sign (CR2-352)")
+    void longWarningIsWrapped() {
+        var message = String.join(" ", Stream.generate(Generators.letterStrings(6, 9)::next).limit(20).toList());
+        var row = TuiRow.message("warning", List.of(TuiSegment.styled("! ", Style.Role.ATTENTION), TuiSegment.plain(message)));
+        var screen = new TuiScreen("Activity", TuiLevel.Kind.PLAN_ACTIVITY, List.of(row), -1, "", false, true, 0);
+
+        var drawn = plainLines(layout.render(screen, 80, 24)).stream().map(String::strip).collect(Collectors.joining(" "));
+
+        assertTrue(drawn.contains("! " + message), drawn);
+    }
+
+    @Test
     @DisplayName("a message longer than the line goes on the next one, since no help shows it (CR2-352)")
     void longMessageIsWrapped() {
         var words = Stream.generate(Generators.letterStrings(6, 9)::next).limit(20).toList();

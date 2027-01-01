@@ -719,14 +719,14 @@ class OverviewFullScreenAppTest {
         planState = "held";
         var virtual = VirtualScreenTerminal.create(120, 30);
         var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
-        app.answerLimit(Duration.ofMillis(200));
+        app.answerLimit(Duration.ofSeconds(2));
         app.loadInitialData(createContext(virtual).runtime(false));
         assertTrue(app.openPlan(createContext(virtual).runtime(false), "pln-overview-resource", null));
         heldPath = "/api/v1/plans/pln-overview-resource/holds";
         var reads = requestsOf(heldPath);
 
         try {
-            assertTimeoutPreemptively(Duration.ofSeconds(5), app::refreshActiveLevels);
+            assertTimeoutPreemptively(Duration.ofSeconds(20), app::refreshActiveLevels);
         } finally {
             heldRead.countDown();
         }

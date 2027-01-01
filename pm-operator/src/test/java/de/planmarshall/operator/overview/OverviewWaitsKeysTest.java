@@ -37,6 +37,7 @@ import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
+import de.planmarshall.operator.AsciiOutput;
 import de.planmarshall.operator.ClientEnvironment;
 import de.planmarshall.operator.ConsoleNoticeBuffer;
 import de.planmarshall.operator.OperatorContext;
@@ -289,6 +290,36 @@ class OverviewWaitsKeysTest {
         }
 
         @Test
+        @DisplayName("the keys of a plan row act on a plan the runtime serves inside its epic alone (CR2-085)")
+        void planOfAnEpicAlone() throws Exception {
+            bodyOf.put("/api/v1/projects/" + project, "{\"project_id\":\"" + project + "\",\"display_name\":\"" + project
+                                + "\",\"plans\":[],\"epics\":[{\"epic_id\":\"" + epic + "\",\"title\":\"Epic\","
+                                + "\"running_plans_count\":1,\"staged_plans_count\":0,\"plans\":[{\"plan_id\":\"" + plan
+                                + "\",\"title\":\"Plan\",\"current_phase\":\"execute\",\"phase_state\":\"waiting\","
+                                + "\"needs_operator_count\":1,\"needs_operator_kind\":\"held\"}]}],\"alongside_landings\":[]}");
+            bodyOf.put("/api/v1/plans/" + plan + "/actions", "{\"subject_id\":\"" + plan
+                                + "\",\"subject_kind\":\"plan\",\"state\":\"running\",\"actions\":[{\"action\":\"pause\","
+                                + "\"available\":true}]}");
+            openProject(false);
+            app.stack().select(plan);
+
+            keys.handle(TuiKeyAction.WAITS);
+            var holdReads = readsContaining("/api/v1/plans/" + plan + "/holds");
+            keys.menu("");
+            app.stack().select(plan);
+            keys.handle(TuiKeyAction.ACTIONS);
+            var menu = app.buildScreen().menu();
+            keys.menu("");
+            keys.handle(TuiKeyAction.EPIC);
+
+            assertAll(
+                                () -> assertFalse(holdReads.isEmpty(), reads.toString()),
+                                () -> assertNotNull(menu),
+                                () -> assertEquals(TuiLevel.Kind.PROJECT_BY_EPIC, app.stack().level().kind()),
+                                () -> assertEquals(epic, app.stack().selected().id()));
+        }
+
+        @Test
         @DisplayName("a held plan of a project opens its hold and reads no decision")
         void heldPlanOpensItsHold() throws Exception {
             detail(false);
@@ -431,6 +462,34 @@ class OverviewWaitsKeysTest {
                                 () -> assertTrue(reads.getLast().endsWith("/process") || reads.stream().skip(1)
                                                     .anyMatch(read -> read.endsWith("/process")),
                                                     "the plan is read again after the dialogue"));
+        }
+
+        @Test
+        @DisplayName("a refusal longer than the terminal is wide stands whole in the status row (CR2-004)")
+        void longRefusalIsNotCutAtTheBreak() throws Exception {
+            var id = "Q-" + Generators.integers(100, 999).next();
+            process();
+            bodyOf.computeIfPresent("/api/v1/plans/" + plan + "/process", (_, body) -> body
+                                .replace("\"kind\":\"phase\",\"state\":\"running\"",
+                                                    "\"kind\":\"phase\",\"state\":\"waiting_for_you\""));
+            bodyOf.put("/api/v1/plans/" + plan + "/holds", "[]");
+            bodyOf.put("/api/v1/plans/" + plan + "/decisions", "[{\"id\":\"" + id + "\"}]");
+            open(OverviewFullScreenApp.InitialSelection.plan(plan));
+            app.dialogueOutput(new PrintWriter(new StringWriter(), true));
+            app.stack().select(rowNaming("phase execute"));
+            keys.handle(TuiKeyAction.OPEN);
+            var whole = app.buildScreen().status();
+            var printed = new StringWriter();
+            int columns = whole.length() / 2;
+            app.dialogueOutput(AsciiOutput.of(new PrintWriter(printed, true), fixture.environment(), () -> columns));
+            app.stack().select(rowNaming("phase execute"));
+
+            keys.handle(TuiKeyAction.OPEN);
+
+            assertAll(
+                                () -> assertEquals(whole, app.buildScreen().status()),
+                                () -> assertTrue(printed.toString().lines().allMatch(line -> line.length() <= columns),
+                                                    printed.toString()));
         }
 
         @Test

@@ -46,6 +46,8 @@ import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.api.overview.ActiveEpicSummary;
+import de.planmarshall.api.overview.ActivePlanSummary;
 import de.planmarshall.api.overview.EndedWorkItem;
 import de.planmarshall.api.overview.EndedWorkPage;
 import de.planmarshall.api.overview.NeedsOperatorItem;
@@ -683,10 +685,10 @@ public final class OverviewFullScreenApp {
                 var first = parsed(response, NeedsOperatorPage::fromJson);
                 var items = new ArrayList<>(first.items());
                 var failed = readOlderPages(runtime, first, items);
-                // Without an earlier list the needs that were read are better than none.
-                if (failed == null || cachedNeedsOperator.get() == null) {
-                    cachedNeedsOperator.set(new NeedsOperatorPage(1, 1, false, false, first.total(), items));
+                if (failed != null) {
+                    keepUnreadNeeds(first, items);
                 }
+                cachedNeedsOperator.set(new NeedsOperatorPage(1, 1, false, false, first.total(), items));
                 refuseNeeds(failed);
                 return;
             }
@@ -708,21 +710,41 @@ public final class OverviewFullScreenApp {
      * @return the refusal of a later page the runtime failed to serve, or {@code null}
      */
     private @Nullable LoadRefusal readOlderPages(RuntimeClient runtime, NeedsOperatorPage first,
-                        List<NeedsOperatorItem> items) throws IOException {
+                        List<NeedsOperatorItem> items) {
         @Nullable NeedsOperatorPage page = first;
         int number = 1;
         while (page != null && page.hasOlder() && number < first.totalPages()) {
             number++;
-            var response = read(runtime, HttpRequest.get(MachineApiPaths.NEEDS_OPERATOR + "?page=" + number));
-            if (response.status() >= SERVER_ERROR) {
-                return LoadRefusal.of(locale, response, NEEDS_LEVEL);
+            try {
+                var response = read(runtime, HttpRequest.get(MachineApiPaths.NEEDS_OPERATOR + "?page=" + number));
+                if (response.status() >= SERVER_ERROR) {
+                    return LoadRefusal.of(locale, response, NEEDS_LEVEL);
+                }
+                page = response.status() == 200 ? parsed(response, NeedsOperatorPage::fromJson) : null;
+            } catch (UnreadableAnswerException | IllegalArgumentException _) {
+                return LoadRefusal.unreadable(locale, NEEDS_LEVEL);
+            } catch (IOException _) {
+                return LoadRefusal.unreachable(locale, NEEDS_LEVEL);
             }
-            page = response.status() == 200 ? parsed(response, NeedsOperatorPage::fromJson) : null;
             if (page != null) {
                 items.addAll(page.items());
             }
         }
         return null;
+    }
+
+    /**
+     * Keeps the needs the view showed behind the first page while a later page cannot be read: no need
+     * leaves the view for being unreadable, and one of the first page leaves it once it is answered.
+     *
+     * @param first the first page as it is now
+     * @param items the needs that were read, to which the kept ones are added
+     */
+    private void keepUnreadNeeds(NeedsOperatorPage first, List<NeedsOperatorItem> items) {
+        var shown = cachedNeedsOperator.get();
+        if (shown != null) {
+            shown.items().stream().skip(first.items().size()).filter(item -> !items.contains(item)).forEach(items::add);
+        }
     }
 
     private void refuseNeeds(@Nullable LoadRefusal refusal) {
@@ -1391,10 +1413,13 @@ public final class OverviewFullScreenApp {
     private int runCommand(String... args) throws IOException {
         var out = dialogueOut();
         var errors = new StringWriter();
-        var code = PmOperator.execute(context, out, new PrintWriter(new ErrorCopy(out, errors), true), args);
+        // The copy is taken before the lines are broken at the terminal's width, which the writer beneath does.
+        var unwrapped = AsciiOutput.of(new PrintWriter(new ErrorCopy(out, errors), true),
+                            context.clientEnvironment().buildEnvironment(), () -> 0);
+        var code = PmOperator.execute(context, out, unwrapped, args);
         var refusal = OutputSafety.stripControlSequences(errors.toString()).lines().map(String::strip)
                             .filter(line -> !line.isEmpty()).findFirst();
-        if (code == PmOperator.EXIT_FAILURE && refusal.isPresent()) {
+        if (PmOperator.isRefusal(code) && refusal.isPresent()) {
             throw new OperatorRefusedException(OperatorStyle.withoutRefusedMark(refusal.get()));
         }
         return code;
@@ -1412,7 +1437,7 @@ public final class OverviewFullScreenApp {
 
         @Override
         public void write(char[] text, int offset, int length) {
-            AsciiOutput.unwrap(out).write(text, offset, length);
+            out.write(text, offset, length);
             copy.write(text, offset, length);
         }
 
@@ -1454,7 +1479,8 @@ public final class OverviewFullScreenApp {
         } else {
             guarded.getAsBoolean();
         }
-        handedOff.set(handedOff.get() || prints);
+        var leaving = driver != null && driver.isStopping();
+        handedOff.set(!leaving && (handedOff.get() || prints));
     }
 
     /**
@@ -1536,6 +1562,12 @@ public final class OverviewFullScreenApp {
                 }
             }
         }
+        var ended = cachedEndedPages.get().stream().flatMap(page -> page.items().stream())
+                            .filter(item -> item.id().equals(selectedId)).findFirst();
+        if (ended.isPresent()) {
+            offerEndedActions(ended.get());
+            return;
+        }
         statusMessage = MessageCatalogue.format(locale, "operator.overview.actions_only_rows", Map.of());
     }
 
@@ -1553,12 +1585,15 @@ public final class OverviewFullScreenApp {
         var item = ended != null ? ended.items().stream()
                             .filter(candidate -> candidate.id().equals(selectedId)).findFirst()
                             .orElse(null) : null;
-        if (item == null) {
-            return;
+        if (item != null) {
+            offerEndedActions(item);
         }
+    }
+
+    private void offerEndedActions(EndedWorkItem item) {
         menuKind = "epic".equalsIgnoreCase(item.kind()) ? "epic" : "plan";
         menuDecision = null;
-        actionsMenu = ActionMenus.ended(locale, item.id(), item.title(), selectedId);
+        actionsMenu = ActionMenus.ended(locale, item.id(), item.title(), item.id());
     }
 
     private void openPlanLevelActions(String selectedId) throws IOException {
@@ -1635,7 +1670,7 @@ public final class OverviewFullScreenApp {
             openEpicActions(selectedId, selectedId);
             return;
         }
-        boolean plan = detail.plans().stream().anyMatch(candidate -> candidate.planId().equals(selectedId));
+        boolean plan = ProjectWorkLevel.plansOf(detail).stream().anyMatch(candidate -> candidate.planId().equals(selectedId));
         if (plan) {
             openPlanActions(selectedId, selectedId);
         }
@@ -3367,7 +3402,7 @@ public final class OverviewFullScreenApp {
             }
             var detail = currentProjectDetail.get();
             if (detail != null) {
-                var plan = detail.plans().stream().filter(p -> p.planId().equals(selectedId))
+                var plan = ProjectWorkLevel.plansOf(detail).stream().filter(p -> p.planId().equals(selectedId))
                                     .findFirst().orElse(null);
                 if (plan != null && OverviewFormatting.needsOperator(plan)) {
                     openPlanWaitAct(plan.planId());
@@ -3547,16 +3582,26 @@ public final class OverviewFullScreenApp {
                 return;
             }
             var planId = selected.id();
-            var plan = detail.plans().stream()
+            var epicId = detail.plans().stream()
                                 .filter(p -> p.planId().equals(planId))
+                                .map(ActivePlanSummary::epicId)
+                                .filter(id -> id != null && !id.isBlank())
                                 .findFirst()
+                                .or(() -> epicHolding(detail, planId))
                                 .orElse(null);
-            if (plan == null || plan.epicId() == null || plan.epicId().isBlank()) {
+            if (epicId == null) {
                 return;
             }
 
             currentByEpic.set(true);
-            replaceProjectLevel(detail, true, plan.epicId());
+            replaceProjectLevel(detail, true, epicId);
+        }
+
+        private static Optional<String> epicHolding(ProjectDetailResponse detail, String planId) {
+            return detail.epics().stream()
+                                .filter(epic -> epic.plans().stream().anyMatch(p -> p.planId().equals(planId)))
+                                .map(ActiveEpicSummary::epicId)
+                                .findFirst();
         }
 
         private boolean openSelected() {

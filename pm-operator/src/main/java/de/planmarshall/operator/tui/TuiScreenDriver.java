@@ -769,19 +769,33 @@ public final class TuiScreenDriver {
      * An interrupt is no part of a key and ends the view.
      */
     private void skipEscapeSequence(NonBlockingReader reader) throws IOException {
-        int next = reader.peek(AMBIGUOUS_TIMEOUT_MILLIS);
-        if (next < 0 || next == INTERRUPT_KEY) {
-            return;
+        int introducer = nextPart(reader);
+        if (introducer == ESCAPE_KEY) {
+            // Alt with an arrow key, as some terminals send it.
+            introducer = nextPart(reader);
         }
-        int introducer = reader.read(AMBIGUOUS_TIMEOUT_MILLIS);
         if (introducer == 'O') {
-            reader.read(AMBIGUOUS_TIMEOUT_MILLIS);
+            nextPart(reader);
             return;
         }
-        int part = introducer == '[' ? reader.read(AMBIGUOUS_TIMEOUT_MILLIS) : -1;
-        while (part >= ' ' && part < '@') {
-            part = reader.read(AMBIGUOUS_TIMEOUT_MILLIS);
+        int part = introducer == '[' ? nextPart(reader) : -1;
+        if (part == '[') {
+            // A function key of the Linux console.
+            nextPart(reader);
+            return;
         }
+        while (part >= ' ' && part < '@') {
+            part = nextPart(reader);
+        }
+    }
+
+    /**
+     * @return the next character of the key, or a negative value when none follows or an interrupt does,
+     *         which stays unread
+     */
+    private static int nextPart(NonBlockingReader reader) throws IOException {
+        int next = reader.peek(AMBIGUOUS_TIMEOUT_MILLIS);
+        return next < 0 || next == INTERRUPT_KEY ? -1 : reader.read(AMBIGUOUS_TIMEOUT_MILLIS);
     }
 
     /**
@@ -791,6 +805,13 @@ public final class TuiScreenDriver {
      */
     public void stop() {
         stopping.set(true);
+    }
+
+    /**
+     * @return whether the view is being left, so that nothing needs to be read for it any more
+     */
+    public boolean isStopping() {
+        return stopping.get();
     }
 
     private KeyMap<String> menuKeyMap(TuiMenu menu) {

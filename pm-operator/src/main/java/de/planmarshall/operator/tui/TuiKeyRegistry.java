@@ -39,7 +39,7 @@ public final class TuiKeyRegistry {
 
     /** The actions that are the level's own on one kind of level and a row's on another. */
     private static final Map<TuiLevel.Kind, Set<TuiKeyAction>> LEVEL_ACTIONS_WITHOUT_ROW = Map.of(
-                        TuiLevel.Kind.PLAN, Set.of(TuiKeyAction.ACTIONS, TuiKeyAction.WAITS, TuiKeyAction.PROJECT,
+                        TuiLevel.Kind.PLAN, Set.of(TuiKeyAction.ACTIONS, TuiKeyAction.PROJECT,
                                             TuiKeyAction.EPIC, TuiKeyAction.COMPLETION, TuiKeyAction.TOKENS,
                                             TuiKeyAction.CHANGES, TuiKeyAction.NON_LANE),
                         TuiLevel.Kind.PLAN_ACTIVITY, Set.of(TuiKeyAction.ACTIONS),

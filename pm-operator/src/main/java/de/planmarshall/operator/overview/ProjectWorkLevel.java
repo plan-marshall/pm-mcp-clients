@@ -149,15 +149,16 @@ public final class ProjectWorkLevel {
     }
 
     private void buildByPlanRows(List<TuiRow> rows, String locale, Clock clock, boolean helpVisible) {
-        for (var plan : OverviewFormatting.sortPlans(allPlans())) {
+        for (var plan : OverviewFormatting.sortPlans(plansOf(detail))) {
             rows.add(formatPlanRow(plan, locale, clock, helpVisible, null, false));
         }
     }
 
     /**
+     * @param detail the project
      * @return the project's plans and those the runtime serves inside an epic alone, each once
      */
-    private List<ActivePlanSummary> allPlans() {
+    static List<ActivePlanSummary> plansOf(ProjectDetailResponse detail) {
         var all = new LinkedHashMap<String, ActivePlanSummary>();
         Stream.concat(detail.plans().stream(), detail.epics().stream().flatMap(epic -> epic.plans().stream()))
                             .forEach(plan -> all.putIfAbsent(plan.planId(), plan));

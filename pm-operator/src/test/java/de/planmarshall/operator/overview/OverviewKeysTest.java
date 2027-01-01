@@ -464,6 +464,40 @@ class OverviewKeysTest {
                             () -> assertTrue(rowIds().stream().anyMatch(id -> id.startsWith(LoadRefusal.ROW_ID)), rowIds().toString()));
     }
 
+    @Test
+    @DisplayName("a need answered on the first page leaves the view while a later page fails (CR2-003)")
+    void answeredNeedLeavesWhileALaterPageFails() throws Exception {
+        needsOfEveryPage();
+        failingPath = "/api/v1/machine/needs-operator?page=2";
+        bodyOf.computeIfPresent("/api/v1/machine/needs-operator", (_, body) -> body.replace("Q-1", "Q-3"));
+
+        app.refreshActiveLevels();
+
+        var ids = rowIds().toString();
+        assertAll(
+                            () -> assertFalse(ids.contains("Q-1"), ids),
+                            () -> assertTrue(ids.contains("Q-2"), ids),
+                            () -> assertTrue(ids.contains("Q-3"), ids));
+    }
+
+    @Test
+    @DisplayName("a on a plan that ended today offers the chat about it, as the ended work does (CR2-081)")
+    void actionsOfAPlanEndedToday() throws Exception {
+        bodyOf.put("/api/v1/projects/" + PROJECT + "/ended?page=1", "{\"project_id\":\"" + PROJECT
+                            + "\",\"page\":1,\"total_pages\":1,\"has_newer\":false,\"has_older\":false,\"items\":[{\"id\":"
+                            + "\"pln-ended\",\"kind\":\"plan\",\"title\":\"Ended\",\"outcome\":\"merged\",\"ended_at\":\""
+                            + CLOCK.instant() + "\"}]}");
+        open(120, 30);
+        app.stack().select("pln-ended");
+        assertEquals("pln-ended", app.stack().selected().id());
+
+        keys.handle(TuiKeyAction.ACTIONS);
+
+        var menu = app.buildScreen().menu();
+        assertTrue(menu != null && menu.entries().stream().anyMatch(entry -> "chat".equals(entry.action())),
+                            String.valueOf(menu));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"r", " r", "r "})
     @DisplayName("blanks around a filter change neither its rows nor the selection")

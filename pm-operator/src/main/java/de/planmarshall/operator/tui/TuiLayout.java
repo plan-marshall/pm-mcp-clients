@@ -741,11 +741,12 @@ public final class TuiLayout {
     /**
      * @param messages the message rows above the rows of a level
      * @param columns  the terminal width
-     * @return the lines the messages take, a long one more than one of them
+     * @return the lines the messages take, a long one more than one of them, in the longer of the two glyph tables
      */
     public static int messageLineCount(List<TuiRow> messages, int columns) {
         int room = columns - 1 - displayWidth(CURSOR);
-        return messages.stream().mapToInt(row -> wrap(row.line(), room).size()).sum();
+        return messages.stream().mapToInt(row -> Math.max(wrap(row.line(), room).size(),
+                            wrap(Glyphs.ascii(row.line()), room).size())).sum();
     }
 
     /**
@@ -758,15 +759,29 @@ public final class TuiLayout {
      */
     private List<TuiRow> messageLines(TuiRow row, int width) {
         int room = width - displayWidth(CURSOR);
-        if (row.kind() != TuiRow.Kind.MESSAGE || row.segments().size() != 1
-                            || displayWidth(text(row.line())) <= room) {
+        if (row.kind() != TuiRow.Kind.MESSAGE || displayWidth(text(row.line())) <= room) {
             return List.of(row);
         }
-        var segment = row.segments().getFirst();
-        return wrap(text(segment.text()), room).stream()
-                            .map(part -> TuiRow.message(row.id(), List.of(segment.role() == null
-                                                ? TuiSegment.plain(part) : TuiSegment.styled(part, segment.role()))))
-                            .toList();
+        // What stands before the message, as the sign of a warning, keeps its role on the first line.
+        var message = row.segments().getLast();
+        var before = row.segments().subList(0, row.segments().size() - 1);
+        var lines = new ArrayList<TuiRow>();
+        int start = before.stream().mapToInt(segment -> text(segment.text()).length()).sum();
+        for (var part : wrap(text(row.line()), room)) {
+            var segments = new ArrayList<TuiSegment>();
+            if (lines.isEmpty() && part.length() >= start) {
+                segments.addAll(before);
+                segments.add(inRoleOf(message, part.substring(start)));
+            } else {
+                segments.add(inRoleOf(message, part));
+            }
+            lines.add(TuiRow.message(row.id(), segments));
+        }
+        return lines;
+    }
+
+    private static TuiSegment inRoleOf(TuiSegment segment, String text) {
+        return segment.role() == null ? TuiSegment.plain(text) : TuiSegment.styled(text, segment.role());
     }
 
     /**
