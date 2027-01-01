@@ -4976,7 +4976,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 ? WorkflowUnit.LEVEL_MACHINE : WorkflowUnit.LEVEL_PROJECT;
         var atTarget = existing != null
                 ? existing.levels().stream().filter(entry -> entry.level().equals(level))
-                        .findFirst().orElse(null)
+                .findFirst().orElse(null)
                 : null;
         if (atTarget != null) {
             var bodyDigest = JsonTree.string(body, FIELD_DIGEST);
@@ -5020,7 +5020,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     ? WorkflowUnit.LEVEL_MACHINE : WorkflowUnit.LEVEL_PROJECT;
             var atTarget = existing != null
                     ? existing.levels().stream().filter(entry -> entry.level().equals(level))
-                            .findFirst().orElse(null)
+                    .findFirst().orElse(null)
                     : null;
             if (existing != null && WorkflowUnit.GROUP_COMPILED_ONLY.equals(existing.group())) {
                 refusal = Map.of(KEY_ERROR, ERR_UNIT_NOT_DESIGNABLE, KEY_MESSAGE,
@@ -15259,7 +15259,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private Map<String, Object> alreadyDecidedCleanup(CleanupJob job) {
         var decision = cleanupDecision != null ? cleanupDecision
                 : job.state() == CleanupJobState.POSTPONED ? LINK_REMIND
-                        : job.state() == CleanupJobState.DONE ? LINK_IGNORE : LINK_DELETE;
+                : job.state() == CleanupJobState.DONE ? LINK_IGNORE : LINK_DELETE;
         var who = cleanupDecisionWho != null ? cleanupDecisionWho : ACTOR_CONSOLE;
         var body = new LinkedHashMap<String, Object>();
         body.put(KEY_ERROR, ApiErrorCode.ACT_NOT_AVAILABLE.wire());

@@ -24,6 +24,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.control.AwaitedRecord;
@@ -206,7 +207,7 @@ final class HoldDialogue {
         choice.explanation(text("operator.actions.hold.which_explain", Map.of()));
         for (var hold : holds) {
             choice.addChoice(hold.holdId(), clean(hold.holdId()),
-                                    HoldCauseText.text(prompt.locale(), hold.kind(), hold.cause()), null, false);
+                                HoldCauseText.text(prompt.locale(), hold.kind(), hold.cause()), null, false);
         }
         return choice.ask().key();
     }
@@ -517,7 +518,7 @@ final class HoldDialogue {
     }
 
     private static String number(String url) {
-        var match = java.util.regex.Pattern.compile("/(?:pull|merge_requests)/(\\d+)(?:$|[/?#])").matcher(url);
+        var match = Pattern.compile("/(?:pull|merge_requests)/(\\d+)(?:$|[/?#])").matcher(url);
         if (match.find()) {
             return match.group(1);
         }

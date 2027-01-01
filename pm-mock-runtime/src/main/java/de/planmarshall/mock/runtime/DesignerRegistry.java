@@ -15,6 +15,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -461,7 +462,7 @@ final class DesignerRegistry {
         var group = existing != null ? existing.group() : WorkflowUnit.GROUP_PROJECT_OWNED;
         var revision = existing != null
                 ? existing.levels().stream().filter(entry -> entry.level().equals(level))
-                        .mapToInt(WorkflowUnit.UnitLevel::revision).max().orElse(0) + 1
+                .mapToInt(WorkflowUnit.UnitLevel::revision).max().orElse(0) + 1
                 : 1;
         var placedLevel = new WorkflowUnit.UnitLevel(level, text, revision,
                 "sha256:placed-" + name + "-r" + revision);
@@ -679,7 +680,7 @@ final class DesignerRegistry {
      * @param text the unit's text @return its lines, each without the carriage return of CRLF
      */
     private static List<String> rawLines(String text) {
-        return java.util.Arrays.stream(text.split("\n", -1))
+        return Arrays.stream(text.split("\n", -1))
                 .map(line -> line.endsWith("\r") ? line.substring(0, line.length() - 1) : line)
                 .toList();
     }
@@ -1234,7 +1235,7 @@ final class DesignerRegistry {
                 case '#' -> "a comment";
                 default -> INDICATORS.indexOf(first) >= 0
                         ? "the YAML indicator '%c', which opens neither a key nor a plain or double-quoted value"
-                                .formatted(first)
+                        .formatted(first)
                         : null;
             };
             if (construct != null) {

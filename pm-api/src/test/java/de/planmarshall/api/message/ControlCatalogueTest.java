@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
 import org.junit.jupiter.api.DisplayName;
@@ -92,21 +93,21 @@ class ControlCatalogueTest {
      * The closed cause list of each hold kind (core's {@code Hold.Cause} and the State Catalogue,
      * § Holds and Their Acts), with the kind as its fallback sentence.
      */
-    private static final Map<String, java.util.List<String>> HOLD_CAUSES = Map.of(
-            "stalled", java.util.List.of("no_progress"),
-            "overdue", java.util.List.of("no_change", "long_running"),
-            "condition", java.util.List.of("precondition_unmet", "footprint_violation"),
-            "integrity_hold", java.util.List.of("store_tampered", "enrolment_tampered",
+    private static final Map<String, List<String>> HOLD_CAUSES = Map.of(
+            "stalled", List.of("no_progress"),
+            "overdue", List.of("no_change", "long_running"),
+            "condition", List.of("precondition_unmet", "footprint_violation"),
+            "integrity_hold", List.of("store_tampered", "enrolment_tampered",
                     "git_metadata_changed"),
-            "held", java.util.List.of("lost", "infeasible", "row_unknown", "row_not_launchable",
+            "held", List.of("lost", "infeasible", "row_unknown", "row_not_launchable",
                     "spec_unreadable"),
-            "landing_failed", java.util.List.of("ejected", "closed", "timed_out", "cancelled",
+            "landing_failed", List.of("ejected", "closed", "timed_out", "cancelled",
                     "refused_merge", "refused_push"));
 
     @Test
     @DisplayName("should carry a sentence for every cause of the closed hold lists in both languages")
     void shouldHaveCauseSentencesForEveryClosedListCause() {
-        assertEquals(19, HOLD_CAUSES.values().stream().mapToInt(java.util.List::size).sum(),
+        assertEquals(19, HOLD_CAUSES.values().stream().mapToInt(List::size).sum(),
                 "the closed cause list of the six hold kinds holds 19 causes");
         for (var entry : HOLD_CAUSES.entrySet()) {
             var kind = entry.getKey();
@@ -126,8 +127,7 @@ class ControlCatalogueTest {
                         () -> assertTrue(MessageCatalogue.hasKey("de", key), key + " (de)"),
                         () -> assertFalse(en.isBlank(), key),
                         () -> assertFalse(de.isBlank(), key),
-                        () -> assertEquals(false, en.equals(kindEn),
-                                key + " should name its cause, not only its kind"));
+                        () -> assertFalse(en.equals(kindEn), key + " should name its cause, not only its kind"));
             }
         }
     }

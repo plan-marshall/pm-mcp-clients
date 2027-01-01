@@ -11,7 +11,6 @@ package de.planmarshall.operator.actions;
 
 import java.util.Map;
 import java.util.Set;
-
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.control.HoldRecord;
@@ -111,7 +110,7 @@ public final class HoldActs {
         if (CANCEL.equals(act)) {
             var key = hold != null && "epic".equals(hold.subjectKind()) ? "control.hold.act.cancel_epic"
                                 : hold != null && "integrity_hold".equals(hold.kind()) ? "control.hold.act.abort_plan"
-                                                    : "control.hold.act.end_plan";
+                                : "control.hold.act.end_plan";
             return MessageCatalogue.format(locale, key, Map.of());
         }
         return label(locale, act);

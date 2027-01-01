@@ -16,11 +16,13 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -52,7 +54,7 @@ class DesignerRegistryTest {
 
     /** A unit in core's grammar with the required frontmatter keys and the given body lines. */
     private static String unit(String name, String... body) {
-        var lines = new java.util.ArrayList<>(List.of(
+        var lines = new ArrayList<>(List.of(
                 "---",
                 "name: Unit " + name.substring(0, 1).toUpperCase(Locale.ROOT) + name.substring(1),
                 "description: A unit of the test.",
