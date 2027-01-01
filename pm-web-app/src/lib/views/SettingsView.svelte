@@ -218,6 +218,11 @@
   let loadError: string | null = null;
   /** Whether the devices read has been served at least once, so a later failure is an arrival. */
   let hasShownDevices = false;
+  /**
+   * Whether the list the page holds was read: only then may an act that revokes devices be offered
+   * over it, and only then may an event keep a superseded read's answer from being taken again.
+   */
+  let devicesRead = false;
   /** How many reads this page ran, so a failed retry is announced even before the first success. */
   let loadAttempts = 0;
   let actionError = '';
@@ -394,14 +399,15 @@
       if (!isMounted || sequence !== loadSequence) return;
       if (epoch !== eventEpoch) {
         // An event changed the list after this read started, so the snapshot predates the event.
-        // Keep what the event left and, when there was no list before this read, ask once more:
+        // Keep what the event left and, when there is no read list to keep, ask once more:
         // dropping the first answer would leave the operator with an empty list.
         // The same holds where the list is owed a read: the events do not say all of it.
-        if (!hasShownDevices || rereadOwed) void loadData();
+        if (!devicesRead || rereadOwed) void loadData();
         return;
       }
       devices = Array.isArray(devList) ? devList : [];
       hasShownDevices = true;
+      devicesRead = true;
       rereadOwed = false;
       listenerKnown = Boolean(status?.web && typeof status.web.lan === 'boolean');
       if (listenerKnown) {
@@ -414,6 +420,7 @@
       loadError = errorCodeOf(err);
       rereadOwed = false;
       devices = [];
+      devicesRead = false;
       // Nothing says how the listener stands any more: the earlier answer is not a current one.
       listenerKnown = false;
     } finally {
@@ -863,8 +870,10 @@
   let readDocuments = 'ask';
   /** The cleanup record the page last read, the base of the changed set and of the resend. */
   let readDurations: CleanupDurationsRecord | undefined = undefined;
-  /** The revision the page last read, which every write of its forms is aimed at. */
-  let readRevision = 0;
+  /** The revision the documents form last read, which its own write is aimed at. */
+  let documentsRevision = 0;
+  /** The revision the retention form last read, which its own write is aimed at. */
+  let cleanupRevision = 0;
 
   /** The form of the documents mode: one choice, saved with the form's own Save. */
   const documentsForm = createForm<{ documents_mode: string }>({
@@ -1242,11 +1251,7 @@
       cleanupForm.reset(fieldsOfRecord(readDurations));
       cleanupEpoch += 1;
     }
-    if (documents && cleanup) {
-      readRevision = value.revision;
-    } else {
-      adoptRevisionOf(value);
-    }
+    adoptRevisionOf(value);
   }
 
   /**
@@ -1336,10 +1341,10 @@
     adoptRevisionOf($runtimeStore.machineSettings);
   }
 
-  // A setting this page does not write (the language, a credential, a consent) moves the record's
-  // revision too: where the values of the two forms still stand as the page read them, the next
-  // Save aims at the revision the runtime holds now, so it is no conflict over a value that did
-  // not change.
+  // A setting this page does not write (the language, a credential, a consent) — or another form of
+  // this page — moves the record's revision too. Each form compares its own value: where the value
+  // it edits still stands as the page read it, its next Save aims at the revision the runtime holds
+  // now, so it is no conflict over a value that did not change.
   $: adoptRevisionOf(settings);
 
   /**
@@ -1347,9 +1352,11 @@
    */
   function adoptRevisionOf(loaded: MachineSettingsRecord | null | undefined): void {
     if (!loaded) return;
-    const sameDocuments = (loaded.documents_mode || 'ask') === readDocuments;
-    if (sameDocuments && sameDurations(loaded.cleanup_durations, readDurations)) {
-      readRevision = loaded.revision;
+    if ((loaded.documents_mode || 'ask') === readDocuments) {
+      documentsRevision = loaded.revision;
+    }
+    if (sameDurations(loaded.cleanup_durations, readDurations)) {
+      cleanupRevision = loaded.revision;
     }
   }
 
@@ -1372,7 +1379,9 @@
     conflict = null;
     // The write is aimed at the revision the page read: a change another client made meanwhile is
     // a conflict, never an overwrite.
-    const result = await updateMachineSetting(key, value, revision ?? readRevision);
+    const target =
+      revision ?? (key === 'documents_mode' ? documentsRevision : cleanupRevision);
+    const result = await updateMachineSetting(key, value, target);
     if (result.conflict) {
       conflict = {
         key,
@@ -1420,7 +1429,13 @@
    * @throws NotSaved when the runtime did not apply it, so the form keeps its change
    */
   async function saveDocumentsMode(submitted: string): Promise<void> {
-    const applied = await applySetting('documents_mode', submitted);
+    const applied = await applySetting(
+      'documents_mode',
+      submitted,
+      undefined,
+      undefined,
+      documentsRevision,
+    );
     if (!applied) throw new NotSaved();
     readDocuments = submitted;
     adoptReadRevision();
@@ -1590,6 +1605,7 @@
       JSON.stringify(durations),
       changed,
       faultSentence(refusedKey, 'minimum', $t),
+      cleanupRevision,
     );
     if (!applied) throw new NotSaved();
     // The page's read is now the record it saved.
@@ -2312,7 +2328,7 @@
                   : $t('web.settings.devices.summary_unknown', { count: devices.length })}
               </p>
             </div>
-            {#if otherDevicesCount > 0}
+            {#if devicesRead && otherDevicesCount > 0}
               <div data-testid="devices-section-acts">
                 <ActionBar acts={sectionActs} onAct={() => promptRevoke('others')} />
               </div>

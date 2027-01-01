@@ -134,6 +134,16 @@ describe('StepBar', () => {
     ).toEqual([true, true, true, false]);
   });
 
+  it('leaves an aspect the automatic run left open unticked before the active one (PLAN-UI3-31)', () => {
+    const { container } = render(StepBar, { props: { activeStep: 3, completedSteps: [] } });
+
+    const items = [...container.querySelectorAll('.step-bar__item')];
+    expect(items[0].classList.contains('step-bar__item--done')).toBe(false);
+    expect(screen.queryByTestId('step-button-1')).toBeNull();
+    // The ecosystems stay passed once a later step is active, as nothing opens them.
+    expect(items[1].classList.contains('step-bar__item--done')).toBe(true);
+  });
+
   it('leaves the ecosystems unticked while only the language is done (review F8)', () => {
     const { container } = render(StepBar, { props: { activeStep: 0, completedSteps: [1] } });
 

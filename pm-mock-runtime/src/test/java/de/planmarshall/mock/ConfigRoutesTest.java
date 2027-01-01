@@ -200,7 +200,7 @@ class ConfigRoutesTest {
                 var auto = state.auto();
                 String onward = auto == null ? null : auto.next();
                 for (var entry : state.links().entrySet()) {
-                    if (!"back".equals(entry.getKey())) {
+                    if (!"back".equals(entry.getKey()) && !"step_out".equals(entry.getKey())) {
                         onward = entry.getValue().next();
                         break;
                     }
@@ -239,15 +239,17 @@ class ConfigRoutesTest {
                 () -> assertEquals("roles.consent@later", steward.next()),
                 () -> assertEquals("model_advice", JsonTree.string(facts, "kind")),
                 () -> assertEquals("steward", JsonTree.string(facts, "role")),
-                () -> assertEquals(Set.of("yes", "yes_remember", "no"), consent.links().keySet()),
+                () -> assertEquals(Set.of("yes", "yes_remember", "no", "step_out"),
+                        consent.links().keySet()),
                 () -> assertEquals("roles.review@later-proposed", consent.links().get("yes").next()),
                 () -> assertEquals("roles.review@later-proposed", consent.links().get("yes_remember").next()),
                 () -> assertEquals("roles.review@later", consent.links().get("no").next()),
-                () -> assertEquals("settings.choose", roles.links().get("back").next()),
+                () -> assertEquals("settings.choose", consent.links().get("step_out").next()),
+                () -> assertEquals("settings.choose", roles.links().get("step_out").next()),
                 () -> assertEquals("settings.choose", roles.links().get("set").next()),
                 // The proposal is answered or left: dictation stays with the recorded roles.
-                () -> assertEquals(Set.of("back", "set"), proposed.links().keySet()),
-                () -> assertEquals("settings.choose", proposed.links().get("back").next()),
+                () -> assertEquals(Set.of("step_out", "set"), proposed.links().keySet()),
+                () -> assertEquals("settings.choose", proposed.links().get("step_out").next()),
                 () -> assertEquals("settings.choose", proposed.links().get("set").next()));
     }
 
@@ -288,15 +290,15 @@ class ConfigRoutesTest {
     }
 
     @Test
-    @DisplayName("the steward's link of the settings is answered with the consent, and Back of the roles with the settings")
+    @DisplayName("the steward's link of the settings is answered with the consent, and step out of the roles with the settings")
     void theStewardsLinkIsAnswered() throws Exception {
         try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING_SETTINGS)) {
             var consent = stepTo(runtime, "reconfigure:steward");
             var roles = stepTo(runtime, "no");
-            var settings = stepTo(runtime, "back");
+            var settings = stepTo(runtime, "step_out");
             var again = stepTo(runtime, "reconfigure:steward");
             var proposed = stepTo(runtime, "yes");
-            var back = stepTo(runtime, "back");
+            var back = stepTo(runtime, "step_out");
 
             assertAll(
                     () -> assertEquals("roles.consent", consent),

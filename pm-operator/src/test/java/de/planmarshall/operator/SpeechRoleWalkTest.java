@@ -74,7 +74,8 @@ class SpeechRoleWalkTest {
                             () -> assertWalk(outcome.rendered(),
                                                 "Roles · Change the roles again",
                                                 "  Dictation · the speech role: Off",
-                                                "Record this choice? [Enter]   b) Back   v) Dictation   q) leave   ?   › v",
+                                                "Record this choice? [Enter]   b) Back to the settings   v) Dictation   q) leave",
+                                                "?   › v",
                                                 "Roles · Dictation · the speech role",
                                                 "  The microphone is the web app's; the terminal records no audio.",
                                                 "  1) The browser's recognition",
@@ -106,7 +107,8 @@ class SpeechRoleWalkTest {
                                                 "✓ Dictation: browser, local model",
                                                 "Roles · Change the roles again",
                                                 "  Dictation · the speech role: browser, local model",
-                                                "Record this choice? [Enter]   b) Back   v) Dictation   q) leave   ?   › b"),
+                                                "Record this choice? [Enter]   b) Back to the settings   v) Dictation   q) leave",
+                                                "?   › b"),
                             () -> assertTrue(lines(outcome.rendered()).stream().anyMatch(line -> line.startsWith(
                                                                     "Allow methods for dictation   Take none? [Enter]")),
                                                 outcome.rendered()),
@@ -124,8 +126,7 @@ class SpeechRoleWalkTest {
                             () -> assertWalk(outcome.rendered(),
                                                 "Rollen · Die Rollen erneut ändern",
                                                 "  Diktieren · die Sprach-Rolle: Aus",
-                                                "Diese Auswahl aufnehmen? [Enter]   z) Zurück   d) Diktieren   v) verlassen",
-                                                "?   › d",
+                                                "Diese Auswahl aufnehmen? [Enter]   z) Zurück zu den Einstellungen   d) Diktieren v) verlassen   ?   › d",
                                                 "Rollen · Diktieren · die Sprach-Rolle",
                                                 "  Das Mikrofon gehört zur Web-App; das Terminal nimmt nichts auf.",
                                                 "  1) Die Spracherkennung des Browsers",
@@ -160,8 +161,7 @@ class SpeechRoleWalkTest {
                                                 "✓ Diktieren: Browser, lokales Modell",
                                                 "Rollen · Die Rollen erneut ändern",
                                                 "  Diktieren · die Sprach-Rolle: Browser, lokales Modell",
-                                                "Diese Auswahl aufnehmen? [Enter]   z) Zurück   d) Diktieren   v) verlassen",
-                                                "?   › z"));
+                                                "Diese Auswahl aufnehmen? [Enter]   z) Zurück zu den Einstellungen   d) Diktieren v) verlassen   ?   › z"));
     }
 
     @Test

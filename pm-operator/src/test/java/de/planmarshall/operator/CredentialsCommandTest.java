@@ -677,6 +677,23 @@ class CredentialsCommandTest {
     }
 
     @Test
+    @DisplayName("a renewed token holds as its status says, although the last check found it expired")
+    void renewedTokenHolds() throws Exception {
+        var days = Generators.integers(2, 90).next();
+        var expiry = Instant.now().plus(Duration.ofDays(days)).minus(Duration.ofHours(1));
+        serveCredentials(Map.of("github", "{\"status\":\"present\",\"store\":\"file\",\"expiry\":\"" + expiry + "\"}"),
+                            Generators.letterStrings(4, 8).next());
+
+        var code = run(context(""), "credentials", "status", "github");
+
+        var text = TestText.plain(out.toString());
+        assertAll(
+                            () -> assertEquals(0, code, text + err),
+                            () -> assertTrue(text.contains(expiryPhrase(days)), text),
+                            () -> assertFalse(text.contains("expired"), text));
+    }
+
+    @Test
     @DisplayName("an entry that cannot be read is unknown in its row, and the list goes on")
     void listGoesOnPastAnUnreadableEntry() throws Exception {
         var name = Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);

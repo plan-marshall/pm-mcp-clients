@@ -98,10 +98,31 @@
     );
   }
 
+  /**
+   * The provider rows the screen draws: the rows of the state, and for a provider in use that no
+   * row names, a row of its own so it is kept and named rather than dropped without a word.
+   *
+   * @param list the provider rows of the state
+   * @param chosenIds the providers the machine uses now, when the state names them
+   * @returns the rows to draw
+   */
+  function providerRows(
+    list: readonly ProviderRow[],
+    chosenIds: readonly string[] | undefined,
+  ): ProviderRow[] {
+    if (chosenIds === undefined) return [...list];
+    const named = new Set(list.map((p) => p.provider));
+    const missing = chosenIds
+      .filter((id) => !named.has(id))
+      .map((id): ProviderRow => ({ provider: id, name: id, available: false }));
+    return [...list, ...missing];
+  }
+
+  $: rows = providerRows(providers, chosen);
   let prevStores: readonly StoreRow[] = stores;
-  let prevProviders: readonly ProviderRow[] = providers;
+  let prevProviders: readonly ProviderRow[] = providerRows(providers, chosen);
   let selectedStore = pickDefaultStore(stores);
-  let selectedProviders = providers
+  let selectedProviders = providerRows(providers, chosen)
     .filter((p) => (chosen === undefined ? p.available : chosen.includes(p.provider)))
     .map((p) => p.provider);
   // The edits a refreshed proposal dropped because the row they belonged to is gone; the screen
@@ -149,18 +170,18 @@
   $: {
     const delta = proposalDelta(
       prevProviders.map((p) => p.provider),
-      providers.map((p) => p.provider),
+      rows.map((p) => p.provider),
     );
     const availabilityChanged =
       delta.added.length === 0 &&
       delta.removed.length === 0 &&
-      providers.some((p) => {
+      rows.some((p) => {
         const before = prevProviders.find((q) => q.provider === p.provider);
         return before !== undefined && before.available !== p.available;
       });
     if (delta.added.length > 0 || delta.removed.length > 0 || availabilityChanged) {
       const previous = prevProviders;
-      prevProviders = providers;
+      prevProviders = rows;
       const untickedGone = previous.filter(
         (p) =>
           delta.removed.includes(p.provider) &&
@@ -169,14 +190,14 @@
       );
       droppedProviders = untickedGone.map((p) => p.name);
       // One in use stays a choice though its check fails: it is kept until the operator unticks it.
-      const present = new Set(providers.filter(providerChoosable).map((p) => p.provider));
+      const present = new Set(rows.filter(providerChoosable).map((p) => p.provider));
       // The rows that could be ticked before, by the same rule: one the operator could untick is
       // not proposed again because its check passes now.
       const previouslyChoosable = new Set(
         previous.filter(providerChoosable).map((p) => p.provider),
       );
       const kept = selectedProviders.filter((id) => present.has(id));
-      const added = providers
+      const added = rows
         .filter((p) => p.available && !previouslyChoosable.has(p.provider))
         // A later run proposes what the machine uses, and nothing it does not use.
         .filter((p) => chosen === undefined || chosen.includes(p.provider))
@@ -263,7 +284,7 @@
   /** @returns the providers the operator left ticked, each with the variant it stands at */
   function chosenProviders(): ChosenProvider[] {
     return selectedProviders.map((id) => {
-      const row = providers.find((p) => p.provider === id);
+      const row = rows.find((p) => p.provider === id);
       const variant = row ? variantOf(row, variantByProvider) : undefined;
       return variant ? { provider: id, variant } : { provider: id };
     });
@@ -334,7 +355,7 @@
     </ul>
   {:else}
     <ul class="choice-screen__list card-list" {...listRole}>
-      {#each providers as provider (provider.provider)}
+      {#each rows as provider (provider.provider)}
         {@const variants = provider.variants ?? []}
         <li class="choice-screen__row" data-provider={provider.provider}>
           <input

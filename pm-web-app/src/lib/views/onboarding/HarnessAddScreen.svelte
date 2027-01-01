@@ -20,7 +20,7 @@
   import { keyedRows } from './keyedRows';
   import { listRole } from './listRole';
   import ScreenBack from './ScreenBack.svelte';
-  import type { ScreenProps } from './screens';
+  import { isWayBackId, type ScreenProps } from './screens';
   import StateHeading from './StateHeading.svelte';
 
   /** A harness the new one can start from, as the state lists it. */
@@ -212,7 +212,7 @@
   const submitLink = $derived(view.linkBy('submit'));
   /** The other acts of the state, beside the way back and the form's own. */
   const otherLinks = $derived(
-    view.links.filter((link) => link.id !== 'back' && link.id !== submitLink?.id),
+    view.links.filter((link) => !isWayBackId(link.id) && link.id !== submitLink?.id),
   );
 
   /** @param field a field of the form @returns the id of its control */

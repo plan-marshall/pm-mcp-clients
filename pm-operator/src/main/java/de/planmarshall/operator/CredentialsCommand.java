@@ -238,13 +238,14 @@ public final class CredentialsCommand implements Callable<Integer> {
      * The expiry of a token, the same for the list, the status and the head of a new token.
      *
      * @param locale the interface locale
-     * @param entry  what the settings say about the token, or {@code null} where they say nothing
+     * @param entry  what the settings say about the token since its last check, or {@code null} where they say
+     *               nothing; it counts only where the status says nothing about the expiry
      * @param status what the token's own status says, which comes first
      * @return the expiry
      */
     private Expiry expiryOf(String locale, @Nullable MachineCredentialStatus entry, Map<String, Object> status) {
         var statusExpired = JsonTree.bool(status, EXPIRED_FIELD);
-        if (statusExpired != null ? statusExpired : entry != null && entry.expired()) {
+        if (Boolean.TRUE.equals(statusExpired)) {
             return new Expiry(expiredPlanText(locale, entry, status), true);
         }
         var days = remainingDays(JsonTree.string(status, EXPIRY));
@@ -255,6 +256,9 @@ public final class CredentialsCommand implements Callable<Integer> {
             days = JsonTree.integer(status, EXPIRES_IN_DAYS_FIELD);
         }
         if (days == null && statusExpired == null && entry != null) {
+            if (entry.expired()) {
+                return new Expiry(expiredPlanText(locale, entry, status), true);
+            }
             days = entry.expiresInDays();
         }
         return new Expiry(days != null ? MessageCatalogue.format(locale, TOKEN_EXPIRES, Map.of(DAYS, days))

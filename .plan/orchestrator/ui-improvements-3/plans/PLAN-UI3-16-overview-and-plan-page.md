@@ -3,7 +3,7 @@
 epic: ui-improvements-3
 workstream: WS-06
 
-> Staged plan spec for the runbook lane, cut on 2026-12-27 on the operator's word ("yes" to cutting and staging the web and terminal plans).
+> Staged plan spec for `/land-spec`, cut on 2026-12-27 on the operator's word ("yes" to cutting and staging the web and terminal plans).
 > Sources: the two reviews in `.plan/archived-orchestrators/ui-improvements-2/reviews/`, the agreed design in `doc/design/`, the decisions in `.plan/orchestrator/ui-improvements-3/epic.md`. Where each finding sits in the code: `.plan/orchestrator/ui-improvements-3/located/`.
 
 ## Objective
@@ -102,7 +102,7 @@ Plan D of the design review joined with the findings on the overview: the head o
 
 ### Where the first run stopped (2027-01-01)
 
-The run stopped on the operator's word with three commits pushed (`348f5d209`, `8b738cdbf`, `f2958bee3`; 42 files) and no pull request. Its progress file is in `.plan/temp/rb-ui3-16-overview-and-plan-page/`; the next run goes on there, in the same worktree and branch.
+The run stopped on the operator's word with three commits pushed (`348f5d209`, `8b738cdbf`, `f2958bee3`; 42 files) and no pull request. Its progress file is in `.plan/temp/rb-ui3-16-overview-and-plan-page/`; the next run goes on there, in the same worktree `.plan/local/worktrees/ui3-16-overview-and-plan-page` and its branch: no worktree is created at the setup. The first run was one of the runbook lane with a smaller model: read its three commits as you would read a stranger's, against the findings, before building on them.
 
 - **Two pull requests.** The first is what stands in the branch: deliverables 1 to 3, and of 4 and 5 CR2-072, CR2-074, CR2-338, CR2-203 and CR2-339. The second is the rest of 4 and 5, and 6.
 - Before the first: bring the branch onto `origin/main`, give CR2-004 and CR2-008 a test that fails without the repair, and list the evidence of deliverable 2 finding by finding.
@@ -121,8 +121,7 @@ The run stopped on the operator's word with three commits pushed (`348f5d209`, `
 
 ## Standing Constraints
 
-- **Runner (the operator, 2026-12-30):** the runbook lane, `/plan-marshall-runbook-lane`; its contract governs setup, builds, gates, reviews, merge and landing. It does not say two things, so they stand here:
-  - **More than one pull request.** Where this spec names several, or the count passes the limit below, each part is a pull request of its own that builds alone and passes every gate before it merges. The next one is a new branch from the `origin/main` that holds the one before, in the same worktree. The landing message is filed once, after the last part, and names every pull request. How to cut: `.claude/skills/land-spec/SKILL.md`, _Setup_, the passage on the limit of files.
+- **Runner (the operator, 2027-01-01):** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
   - **The browser suite.** Where `pm-web-app` or `pm-web-e2e` changed, `verify -Pe2e -pl pm-web-e2e -am` is a gate too, with the ports of this spec as goals (`-Dpm.mock.webPort=… -Dpm.web.port=…`): the build server drops environment variables.
 - **At most 90 changed files** in a pull request; the estimate is 65, one pull request. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
@@ -204,7 +203,7 @@ The unit test beside each named part belongs to it. New files are named in the d
 ## Hand-Off Command
 
 ```text
-/plan-marshall-runbook-lane plan=.plan/orchestrator/ui-improvements-3/plans/PLAN-UI3-16-overview-and-plan-page.md
+/land-spec .plan/orchestrator/ui-improvements-3/plans/PLAN-UI3-16-overview-and-plan-page.md
 ```
 
 ## Write-Boundary

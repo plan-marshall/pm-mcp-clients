@@ -497,7 +497,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      */
     private static final String LATER_RUN_MARK = "@later";
     private static final String STATE_LANGUAGE_LATER = "language.choose" + LATER_RUN_MARK;
-    private static final String STATE_STORE_LATER = "store.choose" + LATER_RUN_MARK;
     private static final String STATE_STORE_CONFIRM_MOVE = "store.confirm-move" + LATER_RUN_MARK;
     private static final String STATE_STORE_MOVE = "store.move" + LATER_RUN_MARK;
     private static final String STATE_STORE_RECORD = "store.record" + LATER_RUN_MARK;
@@ -506,6 +505,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String LINK_VERIFY_PROVIDERS = "verify_providers";
     private static final String STORE_OS = "os";
     private static final String STATE_PROVIDERS_LATER = STATE_PROVIDERS_SELECT + LATER_RUN_MARK;
+    private static final String STATE_HARNESS_CHOOSE_LATER = "harness.choose" + LATER_RUN_MARK;
+    private static final String STATE_STORE_CHOOSE_LATER = "store.choose" + LATER_RUN_MARK;
+    private static final String STATE_DEFAULTS_REVIEW_LATER = "defaults.review" + LATER_RUN_MARK;
+    /** The implicit link of a later run's operator wait that returns to the settings. */
+    private static final String LINK_STEP_OUT = "step_out";
     /** The relation of the link a state sends its values through, as the scenario declares it. */
     private static final String REL_SUBMIT = "submit";
     private static final String KEY_VALUE_NAME = "name";
@@ -700,6 +704,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String ACTION_SEQ_KEY = "$action_seq";
     /** The body member a harness step names its chosen harnesses with. */
     private static final String KEY_CHOSEN_HARNESSES = "harnesses";
+    private static final String KEY_VARIANT = "variant";
     /** The fact and body member that names the default harness. */
     private static final String KEY_DEFAULT_HARNESS = "default";
     private static final String FIXTURE_DECISIONS = "decisions";
@@ -1135,10 +1140,16 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private @Nullable String machineHarnessDefault;
     /** Whether the providers' later run verified them. */
     private volatile boolean machineProvidersVerified;
-    /** The providers the machine uses, guarded by {@code onboardingLock}. */
-    private List<String> machineProviders = List.of(CONST_GITHUB);
+
+    /** One provider the machine uses with the variant chosen for it, where one was named. */
+    private record ProviderChoice(String provider, @Nullable String variant) {
+    }
+    /** The providers the machine uses with their variants, guarded by {@code onboardingLock}. */
+    private List<ProviderChoice> machineProviders = List.of(new ProviderChoice(CONST_GITHUB, "gh"));
     /** Whether a later run chose the providers: until then the settings draw the scenario's picture. */
     private boolean machineProvidersChosen;
+    /** Whether a later run submitted the plan defaults, so absent keys are unset rather than unasked. */
+    private boolean machineDefaultsChosen;
 
     /** How many items of what waits one page of {@code GET /api/v1/machine/needs-operator} serves. */
     private static final int NEEDS_PAGE_SIZE = 20;
@@ -4004,8 +4015,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             }
             recordMoveAndCheck(activeStateId, linkName, answerBody);
             recordAspectAnswer(activeStateId, linkName, answerBody, channelOf(isWeb));
-            transitionTo(onboardingTarget(activeStateId, linkName,
-                    pastTokenState(activeStateId, linkName, answerBody, target)));
+            transitionTo(onboardingTarget(activeStateId, linkName, storeMoveTarget(activeStateId, linkName,
+                    pastTokenState(activeStateId, linkName, answerBody, target))));
             var entered = this.currentStateId.get();
             var next = currentScenario.get().state(entered);
             var declared = next != null ? next.representation() : Map.of();
@@ -11396,8 +11407,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             storeMoveTo = STORE_OS;
             verifiedCredential = null;
             machineProvidersVerified = false;
-            machineProviders = List.of(CONST_GITHUB);
+            machineProviders = List.of(new ProviderChoice(CONST_GITHUB, "gh"));
             machineProvidersChosen = false;
+            machineDefaultsChosen = false;
             machineHarnesses.clear();
             machineHarnessDefault = null;
             onboardingAuto = false;
@@ -11667,7 +11679,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (state != null && state.representation() instanceof Map<?, ?> declared) {
             var rep = speechRegistry.represent(stateId, declared);
             proposeRecordedLanguage(stateId, rep);
+            proposeRecordedHarnesses(stateId, rep);
             proposeRecordedProviders(stateId, rep);
+            proposeRecordedDefaults(stateId, rep);
             completed(stateId, rep);
             copyOperatorFacts(rep, body);
             copyOperatorScope(rep, body);
@@ -11708,6 +11722,133 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         synchronized (onboardingLock) {
             facts.put(KEY_INTERFACE, machineLanguageInterface);
             facts.put(KEY_MODEL, machineLanguageModel);
+        }
+        representation.put(OperatorStateResource.FIELD_FACTS, facts);
+    }
+
+    /**
+     * A later run of the harnesses proposes what the machine has enrolled: the recorded harnesses
+     * are ticked and the recorded default is marked, a removed harness is not ticked and one
+     * enrolled in an earlier run is no longer new.
+     *
+     * @param stateId        the state that is served
+     * @param representation the representation to serve, completed in place
+     */
+    private void proposeRecordedHarnesses(@Nullable String stateId,
+            Map<Object, Object> representation) {
+        if (!STATE_HARNESS_CHOOSE_LATER.equals(stateId)) {
+            return;
+        }
+        List<String> recorded;
+        String defaultId;
+        synchronized (onboardingLock) {
+            if (machineHarnesses.isEmpty()) {
+                return;
+            }
+            recorded = List.copyOf(machineHarnesses);
+            defaultId = machineHarnessDefault;
+        }
+        var facts = factsWithDeclared(representation);
+        if (facts.get(KEY_CHOSEN_HARNESSES) instanceof List<?> rows) {
+            facts.put(KEY_CHOSEN_HARNESSES, tickRecordedHarnesses(rows, recorded, defaultId));
+        }
+        if (defaultId != null && !defaultId.isBlank()) {
+            facts.put(KEY_DEFAULT_HARNESS, defaultId);
+        }
+        representation.put(OperatorStateResource.FIELD_FACTS, facts);
+    }
+
+    /**
+     * @param representation the representation to serve
+     * @return its facts with any declared ones kept
+     */
+    private static Map<String, Object> factsWithDeclared(Map<Object, Object> representation) {
+        var facts = new LinkedHashMap<String, Object>();
+        var declared = JsonTree.asObject(representation.get(OperatorStateResource.FIELD_FACTS));
+        if (declared != null) {
+            facts.putAll(declared);
+        }
+        return facts;
+    }
+
+    /**
+     * @param rows      the offered harness rows
+     * @param recorded  the harnesses the machine recorded
+     * @param defaultId the recorded default harness, or {@code null}
+     * @return the rows with the recorded harnesses and default marked
+     */
+    private static List<Map<String, Object>> tickRecordedHarnesses(List<?> rows, List<String> recorded,
+            @Nullable String defaultId) {
+        var updated = new ArrayList<Map<String, Object>>();
+        for (var entry : rows) {
+            if (!(entry instanceof Map<?, ?> row)) {
+                continue;
+            }
+            var copy = new LinkedHashMap<String, Object>();
+            row.forEach((key, value) -> copy.put(String.valueOf(key), value));
+            var id = JsonTree.string(copy, "harness_id");
+            copy.put("enrolled", id != null && recorded.contains(id));
+            if (defaultId != null && !defaultId.isBlank()) {
+                copy.put(KEY_DEFAULT_HARNESS, defaultId.equals(id));
+            }
+            updated.add(copy);
+        }
+        return updated;
+    }
+
+    /**
+     * A later run of the credential store proposes the store the machine uses now.
+     *
+     * @param stateId        the state that is served
+     * @param representation the representation to serve, completed in place
+     */
+    private void proposeRecordedStore(@Nullable String stateId, Map<Object, Object> representation) {
+        if (!STATE_STORE_CHOOSE_LATER.equals(stateId)) {
+            return;
+        }
+        var facts = new LinkedHashMap<String, Object>();
+        var declared = JsonTree.asObject(representation.get(OperatorStateResource.FIELD_FACTS));
+        if (declared != null) {
+            facts.putAll(declared);
+        }
+        synchronized (onboardingLock) {
+            facts.put(KEY_CURRENT, machineCredentialStore);
+        }
+        representation.put(OperatorStateResource.FIELD_FACTS, facts);
+    }
+
+    /**
+     * A later run of the plan defaults proposes the values the machine recorded in an earlier run.
+     *
+     * @param stateId        the state that is served
+     * @param representation the representation to serve, completed in place
+     */
+    private void proposeRecordedDefaults(@Nullable String stateId,
+            Map<Object, Object> representation) {
+        if (!STATE_DEFAULTS_REVIEW_LATER.equals(stateId)) {
+            return;
+        }
+        var facts = new LinkedHashMap<String, Object>();
+        var declared = JsonTree.asObject(representation.get(OperatorStateResource.FIELD_FACTS));
+        if (declared != null) {
+            facts.putAll(declared);
+        }
+        synchronized (onboardingLock) {
+            if (!machineDefaultsChosen) {
+                return;
+            }
+            for (var key : List.of(KEY_LANDING, KEY_METHOD, KEY_ASKING)) {
+                var value = machinePlanDefaults.get(key);
+                if (value != null) {
+                    facts.put(key, value);
+                }
+            }
+            var posture = machinePlanDefaults.get(KEY_POSTURE);
+            if (posture != null) {
+                facts.put(KEY_POSTURE, posture);
+            } else {
+                facts.remove(KEY_POSTURE);
+            }
         }
         representation.put(OperatorStateResource.FIELD_FACTS, facts);
     }
@@ -11966,8 +12107,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * done, as the catalogue's {@code onboard.next} routes it: a {@code change} on {@code auto.result}
      * calls the aspect as a later run and its return leads back to the result (State Catalogue
      * § {@code auto.result} and § {@code onboard.next}). A run opened from the settings keeps the
-     * settings return the scenario names, and a step out ({@code back}) goes there as the catalogue
-     * says.
+     * settings return the scenario names, and a step out ({@code step_out}) goes there as the
+     * catalogue says.
      *
      * @param previousState the state the step left, may be {@code null}
      * @param linkName      the link the step took, may be {@code null}
@@ -11996,8 +12137,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         var fromResult = onboardingChangeFromResult;
         onboardingChangeFromResult = false;
-        // `back` is the later run's step out: the catalogue sends it to the settings.
-        return fromResult && !"back".equals(linkName) ? "auto.result" : scenarioNext;
+        // `step_out` is the later run's way out: the catalogue sends it to the settings.
+        return fromResult && !LINK_STEP_OUT.equals(linkName) ? "auto.result" : scenarioNext;
     }
 
     /**
@@ -12204,8 +12345,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     /**
      * Records what a later run submitted at its own state: a plan default, the credential store, the
-     * provider check, or nothing the aspect keeps. A run that leaves through {@code back} recorded
-     * nothing, so it changes nothing.
+     * provider check, or nothing the aspect keeps. A run that leaves through {@code step_out}
+     * recorded nothing, so it changes nothing.
      *
      * @param state    the reconfigure state the step left
      * @param linkName the link the step took
@@ -12223,11 +12364,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (!LINK_SET.equals(linkName)) {
             return;
         }
-        if ("defaults.review@later".equals(state)) {
+        if (STATE_DEFAULTS_REVIEW_LATER.equals(state)) {
             recordPlanDefaults(body);
             return;
         }
-        if (STATE_STORE_LATER.equals(state)) {
+        if (STATE_STORE_CHOOSE_LATER.equals(state)) {
             var store = JsonTree.string(body, KEY_CURRENT);
             storeMoveFrom = machineCredentialStore;
             storeMoveTo = store != null && !store.isBlank() ? store : machineCredentialStore;
@@ -12238,50 +12379,110 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return;
         }
         if (STATE_PROVIDERS_LATER.equals(state)) {
-            recordProviders(body, channel);
+            var changed = recordProviders(body, state, channel);
             var verify = Boolean.parseBoolean(JsonTree.string(body, KEY_VERIFY));
-            machineProvidersVerified = verify && providerCheckSucceeds(state);
+            if (verify) {
+                machineProvidersVerified = providerCheckSucceeds(state);
+            } else if (changed) {
+                // A provider that changed is no longer verified; an unchanged one keeps its state.
+                machineProvidersVerified = false;
+            }
         }
     }
 
     /**
      * Records the providers a later run chose: the list both clients send ({@code providers}), whose
-     * entries are ids or rows that name one ({@code provider}). A body without the list keeps what is
-     * recorded. The providers are an aspect of the settings snapshot: a
-     * list that differs from the recorded one moves its revision, as a recorded language does, so a
+     * entries are ids or rows that name one ({@code provider}) with its variant. A body without the
+     * list keeps what is recorded. The providers are an aspect of the settings snapshot: a list
+     * that differs from the recorded one moves its revision, as a recorded language does, so a
      * stale settings write is refused with 409, and is announced as a changed setting of the machine,
      * so a settings view open in another client reads the aspect again.
      *
      * @param body    the step's request body
+     * @param state   the reconfigure state the step left
      * @param channel the channel of the client that took the step
+     * @return whether the recorded providers changed
      */
-    private void recordProviders(Map<String, Object> body, String channel) {
+    private boolean recordProviders(Map<String, Object> body, String state, String channel) {
         if (!(body.get(KEY_PROVIDERS) instanceof List<?> chosen)) {
-            return;
+            return false;
         }
-        var ids = new ArrayList<String>();
+        var facts = stateFacts(state);
+        var rows = facts == null ? null : facts.get(KEY_PROVIDERS);
+        var recorded = new ArrayList<ProviderChoice>();
         for (var entry : chosen) {
             // An entry is the provider's id, or its row with the variant chosen for it, as in the first run.
             var named = entry instanceof Map<?, ?> row ? row.get(KEY_PROVIDER) : entry;
-            if (named instanceof String id && !id.isBlank() && !ids.contains(id)) {
-                ids.add(id);
+            var declared = entry instanceof Map<?, ?> row && row.get(KEY_VARIANT) instanceof String variant
+                    ? variant : null;
+            if (named instanceof String id && !id.isBlank()
+                    && recorded.stream().noneMatch(choice -> choice.provider().equals(id))) {
+                recorded.add(new ProviderChoice(id,
+                        resolvedProviderVariant(rows, id, declared)));
             }
         }
+        var snapshot = List.copyOf(recorded);
         synchronized (onboardingLock) {
-            var recorded = List.copyOf(ids);
+            var changed = !snapshot.equals(machineProviders);
             // The first list a later run records replaces the scenario's picture, also where it names
             // the providers that picture draws as used: the aspect reads otherwise from then on.
-            if (!recorded.equals(machineProviders) || !machineProvidersChosen) {
-                machineProviders = recorded;
+            if (changed || !machineProvidersChosen) {
+                machineProviders = snapshot;
                 machineProvidersChosen = true;
                 machineSettingsRevision++;
                 broadcastMachineSetting(KEY_PROVIDERS, channel);
             }
+            return changed;
         }
     }
 
     /**
-     * A later run of the providers proposes the providers the machine uses.
+     * @param rows     the provider rows of the state, or {@code null}
+     * @param id       the provider's id
+     * @param declared the variant the client named, or {@code null}
+     * @return the variant to record: the declared one, else the row's proposed or only one
+     */
+    private static @Nullable String resolvedProviderVariant(@Nullable Object rows, String id,
+            @Nullable String declared) {
+        if (declared != null && !declared.isBlank()) {
+            return declared.strip();
+        }
+        if (!(rows instanceof List<?> list)) {
+            return null;
+        }
+        for (var entry : list) {
+            if (entry instanceof Map<?, ?> row && id.equals(row.get(KEY_PROVIDER))) {
+                return offeredProviderVariant(row);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * @param row a provider row of the state
+     * @return the row's proposed variant or its only one, or {@code null} where it names none
+     */
+    private static @Nullable String offeredProviderVariant(Map<?, ?> row) {
+        if (row.get(KEY_VARIANT) instanceof String proposed && !proposed.isBlank()) {
+            return proposed.strip();
+        }
+        if (row.get("variants") instanceof List<?> variants && variants.size() == 1
+                && variants.getFirst() instanceof String only && !only.isBlank()) {
+            return only.strip();
+        }
+        return null;
+    }
+
+    /**
+     * @param providers the recorded providers
+     * @return their ids, in their order
+     */
+    private static List<String> providerIdsOf(List<ProviderChoice> providers) {
+        return providers.stream().map(ProviderChoice::provider).toList();
+    }
+
+    /**
+     * A later run of the providers proposes the providers and variants the machine uses.
      *
      * @param stateId        the state that is served
      * @param representation the representation to serve, completed in place
@@ -12296,7 +12497,26 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             facts.putAll(declared);
         }
         synchronized (onboardingLock) {
-            facts.put("use", String.join(",", machineProviders));
+            facts.put("use", String.join(",", providerIdsOf(machineProviders)));
+            if (facts.get(KEY_PROVIDERS) instanceof List<?> rows) {
+                var updated = new ArrayList<Map<String, Object>>();
+                for (var entry : rows) {
+                    if (!(entry instanceof Map<?, ?> row)) {
+                        continue;
+                    }
+                    var copy = new LinkedHashMap<String, Object>();
+                    row.forEach((key, value) -> copy.put(String.valueOf(key), value));
+                    var id = JsonTree.string(copy, KEY_PROVIDER);
+                    var recorded = machineProviders.stream()
+                            .filter(choice -> choice.provider().equals(id))
+                            .findFirst();
+                    if (recorded.isPresent() && recorded.get().variant() != null) {
+                        copy.put(KEY_VARIANT, recorded.get().variant());
+                    }
+                    updated.add(copy);
+                }
+                facts.put(KEY_PROVIDERS, updated);
+            }
         }
         representation.put(OperatorStateResource.FIELD_FACTS, facts);
     }
@@ -12309,9 +12529,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @param representation the representation to serve, completed in place
      */
     private void completeStoreFacts(@Nullable String stateId, Map<Object, Object> representation) {
-        if (STATE_STORE_LATER.equals(stateId)) {
-            completeFacts(representation, Map.of(KEY_CURRENT, machineCredentialStore));
-        } else if (STATE_STORE_CONFIRM_MOVE.equals(stateId)) {
+        if (STATE_STORE_CONFIRM_MOVE.equals(stateId)) {
             completeFacts(representation, Map.of("from", storeMoveFrom, "to", storeMoveTo,
                     KEY_COUNT, machineCredentials.size()));
         } else if (STATE_STORE_MOVE.equals(stateId)) {
@@ -12340,6 +12558,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     private Map<Object, Object> completed(@Nullable String stateId, Map<Object, Object> representation) {
+        proposeRecordedStore(stateId, representation);
         completeStoreFacts(stateId, representation);
         completeProviderCheck(stateId, representation);
         return representation;
@@ -12367,7 +12586,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      */
     private String storeMoveTarget(@Nullable String previousState, @Nullable String linkName,
             String scenarioNext) {
-        if (!STATE_STORE_LATER.equals(previousState) || !LINK_SET.equals(linkName)
+        if (!STATE_STORE_CHOOSE_LATER.equals(previousState) || !LINK_SET.equals(linkName)
                 || !storeMoveTo.equals(machineCredentialStore)) {
             return scenarioNext;
         }
@@ -12384,6 +12603,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @param body the step's request body
      */
     private void recordPlanDefaults(Map<String, Object> body) {
+        machineDefaultsChosen = true;
         for (var key : List.of(KEY_LANDING, KEY_METHOD, KEY_ASKING)) {
             var chosen = JsonTree.string(body, key);
             if (chosen != null && !chosen.isBlank()) {
@@ -12544,7 +12764,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             values.put("credentials.store", machineCredentialStore);
             String enabled;
             synchronized (onboardingLock) {
-                enabled = String.join(", ", machineProviders);
+                enabled = String.join(", ", providerIdsOf(machineProviders));
             }
             values.put("providers.enabled", machineProvidersVerified && !enabled.isEmpty()
                     ? enabled + " (verified)" : enabled);
@@ -12659,7 +12879,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      *         providers, then the ones it recorded
      */
     private Map<String, Object> providersAspect() {
-        List<String> recorded;
+        List<ProviderChoice> recorded;
         boolean chosen;
         synchronized (onboardingLock) {
             recorded = machineProviders;
@@ -12673,13 +12893,14 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         var rows = new ArrayList<Map<String, Object>>();
         var names = new ArrayList<String>();
-        for (var id : recorded) {
+        for (var choice : recorded) {
+            var id = choice.provider();
             var name = providerName(id);
             names.add(name);
-            rows.add(providerValue(id, name, CONST_GITHUB.equals(id) ? "gh" : null, true));
+            rows.add(providerValue(id, name, choice.variant(), true));
         }
         return withValues(aspectSummary(OnboardingAspect.PROVIDERS, String.join("; ", names),
-                String.join(",", recorded)), Map.of(KEY_PROVIDERS, rows));
+                String.join(",", providerIdsOf(recorded))), Map.of(KEY_PROVIDERS, rows));
     }
 
     /**
@@ -12760,7 +12981,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         map.put(KEY_PROVIDER, provider);
         map.put(KEY_VALUE_NAME, name);
         if (variant != null) {
-            map.put("variant", variant);
+            map.put(KEY_VARIANT, variant);
         }
         map.put("available", available);
         return map;

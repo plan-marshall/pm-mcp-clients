@@ -128,6 +128,12 @@ public final class StateDialogue {
     private static final String DONE = "done";
     private static final String ONBOARD_COMPLETED = "onboard.completed";
     private static final String LANGUAGE_CHOOSE = "language.choose";
+    /** The implicit link of a later run's operator wait that returns to the settings. */
+    private static final String STEP_OUT = "step_out";
+    /** The catalogue key of the fixed reason a step out carries, because the link requires one. */
+    private static final String STEP_OUT_REASON_KEY = "onboard.step_out.reason";
+    /** The member of a step out body that carries the client's fixed reason. */
+    private static final String FIELD_REASON = "reason";
     private static final String PROJECT_COMPLETED = "project.completed";
     private static final String TOTAL_PARAM = "total";
 
@@ -775,9 +781,17 @@ public final class StateDialogue {
             var id = consent ? prompt.askStateConsent(title(frame), consentChoices(frame))
                                 : prompt.askState(title(frame), stateChoices(frame), null);
             var link = linkById(frame, id);
-            var unknown = parameterOfUnknownType(link);
+            // A step out carries the client's fixed reason: its required parameter is never asked.
+            var stepOut = STEP_OUT.equals(link.id());
+            var unknown = stepOut ? null : parameterOfUnknownType(link);
             if (unknown == null) {
-                return new Chosen(link, consent ? SpeechDialogue.consentBody(frame) : readValues(prompt, link, frame));
+                var body = consent
+                                    ? new LinkedHashMap<>(SpeechDialogue.consentBody(frame))
+                                    : new LinkedHashMap<>(readValues(prompt, link, frame));
+                if (stepOut) {
+                    body.put(FIELD_REASON, MessageCatalogue.format(locale, STEP_OUT_REASON_KEY, Map.of()));
+                }
+                return new Chosen(link, body);
             }
             // A client that does not know a type refuses the link instead of asking for a text: the
             // type may mark a value nothing may show. The state is asked again, so another link or
@@ -833,6 +847,11 @@ public final class StateDialogue {
     }
 
     private Map<String, Object> readValues(ChoicePrompt prompt, Link link, Frame frame) {
+        if (STEP_OUT.equals(link.id())) {
+            // The implicit link requires a reason; the client sends its own fixed text and never
+            // asks the person for one.
+            return Map.of(FIELD_REASON, MessageCatalogue.format(locale, STEP_OUT_REASON_KEY, Map.of()));
+        }
         return SpeechDialogue.isChoice(frame) && SpeechDialogue.LINK_ALLOW.equals(link.id())
                             ? readSpeechChoice(prompt, frame)
                             : readParams(prompt, link, frame);
@@ -989,7 +1008,12 @@ public final class StateDialogue {
             candidates.add(link.rel());
         }
         for (var candidate : candidates) {
-            var relation = "retry".equals(candidate) || "check_again".equals(candidate) ? "recheck" : candidate;
+            var relation = candidate;
+            if (STEP_OUT.equals(candidate)) {
+                relation = "back";
+            } else if ("retry".equals(candidate) || "check_again".equals(candidate)) {
+                relation = "recheck";
+            }
             var key = "operator.key." + relation;
             if (MessageCatalogue.hasKey(locale, key)) {
                 var text = MessageCatalogue.format(locale, key, Map.of());

@@ -39,7 +39,9 @@ import de.planmarshall.operator.TerminalSanitizer;
  * <p>The source answers a state before the dialogue asks: a consent state whose kind the verb was
  * given, a confirmation the verb carries {@code --yes} for, and a state whose own facts the
  * arguments name. An answer the verb carries and no state of the run asks for is reported as unused,
- * never silently dropped ({@code 01-commands.adoc#direct-verbs}).
+ * never silently dropped ({@code 01-commands.adoc#direct-verbs}). Leaving another aspect's later
+ * run to reach the settings takes its implicit {@code step_out} with the client's fixed reason
+ * ({@code onboard.step_out.reason}).
  */
 public final class AspectRunSource implements StateDialogue.Source {
 
@@ -50,6 +52,10 @@ public final class AspectRunSource implements StateDialogue.Source {
     public static final String SETTINGS_STATE = "settings.choose";
 
     private static final String SETTINGS_LINK = "settings";
+    /** The implicit link of a later run's operator wait that returns to the settings. */
+    private static final String STEP_OUT_LINK = "step_out";
+    /** The catalogue key of the fixed reason a step out carries, because the link requires one. */
+    private static final String STEP_OUT_REASON_KEY = "onboard.step_out.reason";
     private static final String RECONFIGURE_PREFIX = "reconfigure:";
     private static final String KIND = "kind";
     private static final String FETCH_ICONS = "fetch_icons";
@@ -427,12 +433,16 @@ public final class AspectRunSource implements StateDialogue.Source {
                 usedAnswers.addAll(facts.keySet());
                 return send(linkId, current, Map.copyOf(facts));
             }
-            if (current.links().stream().noneMatch(link -> SETTINGS_LINK.equals(link.id()))) {
+            var leadsToSettings = current.links().stream()
+                                .anyMatch(link -> SETTINGS_LINK.equals(link.id()) || STEP_OUT_LINK.equals(link.id()));
+            if (!leadsToSettings) {
                 throw new OperatorRefusedException(
                                     MessageCatalogue.format(locale, "operator.config.settings_unreachable",
                                                         Map.of("link", SETTINGS_LINK)));
             }
-            current = send(SETTINGS_LINK);
+            var way = current.links().stream().anyMatch(link -> SETTINGS_LINK.equals(link.id()))
+                                ? SETTINGS_LINK : STEP_OUT_LINK;
+            current = send(way);
         }
         throw new OperatorRefusedException(
                             MessageCatalogue.format(locale, "operator.config.settings_not_reached", Map.of()));
@@ -576,9 +586,9 @@ public final class AspectRunSource implements StateDialogue.Source {
 
     /**
      * The choice of the providers is answered in one body by both clients: the list of the providers
-     * that results ({@code providers}). The verb names what to add ({@code use}) and what to leave
-     * out ({@code without}) of the providers the state reports as used, so the two are replaced by
-     * the list they lead to.
+     * that results ({@code providers}), each entry a row with its provider and variant. The verb
+     * names what to add ({@code use}) and what to leave out ({@code without}) of the providers the
+     * state reports as used, so the two are replaced by the list they lead to.
      *
      * @param body     the body of the step, changed in place
      * @param answered the state the answer belongs to
@@ -591,7 +601,40 @@ public final class AspectRunSource implements StateDialogue.Source {
         var chosen = new LinkedHashSet<>(providerIds(answered.facts().get(FIELD_USE)));
         chosen.addAll(providerIds(body.remove(FIELD_USE)));
         chosen.removeAll(providerIds(body.remove(FIELD_WITHOUT)));
-        body.put(FIELD_PROVIDERS, List.copyOf(chosen));
+        var rows = new ArrayList<Map<String, Object>>();
+        for (var id : chosen) {
+            var row = new LinkedHashMap<String, Object>();
+            row.put("provider", id);
+            var variant = proposedVariantOf(answered.facts().get(FIELD_PROVIDERS), id);
+            if (variant != null) {
+                row.put("variant", variant);
+            }
+            rows.add(row);
+        }
+        body.put(FIELD_PROVIDERS, rows);
+    }
+
+    /**
+     * @param offered the provider rows of the state, or {@code null}
+     * @param id      the provider's id
+     * @return the variant the row proposes or its only one, or {@code null} where it names none
+     */
+    private static @Nullable String proposedVariantOf(@Nullable Object offered, String id) {
+        if (!(offered instanceof List<?> rows)) {
+            return null;
+        }
+        for (var entry : rows) {
+            if (entry instanceof Map<?, ?> row && id.equals(row.get("provider"))) {
+                if (row.get("variant") instanceof String variant && !variant.isBlank()) {
+                    return variant;
+                }
+                if (row.get("variants") instanceof List<?> variants && variants.size() == 1
+                                    && variants.getFirst() instanceof String only && !only.isBlank()) {
+                    return only;
+                }
+            }
+        }
+        return null;
     }
 
     /**
@@ -630,6 +673,10 @@ public final class AspectRunSource implements StateDialogue.Source {
         body.putAll(values);
         if (answered != null) {
             answerProvidersAsOneList(body, answered);
+        }
+        if (STEP_OUT_LINK.equals(chosenLinkId)) {
+            // The implicit link requires a reason; the client sends its own fixed text.
+            body.put("reason", MessageCatalogue.format(locale, STEP_OUT_REASON_KEY, Map.of()));
         }
         // A typed value named link never overwrites the link id the state is answering.
         body.put("link", chosenLinkId);

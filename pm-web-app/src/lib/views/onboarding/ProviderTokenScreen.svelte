@@ -3,13 +3,13 @@
   import CopyCommand from '../../components/CopyCommand.svelte';
   import SecretField from '../../components/SecretField.svelte';
   import WizardFooter from '../../templates/WizardFooter.svelte';
-  import { tick } from 'svelte';
+  import { onDestroy, tick } from 'svelte';
   import { t } from '../../i18n';
   import { isConfirmingEnter } from '../../utils/ime';
   import { isLoopbackSession } from '../../utils/loopback';
   import { uniqueId } from '../../utils/uniqueId';
   import ScreenBack from './ScreenBack.svelte';
-  import type { OfferedLink, ScreenProps } from './screens';
+  import { isWayBackId, type OfferedLink, type ScreenProps } from './screens';
   import StateHeading from './StateHeading.svelte';
 
   /**
@@ -102,6 +102,12 @@
 
   const fieldId = uniqueId('provider-token');
 
+  /** Whether the screen still stands: the focus that waits for the answer needs a field. */
+  let mounted = true;
+  onDestroy(() => {
+    mounted = false;
+  });
+
   /**
    * Notes what was typed, or drops it while the field is held.
    *
@@ -129,7 +135,7 @@
   const onMachine = isLoopbackSession();
 
   /** Every other act of the state, the way back apart: none of them is the filled one. */
-  const others = $derived(view.links.filter((link) => link !== store && link.id !== 'back'));
+  const others = $derived(view.links.filter((link) => link !== store && !isWayBackId(link.id)));
 
   /** The store the token goes to, where the state names it. */
   const storeName = $derived(view.field('store'));
@@ -158,18 +164,23 @@
 
   /**
    * Sends the token as the body of the storing link, and forgets it: the field is drawn anew,
-   * empty and masked, and keeps the focus it had.
+   * empty and masked. The next field takes the focus once the runtime answered, so between two
+   * missing tokens the focus stands in the field of the second token, never on the page.
    */
   function send(): void {
     const secret = token.trim();
     if (!store || secret === '' || view.busy || held) return;
-    const hadFocus = document.activeElement?.id === fieldId;
     token = '';
     typedFor = null;
     sends += 1;
     typedSinceSend = false;
-    view.onLink(store.id, { [fieldOf(store)]: secret });
-    if (hadFocus) void tick().then(() => document.getElementById(fieldId)?.focus());
+    const sent = view.onLink(store.id, { [fieldOf(store)]: secret });
+    void Promise.resolve(sent).then(async () => {
+      await tick();
+      if (!mounted) return;
+      const field = document.getElementById(fieldId);
+      if (field instanceof HTMLElement) field.focus();
+    });
   }
 </script>
 

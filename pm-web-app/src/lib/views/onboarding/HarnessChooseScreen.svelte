@@ -12,10 +12,10 @@
    * The harness choice screen (`harness.choose`, its not-logged-in and all-failed variants, and
    * a later run's `harness.choose`): every found harness with what it reports of its tokens.
    *
-   * A later run offers `back` beside its `set`, so the screen draws that one link the choice itself
-   * does not take: leaving the later run returns to the settings, as the design states. Where the
-   * state offers `recheck`, the choice draws *Look again*; where it offers `add`, the choice holds
-   * it behind the design's *Advanced* disclosure.
+   * A later run offers `step_out` (or `back`) beside its `set`, so the screen draws that one link
+   * the choice itself does not take: leaving the later run returns to the settings, as the design
+   * states. Where the state offers `recheck`, the choice draws *Look again*; where it offers `add`,
+   * the choice holds it behind the design's *Advanced* disclosure.
    */
   let { view }: ScreenProps = $props();
 
