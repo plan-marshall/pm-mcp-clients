@@ -46,10 +46,10 @@ import de.planmarshall.mock.scenario.ScenarioLoader;
 @DisplayName("SetupStatesCatalogue")
 class SetupStatesCatalogueTest {
 
-    /** The states of the machine's setup the engine's catalogue defines, by file and in its order. */
     /** The waits of the speech role, which one definition serves in the first run and in a later one. */
     private static final Set<String> SPEECH_WALK = Set.of("roles.speech", "roles.speech-consent");
 
+    /** The states of the machine's setup the engine's catalogue defines, by file and in its order. */
     private static final Set<String> CATALOGUE = Stream.of("""
             onboard.entry onboard.mode onboard.auto onboard.language onboard.ecosystems
             onboard.harnesses onboard.models onboard.assign-roles onboard.credential-store
