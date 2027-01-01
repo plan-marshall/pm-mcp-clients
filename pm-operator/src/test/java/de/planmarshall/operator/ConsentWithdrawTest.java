@@ -459,11 +459,15 @@ class ConsentWithdrawTest {
                                 + "\",\"status\":\"remembered\",\"remember\":true,\"channel\":\"terminal\"}]}";
             fixture(settings, 200, WITHDRAWN);
 
-            int code = run("", CONFIG, CONSENTS, WITHDRAW, kind.wireValue(), "--yes");
+            try {
+                int code = run("", CONFIG, CONSENTS, WITHDRAW, kind.wireValue(), "--yes");
 
-            assertAll(kind.wireValue(),
-                                () -> assertEquals(0, code, out + err.toString()),
-                                () -> assertTrue(out.toString().contains("Asked again in "), out.toString()));
+                assertAll(kind.wireValue(),
+                                    () -> assertEquals(0, code, out + err.toString()),
+                                    () -> assertTrue(out.toString().contains("Asked again in "), out.toString()));
+            } finally {
+                fixture.stop();
+            }
         }
     }
 

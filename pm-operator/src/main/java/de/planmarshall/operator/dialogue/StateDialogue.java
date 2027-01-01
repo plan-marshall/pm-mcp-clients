@@ -538,7 +538,7 @@ public final class StateDialogue {
             return;
         }
         if (workingPrompt != null) {
-            finishProgress(display.progressShown);
+            finishProgress(display.progressShown, true);
             display.progressShown = null;
         }
         printSpeechResult(frame, display);
@@ -580,38 +580,38 @@ public final class StateDialogue {
                         long pauseNanos) throws IOException {
         var progress = showProgress(frame, progressShown);
         if (prompt.noInput()) {
-            finishProgress(progress);
+            finishProgress(progress, false);
             throw new StartPrompt.MissingInputException(frame.stateId(), "a choice", null);
         }
         var before = prompt.cancelState();
         if (before == ChoicePrompt.CancelState.INTERRUPT) {
-            finishProgress(progress);
+            finishProgress(progress, false);
             printStopLine(frame);
             throw new StartPrompt.InterruptException(true);
         }
         if (before == ChoicePrompt.CancelState.INPUT_CLOSED) {
-            finishProgress(progress);
+            finishProgress(progress, false);
             throw new StartPrompt.MissingInputException(frame.stateId(), "a choice", null);
         }
         pacer.pauseNanos(pauseNanos);
         var next = fetchInterruptibly(prompt);
         var after = prompt.cancelState();
         if (after == ChoicePrompt.CancelState.INTERRUPT) {
-            finishProgress(progress);
+            finishProgress(progress, false);
             printStopLine(frame);
             throw new StartPrompt.InterruptException(true);
         }
         if (after == ChoicePrompt.CancelState.INPUT_CLOSED) {
-            finishProgress(progress);
+            finishProgress(progress, false);
             throw new StartPrompt.MissingInputException(frame.stateId(), "a choice", null);
         }
         if (next == null) {
-            finishProgress(progress);
+            finishProgress(progress, false);
             printStopLine(frame);
             throw new StartPrompt.InterruptException(true);
         }
         if (!next.links().isEmpty() || next.isFinal()) {
-            finishProgress(progress);
+            finishProgress(progress, true);
             return new WorkingStep(next, null);
         }
         return new WorkingStep(next, progress);
@@ -707,8 +707,13 @@ public final class StateDialogue {
         return line;
     }
 
-    private void finishProgress(@Nullable String shown) {
+    private void finishProgress(@Nullable String shown, boolean done) {
         if (shown == null) {
+            return;
+        }
+        if (!done) {
+            out.println();
+            out.flush();
             return;
         }
         var text = shown.stripLeading();
@@ -1492,14 +1497,14 @@ public final class StateDialogue {
      */
     private @Nullable String projectName(Frame frame) {
         if (source.projectId() != null) {
-            return source.projectId();
+            return TerminalSanitizer.sanitizeLine(source.projectId());
         }
         if (!frame.stateId().startsWith(PROJECT_PREFIX)) {
             return null;
         }
         for (var key : List.of("project_id", "project_path", PROJECT_FIELD, ID_FIELD, NAME)) {
             if (frame.facts().get(key) instanceof String text && !text.isBlank()) {
-                return text;
+                return TerminalSanitizer.sanitizeLine(text);
             }
         }
         return null;
@@ -1735,10 +1740,8 @@ public final class StateDialogue {
             return;
         }
         var parts = harnessParts(map);
-        if (!parts.isEmpty()) {
-            lines.add(format("onboard.state.item_header", Map.of(INDEX_FIELD, index, NAME, displayName))
-                                + "   " + String.join("   ", parts));
-        }
+        var prefix = format("onboard.state.item_header", Map.of(INDEX_FIELD, index, NAME, displayName));
+        lines.add(parts.isEmpty() ? prefix : prefix + "   " + String.join("   ", parts));
     }
 
     private void addMarked(List<String> lines, Map<?, ?> map, String name, @Nullable String cause) {
@@ -1803,7 +1806,7 @@ public final class StateDialogue {
             parts.add(Glyphs.CROSS + " " + format("onboard.harness.choose.not_found", Map.of()));
             return;
         }
-        addCheckOrCross(parts, map, SUPPORTED, "onboard.harness.choose.not_found",
+        addCheckOrCross(parts, map, SUPPORTED, "onboard.harness.choose.version_unsupported_unnamed",
                             "onboard.harness.choose.supported");
         addCheckOrCross(parts, map, WORKER_ELIGIBLE, "onboard.harness.choose.no_workers",
                             "onboard.item.worker_eligible");
@@ -2131,6 +2134,8 @@ public final class StateDialogue {
         if (raw instanceof Boolean flag) {
             if (Boolean.TRUE.equals(flag) && !fixedFlagField(key)) {
                 parts.add(Glyphs.CHECK + " " + labelOf(frame, key));
+            } else if (Boolean.FALSE.equals(flag) && negativeStatusField(key)) {
+                parts.add(Glyphs.CROSS + " " + labelOf(frame, key));
             }
         } else if (raw != null && !(raw instanceof Map<?, ?>) && !(raw instanceof List<?>)) {
             var value = rendered(frame, key, raw);
@@ -2145,6 +2150,10 @@ public final class StateDialogue {
 
     private static boolean fixedFlagField(String key) {
         return FLAG_FIELDS.contains(key);
+    }
+
+    private static boolean negativeStatusField(String key) {
+        return "token_stored".equals(key) || READY.equals(key) || AVAILABLE.equals(key);
     }
 
     private String labelOf(Frame frame, String key) {

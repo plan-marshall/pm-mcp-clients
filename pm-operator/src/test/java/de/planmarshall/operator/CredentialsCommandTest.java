@@ -23,6 +23,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import org.jline.terminal.impl.DumbTerminal;
@@ -42,6 +44,7 @@ import org.junit.jupiter.api.io.TempDir;
  * The credential verbs (02-operator-channel.adoc#operator-credential-cli): a secret is read with the
  * echo off into a {@code char[]} and sent in one request; nothing of it is printed.
  */
+@EnableGeneratorController
 @DisplayName("CredentialsCommand")
 class CredentialsCommandTest {
 
@@ -340,12 +343,13 @@ class CredentialsCommandTest {
     @Test
     @DisplayName("CR2-032: status shows the state, kind, expiry and store of the entry")
     void statusShowsStateKindExpiryAndStore() throws Exception {
+        var expiry = Generators.integers(1, 30).next();
         fixture.start((request, response) -> {
             if ("/api/v1/credentials/github".equals(request.target())) {
                 response.json(200, """
                                     {"status":"present","provider":"GitHub","kind":"fine-grained",
-                                     "expires_in_days":9,"expired":false,"token_path":"os"}
-                                    """);
+                                     "expires_in_days":%d,"expired":false,"token_path":"os"}
+                                    """.formatted(expiry));
             } else {
                 response.send(404, null, "");
             }
@@ -359,7 +363,7 @@ class CredentialsCommandTest {
                             () -> assertTrue(text.contains("State"), text),
                             () -> assertTrue(text.contains("stored"), text),
                             () -> assertTrue(text.contains("fine-grained"), text),
-                            () -> assertTrue(text.contains("expires in 9 days"), text),
+                            () -> assertTrue(text.contains("expires in " + expiry + " days"), text),
                             () -> assertTrue(text.contains("system keychain"), text));
     }
 
@@ -501,14 +505,20 @@ class CredentialsCommandTest {
     @Test
     @DisplayName("the verb without a subcommand lists the credentials with their state, store, expiry and renew command")
     void usage() throws Exception {
+        var expiry = Generators.integers(1, 30).next();
         PmOperatorTest.writeLiveRecord(fixture);
         fixture.start((request, response) -> {
             if ("/api/v1/machine/settings".equals(request.target())) {
                 response.json(200, """
                                     {"revision":1,"aspects":[],"consents":[],"credentials":[
                                       {"key":"github","provider":"GitHub","kind":"fine-grained",
-                                       "expires_in_days":9,"expired":false}]}
-                                    """);
+                                       "expires_in_days":%d,"expired":false}]}
+                                    """.formatted(expiry));
+            } else if ("/api/v1/credentials/github".equals(request.target())) {
+                response.json(200, """
+                                    {"status":"present","provider":"GitHub","kind":"fine-grained",
+                                     "expires_in_days":%d,"expired":false,"token_path":"os"}
+                                    """.formatted(expiry));
             } else {
                 response.send(404, null, "");
             }
@@ -521,8 +531,10 @@ class CredentialsCommandTest {
                             () -> assertEquals(0, code, text + err),
                             () -> assertTrue(text.contains("github"), text),
                             () -> assertTrue(text.contains("GitHub"), text),
-                            () -> assertTrue(text.contains("expires in 9 days"), text),
-                            () -> assertTrue(text.contains("credentials rotate github"), text),
+                            () -> assertTrue(text.contains("stored"), text),
+                            () -> assertTrue(text.contains("system keychain"), text),
+                            () -> assertTrue(text.contains("expires in " + expiry + " days"), text),
+                            () -> assertTrue(text.contains("credentials rotate 'github'"), text),
                             () -> assertEquals("", err.toString()));
     }
 }

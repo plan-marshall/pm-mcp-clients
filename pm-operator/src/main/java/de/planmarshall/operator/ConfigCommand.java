@@ -234,12 +234,14 @@ public final class ConfigCommand implements Callable<Integer> {
                         throws IOException {
         try (var lease = context.openTerminal()) {
             var prompt = StartPrompt.on(context, out, lease.terminal(), locale);
+            var promptKeys = new PromptKeys[1];
             var keys = PromptKeys.of(locale).numbers(items.size(), MessageCatalogue.format(locale,
                                 "operator.settings.open_prompt", Map.of()))
                                 .explainingItems(number -> {
                                     if (number > items.size()) {
                                         return MessageCatalogue.format(locale, "operator.dialogue.not_offered",
-                                                            Map.of("input", "?" + number, "offered", keysOffered(items.size())));
+                                                            Map.of("input", "?" + number,
+                                                                                "offered", promptKeys[0].offered()));
                                     }
                                     var item = items.get(number - 1);
                                     return MessageCatalogue.format(locale, "operator.settings.explain_item",
@@ -247,6 +249,7 @@ public final class ConfigCommand implements Callable<Integer> {
                                                                             VALUE, item.value(),
                                                                             COMMAND, String.join(" ", item.command())));
                                 });
+            promptKeys[0] = keys;
             var label = "operator.dialogue.label.machine_settings";
             var explanation = MessageCatalogue.format(locale, "operator.settings.explain_open", Map.of());
             var answer = done ? prompt.askAgain(keys, label, explanation) : prompt.askOnce(keys, label, explanation);
@@ -277,10 +280,6 @@ public final class ConfigCommand implements Callable<Integer> {
 
     /** The widest label column: a longer label is shortened, so the value column stays narrow. */
     private static final int LABEL_COLUMN = 24;
-
-    private static String keysOffered(int count) {
-        return (count == 1 ? "1" : "1-" + count) + ", q, ?";
-    }
 
     /**
      * Reads the machine settings, where a runtime that reports none is an answer, not a refusal.

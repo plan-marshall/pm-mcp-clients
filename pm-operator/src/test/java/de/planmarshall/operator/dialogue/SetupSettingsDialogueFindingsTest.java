@@ -296,7 +296,7 @@ class SetupSettingsDialogueFindingsTest {
 
         var output = writer.toString();
         assertAll(
-                            () -> assertTrue(output.contains("Nothing was changed"), output),
+                            () -> assertTrue(output.contains("Nothing further was sent"), output),
                             () -> assertFalse(output.contains("Enter continues the setup"), output));
     }
 

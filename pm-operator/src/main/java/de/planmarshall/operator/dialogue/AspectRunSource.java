@@ -433,6 +433,7 @@ public final class AspectRunSource implements StateDialogue.Source {
         if (ownState && ownStateAnswered) {
             return null;
         }
+        validateAnswers(frame);
         if (flags.confirm() && (ownState || frame.stateId().contains(CONFIRM_MARKER))) {
             usedAnswers.add(YES_FLAG);
             markAnsweredFacts(frame);
@@ -444,7 +445,6 @@ public final class AspectRunSource implements StateDialogue.Source {
             // harness, say) is never a confirmation of the change it describes.
             return null;
         }
-        validateAnswers(frame);
         if (!markAnsweredFacts(frame)) {
             return null;
         }
@@ -476,9 +476,9 @@ public final class AspectRunSource implements StateDialogue.Source {
             case "interface" -> List.of("en", "de");
             case "model" -> List.of("same", "en", "de");
             case "landing" -> List.of("pull-request", "main", "files");
-            case "method" -> List.of("test-first", "test-after");
+            case "method" -> List.of("test-first", "tests-after", "test-after");
             case "asking" -> List.of("every-phase", "key-points", "questions-only");
-            case "posture" -> List.of("minimal", "standard", "full");
+            case "posture" -> List.of("minimal", "standard", "full", "unset");
             case "store", "current" -> List.of("os", "file");
             default -> null;
         };

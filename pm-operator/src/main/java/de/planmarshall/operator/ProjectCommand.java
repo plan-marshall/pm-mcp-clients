@@ -549,7 +549,12 @@ public final class ProjectCommand implements Callable<Integer> {
                                 stateId -> new ChoicePrompt(startPrompt, stateId)).style(OperatorStyle.of(context));
             try {
                 if (step != null && !step.isBlank()) {
-                    source.choose(step);
+                    var opened = source.choose(step);
+                    if (!step.matches("\\d+") && !opened.stateId().endsWith("." + step)) {
+                        throw new OperatorRefusedException(MessageCatalogue.format(locale,
+                                            "project.setup.step_unavailable",
+                                            Map.of("step", OutputSafety.stripControlSequences(step))));
+                    }
                 }
                 // A project setup that ends without reaching its final state did not complete: the
                 // exit-code table's 3, the same code the onboarding run leaves with.
@@ -563,6 +568,10 @@ public final class ProjectCommand implements Callable<Integer> {
                 return left.exitCode();
             } catch (RuntimeUnreachableException | RuntimeUnavailableException _) {
                 return runtimeGone(context, err);
+            } catch (OperatorRefusedException refused) {
+                RefusalRenderer.render(err, context, refused);
+                err.flush();
+                return 1;
             } catch (IOException _) {
                 err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "project.setup.unreadable",
                                     Map.of(PARAM_PROJECT, OutputSafety.stripControlSequences(projectId)))));
