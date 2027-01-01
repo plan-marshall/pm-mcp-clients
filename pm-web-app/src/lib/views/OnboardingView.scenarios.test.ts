@@ -1757,7 +1757,7 @@ describe('OnboardingView against the mock runtime states', () => {
             stores: [{ kind: 'os', name: 'macOS Keychain', available: false }],
             links: {
               back: { href: '/api/v1/onboarding/settings', next: 'settings.choose' },
-              set: { href: '/api/v1/onboarding/store/set', next: 'settings.store-credential' },
+              set: { href: '/api/v1/onboarding/store/set', next: 'store.confirm-move' },
             },
           }),
         ),
@@ -1878,7 +1878,7 @@ describe('OnboardingView against the mock runtime states', () => {
             ],
             links: {
               back: { href: '/api/v1/onboarding/settings', next: 'settings.choose' },
-              set: { href: '/api/v1/onboarding/store/set', next: 'settings.store-credential' },
+              set: { href: '/api/v1/onboarding/store/set', next: 'store.confirm-move' },
             },
           }),
         ),
@@ -1911,7 +1911,7 @@ describe('OnboardingView against the mock runtime states', () => {
             ],
             links: {
               back: { href: '/api/v1/onboarding/settings', next: 'settings.choose' },
-              set: { href: '/api/v1/onboarding/store/set', next: 'settings.store-credential' },
+              set: { href: '/api/v1/onboarding/store/set', next: 'store.confirm-move' },
             },
           }),
         ),

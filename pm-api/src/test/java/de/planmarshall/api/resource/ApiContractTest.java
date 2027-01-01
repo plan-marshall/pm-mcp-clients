@@ -236,7 +236,7 @@ class ApiContractTest {
     @DisplayName("the credential status resource round-trips present and absent")
     void credentialStatusRoundTrip() throws Exception {
         var present = new CredentialStatusResource(CredentialStatusResource.Availability.PRESENT,
-                "/home/oliver/.config/gh/hosts.yml", STARTED_AT, List.of());
+                CredentialStatusResource.Store.SECRET_SERVICE, STARTED_AT, List.of());
         var absent = new CredentialStatusResource(CredentialStatusResource.Availability.NOT_FOUND,
                 null, null, List.of());
 
@@ -244,7 +244,12 @@ class ApiContractTest {
         assertEquals(present, readStreaming(present.toJson(), CredentialStatusResource::readFrom));
         assertEquals(absent, CredentialStatusResource.fromJson(absent.toJson()));
         assertEquals(absent, CredentialStatusResource.fromMap(absent.toMap()));
-        assertNull(CredentialStatusResource.fromJson(absent.toJson()).tokenPath());
+        assertNull(CredentialStatusResource.fromJson(absent.toJson()).store());
+        assertEquals(List.of("keychain", "secret-service", "file"),
+                Arrays.stream(CredentialStatusResource.Store.values())
+                        .map(CredentialStatusResource.Store::wire).toList());
+        assertThrows(JsonFormatException.class,
+                () -> CredentialStatusResource.fromJson("{\"status\":\"present\",\"store\":\"os\"}"));
         assertThrows(JsonFormatException.class,
                 () -> CredentialStatusResource.fromJson("{\"status\":\"maybe\"}"));
     }

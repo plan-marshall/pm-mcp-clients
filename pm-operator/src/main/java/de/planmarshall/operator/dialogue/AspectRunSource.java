@@ -74,6 +74,8 @@ public final class AspectRunSource implements StateDialogue.Source {
      */
     public static final String VERB_COMMAND = "--";
     private static final int MAX_STEPS = 32;
+    private static final String WORKING = "working";
+    private static final String DONE = "done";
 
     private final RuntimeClient runtime;
     private final OperatorGate gate;
@@ -91,6 +93,7 @@ public final class AspectRunSource implements StateDialogue.Source {
     private boolean returned;
     private Map<String, Object> lastFacts = Map.of();
     private String lastStateId = "";
+    private Map<String, Object> storeMove = Map.of();
     /**
      * The run's own state: the first state after the aspect's link that asks for no consent and whose
      * preselected link sends its values. The engine has no state of a later run's own, so the state's
@@ -234,6 +237,13 @@ public final class AspectRunSource implements StateDialogue.Source {
         return lastStateId;
     }
 
+    /**
+     * @return the facts of the last move of the tokens the run was asked to confirm; empty where none was
+     */
+    public Map<String, Object> storeMove() {
+        return storeMove;
+    }
+
     @Override
     public boolean laterRun() {
         return started;
@@ -276,8 +286,12 @@ public final class AspectRunSource implements StateDialogue.Source {
             }
             lastFacts = current.facts();
             lastStateId = current.stateId();
+            if (StoreMove.CONFIRM_STATE.equals(lastStateId)) {
+                storeMove = lastFacts;
+            }
             noteOwnState(current);
-            if (current.isFinal()) {
+            if (current.isFinal() || (WORKING.equals(current.kind()) && current.links().isEmpty())) {
+                // A working state asks nothing: the dialogue waits for what follows it, without input too.
                 return current;
             }
             var answer = answerFor(current);
@@ -408,7 +422,12 @@ public final class AspectRunSource implements StateDialogue.Source {
         for (int steps = 0; steps < MAX_STEPS; steps++) {
             if (current.links().stream().anyMatch(link -> link.id().equals(linkId))) {
                 started = true;
-                return send(linkId, current);
+                if (linkId.startsWith(RECONFIGURE_PREFIX)) {
+                    return send(linkId, current);
+                }
+                // A link that runs one check takes what the verb names itself: no later state asks for it.
+                usedAnswers.addAll(facts.keySet());
+                return send(linkId, current, Map.copyOf(facts));
             }
             if (current.links().stream().noneMatch(link -> SETTINGS_LINK.equals(link.id()))) {
                 throw new OperatorRefusedException(
@@ -429,6 +448,10 @@ public final class AspectRunSource implements StateDialogue.Source {
         var primary = frame.primary();
         if (primary == null) {
             return null;
+        }
+        if (!linkId.startsWith(RECONFIGURE_PREFIX) && DONE.equals(primary.id())) {
+            // The result of a check waits for nothing but its reader, and the verb prints it.
+            return primary.id();
         }
         var ownState = isOwnState(frame);
         if (ownState && ownStateAnswered) {

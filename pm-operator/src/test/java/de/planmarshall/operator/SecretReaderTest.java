@@ -28,17 +28,22 @@ import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import org.jline.reader.UserInterruptException;
 import org.jline.terminal.Attributes;
+import org.jline.terminal.Terminal;
 import org.jline.terminal.impl.DumbTerminal;
+import org.jline.terminal.spi.SystemStream;
 import org.jline.utils.NonBlockingReader;
 
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 @EnableGeneratorController
@@ -52,7 +57,7 @@ class SecretReaderTest {
     }
 
     @Test
-    @DisplayName("the echo is off from the prompt to the last character, and the terminal shows nothing typed")
+    @DisplayName("a terminal that takes attributes has its echo off from the prompt to the last character")
     void echoIsOffBeforeThePrompt() throws Exception {
         var typed = Generators.letterStrings(8, 20).next();
         // A DumbTerminal echoes nothing itself, so its output alone proves nothing: the test records the
@@ -312,6 +317,84 @@ class SecretReaderTest {
                                 () -> assertEquals(before.getInputFlags(), after.getInputFlags()),
                                 () -> assertTrue(after.getLocalFlag(Attributes.LocalFlag.ECHO), "the echo is back")
             );
+        }
+    }
+
+    @Test
+    @DisplayName("an unchecked failure clears the buffer as well")
+    void uncheckedFailureClearsBuffer() {
+        var buffer = new SecretReader.Buffer();
+        Generators.letterStrings(8, 20).next().chars().forEach(unit -> buffer.add((char) unit));
+        var closed = new NonBlockingReader() {
+            @Override
+            public int read(long timeout, boolean isPeek) {
+                throw new IllegalStateException("terminal closed");
+            }
+
+            @Override
+            public int readBuffered(char[] b, int off, int len, long timeout) {
+                return EOF;
+            }
+
+            @Override
+            public void close() {
+                // nothing to close
+            }
+        };
+
+        assertThrows(IllegalStateException.class, () -> SecretReader.readInto(closed, buffer));
+
+        assertArrayEquals(new char[buffer.data.length], buffer.data);
+    }
+
+    @Nested
+    @DisplayName("on the process's own terminal behind a dumb one, whose attributes reach nothing")
+    class ProcessTerminal {
+
+        private final StringWriter written = new StringWriter();
+
+        /** As JLine builds it for {@code TERM=dumb}: its input holds the token, so a read of it would show. */
+        private DumbTerminal processTerminal(String token) throws IOException {
+            return new DumbTerminal(null, SystemStream.Output, "pm-operator", Terminal.TYPE_DUMB,
+                                new ByteArrayInputStream((token + "\n").getBytes(StandardCharsets.UTF_8)), rendered,
+                                StandardCharsets.UTF_8, Terminal.SignalHandler.SIG_DFL);
+        }
+
+        @Test
+        @DisplayName("the system's console reads the secret at the prompt of the caller")
+        void systemReadsTheSecret() throws Exception {
+            var token = Generators.letterStrings(8, 20).next();
+            var prompt = Generators.letterStrings(8, 20).next();
+            var asked = new ArrayList<String>();
+            try (var terminal = processTerminal("x")) {
+                var secret = SecretReader.readAt(prompt, terminal, new PrintWriter(written, true), "en", text -> {
+                    asked.add(text);
+                    return token.toCharArray();
+                });
+
+                assertAll(
+                                    () -> assertEquals(token, String.valueOf(secret)),
+                                    () -> assertEquals(List.of(prompt), asked),
+                                    () -> assertEquals("", written.toString(), "no prompt stands while the echo is on"));
+            }
+        }
+
+        @ParameterizedTest
+        @CsvSource({"en, this terminal cannot hide what you type", "de, dieses Terminal kann das Getippte nicht verbergen"})
+        @DisplayName("without a console the secret is refused with the reason and nothing is read")
+        void withoutAConsoleTheSecretIsRefused(String locale, String reason) throws Exception {
+            var token = Generators.letterStrings(8, 20).next();
+            try (var terminal = processTerminal(token)) {
+                var out = new PrintWriter(written, true);
+
+                var refused = assertThrows(IOException.class, () -> SecretReader.readAt("Token: ", terminal, out, locale,
+                                    prompt -> SecretReader.password(null, prompt)));
+
+                assertAll(
+                                    () -> assertTrue(refused.getMessage().startsWith(reason), refused.getMessage()),
+                                    () -> assertEquals("", written.toString(), "the secret is not asked for"),
+                                    () -> assertEquals(token.charAt(0), terminal.reader().read(), "nothing is read"));
+            }
         }
     }
 

@@ -197,7 +197,8 @@ class ConfigRoutesTest {
             for (int step = 0; step < 8 && !"settings.choose".equals(next); step++) {
                 var state = scenario.state(next);
                 assertNotNull(state, next);
-                String onward = null;
+                var auto = state.auto();
+                String onward = auto == null ? null : auto.next();
                 for (var entry : state.links().entrySet()) {
                     if (!"back".equals(entry.getKey())) {
                         onward = entry.getValue().next();
@@ -366,9 +367,13 @@ class ConfigRoutesTest {
                     "{\"link\":\"reconfigure:credentials\"}"), runtime));
             client(runtime).send(authorized(HttpRequest.json("POST", "/api/v1/onboarding/step",
                     "{\"link\":\"set\",\"current\":\"file\"}"), runtime));
+            var beforeTheMove = values(runtime).get("credentials.store").get(VALUE);
+            client(runtime).send(authorized(HttpRequest.json("POST", "/api/v1/onboarding/step",
+                    "{\"link\":\"move\"}"), runtime));
             var values = values(runtime);
 
             assertAll(
+                    () -> assertEquals("os", beforeTheMove, "nothing is recorded before the move is confirmed"),
                     () -> assertEquals("file", values.get("credentials.store").get(VALUE),
                             values.toString()),
                     () -> assertEquals("landing.files", values.get("plan_defaults.landing").get(VALUE),

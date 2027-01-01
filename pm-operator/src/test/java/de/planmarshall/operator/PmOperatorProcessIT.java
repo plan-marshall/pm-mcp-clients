@@ -193,6 +193,40 @@ class PmOperatorProcessIT {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"dumb", "xterm-256color"})
+    @DisplayName("a typed token reaches the runtime and never the terminal, whichever terminal it is")
+    void typedTokenNeverStandsOnTheTerminal(String term) throws Exception {
+        PmOperatorTest.writeLiveRecord(fixture);
+        var token = Generators.letterStrings(12, 24).next();
+        var stored = new CopyOnWriteArrayList<String>();
+        fixture.start((request, response) -> {
+            if (!"/api/v1/credentials/github".equals(request.target())) {
+                response.send(404, null, "");
+            } else if ("PUT".equals(request.method())) {
+                stored.add(request.bodyText());
+                response.json(200, "{}");
+            } else {
+                response.json(200, "{\"status\":\"present\",\"store\":\"file\"}");
+            }
+        });
+        var environment = environment();
+        environment.put("TERM", term);
+
+        try (var session = PtySession.start(binary.with("credentials", "rotate", "github", "--project", "pm", "--yes"),
+                                 environment, fixture.base().getParent(), 80, 24)) {
+            assertTrue(session.awaitText("not shown while you type", WAIT), session.rawOutput());
+            session.send(token + "\n");
+            assertTrue(session.awaitExit(WAIT), "the verb does not end");
+
+            assertAll(
+                                () -> assertEquals(0, session.exitCode(), session.rawOutput().replace(token, "<token>")),
+                                () -> assertEquals(1, stored.size()),
+                                () -> assertTrue(stored.getFirst().contains(token), "the typed token is the one that is stored"),
+                                () -> assertFalse(session.rawOutput().contains(token), "the token stands on the terminal"));
+        }
+    }
+
     /** Leaves the record of a runtime that is gone, so that the machine root exists. */
     private void recordDeadRuntime() throws IOException {
         var runtimeRecord = fixture.paths().runtimeRecord();

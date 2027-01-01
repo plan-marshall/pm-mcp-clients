@@ -94,7 +94,7 @@ class CredentialsVerbsTest {
             requests.add(request.method() + " " + request.target());
             if ("/api/v1/credentials/github".equals(request.target()) && "GET".equals(request.method())) {
                 response.json(200, "{\"status\":\"present\",\"provider\":\"GitHub (gh)\",\"kind\":\"fine-grained\","
-                                    + "\"expires_in_days\":9,\"token_path\":\"os\"}");
+                                    + "\"expires_in_days\":9,\"store\":\"keychain\"}");
             } else if ("/api/v1/credentials/github".equals(request.target()) && "PUT".equals(request.method())) {
                 requests.add("BODY " + request.bodyText());
                 response.json(200, "{\"derived_tokens_dropped\":0}");
@@ -108,7 +108,7 @@ class CredentialsVerbsTest {
                 response.json(200, state(current.get()));
             } else if ("/api/v1/onboarding/step".equals(request.target())) {
                 steps.add(request.bodyText());
-                current.set(nextOf(current.get()));
+                current.set(nextOf(current.get(), request.bodyText()));
                 response.json(200, state(current.get()));
             } else {
                 response.send(404, null, "");
@@ -327,7 +327,7 @@ class CredentialsVerbsTest {
         assertAll(
                             () -> assertEquals(0, code, text + err),
                             () -> assertTrue(text.contains("github verified"), text),
-                            () -> assertTrue(steps.stream().anyMatch(step -> step.contains("\"current\":\"os\"")),
+                            () -> assertTrue(steps.stream().noneMatch(step -> step.contains("\"current\"")),
                                                 steps.toString()),
                             () -> assertTrue(steps.stream().anyMatch(step -> step.contains("\"key\":\"github\"")),
                                                 steps.toString()));
@@ -355,7 +355,7 @@ class CredentialsVerbsTest {
         fixture.start((request, response) -> {
             if ("/api/v1/credentials/github".equals(request.target())) {
                 response.json(200, "{\"status\":\"present\",\"provider\":\"GitHub (gh)\",\"kind\":\"fine-grained\","
-                                    + "\"token_path\":\"os\"}");
+                                    + "\"store\":\"keychain\"}");
             } else if ("/api/v1/machine/settings".equals(request.target())) {
                 response.json(200, "{\"revision\":1,\"consents\":[]}");
             } else if (request.target().startsWith("/api/v1/onboarding/state")) {
@@ -415,6 +415,8 @@ class CredentialsVerbsTest {
                     response.json(200, "{\"state\":{\"state_id\":\"store.choose\",\"kind\":\"operator_wait\"},"
                                         + "\"facts\":{\"current\":\"os\"},"
                                         + "\"links\":[{\"id\":\"set\",\"preselected\":true}]}");
+                } else if (request.bodyText().contains("\"link\":\"set\"")) {
+                    response.json(200, state("store.confirm-move"));
                 } else {
                     response.json(200, settingsChoose());
                 }
@@ -423,11 +425,12 @@ class CredentialsVerbsTest {
             }
         });
 
-        int code = run("", "credentials", "migrate", "file");
+        int code = run("\n", "credentials", "migrate", "file");
 
         assertAll(
                             () -> assertEquals(0, code, out.toString() + err),
-                            () -> assertTrue(out.toString().contains("Move the tokens to files on this machine"),
+                            () -> assertTrue(out.toString().contains(
+                                                "Tokens moved from the operating system's store to files on this machine"),
                                                 out.toString()),
                             () -> assertTrue(steps.stream().anyMatch(step -> step.contains("\"current\":\"file\"")),
                                                 steps.toString()));
@@ -465,7 +468,7 @@ class CredentialsVerbsTest {
             requests.add(request.method() + " " + request.target());
             if ("/api/v1/credentials/github".equals(request.target()) && "GET".equals(request.method())) {
                 response.json(200, "{\"status\":\"present\",\"provider\":\"GitHub (gh)\",\"kind\":\"fine-grained\","
-                                    + "\"token_path\":\"os\"}");
+                                    + "\"store\":\"keychain\"}");
             } else if ("/api/v1/machine/settings".equals(request.target()) && "GET".equals(request.method())) {
                 response.json(200, "{\"revision\":1,\"consents\":[{\"kind\":\"verify_providers\","
                                     + "\"status\":\"remembered\",\"remember\":true}]}");
@@ -473,7 +476,7 @@ class CredentialsVerbsTest {
                 response.json(200, state(current.get()));
             } else if (request.target().startsWith("/api/v1/onboarding/step")) {
                 steps.add(request.bodyText());
-                current.set(nextOf(current.get()));
+                current.set(nextOf(current.get(), request.bodyText()));
                 response.json(200, state(current.get()));
             } else {
                 response.send(404, null, "");
@@ -481,11 +484,10 @@ class CredentialsVerbsTest {
         });
     }
 
-    private static String nextOf(String state) {
+    private static String nextOf(String state, String body) {
         return switch (state) {
-            case "settings.choose" -> "store.choose";
-            case "store.choose" -> "settings.store-credential";
-            case "settings.store-credential" -> "settings.verify-providers";
+            case "settings.choose" -> body.contains("reconfigure:credentials") ? "store.choose" : "settings.verify-providers";
+            case "store.choose" -> "store.confirm-move";
             case "settings.verify-providers" -> "providers.verified";
             default -> "settings.choose";
         };
@@ -496,18 +498,17 @@ class CredentialsVerbsTest {
             case "store.choose" -> "{\"state\":{\"state_id\":\"store.choose\",\"kind\":\"operator_wait\"},"
                                 + "\"facts\":{\"current\":\"os\"},"
                                 + "\"links\":[{\"id\":\"set\",\"preselected\":true}]}";
-            case "settings.store-credential" -> "{\"state\":{\"state_id\":\"settings.store-credential\","
-                                + "\"kind\":\"operator_wait\"},"
-                                + "\"facts\":{\"current\":\"os\"},"
-                                + "\"links\":[{\"id\":\"stored\",\"preselected\":true}]}";
+            case "store.confirm-move" -> "{\"state\":{\"state_id\":\"store.confirm-move\",\"kind\":\"operator_wait\"},"
+                                + "\"facts\":{\"from\":\"os\",\"to\":\"file\",\"count\":1},"
+                                + "\"links\":[{\"id\":\"move\",\"preselected\":true}]}";
             case "settings.verify-providers" -> "{\"state\":{\"state_id\":\"settings.verify-providers\","
                                 + "\"kind\":\"operator_wait\"},"
-                                + "\"facts\":{\"kind\":\"verify_providers\",\"current\":\"os\","
+                                + "\"facts\":{\"kind\":\"verify_providers\","
                                 + "\"key\":\"github\"},"
                                 + "\"links\":[{\"id\":\"yes\",\"preselected\":true}]}";
             case "providers.verified" -> "{\"state\":{\"state_id\":\"providers.verified\","
                                 + "\"kind\":\"operator_wait\"},"
-                                + "\"facts\":{\"summary\":\"The provider check is done\",\"current\":\"os\""
+                                + "\"facts\":{\"summary\":\"The provider check is done\""
                                 + (reportedKey != null ? ",\"key\":\"" + reportedKey + "\"" : "")
                                 + ",\"plans\":\"fix-relay\"},"
                                 + "\"links\":[{\"id\":\"done\",\"preselected\":true}]}";
@@ -518,7 +519,7 @@ class CredentialsVerbsTest {
     private static String settingsChoose() {
         return "{\"state\":{\"state_id\":\"settings.choose\",\"kind\":\"operator_wait\"},"
                             + "\"facts\":{\"summary\":\"Machine settings\"},"
-                            + "\"links\":[{\"id\":\"reconfigure:credentials\",\"rel\":\"alt\","
+                            + "\"links\":[{\"id\":\"verify_providers\",\"rel\":\"alt\"},{\"id\":\"reconfigure:credentials\",\"rel\":\"alt\","
                             + "\"preselected\":true}]}";
     }
 
@@ -538,16 +539,16 @@ class CredentialsVerbsTest {
         });
         var cases = Map.of(
                             "{\"status\":\"present\",\"provider\":\"GitHub\",\"kind\":\"fine-grained\","
-                                                + "\"token_path\":\"os\",\"expiry\":\"2099-01-01T00:00:00Z\"}",
+                                                + "\"store\":\"keychain\",\"expiry\":\"2099-01-01T00:00:00Z\"}",
                             "expires in",
                             "{\"status\":\"present\",\"provider\":\"GitHub\",\"kind\":\"fine-grained\","
-                                                + "\"token_path\":\"os\",\"expired\":true}",
+                                                + "\"store\":\"keychain\",\"expired\":true}",
                             "\u001B[33m\u26a0\u001B[0m expired",
                             "{\"status\":\"present\",\"provider\":\"GitHub\",\"kind\":\"fine-grained\","
-                                                + "\"token_path\":\"os\",\"expired\":true,\"held_plans\":2}",
+                                                + "\"store\":\"keychain\",\"expired\":true,\"held_plans\":2}",
                             "expired: holds 2 plans",
                             "{\"status\":\"present\",\"provider\":\"GitHub\",\"kind\":\"fine-grained\","
-                                                + "\"token_path\":\"os\",\"expiry\":\"not-a-date\"}",
+                                                + "\"store\":\"keychain\",\"expiry\":\"not-a-date\"}",
                             "no expiry known");
         for (var entry : cases.entrySet()) {
             status.set(entry.getKey());
