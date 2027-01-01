@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import path from 'node:path';
+import { tick } from 'svelte';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import WorkControlPanel from './WorkControlPanel.svelte';
 import { ruleOf, stylesheetOf } from '../test/stylesheet';
@@ -7,6 +8,7 @@ import { styleRulesOf } from '../../test/templateStyle';
 import {
   apiClient,
   type ArchiveCheck,
+  type HoldRecord,
   type PlanSettingsRecord,
   type WorkActions,
 } from '../api/client';
@@ -701,6 +703,61 @@ describe('WorkControlPanel component', () => {
       'The act did not go through: Update the client and try again; if the refusal stays, look at the details.',
     );
     expect(screen.queryByTestId('hold-modal')).not.toBeInTheDocument();
+  });
+
+  it('ignores an earlier hold read that settles after the subject changed', async () => {
+    const holdA: HoldRecord = {
+      hold_id: 'H-0001',
+      subject_id: 'fix-relay',
+      subject_kind: 'plan',
+      kind: 'condition',
+      cause: 'held for the old plan',
+      attempts: 1,
+      acts: ['retry'],
+    };
+    const holdB: HoldRecord = {
+      hold_id: 'H-0002',
+      subject_id: 'relay-metrics',
+      subject_kind: 'plan',
+      kind: 'condition',
+      cause: 'held for the new plan',
+      attempts: 1,
+      acts: ['retry'],
+    };
+    let settleA: (holds: HoldRecord[]) => void = () => {};
+    const pendingA = new Promise<HoldRecord[]>((resolve) => {
+      settleA = resolve;
+    });
+    let fixReads = 0;
+    vi.spyOn(apiClient, 'getPlanActions').mockImplementation(async (id) => ({
+      ...running,
+      subject_id: id,
+      state: 'held',
+      actions: [{ action: 'resolve_hold', available: true }],
+    }));
+    vi.spyOn(apiClient, 'getPlanHolds').mockImplementation((id) => {
+      if (id === 'fix-relay') {
+        fixReads += 1;
+        return fixReads === 1 ? Promise.resolve([holdA]) : pendingA;
+      }
+      return Promise.resolve([holdB]);
+    });
+    const { rerender } = render(WorkControlPanel, {
+      props: { subjectId: 'fix-relay', subjectKind: 'plan' },
+    });
+
+    await screen.findByTestId('control-hold-H-0001');
+    await fireEvent.click(await screen.findByTestId('action-resolve_hold'));
+    await rerender({ subjectId: 'relay-metrics', subjectKind: 'plan' });
+    await waitFor(() => expect(apiClient.getPlanActions).toHaveBeenLastCalledWith('relay-metrics'));
+    await fireEvent.click(await screen.findByTestId('action-resolve_hold'));
+    expect(await screen.findByTestId('hold-modal')).toHaveTextContent('held for the new plan');
+
+    settleA([holdA]);
+    await tick();
+    expect(screen.getByTestId('hold-modal')).toHaveTextContent('held for the new plan');
+    expect(screen.queryByTestId('control-hold-H-0001')).not.toBeInTheDocument();
+    expect(screen.getByTestId('control-hold-H-0002')).toBeInTheDocument();
   });
 
   it('draws no act the panel cannot run, and posts none', async () => {
