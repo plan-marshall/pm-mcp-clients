@@ -29,6 +29,8 @@ import java.util.stream.Stream;
 
 import de.planmarshall.api.display.Display;
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.api.overview.EndedOutcome;
+import de.planmarshall.api.overview.EpicTerminalReason;
 import de.planmarshall.api.overview.ActiveEpicSummary;
 import de.planmarshall.api.overview.ActivePlanSummary;
 import de.planmarshall.api.overview.NeedsOperatorItem;
@@ -494,13 +496,21 @@ class OverviewFormattingTest {
     @Test
     @DisplayName("German names every outcome apart, aborted and cancelled among them (CR2-053)")
     void germanOutcomesAreDistinct() {
-        var words = Stream.of("completed", "merged", "no_change", "handed_back", "returned", "cancelled", "abandoned",
-                            "released", "aborted", "other")
-                            .map(outcome -> MessageCatalogue.format("de", "overview.ended.short." + outcome, Map.of())).toList();
+        var outcomes = Stream.concat(Arrays.stream(EndedOutcome.values()).map(EndedOutcome::value),
+                            Arrays.stream(EpicTerminalReason.values()).map(EpicTerminalReason::value)).distinct().toList();
+        var words = Stream.concat(outcomes.stream(), Stream.of("other")).map(OverviewFormattingTest::germanOutcome)
+                            .toList();
 
         assertAll(
                             () -> assertEquals(words.size(), Set.copyOf(words).size(), words.toString()),
-                            () -> assertEquals(List.of("abgebrochen", "gestoppt"), List.of(words.get(5), words.get(8))));
+                            () -> assertEquals("abgebrochen", germanOutcome("cancelled")),
+                            () -> assertEquals("gestoppt", germanOutcome("aborted")));
+    }
+
+    private static String germanOutcome(String outcome) {
+        var key = "overview.ended.short." + outcome;
+        assertTrue(MessageCatalogue.hasKey("de", key), key);
+        return MessageCatalogue.format("de", key, Map.of());
     }
 
     @Test

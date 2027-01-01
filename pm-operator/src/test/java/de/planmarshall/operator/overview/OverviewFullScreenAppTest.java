@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -231,6 +232,7 @@ class OverviewFullScreenAppTest {
     /** What the read of {@link #heldPath} waits for before it is answered. */
     private final CountDownLatch heldRead = new CountDownLatch(1);
     private volatile @Nullable String heldPath;
+    private volatile String planState = "running";
     /** The routes of the plan whose task is live, or {@code null} to leave them unserved. */
     private volatile FakeRuntimeServer.@Nullable Handler liveRoutes;
     private final Clock clock = Clock.fixed(Instant.parse("2026-10-20T12:00:00Z"), ZoneOffset.UTC);
@@ -273,10 +275,10 @@ class OverviewFullScreenAppTest {
                                       "project": {"project_id": "pm-mcp-clients", "display_name": "pm-mcp-clients"},
                                       "epic": {"epic_id": "epc-client-work", "title": "client work"},
                                       "current_phase": "execute",
-                                      "phase_state": "running",
+                                      "phase_state": "%s",
                                       "nodes": []
                                     }
-                                    """);
+                                    """.formatted(planState));
             } else if (("/api/v1/epics/" + epicId).equals(path)) {
                 response.json(200, """
                                     {"epic_id":"%s","project_id":"pm-mcp-clients","display_name":"%s",
@@ -709,6 +711,27 @@ class OverviewFullScreenAppTest {
         app.refreshActiveLevels();
 
         assertFalse(Files.exists(fixture.paths().runtimeStartLock()), "a start takes this lock first");
+    }
+
+    @Test
+    @DisplayName("the hold of a plan is read again within the limit of the other reads")
+    void silentHoldReadIsGivenUp() throws Exception {
+        planState = "held";
+        var virtual = VirtualScreenTerminal.create(120, 30);
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
+        app.answerLimit(Duration.ofMillis(200));
+        app.loadInitialData(createContext(virtual).runtime(false));
+        assertTrue(app.openPlan(createContext(virtual).runtime(false), "pln-overview-resource", null));
+        heldPath = "/api/v1/plans/pln-overview-resource/holds";
+        var reads = requestsOf(heldPath);
+
+        try {
+            assertTimeoutPreemptively(Duration.ofSeconds(5), app::refreshActiveLevels);
+        } finally {
+            heldRead.countDown();
+        }
+
+        assertTrue(requestsOf(heldPath) > reads, "the hold was read");
     }
 
     @Test

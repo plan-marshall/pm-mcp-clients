@@ -14,13 +14,18 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
+import de.planmarshall.api.control.EpicTerminalReason;
+import de.planmarshall.api.control.PlanOutcome;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -162,12 +167,18 @@ class Plan26PolishTextsTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"completed", "merged", "no_change", "handed_back", "returned", "cancelled", "abandoned",
-            "released"})
+    @MethodSource("outcomesWithOneWord")
     @DisplayName("an outcome has one German word in the list and in the printed tree (CR2-053)")
     void germanOutcomeHasOneWord(String outcome) {
         assertEquals(format("de", "overview.ended.outcome", Map.of("outcome", outcome)),
                 format("de", "overview.ended.short." + outcome, Map.of()));
+    }
+
+    /** Every outcome of a plan and every end of an epic but the abort, whose short text is its own. */
+    static Stream<String> outcomesWithOneWord() {
+        return Stream.concat(
+                EnumSet.complementOf(EnumSet.of(PlanOutcome.ABORTED)).stream().map(PlanOutcome::value),
+                Arrays.stream(EpicTerminalReason.values()).map(EpicTerminalReason::value)).distinct();
     }
 
     @Test

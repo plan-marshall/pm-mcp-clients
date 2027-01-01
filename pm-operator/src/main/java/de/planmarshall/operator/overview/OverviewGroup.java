@@ -32,7 +32,7 @@ public enum OverviewGroup {
     /** The machine's own setup, credentials and cleanup. */
     MACHINE("operator.overview.group.machine");
 
-    private static final List<OverviewGroup> ORDER = List.of(DECIDE, REVIEW, UNBLOCK, MACHINE);
+    private static final List<OverviewGroup> ORDER = List.of(values());
 
     private final String labelKey;
 

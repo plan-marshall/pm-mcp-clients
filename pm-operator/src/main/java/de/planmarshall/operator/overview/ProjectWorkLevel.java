@@ -12,10 +12,12 @@ package de.planmarshall.operator.overview;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.display.Display;
@@ -147,10 +149,19 @@ public final class ProjectWorkLevel {
     }
 
     private void buildByPlanRows(List<TuiRow> rows, String locale, Clock clock, boolean helpVisible) {
-        var sorted = OverviewFormatting.sortPlans(detail.plans());
-        for (var plan : sorted) {
+        for (var plan : OverviewFormatting.sortPlans(allPlans())) {
             rows.add(formatPlanRow(plan, locale, clock, helpVisible, null, false));
         }
+    }
+
+    /**
+     * @return the project's plans and those the runtime serves inside an epic alone, each once
+     */
+    private List<ActivePlanSummary> allPlans() {
+        var all = new LinkedHashMap<String, ActivePlanSummary>();
+        Stream.concat(detail.plans().stream(), detail.epics().stream().flatMap(epic -> epic.plans().stream()))
+                            .forEach(plan -> all.putIfAbsent(plan.planId(), plan));
+        return List.copyOf(all.values());
     }
 
     private void buildByEpicRows(List<TuiRow> rows, String locale, Clock clock, boolean helpVisible) {

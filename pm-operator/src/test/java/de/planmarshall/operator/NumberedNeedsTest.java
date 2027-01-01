@@ -479,4 +479,40 @@ class NeedsListSessionTest {
                             () -> assertEquals(4, session.changedCount(List.of(decision("Q-003"), decision("Q-004"))))
         );
     }
+
+    @Test
+    @DisplayName("a number of a list that was printed in groups is taken while nothing changed (CR2-002)")
+    void numberOfAGroupedList() throws Exception {
+        var project = Generators.letterStrings(5, 9).next();
+        var epic = Generators.letterStrings(10, 14).next();
+        var question = "Q-" + Generators.integers(100, 999).next();
+        var runtime = RuntimeFixture.create();
+        PmOperatorTest.writeLiveRecord(runtime);
+        // The runtime serves the hold first, the printed list puts what is to decide first.
+        var served = """
+                            {"page":1,"total_pages":1,"has_newer":false,"has_older":false,"total":2,"items":[
+                              {"kind":"held","link":"/api/v1/epics/%s","epic":{"id":"%s","title":"%s"},"blocks":"epic"},
+                              {"kind":"decision","link":"/api/v1/projects/%s/workspace/decisions/%s","project":{"id":"%s","title":"%s"},"blocks":"setup"}]}
+                            """.formatted(epic, epic, epic, project, question, project, project);
+        runtime.start((request, response) -> {
+            if ("/api/v1/machine/needs-operator".equals(request.target())) {
+                response.json(200, served);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        try (runtime) {
+            var rendered = new ByteArrayOutputStream();
+            var terminal = new DumbTerminal("xterm", "xterm-256color", new ByteArrayInputStream(new byte[0]),
+                                rendered, StandardCharsets.UTF_8);
+            var context = new OperatorContext(runtime.environment(), tempDir, true,
+                                ClientEnvironment.capture(runtime.environment()), () -> terminal, null);
+            var out = new PrintWriter(rendered, true);
+            assertEquals(0, PmOperator.execute(context, out, out, "needs"));
+
+            var resolved = new PmConsole(context).resolveNumberedArgument("answer 1", out, terminal);
+
+            assertEquals("answer " + project + "/" + question, resolved, rendered.toString(StandardCharsets.UTF_8));
+        }
+    }
 }

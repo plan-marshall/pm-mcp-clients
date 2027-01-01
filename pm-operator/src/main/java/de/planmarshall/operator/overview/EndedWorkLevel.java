@@ -150,9 +150,10 @@ public final class EndedWorkLevel {
      * @param locale      target locale
      * @param clock       reference clock
      * @param helpVisible whether the help overlay is active (to reveal plain PR URLs)
+     * @param ascii       whether the rows are written in the ASCII table, in which a word can be longer
      * @return list of TUI rows
      */
-    public List<TuiRow> rows(String locale, Clock clock, boolean helpVisible) {
+    public List<TuiRow> rows(String locale, Clock clock, boolean helpVisible, boolean ascii) {
         if (items.isEmpty()) {
             var emptyText = MessageCatalogue.format(locale, "overview.ended.empty",
                                 Map.of("project", OverviewFormatting.clean(projectId)));
@@ -161,7 +162,8 @@ public final class EndedWorkLevel {
 
         // The outcome is what the list is read for: its column takes the longest one of the list.
         var outcomeColumns = items.stream()
-                            .mapToInt(item -> TuiLayout.displayWidth(formatOutcome(locale, item, isEpic(item))))
+                            .map(item -> formatOutcome(locale, item, isEpic(item)))
+                            .mapToInt(outcome -> TuiLayout.displayWidth(ascii ? Glyphs.ascii(outcome) : outcome))
                             .max().orElse(RowLayout.STATE_COLUMNS);
         return items.stream()
                             .map(item -> formatItemRow(locale, clock, helpVisible, item,

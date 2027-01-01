@@ -288,16 +288,17 @@ public record SystemLevel(@Nullable SystemSnapshot snapshot, SystemWindow window
      * The footer of the view: the keys of the level, with {@code b} naming the grouping it leads to
      * and {@code p} naming all projects while one is shown.
      *
-     * @param locale the interface locale
+     * @param locale  the interface locale
+     * @param omitted the actions not offered now
      * @return the footer line
      */
-    public String footer(String locale) {
+    public String footer(String locale, Set<TuiKeyAction> omitted) {
         var byTarget = GROUP_MODEL.equals(groupBy) ? GROUP_ROLE : GROUP_MODEL;
         var projectLabel = MessageCatalogue.format(locale,
                             projectId == null ? "operator.system.keys.per_project" : "operator.system.keys.all_projects",
                             Map.of());
         var byLabel = MessageCatalogue.format(locale, "operator.system.keys.by", Map.of("by", byTarget));
-        return TuiKeyRegistry.footer(TuiLevel.Kind.SYSTEM, locale, 0, Set.of(),
+        return TuiKeyRegistry.footer(TuiLevel.Kind.SYSTEM, locale, 0, omitted,
                             Map.of(TuiKeyAction.GROUP_BY, byLabel, TuiKeyAction.PER_PROJECT, projectLabel));
     }
 

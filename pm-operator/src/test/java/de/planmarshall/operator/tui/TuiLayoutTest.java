@@ -24,6 +24,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.jline.utils.AttributedString;
 
 import de.planmarshall.api.message.MessageCatalogue;
@@ -929,4 +930,23 @@ class TuiLayoutTest {
             );
         }
     }
+
+    @Test
+    @DisplayName("a message longer than the line goes on the next one, since no help shows it (CR2-352)")
+    void longMessageIsWrapped() {
+        var words = Stream.generate(Generators.letterStrings(6, 9)::next).limit(20).toList();
+        var message = String.join(" ", words);
+        var screen = new TuiScreen("Overview", TuiLevel.Kind.OVERVIEW, List.of(TuiRow.message("refusal", "  " + message),
+                            TuiRow.leaf("row", "the row")), 1, "", false, true, 0);
+
+        var drawn = plainLines(layout.render(screen, 80, 24));
+
+        var text = drawn.stream().map(String::strip).collect(Collectors.joining(" "));
+        assertAll(
+                            () -> assertTrue(text.contains(message), String.join("\n", drawn)),
+                            () -> assertTrue(text.contains("the row"), String.join("\n", drawn)),
+                            () -> assertEquals(drawn.stream().filter(line -> words.stream().anyMatch(line::contains)).count(),
+                                                TuiLayout.messageLineCount(screen.rows().subList(0, 1), 80)));
+    }
+
 }

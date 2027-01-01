@@ -58,6 +58,7 @@ import de.planmarshall.operator.dialogue.LineReaders;
 import de.planmarshall.operator.dialogue.OnboardingSource;
 import de.planmarshall.operator.dialogue.StateDialogue;
 import de.planmarshall.operator.overview.OverviewFormatting;
+import de.planmarshall.operator.overview.OverviewGroup;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TerminalCapability;
@@ -907,7 +908,8 @@ public final class PmConsole {
             items.addAll(result.items());
             current++;
         } while (all && result.hasOlder() && !result.items().isEmpty() && current <= result.totalPages());
-        return List.copyOf(items);
+        // The printed list is grouped, so the live one is compared in the same order.
+        return OverviewGroup.inOrder(items);
     }
 
     /**

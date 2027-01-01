@@ -742,7 +742,7 @@ public final class TuiScreenDriver {
     /**
      * Keeps what a suspended act printed on the screen until a key is pressed, because the view covers it
      * when it returns, and says so. The rest of a key that sends several characters is taken with it, so
-     * that none of them reaches the view.
+     * that none of them reaches the view; a key pressed after it is the view's.
      */
     private void waitForKey() {
         terminal.writer().println(layout.text(MessageCatalogue.format(locale, "operator.tui.press_key", Map.of())));
@@ -756,12 +756,31 @@ public final class TuiScreenDriver {
                 return;
             }
             if (key == ESCAPE_KEY) {
-                while (reader.read(AMBIGUOUS_TIMEOUT_MILLIS) >= 0) {
-                    // the rest of an arrow or function key
-                }
+                skipEscapeSequence(reader);
             }
         } catch (IOException _) {
             // The terminal ended: there is nothing left to hold for.
+        }
+    }
+
+    /**
+     * Takes the rest of one key that began with Escape: after {@code [} up to the final character of the
+     * sequence, after {@code O} the one character behind it, else the character Alt was pressed with.
+     * An interrupt is no part of a key and ends the view.
+     */
+    private void skipEscapeSequence(NonBlockingReader reader) throws IOException {
+        int next = reader.peek(AMBIGUOUS_TIMEOUT_MILLIS);
+        if (next < 0 || next == INTERRUPT_KEY) {
+            return;
+        }
+        int introducer = reader.read(AMBIGUOUS_TIMEOUT_MILLIS);
+        if (introducer == 'O') {
+            reader.read(AMBIGUOUS_TIMEOUT_MILLIS);
+            return;
+        }
+        int part = introducer == '[' ? reader.read(AMBIGUOUS_TIMEOUT_MILLIS) : -1;
+        while (part >= ' ' && part < '@') {
+            part = reader.read(AMBIGUOUS_TIMEOUT_MILLIS);
         }
     }
 

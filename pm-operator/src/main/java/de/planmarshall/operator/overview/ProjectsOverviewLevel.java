@@ -365,7 +365,7 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
             }
             return rows;
         }
-        rows.addAll(layoutBands(bands, locale, columns, height - rows.size()));
+        rows.addAll(layoutBands(bands, locale, columns, height - TuiLayout.messageLineCount(rows, columns)));
         return rows;
     }
 
@@ -379,7 +379,7 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
      * @return the matching rows with their headings
      */
     private List<TuiRow> filteredRows(String locale, Clock clock, int columns, String filter) {
-        var needle = filter.toLowerCase(Locale.ROOT);
+        var needle = filter.strip().toLowerCase(Locale.ROOT);
         var rows = new ArrayList<TuiRow>();
         addFilteredNeeds(rows, needle, locale, clock, columns);
         addFilteredBand(rows, BAND_RUNS, Glyphs.RUNNING, Style.Role.RUNNING,

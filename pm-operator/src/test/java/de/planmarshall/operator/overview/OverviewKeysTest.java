@@ -12,6 +12,7 @@ package de.planmarshall.operator.overview;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -28,6 +29,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.overview.NeedsOperatorItem;
 import de.planmarshall.api.overview.NeedsOperatorKind;
@@ -37,6 +39,7 @@ import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.ClientEnvironment;
 import de.planmarshall.operator.ConsoleNoticeBuffer;
+import de.planmarshall.operator.LoadRefusal;
 import de.planmarshall.operator.OperatorContext;
 import de.planmarshall.operator.OverviewStateStore;
 import de.planmarshall.operator.tui.TuiKeyAction;
@@ -55,6 +58,7 @@ import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * The keys of the agreed overview: {@code Enter} acts, {@code o} opens the object, digits act or
@@ -113,7 +117,9 @@ class OverviewKeysTest {
 
     private void handle(FakeRuntimeServer.Request request, FakeRuntimeServer.Response response) throws IOException {
         var body = bodyOf.get(request.target());
-        if (body != null) {
+        if (request.target().equals(failingPath)) {
+            response.send(503, null, "");
+        } else if (body != null) {
             response.json(200, body);
         } else {
             response.send(404, null, "{\"error\":\"not_found\"}");
@@ -157,6 +163,8 @@ class OverviewKeysTest {
                             + ",\"items\":[" + String.join(",", items) + "]}";
     }
 
+    private volatile @Nullable String failingPath;
+
     private void open(int columns, int rows) throws IOException {
         open(columns, rows, "en_US.UTF-8");
     }
@@ -197,6 +205,7 @@ class OverviewKeysTest {
     void registryBindsTheOverviewKeys() {
         var bindings = TuiKeyRegistry.bindings(TuiLevel.Kind.OVERVIEW);
         assertAll(
+                            () -> assertTrue(bindings.contains(new TuiKeyRegistry.Binding("a", TuiKeyAction.ACTIONS))),
                             () -> assertTrue(bindings.stream().anyMatch(binding -> "o".equals(binding.trigger()))),
                             () -> assertTrue(bindings.stream().anyMatch(binding -> " ".equals(binding.trigger()))),
                             () -> assertTrue(bindings.stream().anyMatch(binding -> "1".equals(binding.trigger()))),
@@ -399,6 +408,8 @@ class OverviewKeysTest {
     @Test
     @DisplayName("below 120 columns a filter keeps digits bound to the displayed group number")
     void filteredDigitsKeepTheDisplayedGroupNumber() throws Exception {
+        // The running plan matches the filter as well, so that the digit has another row to leave.
+        bodyOf.put("/api/v1/projects/" + PROJECT, detail().replace("Plan One", "Plan of Project One"));
         bodyOf.put("/api/v1/machine/needs-operator", needs(decision("Q-1"), setupItem()));
         open(80, 24);
         keys.filter("Project One");
@@ -410,7 +421,7 @@ class OverviewKeysTest {
 
         assertTrue(keys.handle(TuiKeyAction.DIGIT_1));
         assertEquals(last, app.stack().selected().id(), "no need to decide matches");
-        app.stack().first();
+        assertNotEquals(setupRow, last, "the digit starts on another row");
         assertTrue(keys.handle(TuiKeyAction.DIGIT_2));
         assertEquals(setupRow, app.stack().selected().id());
     }
@@ -437,6 +448,37 @@ class OverviewKeysTest {
 
         assertEquals(2, app.stack().rows().stream().filter(row -> row.id()
                             .startsWith(ProjectsOverviewLevel.NEEDS_ITEM_PREFIX)).count(), rowIds().toString());
+    }
+
+    @Test
+    @DisplayName("a later page the runtime fails to serve takes no need out of the view, and it says so (CR2-003)")
+    void failedLaterPageKeepsTheNeeds() throws Exception {
+        needsOfEveryPage();
+        failingPath = "/api/v1/machine/needs-operator?page=2";
+
+        app.refreshActiveLevels();
+
+        assertAll(
+                            () -> assertEquals(2, app.stack().rows().stream().filter(row -> row.id()
+                                                .startsWith(ProjectsOverviewLevel.NEEDS_ITEM_PREFIX)).count(), rowIds().toString()),
+                            () -> assertTrue(rowIds().stream().anyMatch(id -> id.startsWith(LoadRefusal.ROW_ID)), rowIds().toString()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"r", " r", "r "})
+    @DisplayName("blanks around a filter change neither its rows nor the selection")
+    void filterIgnoresBlanksAround(String filter) throws Exception {
+        bodyOf.put("/api/v1/projects/" + PROJECT, detail().replace("\"plans\":[{", "\"plans\":[{\"plan_id\":\"pln-relay\","
+                            + "\"title\":\"Relay\",\"current_phase\":\"execute\",\"phase_state\":\"running\"},"
+                            + "{\"plan_id\":\"pln-relay-2\",\"title\":\"Relay Two\",\"current_phase\":\"execute\","
+                            + "\"phase_state\":\"running\"},{"));
+        open(120, 30);
+        app.stack().select("pln-relay-2");
+
+        keys.filter(filter);
+        app.buildScreen();
+
+        assertEquals("pln-relay-2", app.stack().selected().id());
     }
 
     @Test

@@ -11,6 +11,7 @@ package de.planmarshall.operator.overview;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -422,5 +423,25 @@ class OverviewSystemKeysTest {
             assertNull(app.buildScreen().menu());
             assertEquals(List.of(), systemReads);
         }
+    }
+
+    @Test
+    @DisplayName("the workers of a runtime without one offer no key that needs a row, and keep the view's own (CR2-352)")
+    void footerWithoutWorkers() throws Exception {
+        var served = JsonTree.asObject(JsonTree.parse(snapshotJson.get()));
+        var withoutWorkers = new HashMap<>(served);
+        withoutWorkers.put("workers", List.of());
+        snapshotJson.set(JsonTree.write(withoutWorkers));
+        openSystem();
+
+        enterOn("sys:workers");
+
+        var footer = app.buildScreen().footerText();
+        assertAll(
+                            () -> assertNotNull(footer),
+                            () -> assertFalse(footer.contains("Enter open"), footer),
+                            () -> assertFalse(footer.contains("move"), footer),
+                            () -> assertTrue(footer.contains("a actions"), footer),
+                            () -> assertTrue(footer.contains("w "), footer));
     }
 }

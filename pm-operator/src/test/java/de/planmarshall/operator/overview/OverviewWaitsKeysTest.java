@@ -21,6 +21,8 @@ import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -405,7 +407,16 @@ class OverviewWaitsKeysTest {
                                                     "\"kind\":\"phase\",\"state\":\"waiting_for_you\""));
             bodyOf.put("/api/v1/plans/" + plan + "/holds", holds.replace("PLAN", plan));
             bodyOf.put("/api/v1/plans/" + plan + "/decisions", "[{\"id\":\"Q-31\"}]");
+            var question = Generators.letterStrings(12, 20).next();
+            bodyOf.put("/api/v1/plans/" + plan + "/decisions/Q-31", """
+                                {"id": "Q-31", "title": "Strategy", "subject": "plan %s", "scope": "plan",
+                                 "blocks": "plan", "reversibility": "reversible", "plan": "%s",
+                                 "parts": [{"part_id": "1", "question": "%s",
+                                   "options": [{"key": "1", "label": "Rebase"}, {"key": "2", "label": "Keep"}]}]}
+                                """.formatted(plan, plan, question));
             open(OverviewFullScreenApp.InitialSelection.plan(plan));
+            var printed = new StringWriter();
+            app.dialogueOutput(new PrintWriter(printed, true));
             app.stack().select(rowNaming("phase execute"));
             reads.clear();
 
@@ -415,7 +426,35 @@ class OverviewWaitsKeysTest {
                                 () -> assertTrue(open, "the view stays open"),
                                 () -> assertEquals(TuiLevel.Kind.PLAN, app.stack().level().kind()),
                                 () -> assertFalse(readsContaining("/api/v1/plans/" + plan + "/holds").isEmpty()),
-                                () -> assertEquals(held, readsContaining("/decisions").isEmpty()));
+                                () -> assertEquals(held, readsContaining("/decisions").isEmpty()),
+                                () -> assertEquals(!held, printed.toString().contains(question), printed.toString()),
+                                () -> assertTrue(reads.getLast().endsWith("/process") || reads.stream().skip(1)
+                                                    .anyMatch(read -> read.endsWith("/process")),
+                                                    "the plan is read again after the dialogue"));
+        }
+
+        @Test
+        @DisplayName("a decision the runtime refuses returns at once with the refusal in the status row (CR2-004)")
+        void refusedDecisionStandsInTheStatusRow() throws Exception {
+            process();
+            bodyOf.computeIfPresent("/api/v1/plans/" + plan + "/process", (_, body) -> body
+                                .replace("\"kind\":\"phase\",\"state\":\"running\"",
+                                                    "\"kind\":\"phase\",\"state\":\"waiting_for_you\""));
+            bodyOf.put("/api/v1/plans/" + plan + "/holds", "[]");
+            bodyOf.put("/api/v1/plans/" + plan + "/decisions", "[{\"id\":\"Q-31\"}]");
+            open(OverviewFullScreenApp.InitialSelection.plan(plan));
+            var printed = new StringWriter();
+            app.dialogueOutput(new PrintWriter(printed, true));
+            app.stack().select(rowNaming("phase execute"));
+
+            keys.handle(TuiKeyAction.OPEN);
+
+            var status = app.buildScreen().status();
+            assertAll(
+                                () -> assertNotNull(status, printed.toString()),
+                                () -> assertFalse(status.isBlank(), printed.toString()),
+                                () -> assertTrue(printed.toString().contains(status), status + " / " + printed),
+                                () -> assertFalse(status.startsWith("\u2717"), status));
         }
 
         @Test

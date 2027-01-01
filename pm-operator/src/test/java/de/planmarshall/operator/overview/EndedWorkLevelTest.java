@@ -21,6 +21,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import org.jline.utils.AttributedString;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.overview.EndedWorkItem;
@@ -29,6 +30,7 @@ import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiLevel;
+import de.planmarshall.operator.tui.TuiScreen;
 import de.planmarshall.operator.tui.TuiSegment;
 
 import org.junit.jupiter.api.DisplayName;
@@ -46,7 +48,7 @@ class EndedWorkLevelTest {
     void emptyPage() {
         var page = new EndedWorkPage("proj-a", List.of(), 1, 1, false, false, null);
         var level = new EndedWorkLevel(page);
-        var rows = level.rows("en", clock, false);
+        var rows = level.rows("en", clock, false, false);
 
         assertEquals(1, rows.size());
         assertEquals(EndedWorkLevel.EMPTY_ENDED_ROW_ID, rows.getFirst().id());
@@ -76,7 +78,7 @@ class EndedWorkLevelTest {
 
         var page = new EndedWorkPage("proj-a", List.of(planItem, epicItem), 1, 2, false, true, null);
         var level = new EndedWorkLevel(page);
-        var rows = level.rows("en", clock, false);
+        var rows = level.rows("en", clock, false, false);
 
         assertEquals(2, rows.size());
 
@@ -94,7 +96,7 @@ class EndedWorkLevelTest {
         assertFalse(planRow.details().contains("https://"));
 
         // With help visible: URL revealed
-        var helpRows = level.rows("en", clock, true);
+        var helpRows = level.rows("en", clock, true, false);
         assertTrue(helpRows.get(0).details().contains("https://github.com/org/repo/pull/101"));
 
         var epicRow = rows.get(1);
@@ -113,7 +115,7 @@ class EndedWorkLevelTest {
                             null, null, null, baseInstant.minusSeconds(7200), null);
         var level = new EndedWorkLevel(new EndedWorkPage("proj-a", List.of(planItem, epicItem), 1, 1,
                             false, false, null));
-        var rows = level.rows("en", clock, false);
+        var rows = level.rows("en", clock, false, false);
 
         for (var columns : new int[]{100, 160}) {
             var plan = rows.get(0).layout();
@@ -144,7 +146,7 @@ class EndedWorkLevelTest {
         var wide = new EndedWorkItem(longId, "plan", longTitle, "merged", null, 101, null, null,
                             baseInstant.minusSeconds(3600), null);
         var wideRow = new EndedWorkLevel(new EndedWorkPage("proj-a", List.of(wide), 1, 1, false,
-                            false, null)).rows("en", clock, false).getFirst().layout();
+                            false, null)).rows("en", clock, false, false).getFirst().layout();
         assertNotNull(wideRow);
         var at80Cells = wideRow.compose(80, false);
         var at80 = text(at80Cells);
@@ -221,7 +223,7 @@ class EndedWorkLevelTest {
 
         var page = new EndedWorkPage("proj-a", List.of(planItem, epicItem, merged), 1, 1, false, false, null);
         var level = new EndedWorkLevel(page);
-        var rows = level.rows("de", clock, false);
+        var rows = level.rows("de", clock, false, false);
 
         assertEquals(3, rows.size());
         assertTrue(rows.get(2).line().contains("zusammengef\u00fchrt"));
@@ -260,5 +262,19 @@ class EndedWorkLevelTest {
         assertEquals("pln-0", level.items().get(0).id());
         assertEquals("pln-1", level.items().get(1).id());
         assertEquals("pln-2", level.items().get(2).id());
+    }
+
+    @Test
+    @DisplayName("an outcome that is longer in the ASCII table is drawn whole (CR2-053)")
+    void outcomeIsWholeInAscii() {
+        var item = new EndedWorkItem("pln-1", "plan", Generators.letterStrings(5, 9).next(), "returned", null, null, null,
+                            null, baseInstant.minusSeconds(3600), null);
+        var level = new EndedWorkLevel(new EndedWorkPage("proj-a", List.of(item), 1, 1, false, false, null));
+
+        var screen = new TuiScreen("Ended", TuiLevel.Kind.ENDED, level.rows("de", clock, false, true), 0, "", false, true, 0);
+        var drawn = String.join("\n", new TuiLayout("de", true).render(screen, 120, 24).stream()
+                            .map(AttributedString::toString).toList());
+
+        assertTrue(drawn.contains("zurueckgegeben "), drawn);
     }
 }

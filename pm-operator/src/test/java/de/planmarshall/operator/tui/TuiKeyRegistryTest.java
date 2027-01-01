@@ -300,7 +300,7 @@ class TuiKeyRegistryTest {
      */
     private static String levelFooter(TuiLevel.Kind kind, String locale) {
         return switch (kind) {
-            case SYSTEM -> new SystemLevel(null, null, null, null).footer(locale);
+            case SYSTEM -> new SystemLevel(null, null, null, null).footer(locale, Set.of());
             case EPIC -> TuiKeyRegistry.footer(TuiLevel.Kind.EPIC, locale, 0);
             default -> TuiKeyRegistry.footer(kind, locale, 0);
         };

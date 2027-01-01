@@ -10,11 +10,9 @@
 package de.planmarshall.operator.tui;
 
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.regex.Pattern;
 import org.jline.utils.AttributedString;
 import org.jline.utils.AttributedStringBuilder;
@@ -497,13 +495,8 @@ public final class TuiLayout {
             return TuiKeyRegistry.fit(converted, width, locale);
         }
         if (screen.rows().stream().noneMatch(TuiRow::selectable)) {
-            var omitted = new LinkedHashSet<TuiKeyAction>();
-            for (var binding : TuiKeyRegistry.bindings(screen.kind())) {
-                if (!worksWithoutRow(screen.kind(), binding.action())) {
-                    omitted.add(binding.action());
-                }
-            }
-            return TuiKeyRegistry.footer(screen.kind(), locale, screen.reportsCount(), width, ascii, omitted);
+            return TuiKeyRegistry.footer(screen.kind(), locale, screen.reportsCount(), width, ascii,
+                                TuiKeyRegistry.needingARow(screen.kind()));
         }
         return TuiKeyRegistry.footer(screen.kind(), locale, screen.reportsCount(), width, ascii);
     }
@@ -520,19 +513,6 @@ public final class TuiLayout {
         lines.addAll(pinned.stream().map(line -> line.text).toList());
         lines.addAll(viewport(rowLines(screen, width, columns), screen, width, height - pinned.size()));
         return lines;
-    }
-
-    /** The keys that still work on a level that shows a message alone (CR2-352). */
-    private static final Set<TuiKeyAction> MESSAGE_VIEW_KEPT = Set.of(TuiKeyAction.BACK, TuiKeyAction.LEAVE,
-                        TuiKeyAction.HELP, TuiKeyAction.ENDED, TuiKeyAction.SYSTEM, TuiKeyAction.REPORTS,
-                        TuiKeyAction.RELOAD, TuiKeyAction.SWITCH_VIEW, TuiKeyAction.FILTER, TuiKeyAction.ADD_PROJECT);
-
-    /** The levels of one plan, whose actions are the plan's and need no row. */
-    private static final Set<TuiLevel.Kind> PLAN_LEVELS = Set.of(TuiLevel.Kind.PLAN, TuiLevel.Kind.PLAN_ACTIVITY,
-                        TuiLevel.Kind.PLAN_CHANGES, TuiLevel.Kind.PLAN_COMPLETION);
-
-    private static boolean worksWithoutRow(TuiLevel.Kind kind, TuiKeyAction action) {
-        return MESSAGE_VIEW_KEPT.contains(action) || action == TuiKeyAction.ACTIONS && PLAN_LEVELS.contains(kind);
     }
 
     private List<BodyLine> pinnedLines(TuiScreen screen, int width) {
@@ -743,7 +723,9 @@ public final class TuiLayout {
             boolean selected = index == screen.selectedIndex();
             var grid = columns >= DETAIL_COLUMNS
                                 || (screen.kind() == TuiLevel.Kind.SYSTEM && columns >= COMPACT_COLUMNS);
-            lines.add(new BodyLine(rowLine(selected, row, width, grid), index));
+            for (var line : messageLines(row, width)) {
+                lines.add(new BodyLine(rowLine(selected, line, width, grid), index));
+            }
             if (columns >= detailsFromColumns(screen.kind()) && row.details() != null && !row.details().isBlank()) {
                 for (var detail : row.details().split("\n", -1)) {
                     lines.add(new BodyLine(roleLine(text(DETAIL_INDENT + detail), width, Style.Role.MUTED), index));
@@ -754,6 +736,37 @@ public final class TuiLayout {
             }
         }
         return lines;
+    }
+
+    /**
+     * @param messages the message rows above the rows of a level
+     * @param columns  the terminal width
+     * @return the lines the messages take, a long one more than one of them
+     */
+    public static int messageLineCount(List<TuiRow> messages, int columns) {
+        int room = columns - 1 - displayWidth(CURSOR);
+        return messages.stream().mapToInt(row -> wrap(row.line(), room).size()).sum();
+    }
+
+    /**
+     * A message can be neither selected nor read in the help, so what does not fit its line goes on the
+     * next one instead of being cut.
+     *
+     * @param row   the row
+     * @param width the line width
+     * @return the message as rows that fit, or the row itself when it is no long message
+     */
+    private List<TuiRow> messageLines(TuiRow row, int width) {
+        int room = width - displayWidth(CURSOR);
+        if (row.kind() != TuiRow.Kind.MESSAGE || row.segments().size() != 1
+                            || displayWidth(text(row.line())) <= room) {
+            return List.of(row);
+        }
+        var segment = row.segments().getFirst();
+        return wrap(text(segment.text()), room).stream()
+                            .map(part -> TuiRow.message(row.id(), List.of(segment.role() == null
+                                                ? TuiSegment.plain(part) : TuiSegment.styled(part, segment.role()))))
+                            .toList();
     }
 
     /**

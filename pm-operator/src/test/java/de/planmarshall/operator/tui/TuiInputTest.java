@@ -26,6 +26,8 @@ import org.awaitility.Awaitility;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * PLAN-22 D6: the filter is drawn inside the view with Esc cancelling (TE-107), Ctrl+Z leaves and
@@ -206,6 +208,23 @@ class TuiInputTest {
             virtual.type("q");
             join(thread);
             assertEquals(List.of(TuiKeyAction.OPEN, TuiKeyAction.LEAVE), seen, "the whole arrow key was the key");
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"[B,q,LEFT", "OP,q,LEFT", "[15~,q,LEFT", "[B,\u0003,INTERRUPTED"})
+    @DisplayName("a key pressed right after the arrow that closed the output is the view's (CR2-004)")
+    void keyBehindTheArrowReachesTheView(String arrow, String next, TuiScreenDriver.Result expected) throws Exception {
+        try (var virtual = VirtualScreenTerminal.create(120, 30)) {
+            var result = new AtomicReference<TuiScreenDriver.Result>();
+            var thread = viewWithAnAct(virtual, stack(5), new CopyOnWriteArrayList<>(), true, result);
+            virtual.type("\r");
+            await(() -> shows(virtual, "Press any key to return to the view."));
+
+            virtual.type("\u001b" + arrow + next);
+
+            join(thread);
+            assertEquals(expected, result.get());
         }
     }
 

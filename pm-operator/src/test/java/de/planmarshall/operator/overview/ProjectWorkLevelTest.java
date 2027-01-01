@@ -313,6 +313,25 @@ class ProjectWorkLevelTest {
     }
 
     @Test
+    @DisplayName("a plan the runtime serves inside its epic alone is a row of the plans as well, and only once (CR2-085)")
+    void planOfAnEpicAloneIsListed() {
+        var childPlan = new ActivePlanSummary("pln-1", Generators.letterStrings(5, 9).next(), "execute", "running",
+                            null, baseInstant.minusSeconds(60), baseInstant.minusSeconds(600),
+                            1, 3, "epc-1", "Epic Alpha", null, null, null, null, null, null, null, null, null, null, false);
+        var epic = new ActiveEpicSummary("epc-1", "Epic Alpha", baseInstant.minusSeconds(1800), 1, 0,
+                            0, 1, null, null, List.of(childPlan), null);
+
+        var inEpicAlone = new ProjectWorkLevel(new ProjectDetailResponse("proj-a", "Project Alpha", List.of(),
+                            List.of(epic), List.of(), null), false).rows("en", clock, false);
+        var inBoth = new ProjectWorkLevel(new ProjectDetailResponse("proj-a", "Project Alpha", List.of(childPlan),
+                            List.of(epic), List.of(), null), false).rows("en", clock, false);
+
+        assertAll(
+                            () -> assertEquals(List.of("pln-1"), inEpicAlone.stream().map(TuiRow::id).toList()),
+                            () -> assertEquals(List.of("pln-1"), inBoth.stream().map(TuiRow::id).toList()));
+    }
+
+    @Test
     @DisplayName("by-epic rows group child plans and un-epic plans")
     void byEpicRows() {
         var childPlan = new ActivePlanSummary("pln-1", "Child Plan", "execute", "running",
