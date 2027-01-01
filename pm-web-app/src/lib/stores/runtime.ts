@@ -3561,12 +3561,10 @@ function nodePathIn(nodes: ProcessNode[], nodeId: string, parentPath = ''): stri
     // A part left out of the plan can be selected and addressed too (`plan-view-interaction.adoc`).
     // An engine's node id already carries the path of its ancestors (`phases.execute/execute.x`):
     // prepending the parent id again would duplicate it. A flat id (`execute`, `land`) still joins.
-    const ownPath =
-      parentPath === ''
-        ? node.node_id
-        : node.node_id.startsWith(`${parentPath}/`)
-          ? node.node_id
-          : `${parentPath}/${node.node_id}`;
+    let ownPath = node.node_id;
+    if (parentPath !== '' && !node.node_id.startsWith(`${parentPath}/`)) {
+      ownPath = `${parentPath}/${node.node_id}`;
+    }
     if (node.node_id === nodeId) return ownPath;
     const below = nodePathIn(node.sub_nodes ?? [], nodeId, ownPath);
     if (below !== null) return below;
