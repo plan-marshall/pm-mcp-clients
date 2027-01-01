@@ -518,9 +518,11 @@ describe('StartView', () => {
 
           await fireEvent.click(screen.getByTestId(submit));
           await vi.waitFor(() => expect(act).toHaveBeenCalledTimes(1));
-          await vi.waitFor(() =>
-            expect(screen.getByTestId(submit)).not.toHaveAttribute('aria-disabled', 'true'),
-          );
+          await vi.waitFor(() => {
+            const control = screen.getByTestId(submit);
+            expect(control).not.toBeDisabled();
+            expect(control).not.toHaveAttribute('aria-disabled', 'true');
+          });
 
           expect(screen.getByTestId(panel)).toBeInTheDocument();
           expect(screen.getByTestId(input)).toHaveValue('#212');
@@ -4051,12 +4053,11 @@ describe('nothing typed is passed over, and an act belongs to its entry (PLAN-UI
         }),
       );
       expect(act.mock.calls.map(([, sent]) => sent)).toEqual([link]);
-      await vi.waitFor(() =>
-        expect(screen.getByTestId('source-continue')).not.toHaveAttribute(
-          'aria-disabled',
-          'true',
-        ),
-      );
+      await vi.waitFor(() => {
+        const control = screen.getByTestId('source-continue');
+        expect(control).not.toBeDisabled();
+        expect(control).not.toHaveAttribute('aria-disabled', 'true');
+      });
     },
   );
 
@@ -4090,9 +4091,11 @@ describe('nothing typed is passed over, and an act belongs to its entry (PLAN-UI
       explorer.answer(explorerWith('plan-marshall/pm-mcp-clients'));
       await vi.waitFor(() => expect(act).toHaveBeenCalledTimes(1));
       expect(act.mock.calls[0]?.[1]).toBe(link);
-      await vi.waitFor(() =>
-        expect(screen.getByTestId('ready-start')).not.toHaveAttribute('aria-disabled', 'true'),
-      );
+      await vi.waitFor(() => {
+        const control = screen.getByTestId('ready-start');
+        expect(control).not.toBeDisabled();
+        expect(control).not.toHaveAttribute('aria-disabled', 'true');
+      });
     },
   );
 

@@ -1775,6 +1775,8 @@
           planId,
           before: beforeCut ? planOf(beforeCut, planId) : null,
           after: planOf(result, planId),
+          beforeCut: beforeCut ?? null,
+          afterCut: result,
         };
       } else if (beforeCut) {
         changed = changedPlan(beforeCut, result);

@@ -406,7 +406,9 @@ describe('ProjectOnboardingView component', () => {
     expect(within(card).getByTestId('project-step-in-terminal')).toHaveTextContent(
       'This run goes on in the terminal client; this page follows it.',
     );
-    expect(apiClient.subscribeEntryEvents).toHaveBeenCalledWith('ent-cui', expect.any(Function));
+    expect(apiClient.subscribeEntryEvents).toHaveBeenCalledWith('ent-cui', expect.any(Function), {
+      onEnd: expect.any(Function),
+    });
 
     vi.mocked(apiClient.getProjectExplorer).mockResolvedValue({
       ...EMPTY_EXPLORER,

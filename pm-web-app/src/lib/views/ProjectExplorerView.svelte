@@ -509,13 +509,15 @@
     const values = ++valuesRead;
     try {
       const loaded = await apiClient.getProjectSettings(projectId);
-      if (generation !== setupGeneration || values < appliedValuesRead) return;
-      appliedValuesRead = values;
-      takeValues(loaded);
+      if (generation === setupGeneration && values >= appliedValuesRead) {
+        appliedValuesRead = values;
+        takeValues(loaded);
+      }
     } catch (err: unknown) {
-      if (generation !== setupGeneration || values < appliedValuesRead) return;
-      settings = null;
-      settingsLoadError = errorCodeOf(err);
+      if (generation === setupGeneration && values >= appliedValuesRead) {
+        settings = null;
+        settingsLoadError = errorCodeOf(err);
+      }
     } finally {
       if (generation === setupGeneration) settingsLoading = false;
     }

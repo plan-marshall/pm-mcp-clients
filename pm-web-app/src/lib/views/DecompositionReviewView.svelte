@@ -15,7 +15,7 @@
   import { checkReason, failingChecks, unplacedChecks } from '../display/decompositionPlans';
   import { uniqueId } from '../utils/uniqueId';
   import UnsavedChangesGuard from '../forms/UnsavedChangesGuard.svelte';
-  import type { ChangedPlan } from './decompositionDiff';
+  import { workstreamOfPlan, type ChangedPlan } from './decompositionDiff';
 
   export let decomposition: EpicDecomposition | null = null;
   export let readBack: ChangedPlan | null = null;
@@ -217,11 +217,17 @@
    * last and sends nothing by itself.
    */
   function instructAgain(): void {
-    if (!readBack || !readBack.after) return;
-    const target: FormTarget =
-      lastSent && (lastSent.kind !== 'edit' || lastSent.planId === readBack.planId)
+    if (!readBack) return;
+    // A removed plan has nothing to instruct again; a whole-draft read-back carries both cuts.
+    if (readBack.planId !== '' && !readBack.after) return;
+    const draftLast = lastSent !== null && lastSent.kind !== 'edit';
+    const target: FormTarget = readBack.planId
+      ? lastSent && (lastSent.kind !== 'edit' || lastSent.planId === readBack.planId)
         ? { kind: lastSent.kind, planId: lastSent.planId }
-        : { kind: 'edit', planId: readBack.planId };
+        : { kind: 'edit', planId: readBack.planId }
+      : draftLast
+        ? { kind: lastSent.kind, planId: lastSent.planId }
+        : { kind: 'draft', planId: null };
     const sent =
       lastSent && lastSent.kind === target.kind && lastSent.planId === target.planId
         ? lastSent.words
@@ -230,6 +236,24 @@
     openForm(target.kind, target.planId, joinWords(sent, heard));
     onInstructAgain();
   }
+
+  /**
+   * @param stream a workstream of a cut
+   * @returns its name, with its description when it carries one
+   */
+  function streamLine(stream: WorkstreamRecord): string {
+    const description = stream.description?.trim() ?? '';
+    return description ? `${stream.name} — ${description}` : stream.name;
+  }
+
+  $: beforeStream =
+    readBack?.planId && readBack.beforeCut
+      ? workstreamOfPlan(readBack.beforeCut, readBack.planId)
+      : null;
+  $: afterStream =
+    readBack?.planId && readBack.afterCut
+      ? workstreamOfPlan(readBack.afterCut, readBack.planId)
+      : null;
 
   function rowsOf(stream: WorkstreamRecord): StagedPlanRecord[] {
     return stream.staged_plans;
@@ -300,11 +324,17 @@
         {#if !readBack.planId && readBack.beforeCut && readBack.afterCut}
           <dt>{$t('decomposition.workstream_label')}</dt>
           <dd class="decomposition-review__old" data-testid="read-back-before">
-            − {readBack.beforeCut.workstreams.map((stream) => stream.name).join(', ')}
+            − {readBack.beforeCut.workstreams.map(streamLine).join(', ')}
           </dd>
           <dt>{$t('start.decomposition.after')}</dt>
           <dd class="decomposition-review__new" data-testid="read-back-after">
-            + {readBack.afterCut.workstreams.map((stream) => stream.name).join(', ')}
+            + {readBack.afterCut.workstreams.map(streamLine).join(', ')}
+          </dd>
+        {/if}
+        {#if readBack.planId && beforeStream?.name !== afterStream?.name}
+          <dt>{$t('decomposition.workstream_label')}</dt>
+          <dd class="decomposition-review__old" data-testid="read-back-workstream">
+            {beforeStream?.name ?? ''} → {afterStream?.name ?? ''}
           </dd>
         {/if}
         {#if readBack.before}
@@ -331,7 +361,7 @@
         <Button variant="primary" data-testid="read-back-accept" disabled={held} onclick={onAccept}>
           {$t('start.decomposition.accept')}
         </Button>
-        {#if readBack.after}
+        {#if readBack.after || !readBack.planId}
           <Button
             variant="secondary"
             data-testid="read-back-instruct"

@@ -544,6 +544,7 @@ export function passesLeaveGuards(repeat: () => void): boolean {
     void mounted.guard.canLeave().then((leave) => {
       if (!leave) {
         pendingStepTarget = null;
+        restoringTo = null;
         return;
       }
       if (!mounted.guard.shouldAsk()) {
@@ -606,8 +607,8 @@ function takePendingBrowserStep(): void {
  */
 export function passesBrowserStep(event: PopStateEvent, adopt: () => void): boolean {
   const target = positionOfState(event.state);
-  // A restore of a step taken back is never the step the operator confirmed, even when it arrives
-  // after the confirmation.
+  const origin = currentHistoryPosition();
+  // A restore of a step taken back is never adopted, even when it arrives after confirmation.
   if (restoringTo !== null && target === restoringTo) {
     restoringTo = null;
     return false;
@@ -618,7 +619,21 @@ export function passesBrowserStep(event: PopStateEvent, adopt: () => void): bool
     adopt();
     return true;
   }
-  const origin = currentHistoryPosition();
+  // While a restore runs, a popstate is either an entry it passes or a further press of the
+  // operator. The destination stays the one furthest from the origin; the restore goes on.
+  if (restoringTo !== null) {
+    if (target !== null) {
+      if (
+        pendingStepTarget === null ||
+        origin === null ||
+        Math.abs(target - origin) > Math.abs(pendingStepTarget - origin)
+      ) {
+        pendingStepTarget = target;
+      }
+      window.history.go(restoringTo - target);
+    }
+    return false;
+  }
   if (origin === null || target === null || target === origin) {
     adoptHistoryPosition(target);
     adopt();

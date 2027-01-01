@@ -174,9 +174,21 @@
       entryUnsubscribe?.();
       entryUnsubscribe = null;
       if (!id) return;
-      entryUnsubscribe = apiClient.subscribeEntryEvents(id, (event) => {
-        if (refreshesEntry(event)) void load();
-      });
+      entryUnsubscribe = apiClient.subscribeEntryEvents(
+        id,
+        (event) => {
+          if (refreshesEntry(event)) void load();
+        },
+        {
+          onEnd: () => {
+            // The run went away or this browser may no longer follow it: read what became of it
+            // and let the focus fallback read again when no stream remains.
+            if (followedEntry !== id) return;
+            followedEntry = '';
+            void load();
+          },
+        },
+      );
     });
   });
 
@@ -1390,7 +1402,7 @@
           {#if run.checkout_path}
             <p class="state-card__scope mono">{run.checkout_path}</p>
           {/if}
-          {#if !activeProjectId}
+          {#if !activeProjectId && currentStep !== 2}
             <p class="state-card__text" data-testid="project-step-in-terminal">
               {$t('project.adding.in_terminal')}
             </p>

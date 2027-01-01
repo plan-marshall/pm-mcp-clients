@@ -732,6 +732,30 @@ describe('a step of the browser over a changed form', () => {
     expect(adopt).toHaveBeenCalledOnce();
   });
 
+  it('keeps the latest destination while a restore passes an intermediate entry', async () => {
+    writeAddress({ route: 'overview' }, 'replace');
+    writeAddress({ route: 'start' }, 'push');
+    writeAddress({ route: 'settings' }, 'push');
+    const go = vi.spyOn(window.history, 'go').mockImplementation(() => {});
+    const adopt = vi.fn();
+    render(UnsavedChangesGuard, { props: { dirty: true } });
+
+    expect(passesBrowserStep(popTo(1), adopt)).toBe(false);
+    expect(passesBrowserStep(popTo(0), adopt)).toBe(false);
+    // The restore passes the entry at 1: it continues to the origin at 2, and the destination
+    // stays the entry at 0 the later press led to.
+    expect(passesBrowserStep(popTo(1), adopt)).toBe(false);
+    expect(go).toHaveBeenLastCalledWith(1);
+    expect(passesBrowserStep(popTo(2), adopt)).toBe(false);
+    expect(adopt).not.toHaveBeenCalled();
+
+    await screen.findByTestId('unsaved-changes-dialog');
+    await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+    await waitFor(() => expect(go).toHaveBeenLastCalledWith(-2));
+    expect(passesBrowserStep(popTo(0), adopt)).toBe(true);
+    expect(adopt).toHaveBeenCalledOnce();
+  });
+
   it('leaves an unchanged form without a question', () => {
     writeAddress({ route: 'overview' }, 'replace');
     writeAddress({ route: 'start' }, 'push');

@@ -324,9 +324,9 @@ describe('the position of an entry', () => {
     writeAddress(OVERVIEW, 'replace');
     writeAddress(PLAN, 'push');
     expect(positionOfState()).toBe(1);
-    // A plain link of the framework writes its own state without a position: no write follows,
+    // A plain link of the framework pushes its own state without a position: no write follows,
     // and the entry the app shows is that unnumbered one at index 2.
-    window.history.replaceState({ __sveltekit: { historyIndex: 9 } }, '', '/reports');
+    window.history.pushState({ __sveltekit: { historyIndex: 9 } }, '', '/reports');
     expect(writeAddress({ route: 'reports' }, 'replace')).toBe(false);
     expect(currentHistoryPosition()).toBeNull();
     expect(positionOfState()).toBeNull();
@@ -340,11 +340,31 @@ describe('the position of an entry', () => {
   it('numbers a replace on a framework entry by its index after the entries behind it', () => {
     writeAddress(OVERVIEW, 'replace');
     writeAddress(PLAN, 'push');
-    window.history.replaceState({ __sveltekit: { historyIndex: 9 } }, '', '/reports');
+    window.history.pushState({ __sveltekit: { historyIndex: 9 } }, '', '/reports');
     expect(writeAddress({ route: 'reports' }, 'replace')).toBe(false);
 
     // The framework entry sits at index 2: replacing it with a sibling entry keeps that index.
     expect(writeAddress({ route: 'decisions' }, 'replace')).toBe(true);
+    expect(positionOfState()).toBe(2);
+    expect(currentHistoryPosition()).toBe(2);
+  });
+
+  it('keeps the true distance after a Back to a framework entry and a new push', () => {
+    writeAddress(OVERVIEW, 'replace');
+    window.history.pushState({ __sveltekit: { historyIndex: 9 } }, '', '/reports');
+    expect(writeAddress({ route: 'reports' }, 'replace')).toBe(false);
+    writeAddress({ route: 'decisions' }, 'push');
+    expect(positionOfState()).toBe(2);
+
+    // Back adopts the framework entry (position null) that holds index 1, then a push lies at index 2.
+    window.history.replaceState(
+      { __sveltekit: { historyIndex: 9 }, pmIndex: 1 },
+      '',
+      '/reports',
+    );
+    adoptHistoryPosition(null);
+    writeAddress({ route: 'start' }, 'push');
+
     expect(positionOfState()).toBe(2);
     expect(currentHistoryPosition()).toBe(2);
   });
