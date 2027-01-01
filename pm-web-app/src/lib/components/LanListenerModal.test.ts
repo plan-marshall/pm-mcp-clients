@@ -222,7 +222,12 @@ describe('LanListenerModal', () => {
   });
 
   it('drops the word that the listener is off once it is on again elsewhere (PLAN-UI3-40)', async () => {
-    const off = { ...openStatus, lan_enabled: false, lan_url: undefined, lan_fingerprint: undefined };
+    const off = {
+      ...openStatus,
+      lan_enabled: false,
+      lan_url: undefined,
+      lan_fingerprint: undefined,
+    };
     vi.spyOn(apiClient, 'getConnectionStatus')
       .mockResolvedValueOnce(openStatus)
       .mockResolvedValueOnce(off)

@@ -724,7 +724,10 @@ describe('OnboardingView component', () => {
       // No other link of the state stands in for a decline: the act is disabled with its reason.
       const decline = screen.getByTestId('consent-decline');
       expect(decline).toHaveAttribute('aria-disabled', 'true');
-      expect(decline).toHaveAttribute('title', 'The runtime does not offer this in the state it is in.');
+      expect(decline).toHaveAttribute(
+        'title',
+        'The runtime does not offer this in the state it is in.',
+      );
       await fireEvent.click(decline);
       expect(step).toHaveBeenLastCalledWith('default', { remember: false });
     });

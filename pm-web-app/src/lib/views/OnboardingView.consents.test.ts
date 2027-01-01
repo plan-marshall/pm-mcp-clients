@@ -518,10 +518,7 @@ describe('the way back from a later run’s consent (PLAN-UI3-27)', () => {
     await fireEvent.click(back);
 
     await waitFor(() =>
-      expect(step).toHaveBeenCalledWith(
-        'step_out',
-        { reason: 'Went back to the settings' },
-      ),
+      expect(step).toHaveBeenCalledWith('step_out', { reason: 'Went back to the settings' }),
     );
     expect(step).toHaveBeenCalledTimes(1);
   });

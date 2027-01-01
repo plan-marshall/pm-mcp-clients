@@ -1627,7 +1627,9 @@ describe('OnboardingView against the mock runtime states', () => {
 
       await waitFor(() => expect(stepSpy).toHaveBeenNthCalledWith(2, 'no', { remember: false }));
       await waitFor(() =>
-        expect(screen.getByRole('heading', { name: 'Look for harnesses on this machine again?' })).toBeInTheDocument(),
+        expect(
+          screen.getByRole('heading', { name: 'Look for harnesses on this machine again?' }),
+        ).toBeInTheDocument(),
       );
       expect(screen.queryByTestId('harness-choose-screen')).toBeNull();
     });
@@ -1658,11 +1660,9 @@ describe('OnboardingView against the mock runtime states', () => {
       await fireEvent.click(await screen.findByRole('button', { name: 'Back to the settings' }));
 
       await waitFor(() =>
-        expect(stepSpy).toHaveBeenNthCalledWith(
-          3,
-          'step_out',
-          { reason: 'Went back to the settings' },
-        ),
+        expect(stepSpy).toHaveBeenNthCalledWith(3, 'step_out', {
+          reason: 'Went back to the settings',
+        }),
       );
       await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
       expect(pushed).not.toHaveBeenCalled();
@@ -1718,10 +1718,7 @@ describe('OnboardingView against the mock runtime states', () => {
       await fireEvent.click(screen.getByRole('button', { name: 'Back to the settings' }));
 
       await waitFor(() =>
-        expect(stepSpy).toHaveBeenCalledWith(
-          'step_out',
-          { reason: 'Went back to the settings' },
-        ),
+        expect(stepSpy).toHaveBeenCalledWith('step_out', { reason: 'Went back to the settings' }),
       );
       await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
     });
@@ -1766,11 +1763,9 @@ describe('OnboardingView against the mock runtime states', () => {
       await fireEvent.click(await screen.findByRole('button', { name: 'Back to the settings' }));
 
       await waitFor(() =>
-        expect(stepSpy).toHaveBeenNthCalledWith(
-          2,
-          'step_out',
-          { reason: 'Went back to the settings' },
-        ),
+        expect(stepSpy).toHaveBeenNthCalledWith(2, 'step_out', {
+          reason: 'Went back to the settings',
+        }),
       );
       await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
       expect(screen.queryByTestId('missing-screen')).toBeNull();
@@ -1794,11 +1789,9 @@ describe('OnboardingView against the mock runtime states', () => {
       await fireEvent.click(await screen.findByRole('button', { name: 'Back to the settings' }));
 
       await waitFor(() =>
-        expect(stepSpy).toHaveBeenNthCalledWith(
-          2,
-          'step_out',
-          { reason: 'Went back to the settings' },
-        ),
+        expect(stepSpy).toHaveBeenNthCalledWith(2, 'step_out', {
+          reason: 'Went back to the settings',
+        }),
       );
       await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
       expect(screen.queryByTestId('missing-screen')).toBeNull();
@@ -1858,35 +1851,35 @@ describe('OnboardingView against the mock runtime states', () => {
       'store.choose@later',
       'providers.select@later',
       'defaults.review@later',
-    ])('sets the way back and the act of %s on one row (WR2-350), and leaves by step_out', async (stateId) => {
-      arrange(scenarioState(stateId));
-      const stepSpy = vi
-        .spyOn(apiClient, 'stepOnboarding')
-        .mockResolvedValueOnce(scenarioState('settings.choose'));
+    ])(
+      'sets the way back and the act of %s on one row (WR2-350), and leaves by step_out',
+      async (stateId) => {
+        arrange(scenarioState(stateId));
+        const stepSpy = vi
+          .spyOn(apiClient, 'stepOnboarding')
+          .mockResolvedValueOnce(scenarioState('settings.choose'));
 
-      render(OnboardingView);
+        render(OnboardingView);
 
-      const back = await screen.findByRole('button', { name: 'Back to the settings' });
-      const row = back.closest('[data-testid="wizard-page-footer"]');
-      // Way back at the start of the row, the act at its end: one row holds both.
-      expect(back.closest('.wizard-page__back')).not.toBeNull();
-      expect(row?.querySelector('.wizard-page__acts .btn--primary')).not.toBeNull();
-      // No act stands on a row of its own beside it.
-      const card = screen.getByTestId('wizard-page-card');
-      expect(card.querySelectorAll('.btn--primary')).toHaveLength(1);
-      expect(
-        card.querySelectorAll('[data-testid="wizard-page-footer"]:not([hidden])'),
-      ).toHaveLength(1);
+        const back = await screen.findByRole('button', { name: 'Back to the settings' });
+        const row = back.closest('[data-testid="wizard-page-footer"]');
+        // Way back at the start of the row, the act at its end: one row holds both.
+        expect(back.closest('.wizard-page__back')).not.toBeNull();
+        expect(row?.querySelector('.wizard-page__acts .btn--primary')).not.toBeNull();
+        // No act stands on a row of its own beside it.
+        const card = screen.getByTestId('wizard-page-card');
+        expect(card.querySelectorAll('.btn--primary')).toHaveLength(1);
+        expect(
+          card.querySelectorAll('[data-testid="wizard-page-footer"]:not([hidden])'),
+        ).toHaveLength(1);
 
-      await fireEvent.click(back);
-      await waitFor(() =>
-        expect(stepSpy).toHaveBeenCalledWith(
-          'step_out',
-          { reason: 'Went back to the settings' },
-        ),
-      );
-      await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
-    });
+        await fireEvent.click(back);
+        await waitFor(() =>
+          expect(stepSpy).toHaveBeenCalledWith('step_out', { reason: 'Went back to the settings' }),
+        );
+        await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
+      },
+    );
 
     it('draws the Back of a catalogue Change, and it returns to the settings', async () => {
       arrange(scenarioState('catalogue.select@later'));
@@ -1898,10 +1891,7 @@ describe('OnboardingView against the mock runtime states', () => {
       await fireEvent.click(await screen.findByRole('button', { name: 'Back to the settings' }));
 
       await waitFor(() =>
-        expect(stepSpy).toHaveBeenCalledWith(
-          'step_out',
-          { reason: 'Went back to the settings' },
-        ),
+        expect(stepSpy).toHaveBeenCalledWith('step_out', { reason: 'Went back to the settings' }),
       );
       await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
       expect(screen.queryByTestId('missing-screen')).toBeNull();
@@ -1930,10 +1920,7 @@ describe('OnboardingView against the mock runtime states', () => {
       await fireEvent.click(await screen.findByRole('button', { name: 'Back to the settings' }));
 
       await waitFor(() =>
-        expect(stepSpy).toHaveBeenCalledWith(
-          'step_out',
-          { reason: 'Went back to the settings' },
-        ),
+        expect(stepSpy).toHaveBeenCalledWith('step_out', { reason: 'Went back to the settings' }),
       );
       await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
       expect(screen.queryByTestId('missing-screen')).toBeNull();
@@ -1994,7 +1981,9 @@ describe('OnboardingView against the mock runtime states', () => {
       // Nothing moves before the move is confirmed: the confirmation stands on the same page.
       const confirmation = await screen.findByTestId('store-move');
       expect(get(runtimeStore).currentRoute).toBe('onboarding');
-      await fireEvent.click(within(confirmation).getByRole('button', { name: /^Move \d+ tokens?$/ }));
+      await fireEvent.click(
+        within(confirmation).getByRole('button', { name: /^Move \d+ tokens?$/ }),
+      );
       await waitFor(() => expect(stepSpy).toHaveBeenLastCalledWith('move', {}));
       await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
       expect(screen.queryByTestId('missing-screen')).toBeNull();
@@ -2028,10 +2017,7 @@ describe('OnboardingView against the mock runtime states', () => {
       await fireEvent.click(await screen.findByRole('button', { name: 'Back to the settings' }));
 
       await waitFor(() =>
-        expect(stepSpy).toHaveBeenCalledWith(
-          'step_out',
-          { reason: 'Went back to the settings' },
-        ),
+        expect(stepSpy).toHaveBeenCalledWith('step_out', { reason: 'Went back to the settings' }),
       );
       await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
       expect(screen.queryByTestId('missing-screen')).toBeNull();

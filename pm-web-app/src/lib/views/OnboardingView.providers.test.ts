@@ -279,7 +279,9 @@ describe('the move of the tokens to another store (store.confirm-move)', () => {
 
     expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
     await fireEvent.click(screen.getByRole('button', { name: 'Back to the settings' }));
-    await waitFor(() => expect(step).toHaveBeenCalledWith('step_out', { reason: 'Went back to the settings' }));
+    await waitFor(() =>
+      expect(step).toHaveBeenCalledWith('step_out', { reason: 'Went back to the settings' }),
+    );
   });
 
   it('says it in German', () => {
@@ -551,10 +553,7 @@ describe('a later run from the settings (the store, the providers, the models)',
       expect(acts.map((act) => act.textContent?.trim())).toEqual(['Back to the settings']);
       await fireEvent.click(acts[0]);
       await waitFor(() =>
-        expect(step).toHaveBeenCalledWith(
-          'step_out',
-          { reason: 'Went back to the settings' },
-        ),
+        expect(step).toHaveBeenCalledWith('step_out', { reason: 'Went back to the settings' }),
       );
     },
   );
