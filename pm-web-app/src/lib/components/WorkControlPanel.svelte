@@ -1095,13 +1095,14 @@
       : (activeHold?.hold_id ?? holds[0]?.hold_id ?? null);
     if (subjectKind === 'plan') {
       try {
-        holds = await apiClient.getPlanHolds(subjectId);
+        const nextHolds = await apiClient.getPlanHolds(subjectId);
+        if (request !== holdRequest || !ownsSubject(subject)) return;
+        holds = nextHolds;
       } catch (err: unknown) {
         if (request !== holdRequest || !ownsSubject(subject)) return;
         setFailure($t('control.hold.act_failed', { reason: reasonOf(err) }));
         return;
       }
-      if (request !== holdRequest || !ownsSubject(subject)) return;
     }
     const selected = explicit
       ? (holds.find((entry) => entry.hold_id === wantedId) ?? null)
