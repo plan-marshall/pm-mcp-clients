@@ -270,7 +270,7 @@ Credentials · Move the tokens to the operating system's store?
   Each: Written and read back; the old copies are deleted only once every token
   is in the new store.
   If stopped: The next run continues the move; no token is lost or doubled.
-Move 7 tokens? [Enter]   b) back   1) back to the settings   q) leave   ?   › ⏎
+Move 7 tokens? [Enter]   b) back   s) back to the settings   q) leave   ?   › ⏎
     ✓  github                   read back
     ✓  sonar                    read back
     …

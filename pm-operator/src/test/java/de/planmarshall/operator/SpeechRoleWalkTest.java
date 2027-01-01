@@ -74,8 +74,8 @@ class SpeechRoleWalkTest {
                             () -> assertWalk(outcome.rendered(),
                                                 "Roles · Change the roles again",
                                                 "  Dictation · the speech role: no method allowed",
-                                                "Record this choice? [Enter]   e) adjust roles   b) back   v) dictation",
-                                                "q) leave   ?   › v",
+                                                "Record this choice? [Enter]   e) adjust roles   b) back to the settings",
+                                                "v) dictation   q) leave   ?   › v",
                                                 "Roles · Dictation · the speech role",
                                                 "  The microphone is the web app's; the terminal records no audio.",
                                                 "  1) [ ] The browser's recognition",
@@ -107,8 +107,8 @@ class SpeechRoleWalkTest {
                                                 "✓ Dictation: browser, local model",
                                                 "Roles · Change the roles again",
                                                 "  Dictation · the speech role: browser, local model",
-                                                "Record this choice? [Enter]   e) adjust roles   b) back   v) dictation",
-                                                "q) leave   ?   › b"),
+                                                "Record this choice? [Enter]   e) adjust roles   b) back to the settings",
+                                                "v) dictation   q) leave   ?   › b"),
                             () -> assertTrue(lines(outcome.rendered()).contains("  2) [x] A local model on this machine \u270e"),
                                                 outcome.rendered()),
                             () -> assertFalse(outcome.rendered().contains("Revision"), outcome.rendered()));
@@ -125,7 +125,8 @@ class SpeechRoleWalkTest {
                             () -> assertWalk(outcome.rendered(),
                                                 "Rollen · Die Rollen erneut ändern",
                                                 "  Diktieren · die Sprach-Rolle: keine Methode erlaubt",
-                                                "Diese Auswahl aufnehmen? [Enter]   i) passe Rollen an   z) zurück   d) diktieren v) verlassen   ?   › d",
+                                                "Diese Auswahl aufnehmen? [Enter]   i) passe Rollen an",
+                                                "z) zurück zu den Einstellungen   d) diktieren   v) verlassen   ?   › d",
                                                 "Rollen · Diktieren · die Sprach-Rolle",
                                                 "  Das Mikrofon gehört zur Web-App; das Terminal nimmt nichts auf.",
                                                 "  1) [ ] Die Spracherkennung des Browsers",
@@ -160,7 +161,8 @@ class SpeechRoleWalkTest {
                                                 "✓ Diktieren: Browser, lokales Modell",
                                                 "Rollen · Die Rollen erneut ändern",
                                                 "  Diktieren · die Sprach-Rolle: Browser, lokales Modell",
-                                                "Diese Auswahl aufnehmen? [Enter]   i) passe Rollen an   z) zurück   d) diktieren v) verlassen   ?   › z"));
+                                                "Diese Auswahl aufnehmen? [Enter]   i) passe Rollen an",
+                                                "z) zurück zu den Einstellungen   d) diktieren   v) verlassen   ?   › z"));
     }
 
     @Test
