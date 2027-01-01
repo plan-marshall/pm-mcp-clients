@@ -37,7 +37,7 @@ export function holdCauseText(
  * @returns the pull request number of the hold, from its address only, or `null`
  */
 function awaitedNumber(hold: HoldRecord): number | null {
-  const match = /\/(?:pull|merge_requests)\/(\d+)(?:$|[/?#])/.exec(hold.pull_request_url ?? '');
+  const match = /\/(?:pulls?|merge_requests)\/(\d+)(?:$|[/?#])/.exec(hold.pull_request_url ?? '');
   return match ? Number.parseInt(match[1], 10) : null;
 }
 

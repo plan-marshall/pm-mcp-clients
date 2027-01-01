@@ -363,8 +363,11 @@ final class HoldDialogue {
     private String awaitedObject(HoldRecord hold, AwaitedRecord awaited) {
         var url = hold.pullRequestUrl();
         if (AWAITED_WAIT.equals(awaited.kind()) && url != null && !url.isBlank()) {
-            return text("operator.actions.hold.awaits.checks",
-                                Map.of("number", number(OutputSafety.stripControlSequences(url))));
+            var clean = OutputSafety.stripControlSequences(url);
+            var prNumber = number(clean);
+            return prNumber.isEmpty()
+                            ? text("operator.actions.hold.awaits.checks_url", Map.of("url", clean))
+                            : text("operator.actions.hold.awaits.checks", Map.of("number", prNumber));
         }
         var kindKey = "operator.actions.hold.awaits.kind." + awaited.kind();
         // A kind this version does not know is printed as the runtime sent it.
@@ -523,7 +526,7 @@ final class HoldDialogue {
     }
 
     private static String number(String url) {
-        var match = Pattern.compile("/(?:pull|merge_requests)/(\\d+)(?:$|[/?#])").matcher(url);
+        var match = Pattern.compile("/(?:pulls?|merge_requests)/(\\d+)(?:$|[/?#])").matcher(url);
         return match.find() ? match.group(1) : "";
     }
 

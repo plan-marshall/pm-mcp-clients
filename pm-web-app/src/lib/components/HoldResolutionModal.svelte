@@ -91,7 +91,9 @@
 
   /** The pull request number of a `show_pr` act, read from the pull segment of its URL only. */
   function pullRequestNumber(): number {
-    const match = /\/(?:pull|merge_requests)\/(\d+)(?:$|[/?#])/.exec(hold?.pull_request_url ?? '');
+    const match = /\/(?:pulls?|merge_requests)\/(\d+)(?:$|[/?#])/.exec(
+      hold?.pull_request_url ?? '',
+    );
     return match ? Number.parseInt(match[1], 10) : 0;
   }
 

@@ -825,11 +825,11 @@
       const candidates = allItems.filter(
         (candidate) => typeof entry.id === 'string' && candidate.id === entry.id,
       );
-      const item =
-        candidates.find(
-          (candidate) => typeof entry.kind !== 'string' || candidate.kind === entry.kind,
-        ) ?? candidates[0];
-      const kind = item?.kind ?? (typeof entry.kind === 'string' ? entry.kind : '');
+      const hasKind = typeof entry.kind === 'string';
+      const item = hasKind
+        ? candidates.find((candidate) => candidate.kind === entry.kind)
+        : candidates[0];
+      const kind = hasKind ? entry.kind : (item?.kind ?? '');
       const own = item ? countsOfItem(item) : kindCountsOf(kind);
       next.plans = Math.max(0, next.plans - own.plans);
       next.epics = Math.max(0, next.epics - own.epics);
