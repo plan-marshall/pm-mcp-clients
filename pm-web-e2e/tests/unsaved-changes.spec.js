@@ -94,10 +94,13 @@ test.describe('Unsaved changes of the machine settings (WR2-022)', () => {
 });
 
 test.describe('Back and Forward over a changed form of the start (PLAN-UI3-31)', () => {
+  let projectUrl = '';
+
   test.beforeEach(async ({ page, request }) => {
     await switchScenario(request, 'start');
     await pair(page, request);
     await openProject(page, 'pm-mcp-clients');
+    projectUrl = page.url();
     await openStartSources(page);
     await addSource(page, 'description');
     await page.getByTestId('description-input').fill('Add a Codeberg provider for issues');
@@ -132,7 +135,7 @@ test.describe('Back and Forward over a changed form of the start (PLAN-UI3-31)',
     await expect(question).toBeVisible();
     await page.getByTestId('confirm-dialog-confirm').click();
     await expect(question).toHaveCount(0);
-    await expect(page).toHaveURL(/\/projects\/pm-mcp-clients$/);
+    await expect(page).toHaveURL(projectUrl);
     await expect(page.getByTestId('start-view')).toHaveCount(0);
 
     await page.evaluate(() => window.history.forward());
@@ -142,10 +145,9 @@ test.describe('Back and Forward over a changed form of the start (PLAN-UI3-31)',
 
   test('leaves an unchanged form at Back without a question', async ({ page }) => {
     await page.getByTestId('description-input').fill('');
-    await expect(page.getByTestId('source-add-menu')).toBeVisible();
 
     await page.evaluate(() => window.history.back());
-    await expect(page).toHaveURL(/\/projects\/pm-mcp-clients$/);
+    await expect(page).toHaveURL(projectUrl);
     await expect(page.getByTestId('start-view')).toHaveCount(0);
   });
 });

@@ -564,6 +564,18 @@ export function passesLeaveGuards(repeat: () => void): boolean {
   return true;
 }
 
+/**
+ * Whether a browser step is taken back or still stands as a question.
+ *
+ * While it does, the browser may transiently show an entry the question is about; the app must not
+ * write the address it shows over that entry (a store update of the page would do so otherwise).
+ *
+ * @returns `true` while a guarded browser step is restored, held or taken
+ */
+export function browserStepInFlight(): boolean {
+  return pendingStepTarget !== null || restoringTo !== null || takingStep;
+}
+
 /** Takes the browser step the operator confirmed, from the entry the step was taken back to. */
 function takePendingBrowserStep(): void {
   const target = pendingStepTarget;

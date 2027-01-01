@@ -16,7 +16,7 @@
     retryEventStream,
     stopRuntimeRecovery,
   } from '../lib/stores/runtime';
-  import { passesBrowserStep, passesLeaveGuards } from '../lib/forms';
+  import { browserStepInFlight, passesBrowserStep, passesLeaveGuards } from '../lib/forms';
   import { apiClient } from '../lib/api/client';
   import { attentionStore } from '../lib/stores/attention';
   import { ROUTE_TITLES, parseAddress, replaceLegacyAddress, type AppRoute } from '../lib/routes';
@@ -380,6 +380,9 @@
     // Never rewrite a URL that still carries a pairing code in its fragment: the code is redeemed
     // first, and only then does the app move on.
     if (window.location.hash.includes('code=')) return;
+    // While a guarded browser step stands, the browser may show the entry the question is about:
+    // the page's address stays as it was, and the step is adopted or taken back by its difference.
+    if (browserStepInFlight()) return;
     const address = addressOfState($runtimeStore);
     // The URL the popstate handler just adopted is already in the address bar; the writer leaves
     // it, and a write always replaces the entry the view stands on.
