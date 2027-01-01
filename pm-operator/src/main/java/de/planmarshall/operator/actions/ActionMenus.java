@@ -239,7 +239,7 @@ public final class ActionMenus {
                                 Map.of("action", ACTION_CANCEL)) + ELLIPSIS;
             case "abandon" -> text(locale, "control.plan.abandon");
             case "chat" -> text(locale, KEY_PLAN_CHAT) + ELLIPSIS;
-            case "settings" -> text(locale, "control.plan.settings") + ELLIPSIS;
+            case "settings" -> text(locale, "control.plan.settings");
             default -> null;
         };
     }
@@ -259,7 +259,7 @@ public final class ActionMenus {
             case "findings" -> count(text(locale, "control.epic.findings_review"), labels.findingsNew());
             case "watches" -> count(text(locale, "control.epic.watches_review"), labels.watchesOpen());
             case "chat" -> text(locale, KEY_PLAN_CHAT) + ELLIPSIS;
-            case "archive" -> text(locale, "control.epic.archive") + ELLIPSIS;
+            case "archive" -> text(locale, "control.epic.archive");
             case ACTION_CANCEL -> text(locale, "control.epic.cancel");
             default -> null;
         };

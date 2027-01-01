@@ -217,7 +217,7 @@ test.describe('The plan intent and outline panels', () => {
     );
     await expect(intent.getByTestId('choice-adr-DC-005')).toHaveText('contradicts ADR-0002');
 
-    // The builder check waits, marks its recommendation and preselects nothing.
+    // The builder check waits, carries no bare recommendation marker and preselects nothing.
     const builder = light.getByTestId('builder-check');
     await expect(builder.getByTestId('builder-state')).toHaveText('questions wait');
     // The contract carries only the recommendation's boolean, so no bare marker is drawn.

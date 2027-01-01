@@ -600,11 +600,14 @@ class WorkerActivityLevelTest {
     void emptyAndLastRow() throws Exception {
         var empty = new WorkerActivityLevel("fix-relay", "execute",
                             TaskActivity.fromJson("{\"task_id\":\"T-1\",\"entries\":[]}"));
+        var endedEmpty = new WorkerActivityLevel("fix-relay", null, "execute",
+                            TaskActivity.fromJson("{\"task_id\":\"T-1\",\"entries\":[]}"), "done");
         var onlyTurn = level(activity("", entry(1, "14:03:05", "harness", "turn", "\"stop_reason\":\"end_turn\"")));
         var level = level();
 
         assertAll(
                             () -> assertTrue(text(empty).contains("No activity entries yet.")),
+                            () -> assertTrue(text(endedEmpty).contains("No activity recorded."), text(endedEmpty)),
                             () -> assertEquals("activity:empty", empty.lastRowId()),
                             () -> assertTrue(text(onlyTurn).contains("No activity entries yet."), text(onlyTurn)),
                             () -> assertEquals(List.of(), entryLines(onlyTurn, "en")),

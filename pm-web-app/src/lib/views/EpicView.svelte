@@ -227,6 +227,18 @@
   /** The status line an act of the epic leaves, shown in the page's notice region above the view. */
   let controlNotice = $state('');
 
+  /** The closed row statuses of plans that already ended, in the vocabulary of `epic.views.row.*`. */
+  const ENDED_ROW_STATES = new Set([
+    'shipped',
+    'cancelled',
+    'abandoned',
+    'returned',
+    'merged',
+    'completed',
+    'done',
+    'ended',
+  ]);
+
   /** Whether the tokens line shows its plan-by-plan disclosure. */
   let tokensOpen = $state(false);
 
@@ -717,19 +729,10 @@
    */
   function nextBlockedReasons(): string {
     if (!resource) return '';
-    const endedStates = new Set([
-      'shipped',
-      'cancelled',
-      'abandoned',
-      'returned',
-      'merged',
-      'completed',
-      'done',
-    ]);
     const parts: string[] = [];
     for (const workstream of resource.workstreams) {
       for (const row of workstream.rows) {
-        if (endedStates.has(rowStatusKey(row.status))) continue;
+        if (ENDED_ROW_STATES.has(rowStatusKey(row.status))) continue;
         const wait = waitLabel(row);
         parts.push(`${row.plan_id} ${wait || rowStatus(row.status)}`);
       }
@@ -742,20 +745,11 @@
    */
   function planStateCounts(): { status: string; count: number }[] {
     if (!resource) return [];
-    const endedStates = new Set([
-      'shipped',
-      'cancelled',
-      'abandoned',
-      'returned',
-      'merged',
-      'completed',
-      'done',
-    ]);
     const counts = new Map<string, number>();
     for (const workstream of resource.workstreams) {
       for (const row of workstream.rows) {
         const key = rowStatusKey(row.status);
-        if (!endedStates.has(key)) {
+        if (!ENDED_ROW_STATES.has(key)) {
           counts.set(key, (counts.get(key) ?? 0) + 1);
         }
       }

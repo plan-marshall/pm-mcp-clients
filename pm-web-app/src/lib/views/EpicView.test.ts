@@ -1660,6 +1660,7 @@ describe('EpicView component', () => {
               wait_plan_id: 'relay-auth-v2',
             },
             { plan_id: 'relay-wait', title: 'Relay wait', status: 'waiting for you' },
+            { plan_id: 'relay-ended', title: 'Relay ended', status: 'ended' },
           ],
         },
       ],

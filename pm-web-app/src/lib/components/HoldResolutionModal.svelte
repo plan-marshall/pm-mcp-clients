@@ -160,8 +160,8 @@
       ? ''
       : stripControlSequences(hold.cause) ||
         $t('control.hold.title', {
-          kind: hold.kind,
-          name: hold.subject_id,
+          kind: stripControlSequences(hold.kind ?? ''),
+          name: stripControlSequences(hold.subject_id),
           awaited: hold.awaited?.kind ?? 'other',
         });
 
@@ -174,7 +174,7 @@
     const items: KeyValueItem[] = [
       {
         label: $t('control.hold.kind_label'),
-        value: hasMessage(kindKey) ? $t(kindKey) : hold.kind,
+        value: hasMessage(kindKey) ? $t(kindKey) : stripControlSequences(hold.kind ?? ''),
       },
     ];
     if (hold.since) {
@@ -200,19 +200,19 @@
     }
     if (hold.file_path) {
       items.push(
-        { label: $t('control.hold.integrity.file'), value: hold.file_path },
+        { label: $t('control.hold.integrity.file'), value: stripControlSequences(hold.file_path) },
         {
           label: '',
           value: $t('control.hold.integrity.recorded', {
             size: hold.recorded_size ?? 0,
-            digest: hold.recorded_digest ?? '',
+            digest: stripControlSequences(hold.recorded_digest ?? ''),
           }),
         },
         {
           label: '',
           value: $t('control.hold.integrity.current', {
             size: hold.current_size ?? 0,
-            digest: hold.current_digest ?? '',
+            digest: stripControlSequences(hold.current_digest ?? ''),
           }),
         },
       );
@@ -230,9 +230,13 @@
         role="status"
       >
         {#if outcome.released}
-          {$t('control.hold.released', { subject: outcome.subject || hold.subject_id })}
+          {$t('control.hold.released', {
+            subject: stripControlSequences(outcome.subject || hold.subject_id),
+          })}
         {:else}
-          {$t('control.hold.still_held', { cause: outcome.cause || hold.cause })}
+          {$t('control.hold.still_held', {
+            cause: stripControlSequences(outcome.cause || hold.cause),
+          })}
         {/if}
       </p>
     {/if}

@@ -289,7 +289,7 @@ describe('HoldResolutionModal component', () => {
         outcome: {
           hold_id: 'H-0001',
           released: false,
-          cause: 'the plan reads cui-http, which this project may not read',
+          cause: 'the plan reads \u001b[31mcui-http\u001b[0m, which this project may not read',
           subject: 'fix-relay',
         },
       },
@@ -298,6 +298,7 @@ describe('HoldResolutionModal component', () => {
     expect(screen.getByTestId('hold-still-held')).toHaveTextContent(
       'Still held: the plan reads cui-http, which this project may not read',
     );
+    expect(screen.getByTestId('hold-still-held').textContent).not.toContain('\u001b');
   });
 
   it('says the subject goes on after a releasing act', () => {

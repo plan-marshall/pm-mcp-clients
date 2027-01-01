@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -371,8 +372,9 @@ public final class WorkerActivityLevel {
         var entries = activity.entries();
         var lines = ActivityLines.of(locale, clock, entries);
         if (lines.isEmpty()) {
+            var emptyKey = isEndedTask() ? "plan.activity.empty_ended" : "plan.activity.empty";
             rows.add(TuiRow.leaf("activity:empty",
-                                MessageCatalogue.format(locale, "plan.activity.empty", Map.of())));
+                                MessageCatalogue.format(locale, emptyKey, Map.of())));
         }
         for (var line : lines) {
             var text = line.text();
@@ -433,6 +435,17 @@ public final class WorkerActivityLevel {
     public String lastRowId() {
         var rows = rows("en");
         return rows.isEmpty() ? SUBHEADER_ROW_ID : rows.getLast().id();
+    }
+
+    /**
+     * @return whether the task has ended, so an empty journal says no activity was recorded rather
+     *         than that none is recorded yet
+     */
+    private boolean isEndedTask() {
+        return switch (taskState.toLowerCase(Locale.ROOT)) {
+            case "done", "submitted", "failed", "cancelled", "ended" -> true;
+            default -> false;
+        };
     }
 
     private String head(String locale) {
