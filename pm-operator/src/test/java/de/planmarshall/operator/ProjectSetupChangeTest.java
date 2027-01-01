@@ -218,13 +218,14 @@ class ProjectSetupChangeTest {
         var out = new PrintWriter(screen, true);
         Function<String, ChoicePrompt> prompts = id -> new ChoicePrompt(new BufferedReader(new StringReader("")), out, "en", id);
 
-        var opened = new ProjectSetupChange(source, out, "en", new Style(false, false), READY)
+        var opened = new ProjectSetupChange(source, out, "en", new Style(false, false), READY,
+                            text -> text.replace("pm-operator ", "here: "))
                             .open("landing", prompts, new StateDialogue(source, out, "en", prompts));
 
         assertAll(
                             () -> assertEquals(3, opened.exitCode()),
                             () -> assertEquals(List.of("aspect:finalize"), sent),
                             () -> assertTrue(screen.toString().contains("not landing. Nothing was recorded."), screen.toString()),
-                            () -> assertTrue(screen.toString().contains("pm-operator project setup " + READY), screen.toString()));
+                            () -> assertTrue(screen.toString().contains("here: project setup " + READY), screen.toString()));
     }
 }

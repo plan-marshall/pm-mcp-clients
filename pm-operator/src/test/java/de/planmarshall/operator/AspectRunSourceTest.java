@@ -364,6 +364,50 @@ class AspectRunSourceTest {
                             () -> assertEquals(1, bodies.size(), "only the way to the state was sent: " + bodies));
     }
 
+    @Test
+    @DisplayName("where a verb removes every harness, the one it names as the default is what stays")
+    void removalKeepsTheDefault() throws Exception {
+        serveOwnState(served("fully-onboarded", "harness.choose@later"));
+        var source = run(Map.of("default", "claude", "remove", "claude,opencode"), List.of(), false, true);
+
+        source.fetch();
+
+        assertEquals("--remove does not take claude; it takes opencode.", source.refusal());
+    }
+
+    @Test
+    @DisplayName("the only harness is not removed, and no other one is named in its place")
+    void onlyHarnessIsNotRemoved() throws Exception {
+        serveOwnState("""
+                            {"state":{"state_id":"harness.choose","kind":"operator_wait"},
+                             "facts":{"default":"claude","remove":"","harnesses":[{"harness_id":"claude","enrolled":true}]},
+                             "links":[{"id":"set","rel":"submit","preselected":true}]}
+                            """);
+        var source = run(Map.of("default", "claude", "remove", "claude"), List.of(), false, true);
+
+        source.fetch();
+
+        assertEquals("--remove cannot take claude here.", source.refusal());
+    }
+
+    @Test
+    @DisplayName("a model whose id begins like a shorter one is taken for itself, not for that one's effort")
+    void longestModelIsTaken() throws Exception {
+        serveOwnState("""
+                            {"state":{"state_id":"roles.review","kind":"operator_wait"},
+                             "facts":{"set":"","roles":[{"role":"outline","harness_id":"opencode","model_id":"qwen3"}],
+                              "models":[{"harness_id":"opencode","model_id":"qwen3"},{"harness_id":"opencode","model_id":"qwen3:32b"}]},
+                             "links":[{"id":"set","rel":"submit","preselected":true}]}
+                            """);
+        var source = run(Map.of("set", "outline=opencode:qwen3:32b"), List.of(), false, true);
+
+        source.fetch();
+
+        assertAll(
+                            () -> assertNull(source.refusal()),
+                            () -> assertEquals(2, bodies.size(), bodies.toString()));
+    }
+
     static Stream<Arguments> takenValues() {
         return Stream.of(
                             Arguments.of("language.choose", Map.of("model", "de-AT")),
@@ -494,11 +538,14 @@ class AspectRunSourceTest {
                              "links":[{"id":"set","rel":"submit","preselected":true}]}
                             """);
 
-        var frame = run(Map.of("reset", "screener"), List.of(), false, true).fetch();
+        var source = run(Map.of("reset", "screener"), List.of(), false, true);
+        var frame = source.fetch();
 
         assertAll(
                             () -> assertEquals("roles.review", frame.stateId()),
-                            () -> assertEquals(1, bodies.size(), bodies.toString()));
+                            () -> assertEquals(1, bodies.size(), bodies.toString()),
+                            () -> assertEquals(List.of("yes"), source.unusedAnswers()),
+                            () -> assertTrue(source.wasSetAside("yes"), "the state asked although --yes was given"));
     }
 
     @Test

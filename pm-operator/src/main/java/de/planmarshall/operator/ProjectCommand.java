@@ -16,6 +16,7 @@ import java.io.StringReader;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
@@ -549,7 +550,7 @@ public final class ProjectCommand implements Callable<Integer> {
                                 stateId -> new ChoicePrompt(startPrompt, stateId)).style(OperatorStyle.of(context));
             try {
                 var opened = new ProjectSetupChange(source, out, locale, OperatorStyle.of(context),
-                                    projectId)
+                                    projectId, text -> CommandWords.here(context, text, List.of(projectId)))
                                     .open(step, stateId -> new ChoicePrompt(startPrompt, stateId)
                                                         .style(OperatorStyle.of(context)), dialogue);
                 if (opened.exitCode() != null) {

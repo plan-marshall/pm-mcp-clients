@@ -16,6 +16,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 
@@ -69,6 +70,8 @@ final class ProjectSetupChange {
     private final String locale;
     private final Style style;
     private final String projectId;
+    /** Writes a command as it is typed where the person is: in the shell or in the console. */
+    private final UnaryOperator<String> here;
 
     /**
      * Where the verb goes on.
@@ -138,8 +141,8 @@ final class ProjectSetupChange {
         out.println(text(key, Map.of(PROJECT, OutputSafety.stripControlSequences(projectId), "title",
                             dialogue.title(frame), STEP, OutputSafety.stripControlSequences(step))));
         if (!COMPLETED.equals(frame.stateId())) {
-            out.println("  " + text("project.setup.continue_here",
-                                Map.of(PROJECT, OutputSafety.stripControlSequences(projectId))));
+            out.println("  " + here.apply(text("project.setup.continue_here",
+                                Map.of(PROJECT, OutputSafety.stripControlSequences(projectId)))));
         }
         out.flush();
         return new Opened(null, StartPrompt.EXIT_NOT_FINISHED);

@@ -10,6 +10,7 @@
 package de.planmarshall.operator.dialogue;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -47,7 +48,7 @@ class OfferedValues {
     private static final String REMOVE = "remove";
     private static final String RESET = "reset";
     private static final String DEFAULT = "default";
-    private static final Pattern LANGUAGE_TAG = Pattern.compile("([a-z]{2,3})(?:-[A-Za-z]{4})?(?:-(?:([A-Za-z]{2})|\\d{3}))?");
+    private static final Pattern LANGUAGE_TAG = Pattern.compile("([a-z]{2})(?:-[A-Za-z]{4})?(?:-(?:([A-Za-z]{2})|\\d{3}))?");
     private static final List<String> EFFORTS = List.of("low", "medium", "high");
     /** The harnesses whose profiles are shipped: one that was not found yet is added by its id too. */
     private static final List<String> SHIPPED = List.of("claude", "opencode", "codex", "antigravity");
@@ -116,9 +117,10 @@ class OfferedValues {
         if (role.length < 2 || !roles.contains(role[0])) {
             return new Refused(SET, role[0], roles);
         }
-        // A model's id may hold a colon of its own, so the model that is offered is looked for in the text.
+        // A model's id may hold a colon of its own, so the longest model that is offered is looked for.
         var offered = models(frame).stream()
-                            .filter(model -> role[1].equals(model) || role[1].startsWith(model + ":")).findFirst();
+                            .filter(model -> role[1].equals(model) || role[1].startsWith(model + ":"))
+                            .max(Comparator.comparingInt(String::length));
         if (offered.isEmpty()) {
             return new Refused(SET, role[1], models(frame));
         }
@@ -147,13 +149,14 @@ class OfferedValues {
                             && (tag.group(2) == null || COUNTRIES.contains(tag.group(2).toUpperCase(Locale.ROOT)));
     }
 
-    /** The default is one of the harnesses that stay: one the same verb removes never is, also where none is left. */
+    /** The default is one of the harnesses that stay: one the same verb removes never is. Where it removes all, the default stays. */
     private static @Nullable Refused refusedDefault(StateDialogue.Frame frame, Map<String, String> facts, String value) {
         var remaining = remaining(frame, facts);
-        if (!remaining.isEmpty() || enrolled(frame).isEmpty()) {
-            return unknown(DEFAULT, value, remaining);
+        var enrolled = enrolled(frame);
+        if (!remaining.isEmpty() || !enrolled.contains(value)) {
+            return unknown(DEFAULT, value, remaining.isEmpty() ? enrolled : remaining);
         }
-        return new Refused(DEFAULT, value, SHIPPED.stream().filter(harness -> !harness.equals(value)).toList());
+        return new Refused(REMOVE, value, enrolled.stream().filter(harness -> !harness.equals(value)).toList());
     }
 
     /** The harnesses that are enrolled once the verb has added and removed its own. */

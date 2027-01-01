@@ -43,6 +43,8 @@ final class RolesReview {
     private static final String COUNT = "count";
     private static final String SPLIT = "[\\s,]+";
     private static final List<String> EFFORTS = List.of("", "low", "medium", "high");
+    /** The client's own mark on a role whose departure the verb rejected; no runtime serves it. */
+    private static final String PUT_BACK = "put_back_by_verb";
 
     private final StateDialogue dialogue;
     private final StateDialogue.Frame frame;
@@ -57,6 +59,27 @@ final class RolesReview {
         this.frame = frame;
         this.recording = recording;
         this.roles = roles;
+        roles.stream().filter(row -> row.containsKey(PUT_BACK)).forEach(row -> rejected.add(text(row, ROLE)));
+    }
+
+    /**
+     * @param frame a state
+     * @param role  whether a role is put back, so that its departure is no proposal any more
+     * @return the same state, which begins with those departures rejected
+     */
+    static StateDialogue.Frame rejecting(StateDialogue.Frame frame, Predicate<String> role) {
+        var rows = rowsOf(frame, FACT_ROLES).stream().map(row -> {
+            if (!departs(row) || !role.test(text(row, ROLE))) {
+                return row;
+            }
+            var marked = new LinkedHashMap<>(row);
+            marked.put(PUT_BACK, true);
+            return marked;
+        }).toList();
+        var facts = new LinkedHashMap<>(frame.facts());
+        facts.put(FACT_ROLES, rows);
+        return new StateDialogue.Frame(frame.stateId(), frame.kind(), frame.step(), frame.totalSteps(), frame.summary(),
+                            facts, frame.links());
     }
 
     /**

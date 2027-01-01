@@ -182,6 +182,22 @@ class SetupScreensTest {
         }
 
         @Test
+        @DisplayName("a role the verb puts back begins with its departure rejected, and Enter records that")
+        void rolePutBackBeginsRejected() throws Exception {
+            var source = new SetupScreens.Served(
+                                RolesReview.rejecting(state("roles.review@later-proposed"), "outline"::equals), READY);
+            source.later = true;
+
+            var screen = run(source, "en", "\n");
+
+            assertAll(
+                                () -> assertTrue(screen.contains("Accept 0, reject 1? [Enter]"), screen),
+                                () -> assertFalse(screen.contains("put_back"), screen),
+                                () -> assertEquals(Map.of("departures", List.of(Map.of("role", "outline", "decision", "reject"))),
+                                                    source.bodies.getFirst(), screen));
+        }
+
+        @Test
         @DisplayName("a range names several roles, and a number no role has is refused")
         void rangesNameRoles() throws Exception {
             var source = new SetupScreens.Served(state(REVIEW), READY);

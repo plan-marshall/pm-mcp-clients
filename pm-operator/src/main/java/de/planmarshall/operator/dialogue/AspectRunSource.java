@@ -95,7 +95,7 @@ public final class AspectRunSource implements StateDialogue.Source {
     private final Set<String> consents;
     private final Flags flags;
     private final Set<String> usedAnswers = new LinkedHashSet<>();
-    /** The values that fit a state where another one was refused, and that it could not show as its proposal. */
+    /** What the verb gave and a state could not use, because it asked the operator instead. */
     private final Set<String> setAside = new LinkedHashSet<>();
     private @Nullable String refusal;
     private Map<String, Object> ownAnswer = Map.of();
@@ -229,11 +229,11 @@ public final class AspectRunSource implements StateDialogue.Source {
     }
 
     /**
-     * @param field the fact's name
-     * @return whether the fact was left out because another value of the verb was refused beside it
+     * @param answer a fact or a flag of {@link #unusedAnswers()}
+     * @return whether a state asks for it and asked the operator instead
      */
-    public boolean wasSetAside(String field) {
-        return setAside.contains(field);
+    public boolean wasSetAside(String answer) {
+        return setAside.contains(answer);
     }
 
     /**
@@ -338,15 +338,36 @@ public final class AspectRunSource implements StateDialogue.Source {
                 if (flags.noInput()) {
                     throw new StartPrompt.MissingInputException(current.stateId(), noInputNeed(current), null);
                 }
-                if (isOwnState(current)) {
-                    // Asked (again): what was answered here before holds no longer.
-                    ownAnswer = Map.of();
-                    ownFacts = Map.of();
-                }
-                served = facts.size() < given ? withGivenValues(current) : current;
+                served = asked(current, facts.size() < given);
                 return served;
             }
             current = send(answer, current);
+        }
+        return current;
+    }
+
+    /**
+     * @param current the state the operator answers
+     * @param refused whether an answer of the verb was refused at it
+     * @return the state as it is shown: with the other values of the verb, and without the departures of the
+     *         roles the verb puts back
+     */
+    private StateDialogue.Frame asked(StateDialogue.Frame current, boolean refused) {
+        if (!isOwnState(current)) {
+            return refused ? withGivenValues(current) : current;
+        }
+        // Asked (again): what was answered here before holds no longer.
+        ownAnswer = Map.of();
+        ownFacts = Map.of();
+        if (flags.confirm()) {
+            setAside.add(YES_FLAG);
+        }
+        if (refused) {
+            return withGivenValues(current);
+        }
+        if (!ownStateAnswered && leavesRolesOpen(current)) {
+            markAnsweredFacts(current);
+            return RolesReview.rejecting(current, role -> OfferedValues.decides(facts, role));
         }
         return current;
     }
@@ -553,7 +574,8 @@ public final class AspectRunSource implements StateDialogue.Source {
     }
 
     private String refusalOf(OfferedValues.Refused refused) {
-        return MessageCatalogue.format(locale, "operator.config.value_not_offered",
+        return MessageCatalogue.format(locale, refused.allowed().isEmpty() ? "operator.config.value_not_possible"
+                                                : "operator.config.value_not_offered",
                             Map.of("option", options.getOrDefault(refused.field(),
                                                                     OPTION_PREFIX + refused.field().replace('_', '-')),
                                                 "value", TerminalSanitizer.sanitizeLine(refused.value()),
