@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.IntFunction;
 import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 
@@ -50,6 +51,7 @@ public final class PromptKeys {
     private boolean leavingOnEnter;
     private int numbers;
     private Predicate<String> form = line -> false;
+    private @Nullable IntFunction<String> itemExplainer;
 
     private PromptKeys(String locale) {
         this.locale = Objects.requireNonNull(locale, "locale");
@@ -191,6 +193,33 @@ public final class PromptKeys {
     public PromptKeys accepting(Predicate<String> form) {
         this.form = form;
         return this;
+    }
+
+    /**
+     * Explains one numbered item on {@code ?<n>}.
+     *
+     * @param explainer gives the explanation of a 1-based item number
+     * @return these keys
+     */
+    public PromptKeys explainingItems(IntFunction<String> explainer) {
+        this.itemExplainer = explainer;
+        return this;
+    }
+
+    /**
+     * @param input what was typed
+     * @return the explanation of the item {@code ?<n>} names, or {@code null}
+     */
+    public @Nullable String explainItem(String input) {
+        if (itemExplainer == null || input.length() < 2 || input.charAt(0) != '?') {
+            return null;
+        }
+        try {
+            var number = Integer.parseInt(input.substring(1).trim());
+            return number >= 1 ? itemExplainer.apply(number) : null;
+        } catch (NumberFormatException _) {
+            return null;
+        }
     }
 
     /**

@@ -315,9 +315,12 @@ public final class StartPrompt {
             if (keys.leaves(answer)) {
                 throw new StartLeftException();
             }
+            var itemHelp = keys.explainItem(answer);
             if (HELP.equals(answer)) {
                 raw(Style.Role.MUTED, explanation != null ? explanation
                                     : MessageCatalogue.format(locale, "operator.dialogue.no_explanation", Map.of()));
+            } else if (itemHelp != null) {
+                raw(Style.Role.MUTED, TerminalSanitizer.sanitizeLine(itemHelp));
             } else if (keys.accepts(answer)) {
                 return answer;
             } else if (keys.refusal() instanceof String refusal) {

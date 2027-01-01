@@ -122,6 +122,37 @@ class ConfigSettingsTest {
                                                 out.toString()));
     }
 
+    @Test
+    @DisplayName("CR2-231: ?1 explains the first settings row instead of refusing it")
+    void menuExplainsAnItemOnQuestionMarkOne() throws Exception {
+        settings(200);
+
+        var code = run(context("?1\nq\n"), "config");
+
+        var text = TestText.plain(out.toString());
+        assertAll(
+                            () -> assertEquals(StartPrompt.EXIT_NOT_FINISHED, code, text + err),
+                            () -> assertTrue(text.contains("Change: config language"), text),
+                            () -> assertTrue(text.contains("1)"), text),
+                            () -> assertFalse(err.toString().contains("?1 is not offered"), err.toString()));
+    }
+
+    @Test
+    @DisplayName("CR2-374: the rows after the tokens are not drawn under the Tokens heading")
+    void rowsAfterTokensAreNotUnderTokensHeading() throws Exception {
+        settings(200);
+
+        var code = run(context("q\n"), "config");
+
+        var lines = TestText.plain(out.toString()).lines().toList();
+        var consents = lines.indexOf(lines.stream()
+                            .filter(line -> line.contains("Remembered consents")).findFirst().orElse(""));
+        assertAll(
+                            () -> assertEquals(StartPrompt.EXIT_NOT_FINISHED, code, out + err.toString()),
+                            () -> assertTrue(consents > 0, out.toString()),
+                            () -> assertEquals("", lines.get(consents - 1), "a blank line ends the Tokens group: " + lines));
+    }
+
     private OperatorContext context(String typed) {
         var input = new ByteArrayInputStream(typed.getBytes(StandardCharsets.UTF_8));
         var rendered = new ByteArrayOutputStream();
@@ -317,8 +348,8 @@ class ConfigSettingsTest {
         assertAll(
                             () -> assertEquals(StartPrompt.EXIT_NOT_FINISHED, left, out + err.toString()),
                             () -> assertEquals(0, chosen, out + err.toString()),
-                            () -> assertFalse(out.toString().contains("Asked again in"),
-                                                "no setup asks the consent to update a project's skills: " + out),
+                            () -> assertTrue(out.toString().contains("Asked again in the kit's project skills update"),
+                                                "the kit consent names its own kit step: " + out),
                             () -> assertEquals(List.of("/api/v1/machine/consents/con-second"), withdrawals));
     }
 

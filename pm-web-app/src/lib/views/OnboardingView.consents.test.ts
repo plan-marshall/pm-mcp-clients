@@ -318,7 +318,7 @@ describe('the consent to ask the steward (WR2-198)', () => {
     render(OnboardingView);
 
     expect(fieldValue('Runs')).toBe('steward on Claude Code · sonnet-5.5');
-    expect(fieldValue('Tokens')).toBe('not known yet: first run');
+    expect(fieldValue('Model tokens')).toBe('not known yet: first run');
   });
 
   it('asks the question once', () => {
@@ -379,7 +379,7 @@ describe('the consent of a later run of the harnesses (WR2-209)', () => {
       expect(fieldValue('In')).toBe(first.in);
       expect(fieldValue('Runs')).toBe(first.runs);
       expect(fieldValue('Never')).toBe(first.never);
-      expect(fieldValue('Tokens')).toBe(first.tokens);
+      expect(fieldValue('Model tokens')).toBe(first.tokens);
     },
   );
 });

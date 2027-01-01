@@ -978,7 +978,7 @@ public final class ChoicePrompt {
     private @Nullable String chooseState(String stateTitle, List<StateChoice> stateChoices,
                         @Nullable String keepLabel, @Nullable StateChoice primary, String line) {
         if ("?".equals(line)) {
-            printStateHelp(stateTitle, stateKeys(primary, stateChoices, keepLabel).offered());
+            explainState(stateTitle, stateKeys(primary, stateChoices, keepLabel).offered());
             return null;
         }
         if (line.isEmpty()) {
@@ -1021,7 +1021,7 @@ public final class ChoicePrompt {
                 throw left();
             }
             if ("?".equals(line)) {
-                printStateHelp(stateTitle, offered.offered());
+                explainState(stateTitle, offered.offered());
             } else if (line.isEmpty()) {
                 printLine(rememberable ? "operator.dialogue.consent.type_ynr"
                                     : "operator.dialogue.consent.type_yn", Map.of());
@@ -1297,6 +1297,13 @@ public final class ChoicePrompt {
             }
         }
         return null;
+    }
+
+    private void explainState(String stateTitle, String keysOffered) {
+        if (explanation != null) {
+            printParagraph(explanation);
+        }
+        printStateHelp(stateTitle, keysOffered);
     }
 
     private void printStateHelp(String stateTitle, String keysOffered) {

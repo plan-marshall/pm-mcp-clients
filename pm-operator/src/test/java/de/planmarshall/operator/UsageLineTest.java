@@ -503,7 +503,7 @@ class UsageLineTest {
     class Missing {
 
         @ParameterizedTest(name = "{0}")
-        @ValueSource(strings = {"lesson", "recipe", "client", "roles", "credentials", "accept-edit", "project"})
+        @ValueSource(strings = {"lesson", "recipe", "client", "roles", "accept-edit", "project"})
         @DisplayName("a group verb alone prints its usage on stderr and exits 2")
         void groupVerbAlone(String verb) {
             int code = execute(verb);

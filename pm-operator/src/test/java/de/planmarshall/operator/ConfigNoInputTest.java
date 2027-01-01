@@ -278,16 +278,17 @@ class ConfigNoInputTest {
 
     @ParameterizedTest(name = "config {0} --no-input")
     @CsvSource(delimiter = ';', textBlock = """
-                        language      ; language.choose       ; interface,model                                   ; --interface|--model|--yes
-                        harnesses     ; harness.choose        ; add,remove,default,harnesses                      ; --add|--remove|--default|--yes
-                        models        ; catalogue.select      ; allow,models,harnesses,default                    ; --allow|--yes
-                        roles         ; roles.review          ; set,reset,reset_all,defaults,models,harnesses,roles ; --set|--reset|--reset-all|--defaults|--yes
-                        credentials   ; store.choose          ; current,stores                                    ; --store|--yes
-                        providers     ; providers.select      ; verify,use,without,providers                      ; --verify|--use|--without|--yes
-                        plan-defaults ; defaults.review       ; landing,method,asking,posture                     ; --landing|--method|--asking|--posture|--yes
+                        language      ; language.choose       ; Choose your languages                     ; interface,model                                   ; --interface|--model|--yes
+                        harnesses     ; harness.choose        ; Choose the harnesses to enrol             ; add,remove,default,harnesses                      ; --add|--remove|--default|--yes
+                        models        ; catalogue.select      ; Choose the models plans may use           ; allow,models,harnesses,default                    ; --allow|--yes
+                        roles         ; roles.review          ; Give every role a harness and a model     ; set,reset,reset_all,defaults,models,harnesses,roles ; --set|--reset|--reset-all|--defaults|--yes
+                        credentials   ; store.choose          ; Where this machine keeps its tokens       ; current,stores                                    ; --store|--yes
+                        providers     ; providers.select      ; Choose what this machine works with       ; verify,use,without,providers                      ; --verify|--use|--without|--yes
+                        plan-defaults ; defaults.review       ; How plans run on this machine             ; landing,method,asking,posture                     ; --landing|--method|--asking|--posture|--yes
                         """)
     @DisplayName("an aspect stops at its own state and names the options of its verb that answer it")
-    void aspectNamesTheOptionsItsVerbTakes(String aspect, String state, String fields, String options) throws Exception {
+    void aspectNamesTheOptionsItsVerbTakes(String aspect, String state, String title, String fields, String options)
+                        throws Exception {
         var steps = new ArrayList<String>();
         var facts = Stream.of(fields.split(","))
                             .map(field -> "\"%s\":\"%s\"".formatted(field, Generators.letterStrings(3, 8).next()))
@@ -317,7 +318,7 @@ class ConfigNoInputTest {
 
         assertAll(
                             () -> assertEquals(3, code, text() + err),
-                            () -> assertTrue(says("Stopped at " + state), text()),
+                            () -> assertTrue(says("Stopped at " + title), text()),
                             () -> assertTrue(says("Needs a choice: " + options), text()),
                             () -> assertEquals("", questions()),
                             () -> assertEquals(1, steps.size(), steps.toString()),

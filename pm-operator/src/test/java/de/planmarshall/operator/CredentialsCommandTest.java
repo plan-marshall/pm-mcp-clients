@@ -12,6 +12,7 @@ package de.planmarshall.operator;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayInputStream;
@@ -20,9 +21,13 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import org.jline.terminal.impl.DumbTerminal;
@@ -42,6 +47,7 @@ import org.junit.jupiter.api.io.TempDir;
  * The credential verbs (02-operator-channel.adoc#operator-credential-cli): a secret is read with the
  * echo off into a {@code char[]} and sent in one request; nothing of it is printed.
  */
+@EnableGeneratorController
 @DisplayName("CredentialsCommand")
 class CredentialsCommandTest {
 
@@ -322,9 +328,9 @@ class CredentialsCommandTest {
         assertAll(
                             () -> assertEquals(ConfigAspectRun.EXIT_MISSING_INPUT, set, setText),
                             () -> assertTrue(setText.contains("run it without --no-input"), setText),
-                            () -> assertFalse(setText.contains("stored"), setText),
+                            () -> assertFalse(setText.contains("Token github stored"), setText),
                             () -> assertEquals(ConfigAspectRun.EXIT_MISSING_INPUT, rotate, rotateText),
-                            () -> assertFalse(rotateText.contains("stored"), rotateText));
+                            () -> assertFalse(rotateText.contains("Token github stored"), rotateText));
     }
 
     @Test
@@ -335,6 +341,33 @@ class CredentialsCommandTest {
         assertEquals(0, code);
         assertTrue(out.toString().contains("entry"), out.toString());
         assertTrue(out.toString().contains("github"), out.toString());
+    }
+
+    @Test
+    @DisplayName("CR2-032: status shows the state, kind, expiry and store of the entry")
+    void statusShowsStateKindExpiryAndStore() throws Exception {
+        var expiry = Generators.integers(1, 30).next();
+        fixture.start((request, response) -> {
+            if ("/api/v1/credentials/github".equals(request.target())) {
+                response.json(200, """
+                                    {"status":"present","provider":"GitHub","kind":"fine-grained",
+                                     "expires_in_days":%d,"expired":false,"token_path":"os"}
+                                    """.formatted(expiry));
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var code = run(context(""), "credentials", "status", "github");
+
+        var text = TestText.plain(out.toString());
+        assertAll(
+                            () -> assertEquals(0, code, text + err),
+                            () -> assertTrue(text.contains("State"), text),
+                            () -> assertTrue(text.contains("stored"), text),
+                            () -> assertTrue(text.contains("fine-grained"), text),
+                            () -> assertTrue(text.contains(expiryPhrase(expiry)), text),
+                            () -> assertTrue(text.contains("system keychain"), text));
     }
 
     @Test
@@ -473,11 +506,199 @@ class CredentialsCommandTest {
     }
 
     @Test
-    @DisplayName("the verb without a subcommand is a usage error: its usage on stderr, exit code 2")
-    void usage() {
+    @DisplayName("the verb without a subcommand lists the credentials with their state, store, expiry and renew command")
+    void usage() throws Exception {
+        var expiry = Generators.integers(1, 30).next();
+        PmOperatorTest.writeLiveRecord(fixture);
+        fixture.start((request, response) -> {
+            if ("/api/v1/machine/settings".equals(request.target())) {
+                response.json(200, """
+                                    {"revision":1,"aspects":[],"consents":[],"credentials":[
+                                      {"key":"github","provider":"GitHub","kind":"fine-grained",
+                                       "expires_in_days":%d,"expired":false}]}
+                                    """.formatted(expiry));
+            } else if ("/api/v1/credentials/github".equals(request.target())) {
+                response.json(200, """
+                                    {"status":"present","provider":"GitHub","kind":"fine-grained",
+                                     "expires_in_days":%d,"expired":false,"token_path":"os"}
+                                    """.formatted(expiry));
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
         var code = run(context(""), "credentials");
-        assertEquals(2, code);
-        assertTrue(TestText.plain(err.toString()).contains("Usage: pm-operator credentials"), err.toString());
-        assertEquals("", out.toString());
+
+        var text = TestText.plain(out.toString());
+        assertAll(
+                            () -> assertEquals(0, code, text + err),
+                            () -> assertTrue(text.contains("github"), text),
+                            () -> assertTrue(text.contains("GitHub"), text),
+                            () -> assertTrue(text.contains("fine-grained"), text),
+                            () -> assertTrue(text.contains("stored"), text),
+                            () -> assertTrue(text.contains("system keychain"), text),
+                            () -> assertTrue(text.contains(expiryPhrase(expiry)), text),
+                            () -> assertTrue(text.contains("credentials rotate github"), text),
+                            () -> assertEquals("", err.toString()));
+    }
+
+    @Test
+    @DisplayName("a credential whose status says not_found is omitted from the list")
+    void usageSkipsACredentialTheStatusReportsAbsent() throws Exception {
+        var key = Generators.letterStrings(4, 8).next();
+        PmOperatorTest.writeLiveRecord(fixture);
+        fixture.start((request, response) -> {
+            if ("/api/v1/machine/settings".equals(request.target())) {
+                response.json(200, """
+                                    {"revision":1,"aspects":[],"consents":[],"credentials":[
+                                      {"key":"%s","provider":"GitHub","kind":"fine-grained",
+                                       "expires_in_days":9,"expired":false}]}
+                                    """.formatted(key));
+            } else if (("/api/v1/credentials/" + key).equals(request.target())) {
+                response.json(200, "{\"status\":\"not_found\"}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var code = run(context(""), "credentials");
+
+        var text = TestText.plain(out.toString());
+        assertAll(
+                            () -> assertEquals(0, code, text + err),
+                            () -> assertTrue(text.contains("No credential entry is kept."), text),
+                            () -> assertFalse(text.contains(key), text));
+    }
+
+    @Test
+    @DisplayName("a status answer that is not a credential record fails the list")
+    void usageFailsOnAMalformedStatusAnswer() throws Exception {
+        var key = Generators.letterStrings(4, 8).next();
+        PmOperatorTest.writeLiveRecord(fixture);
+        fixture.start((request, response) -> {
+            if ("/api/v1/machine/settings".equals(request.target())) {
+                response.json(200, """
+                                    {"revision":1,"aspects":[],"consents":[],"credentials":[
+                                      {"key":"%s","provider":"GitHub","kind":"fine-grained",
+                                       "expires_in_days":9,"expired":false}]}
+                                    """.formatted(key));
+            } else if (("/api/v1/credentials/" + key).equals(request.target())) {
+                response.json(200, "[]");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var code = run(context(""), "credentials");
+
+        var text = TestText.plain(err.toString());
+        assertAll(
+                            () -> assertNotEquals(0, code, text),
+                            () -> assertTrue(text.contains("no credential record"), text),
+                            () -> assertFalse(out.toString().contains(key), out.toString()));
+    }
+
+    @Test
+    @DisplayName("a status expiry timestamp shows its remaining days")
+    void usageReadsAnExpiryTimestampFromTheStatus() throws Exception {
+        var key = Generators.letterStrings(4, 8).next();
+        var days = Generators.integers(2, 30).next();
+        var expiry = Instant.now().plus(Duration.ofDays(days)).toString();
+        PmOperatorTest.writeLiveRecord(fixture);
+        fixture.start((request, response) -> {
+            if ("/api/v1/machine/settings".equals(request.target())) {
+                response.json(200, """
+                                    {"revision":1,"aspects":[],"consents":[],"credentials":[
+                                      {"key":"%s","provider":"GitHub","kind":"fine-grained",
+                                       "expires_in_days":9,"expired":false}]}
+                                    """.formatted(key));
+            } else if (("/api/v1/credentials/" + key).equals(request.target())) {
+                response.json(200, """
+                                    {"status":"present","provider":"GitHub","kind":"fine-grained",
+                                     "expiry":"%s","token_path":"os"}
+                                    """.formatted(expiry));
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var code = run(context(""), "credentials");
+
+        var text = TestText.plain(out.toString());
+        assertAll(
+                            () -> assertEquals(0, code, text + err),
+                            () -> assertTrue(text.contains("expires in " + days + " days"), text));
+    }
+
+    @Test
+    @DisplayName("a credential key is shell-safe in copied commands")
+    void shellQuoteKeepsSafeKeysAndQuotesOthers() {
+        var safe = Generators.letterStrings(4, 8).next();
+        var spaced = safe + " " + Generators.letterStrings(4, 8).next();
+        assertAll(
+                            () -> assertEquals(safe, CredentialsCommand.shellQuote(safe)),
+                            () -> assertEquals("\"" + spaced + "\"", CredentialsCommand.shellQuote(spaced)));
+    }
+
+    private static String expiryPhrase(int days) {
+        return days == 1 ? "expires in 1 day" : "expires in " + days + " days";
+    }
+
+    @Test
+    @DisplayName("a credential whose status is gone is omitted from the list")
+    void usageSkipsACredentialThatIsNoLongerPresent() throws Exception {
+        var key = Generators.letterStrings(4, 8).next();
+        PmOperatorTest.writeLiveRecord(fixture);
+        fixture.start((request, response) -> {
+            if ("/api/v1/machine/settings".equals(request.target())) {
+                response.json(200, """
+                                    {"revision":1,"aspects":[],"consents":[],"credentials":[
+                                      {"key":"%s","provider":"GitHub","kind":"fine-grained",
+                                       "expires_in_days":9,"expired":false}]}
+                                    """.formatted(key));
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var code = run(context(""), "credentials");
+
+        var text = TestText.plain(out.toString());
+        assertAll(
+                            () -> assertEquals(0, code, text + err),
+                            () -> assertTrue(text.contains("No credential entry is kept."), text),
+                            () -> assertFalse(text.contains(key), text));
+    }
+
+    @Test
+    @DisplayName("an expired credential lists the plan it still holds")
+    void usageNamesThePlanAnExpiredCredentialHolds() throws Exception {
+        var key = Generators.letterStrings(4, 8).next();
+        var plan = Generators.letterStrings(4, 8).next();
+        PmOperatorTest.writeLiveRecord(fixture);
+        fixture.start((request, response) -> {
+            if ("/api/v1/machine/settings".equals(request.target())) {
+                response.json(200, """
+                                    {"revision":1,"aspects":[],"consents":[],"credentials":[
+                                      {"key":"%s","provider":"GitHub","kind":"fine-grained",
+                                       "expired":true,"held_plan":"%s"}]}
+                                    """.formatted(key, plan));
+            } else if (("/api/v1/credentials/" + key).equals(request.target())) {
+                response.json(200, """
+                                    {"status":"present","provider":"GitHub","kind":"fine-grained",
+                                     "expired":true,"held_plan":"%s","token_path":"os"}
+                                    """.formatted(plan));
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var code = run(context(""), "credentials");
+
+        var text = TestText.plain(out.toString());
+        assertAll(
+                            () -> assertEquals(0, code, text + err),
+                            () -> assertTrue(text.contains("expired: holds " + plan), text),
+                            () -> assertEquals("", err.toString()));
     }
 }
