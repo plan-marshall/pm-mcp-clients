@@ -57,10 +57,11 @@ import de.planmarshall.operator.tui.TuiSegment;
  * @param needsRefusal    the refusal of the needs read, or {@code null} when it succeeded
  * @param details         the project details the running and paused plans come from
  * @param endedPages      the first ended-work pages the ended-today band comes from
+ * @param ascii           whether the view is drawn with the ASCII glyphs, in which a message can take more lines
  */
 public record ProjectsOverviewLevel(List<ProjectSummary> projects, @Nullable NeedsOperatorPage needsOperator,
 @Nullable LoadRefusal projectsRefusal, @Nullable LoadRefusal needsRefusal,
-List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
+List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages, boolean ascii) {
 
     /** Legacy group header row ID kept for callers that name the needs band. */
     public static final String GROUP_NEEDS_YOU_ID = "__group_needs_you__";
@@ -120,7 +121,7 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
      * @param projects the list of project summaries
      */
     public ProjectsOverviewLevel(List<ProjectSummary> projects) {
-        this(projects, null, null, null, List.of(), List.of());
+        this(projects, null, null, null, List.of(), List.of(), false);
     }
 
     /**
@@ -130,7 +131,7 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
      * @param needsOperator the page of items needing operator attention, or {@code null}
      */
     public ProjectsOverviewLevel(List<ProjectSummary> projects, @Nullable NeedsOperatorPage needsOperator) {
-        this(projects, needsOperator, null, null, List.of(), List.of());
+        this(projects, needsOperator, null, null, List.of(), List.of(), false);
     }
 
     /**
@@ -143,7 +144,23 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
      */
     public ProjectsOverviewLevel(List<ProjectSummary> projects, @Nullable NeedsOperatorPage needsOperator,
                         List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
-        this(projects, needsOperator, null, null, details, endedPages);
+        this(projects, needsOperator, null, null, details, endedPages, false);
+    }
+
+    /**
+     * Convenience constructor for a view drawn with the Unicode glyphs.
+     *
+     * @param projects        the list of project summaries
+     * @param needsOperator   the page of items needing operator attention, or {@code null}
+     * @param projectsRefusal the refusal of the projects, or {@code null}
+     * @param needsRefusal    the refusal of the needs, or {@code null}
+     * @param details         the project details
+     * @param endedPages      the ended-work pages
+     */
+    public ProjectsOverviewLevel(List<ProjectSummary> projects, @Nullable NeedsOperatorPage needsOperator,
+                        @Nullable LoadRefusal projectsRefusal, @Nullable LoadRefusal needsRefusal,
+                        List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
+        this(projects, needsOperator, projectsRefusal, needsRefusal, details, endedPages, false);
     }
 
     /**
@@ -366,7 +383,7 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
             }
             return rows;
         }
-        rows.addAll(layoutBands(bands, locale, columns, height - TuiLayout.messageLineCount(rows, columns)));
+        rows.addAll(layoutBands(bands, locale, columns, height - TuiLayout.messageLineCount(rows, columns, ascii)));
         return rows;
     }
 

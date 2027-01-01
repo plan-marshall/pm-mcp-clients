@@ -741,12 +741,12 @@ public final class TuiLayout {
     /**
      * @param messages the message rows above the rows of a level
      * @param columns  the terminal width
-     * @return the lines the messages take, a long one more than one of them, in the longer of the two glyph tables
+     * @param ascii    whether the view is drawn with the ASCII glyphs
+     * @return the lines the messages take, a long one more than one of them
      */
-    public static int messageLineCount(List<TuiRow> messages, int columns) {
+    public static int messageLineCount(List<TuiRow> messages, int columns, boolean ascii) {
         int room = columns - 1 - displayWidth(CURSOR);
-        return messages.stream().mapToInt(row -> Math.max(wrap(row.line(), room).size(),
-                            wrap(Glyphs.ascii(row.line()), room).size())).sum();
+        return messages.stream().mapToInt(row -> wrap(ascii ? Glyphs.ascii(row.line()) : row.line(), room).size()).sum();
     }
 
     /**

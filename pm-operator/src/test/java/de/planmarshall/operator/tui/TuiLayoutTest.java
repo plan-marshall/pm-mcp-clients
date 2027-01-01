@@ -21,6 +21,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -932,6 +933,18 @@ class TuiLayoutTest {
     }
 
     @Test
+    @DisplayName("the lines of a message are counted in the glyphs the view is drawn with")
+    void messageLinesAreCountedInTheGlyphsDrawn() {
+        var words = Generators.integers(4, 9).next();
+        var message = List.of(TuiRow.message("refusal", String.join(" ", Collections.nCopies(words, "\u00fc\u00fc\u00fc"))));
+        int columns = 4 * words + 3;
+
+        assertAll(
+                            () -> assertEquals(1, TuiLayout.messageLineCount(message, columns, false)),
+                            () -> assertEquals(2, TuiLayout.messageLineCount(message, columns, true)));
+    }
+
+    @Test
     @DisplayName("a long warning goes on the next line as well and keeps its sign (CR2-352)")
     void longWarningIsWrapped() {
         var message = String.join(" ", Stream.generate(Generators.letterStrings(6, 9)::next).limit(20).toList());
@@ -958,7 +971,7 @@ class TuiLayoutTest {
                             () -> assertTrue(text.contains(message), String.join("\n", drawn)),
                             () -> assertTrue(text.contains("the row"), String.join("\n", drawn)),
                             () -> assertEquals(drawn.stream().filter(line -> words.stream().anyMatch(line::contains)).count(),
-                                                TuiLayout.messageLineCount(screen.rows().subList(0, 1), 80)));
+                                                TuiLayout.messageLineCount(screen.rows().subList(0, 1), 80, false)));
     }
 
 }

@@ -29,6 +29,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.overview.NeedsOperatorItem;
@@ -481,6 +482,24 @@ class OverviewKeysTest {
     }
 
     @Test
+    @DisplayName("a need a new one pushes to the page that fails stays in the view, each need once (CR2-003)")
+    void pushedNeedStaysWhileALaterPageFails() throws Exception {
+        needsOfEveryPage();
+        failingPath = "/api/v1/machine/needs-operator?page=2";
+        bodyOf.computeIfPresent("/api/v1/machine/needs-operator", (_, body) -> body.replace("Q-1", "Q-3")
+                            .replace("\"total\":2", "\"total\":3"));
+
+        app.refreshActiveLevels();
+        app.refreshActiveLevels();
+
+        var needs = rowIds().stream().filter(id -> id.startsWith(ProjectsOverviewLevel.NEEDS_ITEM_PREFIX)).toList();
+        assertAll(
+                            () -> assertEquals(3, needs.size(), needs.toString()),
+                            () -> assertTrue(Stream.of("Q-1", "Q-2", "Q-3").allMatch(id -> needs.toString().contains(id)),
+                                                needs.toString()));
+    }
+
+    @Test
     @DisplayName("a on a plan that ended today offers the chat about it, as the ended work does (CR2-081)")
     void actionsOfAPlanEndedToday() throws Exception {
         bodyOf.put("/api/v1/projects/" + PROJECT + "/ended?page=1", "{\"project_id\":\"" + PROJECT
@@ -488,8 +507,8 @@ class OverviewKeysTest {
                             + "\"pln-ended\",\"kind\":\"plan\",\"title\":\"Ended\",\"outcome\":\"merged\",\"ended_at\":\""
                             + CLOCK.instant() + "\"}]}");
         open(120, 30);
-        app.stack().select("pln-ended");
-        assertEquals("pln-ended", app.stack().selected().id());
+        app.stack().select(ProjectsOverviewLevel.ENDED_PREFIX + "pln-ended");
+        assertEquals(ProjectsOverviewLevel.ENDED_PREFIX + "pln-ended", app.stack().selected().id());
 
         keys.handle(TuiKeyAction.ACTIONS);
 

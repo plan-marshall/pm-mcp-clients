@@ -31,6 +31,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
@@ -734,8 +735,8 @@ public final class OverviewFullScreenApp {
     }
 
     /**
-     * Keeps the needs the view showed behind the first page while a later page cannot be read: no need
-     * leaves the view for being unreadable, and one of the first page leaves it once it is answered.
+     * Keeps the needs the view showed that stand on a page that cannot be read: as many of the last ones
+     * as the runtime counts beyond those that were read. A need that was answered leaves the view.
      *
      * @param first the first page as it is now
      * @param items the needs that were read, to which the kept ones are added
@@ -743,7 +744,11 @@ public final class OverviewFullScreenApp {
     private void keepUnreadNeeds(NeedsOperatorPage first, List<NeedsOperatorItem> items) {
         var shown = cachedNeedsOperator.get();
         if (shown != null) {
-            shown.items().stream().skip(first.items().size()).filter(item -> !items.contains(item)).forEach(items::add);
+            var read = items.stream().map(ProjectsOverviewLevel::rowIdOf).collect(Collectors.toSet());
+            var missing = shown.items().stream().filter(item -> !read.contains(ProjectsOverviewLevel.rowIdOf(item)))
+                                .toList();
+            long unread = Math.clamp((long) first.total() - items.size(), 0, missing.size());
+            items.addAll(missing.subList(missing.size() - (int) unread, missing.size()));
         }
     }
 
@@ -766,7 +771,7 @@ public final class OverviewFullScreenApp {
     private ProjectsOverviewLevel overviewLevel(List<ProjectSummary> projects) {
         var current = refusals.get();
         return new ProjectsOverviewLevel(projects, cachedNeedsOperator.get(), current.projects(), current.needs(),
-                            cachedDetails.get(), cachedEndedPages.get());
+                            cachedDetails.get(), cachedEndedPages.get(), ascii);
     }
 
     /**
@@ -1397,6 +1402,14 @@ public final class OverviewFullScreenApp {
         return rows > 0 ? rows : 40;
     }
 
+    /**
+     * @return whether the view is being left, also by an interrupt at the key a dialogue waits for
+     */
+    private boolean isLeaving() {
+        var driver = activeDriver;
+        return interrupted.get() || (driver != null && driver.isStopping());
+    }
+
     private void runDialogue(DialogueTask task) {
         runDialogue(task, true);
     }
@@ -1479,8 +1492,7 @@ public final class OverviewFullScreenApp {
         } else {
             guarded.getAsBoolean();
         }
-        var leaving = driver != null && driver.isStopping();
-        handedOff.set(!leaving && (handedOff.get() || prints));
+        handedOff.set(handedOff.get() || prints);
     }
 
     /**
@@ -1563,9 +1575,9 @@ public final class OverviewFullScreenApp {
             }
         }
         var ended = cachedEndedPages.get().stream().flatMap(page -> page.items().stream())
-                            .filter(item -> item.id().equals(selectedId)).findFirst();
+                            .filter(item -> (ProjectsOverviewLevel.ENDED_PREFIX + item.id()).equals(selectedId)).findFirst();
         if (ended.isPresent()) {
-            offerEndedActions(ended.get());
+            offerEndedActions(ended.get(), selectedId);
             return;
         }
         statusMessage = MessageCatalogue.format(locale, "operator.overview.actions_only_rows", Map.of());
@@ -1586,14 +1598,14 @@ public final class OverviewFullScreenApp {
                             .filter(candidate -> candidate.id().equals(selectedId)).findFirst()
                             .orElse(null) : null;
         if (item != null) {
-            offerEndedActions(item);
+            offerEndedActions(item, selectedId);
         }
     }
 
-    private void offerEndedActions(EndedWorkItem item) {
+    private void offerEndedActions(EndedWorkItem item, String rowId) {
         menuKind = "epic".equalsIgnoreCase(item.kind()) ? "epic" : "plan";
         menuDecision = null;
-        actionsMenu = ActionMenus.ended(locale, item.id(), item.title(), item.id());
+        actionsMenu = ActionMenus.ended(locale, item.id(), item.title(), rowId);
     }
 
     private void openPlanLevelActions(String selectedId) throws IOException {
@@ -2220,8 +2232,8 @@ public final class OverviewFullScreenApp {
     }
 
     void refreshActiveLevels() {
-        if (interrupted.get()) {
-            // The program is leaving with the interrupt status: a read of an unresponsive runtime
+        if (isLeaving()) {
+            // The program is leaving: a read of an unresponsive runtime
             // must not delay it.
             return;
         }
@@ -2888,8 +2900,8 @@ public final class OverviewFullScreenApp {
      * Reads the system snapshot again with the operator's window and project.
      */
     void refreshSystem() {
-        if (interrupted.get()) {
-            // The program is leaving with the interrupt status: a read of an unresponsive runtime
+        if (isLeaving()) {
+            // The program is leaving: a read of an unresponsive runtime
             // must not delay it.
             return;
         }

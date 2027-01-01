@@ -1159,6 +1159,32 @@ class OverviewFullScreenAppTest {
     }
 
     @Test
+    @DisplayName("Ctrl+C at the key a command waits for leaves without reading the level again (CR2-076)")
+    void interruptAtTheAwaitedKeyReadsNothing() throws Exception {
+        eventsServed = true;
+        needsJson = THREE_NEEDS_JSON;
+        var virtual = VirtualScreenTerminal.create(120, 30);
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
+        var ran = new CountDownLatch(1);
+        app.verbRunner(_ -> {
+            ran.countDown();
+            return 0;
+        });
+        var view = show(app);
+        await("the connection", () -> app.buildScreen().connected());
+        app.stack().select(rowOf(app, "Stalled epic"));
+        var reads = requestsOf("/api/v1/machine/needs-operator");
+
+        virtual.type("!");
+        assertTrue(ran.await(5, TimeUnit.SECONDS), "the command ran");
+        virtual.type("\u0003");
+        view.join(TimeUnit.SECONDS.toMillis(5));
+
+        assertFalse(view.isAlive(), "Ctrl+C leaves the view");
+        assertEquals(reads, requestsOf("/api/v1/machine/needs-operator"));
+    }
+
+    @Test
     @DisplayName("a read of an epic that ends late leaves the level opened meanwhile as it is")
     void lateEpicReadLeavesTheNewLevel() throws Exception {
         var virtual = VirtualScreenTerminal.create(120, 30);

@@ -41,6 +41,7 @@ import de.planmarshall.operator.AsciiOutput;
 import de.planmarshall.operator.ClientEnvironment;
 import de.planmarshall.operator.ConsoleNoticeBuffer;
 import de.planmarshall.operator.OperatorContext;
+import de.planmarshall.operator.OutputSafety;
 import de.planmarshall.operator.OverviewStateStore;
 import de.planmarshall.operator.epicview.EpicViewLevel;
 import de.planmarshall.operator.projects.ProjectsExplorerLevel;
@@ -80,6 +81,8 @@ class OverviewWaitsKeysTest {
     private final Clock clock = Clock.fixed(Instant.parse("2026-10-20T12:00:00Z"), ZoneOffset.UTC);
     private final List<String> reads = new CopyOnWriteArrayList<>();
     private final Map<String, String> bodyOf = new ConcurrentHashMap<>();
+
+    private final Map<String, String> terminalSize = new HashMap<>();
 
     private RuntimeFixture fixture;
     private OverviewFullScreenApp app;
@@ -128,6 +131,7 @@ class OverviewWaitsKeysTest {
     private void open(OverviewFullScreenApp.InitialSelection selection) throws IOException {
         var env = new HashMap<>(fixture.environment());
         env.put("LANG", "en_US.UTF-8");
+        env.putAll(terminalSize);
         var terminal = new DumbTerminal(new ByteArrayInputStream(new byte[0]), new ByteArrayOutputStream());
         context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env), () -> terminal, null);
         app = new OverviewFullScreenApp(context, terminal, selection, clock,
@@ -481,6 +485,8 @@ class OverviewWaitsKeysTest {
             var whole = app.buildScreen().status();
             var printed = new StringWriter();
             int columns = whole.length() / 2;
+            terminalSize.put("COLUMNS", String.valueOf(columns));
+            open(OverviewFullScreenApp.InitialSelection.plan(plan));
             app.dialogueOutput(AsciiOutput.of(new PrintWriter(printed, true), fixture.environment(), () -> columns));
             app.stack().select(rowNaming("phase execute"));
 
@@ -488,7 +494,8 @@ class OverviewWaitsKeysTest {
 
             assertAll(
                                 () -> assertEquals(whole, app.buildScreen().status()),
-                                () -> assertTrue(printed.toString().lines().allMatch(line -> line.length() <= columns),
+                                () -> assertTrue(OutputSafety.stripControlSequences(printed.toString()).lines()
+                                                    .allMatch(line -> line.length() <= columns),
                                                     printed.toString()));
         }
 
