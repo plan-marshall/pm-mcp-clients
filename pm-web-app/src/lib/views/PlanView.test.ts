@@ -1530,7 +1530,7 @@ describe('PlanView component', () => {
       actions: [{ action: 'pause', available: true }],
     } as never);
     vi.spyOn(apiClient, 'getPlanHolds').mockResolvedValue([]);
-    vi.spyOn(apiClient, 'applyPlanAction').mockRejectedValue(new ClientError('internal_error'));
+    vi.spyOn(apiClient, 'applyPlanAction').mockRejectedValue(new ClientError('timeout'));
     render(PlanView);
     await screen.findByTestId('plan-title');
 
