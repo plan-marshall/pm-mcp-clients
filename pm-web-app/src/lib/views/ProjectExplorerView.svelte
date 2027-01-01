@@ -200,6 +200,9 @@
    */
   let savingValues = $state.raw<{ projectId: string; aspect: string }[]>([]);
   let settingsConflict = $state<ProjectSettingsConflict | null>(null);
+  /** The read of the values asked last and the newest one applied: an older answer is dropped. */
+  let valuesRead = 0;
+  let appliedValuesRead = 0;
   /**
    * The values the operator typed into and has not settled (saved, or given up for the other
    * client's). A field counts as typed from its first input on, also where its text is the stored
@@ -240,14 +243,6 @@
   /** The value the texts of a refused read name: the project the page shows. */
   const failureParams = $derived({ project_id: requestedProjectId ?? '…' });
   const activeTab = $derived($runtimeStore.objectTab === 'setup' ? 'setup' : 'work');
-  /**
-   * Whether the setup tab holds what leaving would lose: a typed value that is not saved, or a
-   * changed mark that is not saved (`components-fields.adoc#submit`).
-   */
-  const setupChanged = $derived(
-    typedFields.length > 0 || (markChangedFor !== null && markChangedFor === requestedProjectId),
-  );
-
   const listProjects = $derived.by(() => {
     if (!explorer) return [];
     const seen = new Set<string>();
@@ -268,6 +263,19 @@
     if (!requestedProjectId) return null;
     return listProjects.find((p) => p.project_id === requestedProjectId) ?? null;
   });
+
+  /**
+   * Whether the setup tab holds what leaving would lose: a typed value that is not saved, or a
+   * changed mark that is not saved (`components-fields.adoc#submit`). A value of a project that is
+   * gone from the list cannot be saved and asks nothing.
+   */
+  const setupChanged = $derived(
+    activeTab === 'setup' &&
+      requestedProjectId !== null &&
+      selectedProject !== null &&
+      (typedFields.length > 0 ||
+        (markChangedFor !== null && markChangedFor === requestedProjectId)),
+  );
 
   /**
    * The identity mark of the project the page shows: the one its own record carries, and until that
@@ -498,12 +506,14 @@
     onboardingError = null;
     isLoadingOnboarding = true;
     processLoading = true;
+    const values = ++valuesRead;
     try {
       const loaded = await apiClient.getProjectSettings(projectId);
-      if (generation !== setupGeneration) return;
+      if (generation !== setupGeneration || values < appliedValuesRead) return;
+      appliedValuesRead = values;
       takeValues(loaded);
     } catch (err: unknown) {
-      if (generation !== setupGeneration) return;
+      if (generation !== setupGeneration || values < appliedValuesRead) return;
       settings = null;
       settingsLoadError = errorCodeOf(err);
     } finally {
@@ -1028,12 +1038,15 @@
    */
   async function readValuesAgain(projectId: string): Promise<void> {
     const generation = pageGeneration;
+    const read = ++valuesRead;
     try {
       const refreshed = await apiClient.getProjectSettings(projectId);
-      if (generation !== pageGeneration) return;
+      // An answer of a read asked before a later one never puts an older value back.
+      if (generation !== pageGeneration || read < appliedValuesRead) return;
+      appliedValuesRead = read;
       takeValues(refreshed);
     } catch {
-      if (generation === pageGeneration) {
+      if (generation === pageGeneration && read >= appliedValuesRead) {
         settingsRefreshError = $t('project.settings.refresh_failed');
       }
     }
@@ -1080,6 +1093,8 @@
    * @param text the field's text
    */
   function typeValue(aspect: string, text: string): void {
+    // A field whose conflict stands is held still: no act on the card replaces what was typed.
+    if (settingsConflict?.aspect === aspect) return;
     if (!typedFields.includes(aspect)) typedFields = [...typedFields, aspect];
     settingsDrafts = { ...settingsDrafts, [aspect]: text };
   }
@@ -2219,7 +2234,9 @@
                           id="setting-{value.aspect}"
                           options={choices.map((option) => ({ value: option, label: option }))}
                           value={settingsDrafts[value.aspect] ?? ''}
-                          disabled={isSaving(value.aspect)}
+                          disabled={
+                            isSaving(value.aspect) || settingsConflict?.aspect === value.aspect
+                          }
                           onchange={(next) => typeValue(value.aspect, next)}
                           testid="setting-input-{value.aspect}"
                         />
@@ -2230,7 +2247,9 @@
                           class="field-input"
                           id="setting-{value.aspect}"
                           value={settingsDrafts[value.aspect] ?? ''}
-                          readonly={isSaving(value.aspect)}
+                          readonly={
+                            isSaving(value.aspect) || settingsConflict?.aspect === value.aspect
+                          }
                           oninput={(event) =>
                             typeValue(
                               value.aspect,

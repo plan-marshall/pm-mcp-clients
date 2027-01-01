@@ -32,10 +32,67 @@ export function planOf(cut: EpicDecomposition, planId: string): StagedPlanRecord
  */
 function planMoved(old: StagedPlanRecord, next: StagedPlanRecord): boolean {
   return (
+    old.title !== next.title ||
     old.objective !== next.objective ||
     !elementsEqual(old.expected_surface, next.expected_surface) ||
     !elementsEqual(old.dependencies, next.dependencies)
   );
+}
+
+/**
+ * @param cut the decomposition to read
+ * @returns each staged plan with the id of its workstream
+ */
+function streamOfPlan(cut: EpicDecomposition): Map<string, string> {
+  const place = new Map<string, string>();
+  for (const stream of cut.workstreams) {
+    for (const plan of stream.staged_plans) {
+      place.set(plan.plan_id, stream.id);
+    }
+  }
+  return place;
+}
+
+/**
+ * Whether an instruction changed anything of the draft's workstreams or plans: a workstream's own
+ * words or order, or a plan's place in a workstream.
+ *
+ * @param before the cut the instruction started from
+ * @param after the cut it answered with
+ * @returns whether the draft moved
+ */
+export function cutChanged(before: EpicDecomposition, after: EpicDecomposition): boolean {
+  const oldStreams = before.workstreams;
+  const nextStreams = after.workstreams;
+  if (oldStreams.length !== nextStreams.length) return true;
+  for (let index = 0; index < oldStreams.length; index += 1) {
+    const old = oldStreams[index]!;
+    const next = nextStreams[index]!;
+    if (
+      old.id !== next.id ||
+      old.name !== next.name ||
+      (old.description ?? null) !== (next.description ?? null) ||
+      old.order !== next.order ||
+      old.staged_plans.length !== next.staged_plans.length
+    ) {
+      return true;
+    }
+    for (let place = 0; place < old.staged_plans.length; place += 1) {
+      const oldPlan = old.staged_plans[place]!;
+      const nextPlan = next.staged_plans[place]!;
+      if (
+        oldPlan.plan_id !== nextPlan.plan_id ||
+        oldPlan.title !== nextPlan.title ||
+        (oldPlan.objective ?? null) !== (nextPlan.objective ?? null) ||
+        oldPlan.status !== nextPlan.status ||
+        !elementsEqual(oldPlan.expected_surface, nextPlan.expected_surface) ||
+        !elementsEqual(oldPlan.dependencies, nextPlan.dependencies)
+      ) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 /**
@@ -79,6 +136,16 @@ export function changedPlan(
   for (const plan of nextPlans) {
     const old = oldPlans.find((candidate) => candidate.plan_id === plan.plan_id);
     if (old && planMoved(old, plan)) {
+      return { planId: plan.plan_id, before: old, after: plan };
+    }
+  }
+
+  // A plan that stays the same but moves to another workstream is a change of that plan.
+  const oldStreams = streamOfPlan(before);
+  const nextStreams = streamOfPlan(after);
+  for (const plan of nextPlans) {
+    const old = oldPlans.find((candidate) => candidate.plan_id === plan.plan_id);
+    if (old && oldStreams.get(plan.plan_id) !== nextStreams.get(plan.plan_id)) {
       return { planId: plan.plan_id, before: old, after: plan };
     }
   }

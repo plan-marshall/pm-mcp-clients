@@ -137,6 +137,12 @@ final class StartDialogue {
     private @Nullable String adoptedEpic;
     private @Nullable String titleOverride;
     private @Nullable String idOverride;
+    /**
+     * The free id the runtime proposed after refusing a taken one, with the title it was refused
+     * under: it is sent as the id while the ready step still shows it under that title.
+     */
+    private @Nullable String freeIdProposed;
+    private @Nullable String freeIdTitle;
     /** Whether the last creation was refused and its ready step is still to be shown. */
     private boolean creationRefused;
     private @Nullable StartStateResource state;
@@ -836,6 +842,14 @@ final class StartDialogue {
         var body = new LinkedHashMap<String, Object>();
         var title = typedTitle();
         var id = typedId();
+        // A free id the runtime proposed after a taken one is sent while the ready step still
+        // shows it under the title it was refused for, so the work gets the id that was read.
+        if (id == null && freeIdProposed != null && Objects.equals(freeIdTitle, title)) {
+            var shown = state != null ? state.ready() : null;
+            if (shown != null && freeIdProposed.equals(shown.planId())) {
+                id = freeIdProposed;
+            }
+        }
         if (title != null) {
             body.put(KEY_TITLE, title);
         }
@@ -845,6 +859,8 @@ final class StartDialogue {
         var answer = api.act(entry().entryId(), "create", body);
         var refusal = answer.commitRefused();
         if (refusal == null) {
+            freeIdProposed = null;
+            freeIdTitle = null;
             return OptionalInt.of(committed(answer));
         }
         if (!prompt.asks()) {
@@ -854,9 +870,15 @@ final class StartDialogue {
         }
         renderer.commitRefused(refusal);
         creationRefused = true;
+        var ready = answer.ready();
         if (refusal.reason().refusesId()) {
             idOverride = null;
             answers.id = null;
+            freeIdProposed = ready != null ? ready.planId() : null;
+            freeIdTitle = typedTitle();
+        } else if (ready == null || freeIdProposed == null || !freeIdProposed.equals(ready.planId())) {
+            freeIdProposed = null;
+            freeIdTitle = null;
         }
         state = answer;
         return OptionalInt.empty();

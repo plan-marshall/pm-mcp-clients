@@ -47,9 +47,11 @@
     target: HTMLTextAreaElement | undefined;
     /** Whether the field takes no text now. */
     disabled?: boolean;
+    /** A text that came while the field takes none; bindable so a host keeps it across a form's close. */
+    waiting?: string;
   }
 
-  let { target, disabled = false, project, subject }: Props = $props();
+  let { target, disabled = false, project, subject, waiting = $bindable('') }: Props = $props();
 
   const role = fromStore(runtimeStore);
   const onMachine = $derived(usableMethods(role.current.machineSpeech));
@@ -92,8 +94,6 @@
 
   let stopButton: HTMLButtonElement | null = $state(null);
   let row: HTMLElement | undefined = $state();
-  /** A text that came while the field takes none; it goes in once the field takes text again. */
-  let waiting = $state('');
 
   const message = $derived.by(() => {
     if (now.phase === 'failed') return $t('web.voice.failed', { reason: reasonOf(now.error) });

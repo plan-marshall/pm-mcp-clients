@@ -38,6 +38,7 @@
   import { chatDisabledReasonKey } from '../display/chatDisabledReason';
   import { otherProjectMarks, sameMark } from '../display/identityMark';
   import { navigateTo, runtimeStore } from '../stores/runtime';
+  import { refreshesEntry } from '../stores/refreshEvents';
   import {
     PROJECT_STEPS,
     projectStepKeyOfNumber,
@@ -149,12 +150,43 @@
     return () => pressedAt === runNumber;
   }
 
+  /** The entry whose stream the page follows while its run is before its enrolment. */
+  let followedEntry = '';
+  let entryUnsubscribe: (() => void) | null = null;
+
   // A page that was left shows no run any more: an act or a read still under way writes nothing
   // and moves nobody who has gone elsewhere.
   onDestroy(() => {
     runNumber += 1;
     loadSequence += 1;
+    entryUnsubscribe?.();
+    entryUnsubscribe = null;
+    followedEntry = '';
   });
+
+  // Before its enrolment a run is an entry: the page follows its stream, so the step the terminal
+  // reached shows here without a reload.
+  $effect(() => {
+    const id = run && !activeProjectId ? (run.onboarding_id ?? '') : '';
+    untrack(() => {
+      if (id === followedEntry) return;
+      followedEntry = id;
+      entryUnsubscribe?.();
+      entryUnsubscribe = null;
+      if (!id) return;
+      entryUnsubscribe = apiClient.subscribeEntryEvents(id, (event) => {
+        if (refreshesEntry(event)) void load();
+      });
+    });
+  });
+
+  /** Where a pre-enrolment run has no stream, a window that gets the focus reads it again. */
+  function refreshOnFocus(): void {
+    if (followedEntry !== '' || activeProjectId !== null) return;
+    if (run === null && beingAdded === null) return;
+    if (isLoading || isSubmitting || isStarting || isAbandoning) return;
+    void load();
+  }
 
   /** The number of the read under way: the answer of an earlier one is dropped. */
   let loadSequence = 0;
@@ -199,9 +231,10 @@
   let awaitingMark = $state(false);
   /**
    * Whether the identity's fields are held still: while the act that records them runs, what the
-   * fields show is what was sent.
+   * fields show is what was sent, and while a conflict of that act stands no act on its card
+   * replaces what was typed.
    */
-  const identityHeld = $derived(isSubmitting || awaitingMark);
+  const identityHeld = $derived(isSubmitting || awaitingMark || conflict !== null);
   /**
    * The marks of the other active projects, from the explorer the being-added run was found in;
    * `undefined` where the screen read no explorer, and the mark's fields read them.
@@ -401,6 +434,8 @@
    * @param value its new value
    */
   function setIdentityField(field: keyof IdentityDraft, value: string | boolean): void {
+    // A conflict card holds the fields still: no act on it replaces what was typed.
+    if (conflict !== null) return;
     identityDraft = { ...identity, [field]: value } as IdentityDraft;
   }
 
@@ -1355,6 +1390,11 @@
           {#if run.checkout_path}
             <p class="state-card__scope mono">{run.checkout_path}</p>
           {/if}
+          {#if !activeProjectId}
+            <p class="state-card__text" data-testid="project-step-in-terminal">
+              {$t('project.adding.in_terminal')}
+            </p>
+          {/if}
         </div>
 
         {#if currentStep === 2}
@@ -1420,8 +1460,12 @@
               <div
                 class="identity__mark"
                 role="presentation"
-                oninput={() => (markTouched = true)}
-                onchange={() => (markTouched = true)}
+                oninput={() => {
+                  if (conflict === null) markTouched = true;
+                }}
+                onchange={() => {
+                  if (conflict === null) markTouched = true;
+                }}
               >
                 <IdentityMarkChoice
                   bind:this={markChoice}
@@ -1655,6 +1699,8 @@
     </svelte:fragment>
   </Dialog>
 {/if}
+
+<svelte:window onfocus={refreshOnFocus} />
 
 <!-- Leaving the page asks first while a form of the setup holds text that was not sent. -->
 <UnsavedChangesGuard dirty={holdsTypedText} />

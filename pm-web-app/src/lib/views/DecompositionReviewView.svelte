@@ -43,13 +43,37 @@
   /** What sending an instruction answers: `false` for a refusal, at once or once it is known. */
   type Answer = boolean | void | Promise<boolean | void>;
 
+  /** One instruction form at a time: an edit of one plan, an added plan, or a new draft. */
+  type FormKind = 'edit' | 'add' | 'draft';
+  interface FormTarget {
+    kind: FormKind;
+    planId: string | null;
+  }
+
+  let formKind: FormKind | null = null;
+  let formPlanId: string | null = null;
+  let instruction = '';
   let editing: string | null = null;
   let adding = false;
-  let instruction = '';
   let drafting = false;
+  $: editing = formKind === 'edit' ? formPlanId : null;
+  $: adding = formKind === 'add';
+  $: drafting = formKind === 'draft';
   /** Whether an instruction is sent and not answered: its words stay, held, until it is. */
   let sending = false;
+  /** The guard of the form's leaving: it asks while the form or a waiting text holds words. */
+  let formGuard: UnsavedChangesGuard | undefined;
+  /** The instruction last sent, with its form, which _Instruct again_ opens again. */
+  let lastSent: (FormTarget & { words: string }) | null = null;
+  /**
+   * Words heard while an instruction of a form was sent and the instruction was taken, kept for
+   * that form's next opening so nothing dictated is lost.
+   */
+  let pendingWords: (FormTarget & { text: string })[] = [];
+  /** The text a dictation heard during sending holds for the open field. */
+  let waitingWords = '';
   /** Whether the acts of the review are held: by the page's act, or by an instruction under way. */
+  let held = false;
   $: held = busy || sending;
   /** The id of the hint that says the change stays, which the closing act is described by. */
   const closeHintId = uniqueId('read-back-hint');
@@ -62,25 +86,111 @@
    * Whether an open form holds an instruction that was typed and not sent; one that is being sent
    * is no unsent text.
    */
-  $: instructionTyped =
-    (editing !== null || adding || drafting) && !sending && instruction.trim().length > 0;
+  $: instructionTyped = formKind !== null && !sending && instruction.trim().length > 0;
+  /** Whether the review holds words that leaving would lose: the form's or those waiting for it. */
+  $: formTyped = instructionTyped || pendingWords.length > 0;
+
+  /**
+   * @param kind the form
+   * @param planId the plan of an edit form, or `null`
+   * @returns whether that form is the open one
+   */
+  function formIs(kind: FormKind, planId: string | null): boolean {
+    return formKind === kind && formPlanId === planId;
+  }
+
+  /**
+   * @param kind the form
+   * @param planId the plan of an edit form, or `null`
+   * @returns the words heard for that form, taken from the waiting list
+   */
+  function takePending(kind: FormKind, planId: string | null): string {
+    const index = pendingWords.findIndex(
+      (one) => one.kind === kind && one.planId === planId,
+    );
+    if (index < 0) return '';
+    const found = pendingWords[index];
+    pendingWords = [...pendingWords.slice(0, index), ...pendingWords.slice(index + 1)];
+    return found?.text ?? '';
+  }
+
+  /**
+   * @param first words already in the form
+   * @param second words heard for it
+   * @returns both, one after the other, when both are there
+   */
+  function joinWords(first: string, second: string): string {
+    const left = first.trimEnd();
+    const right = second.trimStart();
+    if (!left) return right;
+    if (!right) return left;
+    return `${left} ${right}`;
+  }
+
+  /** Opens one form with its words, closing any other. */
+  function openForm(kind: FormKind, planId: string | null, words = ''): void {
+    formKind = kind;
+    formPlanId = planId;
+    instruction = words;
+    waitingWords = '';
+  }
+
+  /**
+   * Asks before words leave the form, once per way out.
+   *
+   * @returns whether the form may be closed or changed
+   */
+  async function mayLeaveForm(): Promise<boolean> {
+    if (!instructionTyped) return true;
+    return (await formGuard?.canLeave()) ?? true;
+  }
+
+  /** Closes the open form, asking first while it holds words. */
+  async function closeForm(): Promise<void> {
+    if (held) return;
+    if (instructionTyped && !(await mayLeaveForm())) return;
+    instruction = '';
+    formKind = null;
+    formPlanId = null;
+    waitingWords = '';
+  }
+
+  /**
+   * Opens the form asked for, asking first while the open one holds words.
+   *
+   * @param kind the form
+   * @param planId the plan of an edit form, or `null`
+   */
+  async function switchForm(kind: FormKind, planId: string | null): Promise<void> {
+    if (held || formIs(kind, planId)) return;
+    if (instructionTyped && !(await mayLeaveForm())) return;
+    openForm(kind, planId, takePending(kind, planId));
+  }
 
   /**
    * Sends the words of the open form and keeps them until the instruction is answered: a refusal
-   * leaves the form as it was, and only an instruction that was taken closes it.
+   * leaves the form as it was, and only an instruction that was taken closes it. Words dictated
+   * while it was sent wait for that form's next opening.
    *
    * @param send the act that sends the words
+   * @param target the form that sends them
    */
-  async function sendInstruction(send: (text: string) => Answer): Promise<void> {
+  async function sendInstruction(
+    send: (text: string) => Answer,
+    target: FormTarget,
+  ): Promise<void> {
     const text = instruction.trim();
     if (!text || sending) return;
     sending = true;
     try {
       if ((await send(text)) === false) return;
+      const late = waitingWords.trim();
+      waitingWords = '';
+      lastSent = { ...target, words: text };
       instruction = '';
-      editing = null;
-      adding = false;
-      drafting = false;
+      formKind = null;
+      formPlanId = null;
+      if (late) pendingWords = [...pendingWords, { ...target, text: late }];
     } finally {
       sending = false;
     }
@@ -91,12 +201,37 @@
    * is what the runtime keeps, so the message stays the one the base sent.
    */
   function submitInstruct(): void {
-    const planId = editing;
-    void sendInstruction((text) => onInstruct(planId, text));
+    if (formKind === null) return;
+    const target: FormTarget = {
+      kind: formKind,
+      planId: formKind === 'edit' ? formPlanId : null,
+    };
+    void sendInstruction((text) => onInstruct(target.planId, text), target);
   }
 
   function submitDraft(): void {
-    void sendInstruction((text) => onDraftAgain(text));
+    if (formKind === null) return;
+    const target: FormTarget = { kind: formKind, planId: null };
+    void sendInstruction((text) => onDraftAgain(text), target);
+  }
+
+  /**
+   * Goes back to the words of the read-back's instruction: the form opens with the words sent
+   * last and sends nothing by itself.
+   */
+  function instructAgain(): void {
+    if (!readBack || !readBack.after) return;
+    const target: FormTarget =
+      lastSent && (lastSent.kind !== 'edit' || lastSent.planId === readBack.planId)
+        ? { kind: lastSent.kind, planId: lastSent.planId }
+        : { kind: 'edit', planId: readBack.planId };
+    const sent =
+      lastSent && lastSent.kind === target.kind && lastSent.planId === target.planId
+        ? lastSent.words
+        : '';
+    const heard = takePending(target.kind, target.planId);
+    openForm(target.kind, target.planId, joinWords(sent, heard));
+    onInstructAgain();
   }
 
   function rowsOf(stream: WorkstreamRecord): StagedPlanRecord[] {
@@ -141,10 +276,16 @@
 
 <!-- While the instruction is sent its words are the request: what is heard then waits for the field. -->
 {#snippet microphone(field: HTMLTextAreaElement | undefined)}
-  <VoiceInput target={field} disabled={sending} {project} subject={editing ?? ''} />
+  <VoiceInput
+    target={field}
+    disabled={sending}
+    {project}
+    subject={editing ?? ''}
+    bind:waiting={waitingWords}
+  />
 {/snippet}
 
-<UnsavedChangesGuard dirty={instructionTyped} />
+<UnsavedChangesGuard bind:this={formGuard} closes="dialogue" dirty={formTyped} />
 
 <section class="decomposition-review" data-testid="decomposition-review">
   <h2 class="decomposition-review__title" data-testid="decomposition-title">
@@ -153,7 +294,11 @@
 
   {#if readBack}
     <section class="decomposition-review__read-back" data-testid="decomposition-read-back">
-      <h3>{$t('start.decomposition.read_back.title', { plan: readBack.planId })}</h3>
+      <h3>
+        {readBack.planId
+          ? $t('start.decomposition.read_back.title', { plan: readBack.planId })
+          : $t('start.decomposition.read_back.cut')}
+      </h3>
       <dl>
         {#if readBack.before}
           <dt>{$t('start.decomposition.edit')}</dt>
@@ -184,7 +329,7 @@
             variant="secondary"
             data-testid="read-back-instruct"
             disabled={held}
-            onclick={onInstructAgain}
+            onclick={instructAgain}
           >
             {$t('start.decomposition.instruct_again')}
           </Button>
@@ -278,11 +423,7 @@
                       size="sm"
                       data-testid={`plan-edit-${plan.plan_id}`}
                       disabled={held}
-                      onclick={() => {
-                        editing = plan.plan_id;
-                        adding = false;
-                        instruction = '';
-                      }}
+                      onclick={() => void switchForm('edit', plan.plan_id)}
                     >
                       {$t('start.decomposition.edit')}
                     </Button>
@@ -301,7 +442,7 @@
       {/each}
     </div>
 
-    {#if editing || adding}
+    {#if formKind === 'edit' || formKind === 'add'}
       <section class="decomposition-review__instruction" data-testid="decomposition-instruction">
         <h3>
           {editing
@@ -328,10 +469,7 @@
             variant="ghost"
             data-testid="instruct-cancel"
             disabled={held}
-            onclick={() => {
-              editing = null;
-              adding = false;
-            }}
+            onclick={() => void closeForm()}
           >
             {$t('common.action.close')}
           </Button>
@@ -339,7 +477,7 @@
       </section>
     {/if}
 
-    {#if drafting}
+    {#if formKind === 'draft'}
       <section class="decomposition-review__instruction" data-testid="draft-again-panel">
         <h3>{$t('start.decomposition.draft_again')}</h3>
         <Compose
@@ -357,9 +495,7 @@
             variant="ghost"
             data-testid="draft-cancel"
             disabled={held}
-            onclick={() => {
-              drafting = false;
-            }}
+            onclick={() => void closeForm()}
           >
             {$t('common.action.close')}
           </Button>
@@ -372,11 +508,7 @@
         variant="secondary"
         data-testid="decomposition-add"
         disabled={held}
-        onclick={() => {
-          adding = true;
-          editing = null;
-          instruction = '';
-        }}
+        onclick={() => void switchForm('add', null)}
       >
         {$t('start.decomposition.add')}
       </Button>
@@ -401,10 +533,7 @@
         variant="secondary"
         data-testid="decomposition-draft-again"
         disabled={held}
-        onclick={() => {
-          drafting = true;
-          instruction = '';
-        }}
+        onclick={() => void switchForm('draft', null)}
       >
         {$t('start.decomposition.draft_again')}
       </Button>

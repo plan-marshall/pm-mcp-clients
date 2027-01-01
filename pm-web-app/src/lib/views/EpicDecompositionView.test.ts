@@ -672,6 +672,164 @@ describe('EpicDecompositionView', () => {
     expect(within(readBack).getByRole('heading')).toHaveTextContent('—: old against new');
   });
 
+  it('Instruct again opens the dialog with the words sent last and sends nothing by itself', async () => {
+    vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut());
+    const instruct = vi
+      .spyOn(apiClient, 'instructDecomposition')
+      .mockResolvedValue(cut({ status: 'read_back', findings: [] }));
+    render(EpicDecompositionView);
+    await fireEvent.click(await screen.findByTestId('plan-edit-relay-auth-v2'));
+    const field = within(screen.getByTestId('instruct-modal')).getByRole('textbox');
+    await fireEvent.input(field, { target: { value: 'the exchange belongs into pm-relay' } });
+    await fireEvent.keyDown(field, { key: 'Enter' });
+    await screen.findByTestId('read-back');
+
+    await fireEvent.click(screen.getByTestId('read-back-instruct'));
+
+    const modal = await screen.findByTestId('instruct-modal');
+    expect(within(modal).getByRole('textbox')).toHaveValue('the exchange belongs into pm-relay');
+    expect(instruct).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the read-back open and Accept held while its check runs, and offers Accept again after a failure', async () => {
+    vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut());
+    vi.spyOn(apiClient, 'instructDecomposition').mockResolvedValue(
+      cut({ status: 'read_back', findings: [] }),
+    );
+    let fail: (error: Error) => void = () => {};
+    const firstCheck = new Promise<EpicDecomposition>((_resolve, reject) => {
+      fail = reject;
+    });
+    const check = vi
+      .spyOn(apiClient, 'checkDecomposition')
+      .mockReturnValueOnce(firstCheck)
+      .mockResolvedValueOnce(cut({ status: 'review', findings: [] }));
+    render(EpicDecompositionView);
+    await fireEvent.click(await screen.findByTestId('plan-edit-relay-auth-v2'));
+    const field = within(screen.getByTestId('instruct-modal')).getByRole('textbox');
+    await fireEvent.input(field, { target: { value: 'the exchange belongs into pm-relay' } });
+    await fireEvent.keyDown(field, { key: 'Enter' });
+    await screen.findByTestId('read-back');
+
+    await fireEvent.click(screen.getByTestId('read-back-accept'));
+    await vi.waitFor(() => expect(check).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId('read-back-accept')).toBeDisabled();
+
+    fail(new ClientError('timeout'));
+    expect(await screen.findByTestId('decomposition-action-error')).toHaveTextContent(
+      'if it keeps taking this long',
+    );
+    expect(screen.getByTestId('read-back')).toBeInTheDocument();
+    expect(screen.getByTestId('read-back-accept')).not.toBeDisabled();
+
+    await fireEvent.click(screen.getByTestId('read-back-accept'));
+    await vi.waitFor(() => expect(check).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(screen.queryByTestId('read-back')).toBeNull());
+    expect(screen.getByTestId('agree-commit')).not.toBeDisabled();
+  });
+
+  it('keeps the second refused instruction words waiting beside the first and says that they wait', async () => {
+    const leavingAsks = (): boolean => {
+      const leaving = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(leaving);
+      return leaving.defaultPrevented;
+    };
+    vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut());
+    let refuseFirst: (error: Error) => void = () => {};
+    let refuseSecond: (error: Error) => void = () => {};
+    const instruct = vi
+      .spyOn(apiClient, 'instructDecomposition')
+      .mockImplementationOnce(
+        () =>
+          new Promise<EpicDecomposition>((_resolve, reject) => {
+            refuseFirst = reject;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise<EpicDecomposition>((_resolve, reject) => {
+            refuseSecond = reject;
+          }),
+      );
+    render(EpicDecompositionView);
+    await fireEvent.click(await screen.findByTestId('plan-edit-relay-auth-v2'));
+    let field = within(screen.getByTestId('instruct-modal')).getByRole('textbox');
+    await fireEvent.input(field, { target: { value: 'first refused words' } });
+    await fireEvent.keyDown(field, { key: 'Enter' });
+    await vi.waitFor(() => expect(instruct).toHaveBeenCalledTimes(1));
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    await vi.waitFor(() => expect(screen.queryByTestId('instruct-modal')).toBeNull());
+    await fireEvent.click(screen.getByTestId('add-plan'));
+    await screen.findByTestId('instruct-modal');
+
+    refuseFirst(new ClientError('timeout'));
+    expect(await screen.findByTestId('decomposition-action-error')).toBeInTheDocument();
+    expect(await screen.findByTestId('decomposition-words-waiting')).toHaveTextContent(
+      'wait and stand again',
+    );
+    expect(leavingAsks()).toBe(true);
+    await fireEvent.click(screen.getByTestId('instruct-cancel'));
+    await vi.waitFor(() => expect(screen.queryByTestId('instruct-modal')).toBeNull());
+
+    await fireEvent.click(screen.getByTestId('plan-edit-relay-cursor-order'));
+    field = within(screen.getByTestId('instruct-modal')).getByRole('textbox');
+    await fireEvent.input(field, { target: { value: 'second refused words' } });
+    await fireEvent.keyDown(field, { key: 'Enter' });
+    await vi.waitFor(() => expect(instruct).toHaveBeenCalledTimes(2));
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    await vi.waitFor(() => expect(screen.queryByTestId('instruct-modal')).toBeNull());
+    await fireEvent.click(screen.getByTestId('add-plan'));
+    await screen.findByTestId('instruct-modal');
+
+    refuseSecond(new ClientError('timeout'));
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('decomposition-action-error')).toBeInTheDocument(),
+    );
+    expect(screen.queryByTestId('instruct-error')).toBeNull();
+    await fireEvent.click(screen.getByTestId('instruct-cancel'));
+    await vi.waitFor(() => expect(screen.queryByTestId('instruct-modal')).toBeNull());
+
+    await fireEvent.click(screen.getByTestId('plan-edit-relay-auth-v2'));
+    expect(within(screen.getByTestId('instruct-modal')).getByRole('textbox')).toHaveValue(
+      'first refused words',
+    );
+    await fireEvent.click(screen.getByTestId('instruct-cancel'));
+    await vi.waitFor(() => expect(screen.queryByTestId('instruct-modal')).toBeNull());
+    await fireEvent.click(screen.getByTestId('plan-edit-relay-cursor-order'));
+    expect(within(screen.getByTestId('instruct-modal')).getByRole('textbox')).toHaveValue(
+      'second refused words',
+    );
+  });
+
+  it('keeps a dictation heard while an instruction is sent when that instruction is taken', async () => {
+    const { stopIn } = allowDictation();
+    vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut());
+    let resolveInstruct: (value: EpicDecomposition) => void = () => {};
+    const instruct = vi.spyOn(apiClient, 'instructDecomposition').mockImplementation(
+      () =>
+        new Promise<EpicDecomposition>((resolve) => {
+          resolveInstruct = resolve;
+        }),
+    );
+    render(EpicDecompositionView);
+    await fireEvent.click(await screen.findByTestId('plan-edit-relay-auth-v2'));
+    const field = within(screen.getByTestId('instruct-modal')).getByRole('textbox');
+    await fireEvent.input(field, { target: { value: 'the exchange belongs into pm-relay' } });
+    const { answer } = await stopIn(field);
+    await fireEvent.keyDown(field, { key: 'Enter' });
+    await vi.waitFor(() => expect(field).toHaveAttribute('readonly'));
+
+    answer();
+    await actSettled(vi.mocked(apiClient.transcribe).mock.results.at(-1)?.value);
+    resolveInstruct(cut({ status: 'read_back', findings: [] }));
+    await screen.findByTestId('read-back');
+
+    await fireEvent.click(screen.getByTestId('read-back-instruct'));
+    const reopened = within(await screen.findByTestId('instruct-modal')).getByRole('textbox');
+    expect(reopened).toHaveValue('the exchange belongs into pm-relay Add a retry.');
+    expect(instruct).toHaveBeenCalledTimes(1);
+  });
+
   it('drops an instruct answer that lands after the epic switched', async () => {
     let releaseInstruct: ((value: EpicDecomposition) => void) | undefined;
     let releaseB: ((value: EpicResource) => void) | undefined;

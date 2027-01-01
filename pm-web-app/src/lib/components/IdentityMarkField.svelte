@@ -182,19 +182,25 @@
   }
 
   /**
+   * Reports a mark changed by a control that raises no event of a field by itself, on the field
+   * that now holds the mark, so a form around the mark that listens for changes counts it. The
+   * proposal a page writes into the fields comes another way and raises nothing.
+   */
+  function announceFieldChange(): void {
+    document
+      .getElementById(`${fieldId}-letters`)
+      ?.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  /**
    * @param pair a free pair of the refusal
    */
   function takePair(pair: string): void {
     emit({ ...value, letters: pair });
-    const field = document.getElementById(`${fieldId}-letters`);
-    // A pair taken by its button is a change the person made, as typed letters are. A button
-    // raises no event of a field by itself, so the field that now holds the pair reports it: a
-    // form around the mark that listens for changes counts it. The proposal a page writes into
-    // the fields comes another way and raises nothing.
-    field?.dispatchEvent(new Event('change', { bubbles: true }));
+    announceFieldChange();
     // The list of free pairs leaves with the refusal, and the pressed button with it: the focus
     // goes to the field that now holds the pair, never to the page.
-    field?.focus();
+    document.getElementById(`${fieldId}-letters`)?.focus();
   }
 
   /**
@@ -205,9 +211,13 @@
     tileKind = kind === 'glyph' ? 'glyph' : 'letters';
     if (tileKind === 'letters') {
       setAside = glyph;
-      if (value.glyph) emit({ letters: value.letters, colour: value.colour });
+      if (value.glyph) {
+        emit({ letters: value.letters, colour: value.colour });
+        announceFieldChange();
+      }
     } else if (glyph && value.glyph !== glyph) {
       emit({ ...value, glyph });
+      announceFieldChange();
     }
   }
 
