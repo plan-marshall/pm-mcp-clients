@@ -936,8 +936,10 @@ class TuiLayoutTest {
     @DisplayName("the lines of a message are counted in the glyphs the view is drawn with")
     void messageLinesAreCountedInTheGlyphsDrawn() {
         var words = Generators.integers(4, 9).next();
-        var message = List.of(TuiRow.message("refusal", String.join(" ", Collections.nCopies(words, "\u00fc\u00fc\u00fc"))));
-        int columns = 4 * words + 3;
+        var text = "relay ".repeat(words) + "\u00fc";
+        var message = List.of(TuiRow.message("refusal", text));
+        // The text fills its line; the ASCII form of its last letter is one column wider.
+        int columns = text.length() + 3;
 
         assertAll(
                             () -> assertEquals(1, TuiLayout.messageLineCount(message, columns, false)),
