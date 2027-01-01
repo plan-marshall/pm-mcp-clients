@@ -653,6 +653,7 @@ public final class OverviewFullScreenApp {
             // The operator asked for ended work: the answer is about that, not about what runs (CR2-051).
             // Where the projects could not be read, the root says so.
             var none = EndedWorkLevel.ofNoProject();
+            endedLevels.put(none.projectId(), none);
             currentEndedLevel.set(none);
             stack.push(none.level(locale), none.rows(locale, clock, false, ascii), null);
         }
@@ -1813,7 +1814,8 @@ public final class OverviewFullScreenApp {
                                 .map(completion -> completion.report().from().projectId()).orElse(null);
             case PROJECT_BY_PLAN, PROJECT_BY_EPIC -> Optional.ofNullable(projectDetails.get(id))
                                 .map(ProjectDetailResponse::projectId).orElse(null);
-            case ENDED -> Optional.ofNullable(endedLevels.get(id)).map(EndedWorkLevel::projectId).orElse(null);
+            case ENDED -> Optional.ofNullable(endedLevels.get(id)).map(EndedWorkLevel::projectId)
+                                .filter(project -> !project.isEmpty()).orElse(null);
             default -> null;
         };
     }
@@ -4231,7 +4233,7 @@ public final class OverviewFullScreenApp {
                 var activity = new WorkerActivityLevel(planId, view.pathOfTask(locale, taskId),
                                     ActivityPages.readFurther(TaskActivity.fromJson(response.bodyText()), path,
                                                         runtime::send),
-                                    view.taskStatusOf(taskId), clock);
+                                    view.taskStatusOf(taskId), clock, ascii);
                 var levelId = planId + "/" + taskId;
                 currentActivity.set(activity);
                 activities.put(levelId, activity);
@@ -4272,7 +4274,7 @@ public final class OverviewFullScreenApp {
             // The figures are the plan's, read now: a capture may have moved them since the plan
             // view was read (plan-view.adoc § Live).
             var changes = new ChangesLevel(planId, planPath(planId), answer,
-                                PlanChangeSizes.sizeOf(runtime, planId));
+                                PlanChangeSizes.sizeOf(runtime, planId), ascii);
             currentChanges.set(changes);
             changesLevels.put(planId, changes);
             var level = TuiLevel.of(TuiLevel.Kind.PLAN_CHANGES, planId, changes.breadcrumb(locale));
@@ -4384,8 +4386,8 @@ public final class OverviewFullScreenApp {
 
         /** The path of a plan; its id where the level was opened without its plan. */
         private String planPath(String planId) {
-            var view = currentPlanView.get();
-            return view != null && planId.equals(view.planId()) ? view.breadcrumb(locale, null)
+            var view = planViews.get(planId);
+            return view != null ? view.breadcrumb(locale, null)
                                 : OutputSafety.stripControlSequences(planId);
         }
 

@@ -42,6 +42,7 @@ import de.planmarshall.api.process.ActivityEntryKind;
 import de.planmarshall.api.process.TaskActivity;
 import de.planmarshall.mock.MockRuntime;
 import de.planmarshall.mock.StandardScenarios;
+import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiLevel;
@@ -82,7 +83,7 @@ class WorkerActivityLevelTest {
                         entry(6, "14:03:41", "server", "question", "\"question_id\":\"Q-014\""));
 
     private static WorkerActivityLevel level(String json) throws IOException {
-        return new WorkerActivityLevel("fix-relay", PATH, TaskActivity.fromJson(json), null, UTC);
+        return new WorkerActivityLevel("fix-relay", PATH, TaskActivity.fromJson(json), null, UTC, false);
     }
 
     private static WorkerActivityLevel level() throws IOException {
@@ -305,7 +306,7 @@ class WorkerActivityLevelTest {
     @DisplayName("the head shows the selected task's state and refreshes it with the task")
     void headUsesTaskState() throws Exception {
         var done = new WorkerActivityLevel("fix-relay", PATH,
-                            TaskActivity.fromJson(ACTIVITY), "done", UTC);
+                            TaskActivity.fromJson(ACTIVITY), "done", UTC, false);
         var initial = text(done);
         done.update(TaskActivity.fromJson(ACTIVITY), "failed");
         var failed = text(done);
@@ -631,7 +632,7 @@ class WorkerActivityLevelTest {
         var empty = new WorkerActivityLevel("fix-relay", PATH,
                             TaskActivity.fromJson("{\"task_id\":\"T-1\",\"entries\":[]}"));
         var endedEmpty = new WorkerActivityLevel("fix-relay", PATH,
-                            TaskActivity.fromJson("{\"task_id\":\"T-1\",\"entries\":[]}"), "done", UTC);
+                            TaskActivity.fromJson("{\"task_id\":\"T-1\",\"entries\":[]}"), "done", UTC, false);
         var onlyTurn = level(activity("", entry(1, "14:03:05", "harness", "turn", "\"stop_reason\":\"end_turn\"")));
         var level = level();
 
@@ -739,6 +740,34 @@ class WorkerActivityLevelTest {
                             () -> assertNull(row(level.rows("en", fits), "activity:entry:0").details()),
                             () -> assertTrue(level.opens("activity:entry:0", "en", fits - 1)),
                             () -> assertTrue(level.openRow("activity:entry:0", "en", fits - 1)));
+    }
+
+    @Test
+    @DisplayName("in the ASCII table an entry is measured as it is written: one cell becomes three (CR2-113)")
+    void entryIsMeasuredAsWritten() throws Exception {
+        var text = Generators.letterStrings(20, 24).next() + "\u2026";
+        var activity = TaskActivity.fromJson(activity("", entry(1, "14:02:11", "harness", "text", "\"text\":\"" + text + "\"")));
+        int fits = 22 + text.length() + 3;
+
+        assertAll(
+                            () -> assertFalse(new WorkerActivityLevel("p", PATH, activity, null, UTC, false).opens("activity:entry:0", "en", fits)),
+                            () -> assertTrue(new WorkerActivityLevel("p", PATH, activity, null, UTC, true).opens("activity:entry:0", "en", fits + 1)),
+                            () -> assertFalse(new WorkerActivityLevel("p", PATH, activity, null, UTC, true).opens("activity:entry:0", "en", fits + 2)));
+    }
+
+    @Test
+    @DisplayName("in the ASCII table the opened text stands under where the written row says it (CR2-113)")
+    void openedTextStandsUnderTheWrittenRow() throws Exception {
+        var path = Generators.letterStrings(60, 70).next();
+        var level = new WorkerActivityLevel("p", PATH, TaskActivity.fromJson(activity("",
+                            entry(1, "14:02:11", "harness", "file_changed", "\"path\":\"" + path + "\""))), null, UTC, true);
+        assertTrue(level.openRow("activity:entry:0", "de", 60));
+
+        var opened = row(level.rows("de", 60), "activity:entry:0");
+
+        // The view draws a detail two cells further in than its row.
+        assertEquals(Glyphs.ascii(opened.line()).indexOf(path) - 2,
+                            Objects.requireNonNull(opened.details()).lines().findFirst().orElseThrow().indexOf(path.substring(0, 9)));
     }
 
     @Test

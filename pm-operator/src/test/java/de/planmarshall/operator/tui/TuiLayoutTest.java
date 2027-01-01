@@ -36,6 +36,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("TuiLayout")
 @EnableGeneratorController
@@ -1033,6 +1034,19 @@ class TuiLayoutTest {
                                 () -> assertEquals(10, links.getFirst().column()),
                                 () -> assertEquals("#41", links.getFirst().text().toString()),
                                 () -> assertEquals(url, links.getFirst().url()));
+        }
+
+        @ParameterizedTest(name = "ascii {0}")
+        @ValueSource(booleans = {false, true})
+        @DisplayName("a number the cut leaves the beginning of is no link to another one")
+        void cutNumberIsNoLink(boolean ascii) {
+            var layout = new TuiLayout("en", ascii);
+
+            var links = IntStream.range(50, 80).boxed().flatMap(before -> layout.frame(screen(null,
+                                List.of(TuiRow.openable("r", "x".repeat(before) + " #412 and more", null).linked(new TuiLink("#41", url))), 0),
+                                80, 20).links().stream()).toList();
+
+            assertEquals(List.of(), links);
         }
 
         @Test

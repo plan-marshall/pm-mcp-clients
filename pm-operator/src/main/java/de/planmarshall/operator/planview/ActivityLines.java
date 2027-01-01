@@ -58,11 +58,6 @@ public final class ActivityLines {
      * @param says       what the entry says, without its time and the word of its kind
      */
     public record Line(int entryIndex, String text, String says) {
-
-        /** @return the cells before what the entry says */
-        int saysColumn() {
-            return Math.max(0, TuiLayout.displayWidth(text) - TuiLayout.displayWidth(says));
-        }
     }
 
     /**

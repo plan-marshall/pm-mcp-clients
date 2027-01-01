@@ -69,9 +69,12 @@ public final class ChangesLevel {
     /** The cells of a line a row cannot use: the cursor before it and the last column. */
     private static final int ROW_MARGIN = 3;
     private static final int SHORT_HEAD = 7;
+    /** The cells the sign of a cut text has more in the ASCII table. */
+    private static final int ELLIPSIS_GROWS = 2;
 
     private final String planId;
     private final String path;
+    private final boolean ascii;
     /**
      * The list the level holds. A capture replaces it on the live refresh's thread while a key's file
      * read was started against the older one, so {@link #showFile} must see the replacement: the
@@ -88,12 +91,14 @@ public final class ChangesLevel {
      * @param path   the plan's path ({@link PlanPath})
      * @param answer the answer the runtime served
      * @param size   the size of change the plan carries, or {@code null} when it carries none
+     * @param ascii  whether the screen writes the rows in the ASCII table, which takes more cells
      */
-    public ChangesLevel(String planId, String path, PlanChangesAnswer answer, @Nullable ChangeSize size) {
+    public ChangesLevel(String planId, String path, PlanChangesAnswer answer, @Nullable ChangeSize size, boolean ascii) {
         this.planId = Objects.requireNonNull(planId, "planId");
         this.path = Objects.requireNonNull(path, "path");
         this.answer.set(Objects.requireNonNull(answer, "answer"));
         this.size = size;
+        this.ascii = ascii;
     }
 
     /** @return the plan id */
@@ -150,7 +155,7 @@ public final class ChangesLevel {
             return List.of(emptyRow(locale));
         }
         var rows = new ArrayList<TuiRow>();
-        var grid = Grid.of(captured.files(), columns - ROW_MARGIN, locale);
+        var grid = Grid.of(captured.files(), columns - ROW_MARGIN, locale, ascii);
         for (var file : captured.files()) {
             rows.add(row(file, grid.line(file)));
             if (openPath != null && openPath.equals(file.path()) && openFile != null) {
@@ -178,7 +183,7 @@ public final class ChangesLevel {
             return List.of(emptyRow(locale));
         }
         var rows = new ArrayList<TuiRow>();
-        var grid = Grid.of(captured.files(), Integer.MAX_VALUE, locale);
+        var grid = Grid.of(captured.files(), Integer.MAX_VALUE, locale, false);
         for (var file : captured.files()) {
             rows.add(row(file, grid.printed(file)));
         }
@@ -250,7 +255,7 @@ public final class ChangesLevel {
             return null;
         }
         var row = rowOf(captured, path);
-        return row != null ? row(row, Grid.of(List.of(row), Integer.MAX_VALUE, locale).printed(row)) : null;
+        return row != null ? row(row, Grid.of(List.of(row), Integer.MAX_VALUE, locale, false).printed(row)) : null;
     }
 
     /**
@@ -375,12 +380,13 @@ public final class ChangesLevel {
      * @param removed  the cells of the removed lines
      * @param binary   the word a binary file has in place of the figures
      * @param notInPlan the mark of a file the plan did not name
+     * @param ascii    whether the cells are written in the ASCII table
      */
-    private record Grid(int path, int added, int removed, String binary, String notInPlan) {
+    private record Grid(int path, int added, int removed, String binary, String notInPlan, boolean ascii) {
 
-        static Grid of(List<PlanChangedFile> files, int room, String locale) {
-            var binary = MessageCatalogue.format(locale, "plan.changes.binary", Map.of());
-            var notInPlan = MessageCatalogue.format(locale, "plan.changes.unplanned", Map.of());
+        static Grid of(List<PlanChangedFile> files, int room, String locale, boolean ascii) {
+            var binary = written(MessageCatalogue.format(locale, "plan.changes.binary", Map.of()), ascii);
+            var notInPlan = written(MessageCatalogue.format(locale, "plan.changes.unplanned", Map.of()), ascii);
             int added = widest(files.stream().filter(file -> !file.binary()).map(Grid::addedOf));
             int removed = widest(files.stream().filter(file -> !file.binary()).map(Grid::removedOf));
             if (files.stream().anyMatch(PlanChangedFile::binary)) {
@@ -389,8 +395,8 @@ public final class ChangesLevel {
             boolean unplanned = files.stream().anyMatch(PlanChangedFile::unplanned);
             int rest = MARK_ADDED.length() + COLUMN_GAP.length() * 2 + added + (removed > 0 ? 1 + removed : 0)
                                 + (unplanned ? COLUMN_GAP.length() + TuiLayout.displayWidth(notInPlan) : 0);
-            int path = Math.clamp((long) room - rest, 1, Math.max(1, widest(files.stream().map(Grid::pathOf))));
-            return new Grid(path, added, removed, binary, notInPlan);
+            int path = Math.clamp((long) room - rest, 1, Math.max(1, widest(files.stream().map(file -> written(pathOf(file), ascii)))));
+            return new Grid(path, added, removed, binary, notInPlan, ascii);
         }
 
         private static int widest(Stream<String> cells) {
@@ -413,12 +419,30 @@ public final class ChangesLevel {
 
         /** The path as its column holds it: cut in its folders, so that the file's name stays. */
         private String fittedPath(PlanChangedFile file) {
+            var whole = written(pathOf(file), ascii);
             var from = file.renamedFrom();
-            if (from == null || TuiLayout.displayWidth(pathOf(file)) <= path) {
-                return from == null ? TuiLayout.truncatePath(file.path(), path) : pathOf(file);
+            if (TuiLayout.displayWidth(whole) <= path) {
+                return whole;
             }
-            int both = path - TuiLayout.displayWidth(ARROW);
-            return TuiLayout.truncatePath(file.path(), both - both / 2) + ARROW + TuiLayout.truncatePath(from, both / 2);
+            if (from == null) {
+                return cut(file.path(), path);
+            }
+            var arrow = written(ARROW, ascii);
+            int both = path - TuiLayout.displayWidth(arrow);
+            return cut(file.path(), both - both / 2) + arrow + cut(from, both / 2);
+        }
+
+        private String cut(String path, int columns) {
+            var whole = written(TuiLayout.sanitizeCell(path), ascii);
+            if (!ascii || TuiLayout.displayWidth(whole) <= columns) {
+                return TuiLayout.truncatePath(whole, columns);
+            }
+            // The sign of the cut is written as three.
+            return written(TuiLayout.truncatePath(whole, Math.max(1, columns - ELLIPSIS_GROWS)), true);
+        }
+
+        private static String written(String cell, boolean ascii) {
+            return ascii ? Glyphs.ascii(cell) : cell;
         }
 
         private String figures(PlanChangedFile file) {

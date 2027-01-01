@@ -13,17 +13,21 @@ import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.process.ProcessTree;
 import de.planmarshall.operator.AsciiOutput;
 import de.planmarshall.operator.ChatRevisionText;
+import de.planmarshall.operator.EpicCommand;
 import de.planmarshall.operator.OperatorContext;
 import de.planmarshall.operator.OperatorStyle;
+import de.planmarshall.operator.PlanCommand;
 import de.planmarshall.operator.overview.OverviewFormatting;
 import de.planmarshall.operator.planview.PlanRoute.Kind;
 import de.planmarshall.operator.planview.PlanRoute.Part;
+import picocli.CommandLine.Command;
 
 /**
  * Prints a plan into the scrollback: its head, its route with a word beside each sign, and the commands that
@@ -48,6 +52,7 @@ public record PlanPrint(OperatorContext context, ProcessTree tree, PlanFacts fac
     private static final String INDENT = "  ";
     private static final String GAP = "  ";
     private static final String VERB = "plan";
+    private static final String REPORT = "report";
 
     /**
      * @param out the writer of the verb
@@ -130,15 +135,17 @@ public record PlanPrint(OperatorContext context, ProcessTree tree, PlanFacts fac
             int start = indent.length() + signs + 1 + words + GAP.length();
             var time = part.time();
             int timeColumns = AsciiOutput.cells(out, time);
-            int room = columns - start - (time.isEmpty() ? 0 : timeColumns + GAP.length());
+            int besides = start + (time.isEmpty() ? 0 : timeColumns + GAP.length());
+            // Where no width is known a line stays whole, and only the times line up.
+            int room = known > 0 ? Math.max(1, columns - besides) : Integer.MAX_VALUE;
             // The word of a step that did not run is its sign's word already.
             var facts = part.facts().equals(word(sign, locale)) ? "" : part.facts();
-            var text = AsciiOutput.broken(out, facts.isEmpty() ? part.name() : part.name() + GAP + facts, Math.max(1, room));
+            var text = AsciiOutput.broken(out, facts.isEmpty() ? part.name() : part.name() + GAP + facts, room);
             var first = text.getFirst();
             out.println(indent + painted(sign) + " ".repeat(signs - AsciiOutput.cells(out, sign.glyph()) + 1)
                                 + AsciiOutput.pad(out, word(sign, locale), words) + GAP
                                 + (time.isEmpty() ? first
-                                : AsciiOutput.pad(out, first, columns - start - timeColumns) + time));
+                                : AsciiOutput.pad(out, first, columns - start - timeColumns - GAP.length()) + GAP + time));
             text.subList(1, text.size()).forEach(more -> out.println(" ".repeat(start) + more));
         }
     }
@@ -146,24 +153,55 @@ public record PlanPrint(OperatorContext context, ProcessTree tree, PlanFacts fac
     private void printCommands(PrintWriter out, boolean ended, String locale) {
         var commands = new ArrayList<List<String>>();
         commands.add(everyStep
-                            ? List.of(command(VERB, tree.planId(), "--print"), text(locale, "operator.plan.print.route"))
-                            : List.of(command(VERB, tree.planId(), "--all"), text(locale, "operator.plan.print.all")));
+                            ? List.of(opening(VERB, PlanCommand.class, tree.planId(), "--print"), text(locale, "operator.plan.print.route"))
+                            : List.of(opening(VERB, PlanCommand.class, tree.planId(), "--all"), text(locale, "operator.plan.print.all")));
         if (!tokens && !components) {
-            commands.add(List.of(command(VERB, tree.planId(), "--tokens"),
+            commands.add(List.of(opening(VERB, PlanCommand.class, tree.planId(), "--tokens"),
                                 text(locale, ended ? "plan.view.tokens_ended" : "plan.view.tokens") + " "
                                                     + PlanViewFormatting.total(locale, tree.tokensSoFar())));
         }
         if (ended) {
-            commands.add(List.of(command(VERB, "report", tree.planId()), text(locale, "operator.plan.print.report")));
+            commands.add(List.of(tree.planId().startsWith("-") ? command(VERB, REPORT, "--", tree.planId())
+                                : command(VERB, REPORT, tree.planId()), text(locale, "operator.plan.print.report")));
         }
         commands.add(List.of(command("status", "--project", tree.project().projectId()),
                             text(locale, "operator.plan.print.project")));
         if (tree.epic() != null) {
-            commands.add(List.of(command("epic", tree.epic().epicId()), text(locale, "operator.plan.print.epic")));
+            commands.add(List.of(opening("epic", EpicCommand.class, tree.epic().epicId()), text(locale, "operator.plan.print.epic")));
         }
         int width = commands.stream().mapToInt(row -> AsciiOutput.cells(out, row.getFirst())).max().orElse(0);
         commands.forEach(row -> AsciiOutput.printHanging(out, INDENT + AsciiOutput.pad(out, row.getFirst(), width) + GAP
                             + row.getLast(), INDENT.length() + width + GAP.length()));
+    }
+
+    /**
+     * The command that opens a plan or an epic. Ids are free: one that equals a subcommand of its verb, or
+     * begins with a dash, stands after {@code --}, behind the options, so that it is read as the id
+     * ({@code 01-commands.adoc}, {@code find}).
+     *
+     * @param verb    the verb
+     * @param command the class that declares the verb and its subcommands
+     * @param id      the id of the plan or the epic
+     * @param options the options of the command
+     * @return the command as it must be typed
+     */
+    private static String opening(String verb, Class<?> command, String id, String... options) {
+        var words = new ArrayList<String>(List.of(verb));
+        if (id.startsWith("-") || isSubcommand(command, id)) {
+            words.addAll(List.of(options));
+            words.add("--");
+            words.add(id);
+        } else {
+            words.add(id);
+            words.addAll(List.of(options));
+        }
+        return command(words.toArray(String[]::new));
+    }
+
+    /** Read from the declaration the parser reads. */
+    private static boolean isSubcommand(Class<?> command, String id) {
+        return Stream.of(command.getAnnotation(Command.class).subcommands()).map(sub -> sub.getAnnotation(Command.class))
+                            .anyMatch(sub -> id.equals(sub.name()) || List.of(sub.aliases()).contains(id));
     }
 
     private static String command(String... words) {

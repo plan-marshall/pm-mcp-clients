@@ -385,16 +385,26 @@ public final class PlanCommand implements Callable<Integer> {
     private void printPlan(PrintWriter out, RuntimeClient runtime, ProcessTree tree) {
         var locale = context.clientEnvironment().locale();
         var facts = PlanFactsReader.read(runtime::send,
-                            held -> new WorkActionsClient(context).hold(runtime, KIND, held), tree, needs(runtime), locale,
+                            held -> new WorkActionsClient(context).hold(runtime, KIND, held), tree, needs(runtime, tree.planId()), locale,
                             context.clock().instant());
         new PlanPrint(context, tree, facts, all, depth, tokens, components).print(out);
     }
 
-    /** What needs the operator, for the question the plan asks; a runtime that does not say it leaves it out. */
-    private static List<NeedsOperatorItem> needs(RuntimeClient runtime) {
+    /** What needs the operator in the plan, from the first page that names it; a runtime that does not say it leaves it out. */
+    private static List<NeedsOperatorItem> needs(RuntimeClient runtime, String planId) {
         try {
-            var response = runtime.send(HttpRequest.get(MachineApiPaths.NEEDS_OPERATOR));
-            return response.status() == 200 ? NeedsOperatorPage.fromJson(response.bodyText()).items() : List.of();
+            for (int number = 1; ; number++) {
+                var path = number == 1 ? MachineApiPaths.NEEDS_OPERATOR : MachineApiPaths.NEEDS_OPERATOR + "?page=" + number;
+                var response = runtime.send(HttpRequest.get(path));
+                if (response.status() != 200) {
+                    return List.of();
+                }
+                var page = NeedsOperatorPage.fromJson(response.bodyText());
+                var own = page.items().stream().filter(item -> item.plan() != null && planId.equals(item.plan().id())).toList();
+                if (!own.isEmpty() || !page.hasOlder() || page.items().isEmpty() || number >= page.totalPages()) {
+                    return own;
+                }
+            }
         } catch (IOException | IllegalArgumentException _) {
             return List.of();
         }
@@ -528,7 +538,7 @@ public final class PlanCommand implements Callable<Integer> {
                                 MessageCatalogue.format(locale, "plan.changes.unavailable", Map.of()));
         }
         var tree = processOf(runtime, planId);
-        var level = new ChangesLevel(planId, pathOf(tree, planId, locale), answer, tree == null ? null : tree.change());
+        var level = new ChangesLevel(planId, pathOf(tree, planId, locale), answer, tree == null ? null : tree.change(), false);
         out.println(level.breadcrumb(locale));
         var headLine = level.headLine(locale);
         if (headLine != null) {

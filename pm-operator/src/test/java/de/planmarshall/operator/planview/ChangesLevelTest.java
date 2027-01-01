@@ -22,6 +22,7 @@ import java.util.stream.Collectors;
 import de.planmarshall.api.changes.PlanChangeFile;
 import de.planmarshall.api.changes.PlanChangesAnswer;
 import de.planmarshall.api.overview.ChangeSize;
+import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiRow;
 
@@ -72,7 +73,7 @@ class ChangesLevelTest {
                         + "\"binary\":false,\"truncated\":true,\"lines_omitted\":120}";
 
     private static ChangesLevel level() throws Exception {
-        return new ChangesLevel("fix-relay", PATH, PlanChangesAnswer.fromJson(LIST), new ChangeSize(4, 147, 15, 1));
+        return new ChangesLevel("fix-relay", PATH, PlanChangesAnswer.fromJson(LIST), new ChangeSize(4, 147, 15, 1), false);
     }
 
     private static String text(ChangesLevel level) {
@@ -127,7 +128,7 @@ class ChangesLevelTest {
         @Test
         @DisplayName("without a size of change the line above the list ends at the capture")
         void headLineWithoutSize() throws Exception {
-            var level = new ChangesLevel("fix-relay", PATH, PlanChangesAnswer.fromJson(LIST), null);
+            var level = new ChangesLevel("fix-relay", PATH, PlanChangesAnswer.fromJson(LIST), null, false);
 
             assertEquals("at 9f3c2ab", level.headLine("en"));
         }
@@ -155,7 +156,7 @@ class ChangesLevelTest {
         @DisplayName("a narrow line takes the path back in its folders, never the figures or the mark (CR2-106)")
         void narrowRows(String locale, int columns, String unplanned) throws Exception {
             var list = LIST.replace("\"removed\":12,\"binary\":false,\"unplanned\":false", "\"removed\":12,\"binary\":false,\"unplanned\":true");
-            var level = new ChangesLevel("fix-relay", PATH, PlanChangesAnswer.fromJson(list), null);
+            var level = new ChangesLevel("fix-relay", PATH, PlanChangesAnswer.fromJson(list), null, false);
 
             var rows = level.rows(locale, columns).stream().map(TuiRow::line).toList();
 
@@ -166,6 +167,21 @@ class ChangesLevelTest {
                                 () -> assertTrue(rows.getFirst().contains("\u2026/Transport.java  +48 \u221212  " + unplanned),
                                                     rows.getFirst()),
                                 () -> assertTrue(rows.get(3).endsWith("  " + unplanned), rows.get(3)));
+        }
+
+        @ParameterizedTest(name = "{0} at {1} columns")
+        @CsvSource({"en, 60, binary  unplanned", "de, 60, bin\u00e4r  ungeplant", "en, 80, binary  unplanned"})
+        @DisplayName("in the ASCII table a row is measured as it is written, so its figures stay (CR2-106)")
+        void narrowRowsInAscii(String locale, int columns, String last) throws Exception {
+            var level = new ChangesLevel("fix-relay", PATH, PlanChangesAnswer.fromJson(LIST), null, true);
+
+            var rows = level.rows(locale, columns).stream().map(row -> Glyphs.ascii(row.line())).toList();
+
+            assertAll(
+                                () -> assertTrue(rows.stream().allMatch(row -> TuiLayout.displayWidth(row) <= columns - 3), rows.toString()),
+                                () -> assertTrue(rows.getFirst().contains("Transport.java  +48 -12"), rows.getFirst()),
+                                () -> assertTrue(rows.get(2).endsWith("  +3  -3"), rows.get(2)),
+                                () -> assertTrue(rows.get(3).endsWith(Glyphs.ascii(last)), rows.get(3)));
         }
 
         @Test
@@ -286,7 +302,7 @@ class ChangesLevelTest {
         @Test
         @DisplayName("not_captured prints its text, never an empty list")
         void notCaptured() throws Exception {
-            var level = new ChangesLevel("fix-relay", PATH, PlanChangesAnswer.fromJson(NOT_CAPTURED), null);
+            var level = new ChangesLevel("fix-relay", PATH, PlanChangesAnswer.fromJson(NOT_CAPTURED), null, false);
 
             assertAll(
                                 () -> assertEquals(1, level.rows("en", WIDTH).size()),
@@ -298,7 +314,7 @@ class ChangesLevelTest {
         @Test
         @DisplayName("unavailable prints its text, never an empty list")
         void unavailable() throws Exception {
-            var level = new ChangesLevel("fix-relay", PATH, PlanChangesAnswer.fromJson(UNAVAILABLE), null);
+            var level = new ChangesLevel("fix-relay", PATH, PlanChangesAnswer.fromJson(UNAVAILABLE), null, false);
 
             assertAll(
                                 () -> assertEquals(1, level.rows("en", WIDTH).size()),
@@ -423,7 +439,7 @@ class ChangesLevelTest {
             var planted = LIST.replace("relay/Transport.java",
                                 "relay/\\u001B[2JTransport\\u2028.java");
             var level = new ChangesLevel("fix-relay", PATH, PlanChangesAnswer.fromJson(planted),
-                                new ChangeSize(4, 147, 15, 1));
+                                new ChangeSize(4, 147, 15, 1), false);
 
             var text = level.rows("en", 160).stream().map(TuiRow::line).collect(Collectors.joining("\n"));
 

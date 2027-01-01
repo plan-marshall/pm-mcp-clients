@@ -14,7 +14,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import lombok.experimental.UtilityClass;
 import org.jspecify.annotations.Nullable;
 
@@ -42,7 +41,6 @@ public class PlanFactsReader {
 
     private static final String PLANS = "/api/v1/plans/";
     private static final String PAUSING = "pausing";
-    private static final Set<String> HOLDS = Set.of("integrity_hold", "condition_hold", "stalled");
 
     /** A way to ask the runtime, which counts what stays unanswered. */
     @FunctionalInterface
@@ -99,7 +97,7 @@ public class PlanFactsReader {
     private static boolean isHeld(ProcessTree tree, @Nullable PlanResource resource) {
         return "held".equalsIgnoreCase(tree.phaseState()) || resource != null && resource.time() != null
                             && resource.time().now() != null && resource.time().now().waits().stream()
-                            .anyMatch(wait -> HOLDS.contains(wait.reason()));
+                            .anyMatch(PlanWaits::isHold);
     }
 
     private static @Nullable HoldRecord hold(Holds holds, String planId) {

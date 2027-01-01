@@ -11,7 +11,6 @@ package de.planmarshall.operator.planview;
 
 import java.time.Duration;
 import java.util.Map;
-import java.util.Set;
 import java.util.regex.Pattern;
 import lombok.experimental.UtilityClass;
 import org.jspecify.annotations.Nullable;
@@ -19,8 +18,8 @@ import org.jspecify.annotations.Nullable;
 import de.planmarshall.api.display.Display;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.time.OpenWait;
+import de.planmarshall.api.time.StateSentence;
 import de.planmarshall.api.time.TimeGroup;
-import de.planmarshall.api.time.WaitReason;
 
 /**
  * The words for what a plan waits for. The runtime names the reason and the thing, the client writes the
@@ -30,8 +29,7 @@ import de.planmarshall.api.time.WaitReason;
 final class PlanWaits {
 
     private static final Pattern NUMBER = Pattern.compile("#(\\d{1,18})");
-    private static final Set<WaitReason> HOLDS = Set.of(WaitReason.INTEGRITY_HOLD, WaitReason.CONDITION_HOLD,
-                        WaitReason.STALLED);
+    private static final String HELD = "common.time.state.held";
     private static final String NONE = "none";
 
     /**
@@ -63,7 +61,15 @@ final class PlanWaits {
         if (facts.asked() != null) {
             return facts.asked().text();
         }
-        return text(locale, HOLDS.contains(wait.knownReason()) ? "common.time.state.held" : "common.time.now.operator", Map.of());
+        return text(locale, isHold(wait) ? HELD : "common.time.now.operator", Map.of());
+    }
+
+    /**
+     * @param wait a wait
+     * @return whether it is a hold and not a question, as the sentence of the plan's state decides it
+     */
+    boolean isHold(OpenWait wait) {
+        return HELD.equals(StateSentence.of(null, wait, false, false).key());
     }
 
     private static String groupWords(String locale, OpenWait wait) {

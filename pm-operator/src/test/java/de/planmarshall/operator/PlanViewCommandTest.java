@@ -28,8 +28,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.stream.Stream;
 
 import de.planmarshall.api.display.Display;
+import de.planmarshall.api.overview.NeedsOperatorItem;
+import de.planmarshall.api.overview.NeedsOperatorKind;
+import de.planmarshall.api.overview.NeedsOperatorPage;
+import de.planmarshall.api.overview.WorkLocation;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.planview.ActivityKindsFixture;
 
@@ -57,6 +62,12 @@ class PlanViewCommandTest {
     private StringWriter err;
     /** The task whose activity the runtime serves beside the process. */
     private String activityOf = "none";
+    private String planId = "fix-relay";
+    private String phaseState = "running";
+    private String epicId = "relay-hardening";
+    private String roleOfTheRunningTask = "implement";
+    /** The pages of what needs the operator, none where the runtime does not serve the list. */
+    private List<String> needs = List.of();
 
     @BeforeEach
     void setUp() throws IOException {
@@ -156,6 +167,76 @@ class PlanViewCommandTest {
                                                 TestText.plain(out.toString()).lines().findFirst().orElse("")));
     }
 
+    @Test
+    @DisplayName("where no width is known a line of the route stays whole, with a gap before its time")
+    void longLineStaysWhole() throws Exception {
+        roleOfTheRunningTask = String.join(" ", Stream.generate(Generators.letterStrings(8, 9)::next).limit(12).toList());
+        serveFixRelay();
+
+        int code = execute("plan", "fix-relay");
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(out.toString().lines().anyMatch(line -> line.endsWith("TASK-003 " + roleOfTheRunningTask + "  6 min")),
+                                                out.toString()));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"cancel, next", "-x, -y"})
+    @DisplayName("the commands for a plan and an epic named like a subcommand or an option open them, and run nothing else")
+    void idsLikeASubcommandOrAnOption(String plan, String epic) throws Exception {
+        planId = plan;
+        epicId = epic;
+        serveFixRelay();
+        assertEquals(0, execute("plan", "--print", "--", planId), err.toString());
+        var commands = out.toString().lines().map(line -> line.strip().split(" {2,}")[0]).toList();
+        out.getBuffer().setLength(0);
+
+        int code = execute("plan", "--all", "--", planId);
+
+        assertAll(
+                            () -> assertTrue(commands.containsAll(List.of("plan --all -- " + plan, "plan --tokens -- " + plan,
+                                                "epic -- " + epic)), commands.toString()),
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(out.toString().startsWith("Fix Relay Transport"), out.toString()));
+    }
+
+    @Test
+    @DisplayName("a further page of the needs that cannot be read leaves the need out, and the plan is printed")
+    void unreadableLaterPage() throws Exception {
+        needs = List.of(new NeedsOperatorPage(1, 2, false, true, 2, List.of(need("other-plan", "Q-001", "other"))).toJson());
+        serveFixRelay();
+
+        int code = execute("plan", "fix-relay");
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(out.toString().startsWith("Fix Relay Transport"), out.toString()),
+                            () -> assertFalse(out.toString().contains("Q-001"), out.toString()));
+    }
+
+    @Test
+    @DisplayName("what needs the operator in the plan is found on a later page too")
+    void needOnALaterPage() throws Exception {
+        var question = Generators.letterStrings(8, 16).next();
+        needs = List.of(new NeedsOperatorPage(1, 2, false, true, 2, List.of(need("other-plan", "Q-001", "other"))).toJson(),
+                            new NeedsOperatorPage(2, 2, true, false, 2, List.of(need(planId, "Q-014", question))).toJson());
+        phaseState = "waiting_for_you";
+        serveFixRelay();
+
+        int code = execute("plan", "fix-relay");
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(out.toString().contains("Q-014 " + question), out.toString()),
+                            () -> assertTrue(out.toString().contains("answer Q-014"), out.toString()));
+    }
+
+    private static NeedsOperatorItem need(String plan, String id, String title) {
+        return new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/plans/" + plan + "/decisions/" + id, null, null,
+                            new WorkLocation(plan, plan, null), UTC.instant(), "plan", title, null);
+    }
+
     private void serveFixRelay() throws IOException {
         fixture.start((request, response) -> {
             if (("/api/v1/plans/fix-relay/tasks/" + activityOf + "/activity").equals(request.target())) {
@@ -163,7 +244,12 @@ class PlanViewCommandTest {
                                     "\"text\":\"Reading.\"")).replace("TASK-003", activityOf));
                 return;
             }
-            if ("/api/v1/plans/fix-relay/process".equals(request.target()) && "GET".equals(request.method())) {
+            var page = request.target().endsWith("?page=2") ? 1 : 0;
+            if (request.target().startsWith("/api/v1/machine/needs-operator") && page < needs.size()) {
+                response.json(200, needs.get(page));
+                return;
+            }
+            if (("/api/v1/plans/" + planId + "/process").equals(request.target()) && "GET".equals(request.method())) {
                 response.json(200, """
                                     {
                                       "plan_id": "fix-relay",
@@ -255,7 +341,10 @@ class PlanViewCommandTest {
                                       ],
                                       "current_position_path": ["execute", "envelope-ready", "TASK-003"]
                                     }
-                                    """);
+                                    """.replace("\"plan_id\": \"fix-relay\"", "\"plan_id\": \"" + planId + "\"")
+                                    .replace("\"epic_id\": \"relay-hardening\"", "\"epic_id\": \"" + epicId + "\"")
+                                    .replace("\"phase_state\": \"running\"", "\"phase_state\": \"" + phaseState + "\"")
+                                    .replaceFirst("(\"TASK-003\",\\s+\"role\": \")implement", "$1" + roleOfTheRunningTask));
             } else {
                 response.send(404, null, "");
             }

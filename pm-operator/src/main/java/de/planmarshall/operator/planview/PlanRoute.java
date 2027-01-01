@@ -30,6 +30,7 @@ import de.planmarshall.api.process.LeafTask;
 import de.planmarshall.api.process.NodeState;
 import de.planmarshall.api.process.ProcessEnded;
 import de.planmarshall.api.process.ProcessTree;
+import de.planmarshall.api.process.PruneReason;
 import de.planmarshall.api.process.RouteFolds;
 import de.planmarshall.api.process.RouteFolds.Line;
 import de.planmarshall.api.time.OpenWait;
@@ -396,7 +397,8 @@ final class PlanRoute {
         active.forEach(step -> parts.add(activeStep(step, at.contains(step))));
         // A question the engine asks a model is a step, and stands on a line while it is asked.
         node.leaves().stream().filter(leaf -> !RouteNode.isTask(leaf) && isActive(leaf)).forEach(leaf -> parts.add(task(leaf)));
-        node.jobs().stream().filter(job -> job.waitsSlot() || isActive(stateOf(job.status()))).forEach(job -> parts.add(job(node, job)));
+        node.jobs().stream().filter(entry -> entry.job().waitsSlot() || isActive(stateOf(entry.job().status())))
+                            .forEach(entry -> parts.add(job(entry)));
         addTasksOpen(parts, node, tasks);
         if (!open.isEmpty()) {
             parts.add(stepsOpen(node, open));
@@ -532,7 +534,7 @@ final class PlanRoute {
 
     private static boolean names(OpenWait wait, String taskId) {
         var subject = wait.subject();
-        return subject != null && subject.address() != null && subject.address().contains("/tasks/" + taskId);
+        return subject != null && subject.address() != null && (subject.address() + "/").contains("/tasks/" + taskId + "/");
     }
 
     private String taskDetail(LeafTask task) {
@@ -545,7 +547,8 @@ final class PlanRoute {
                             : line;
     }
 
-    private Part job(RouteNode node, LeafJob job) {
+    private Part job(RouteNode.Job entry) {
+        var job = entry.job();
         var told = new ArrayList<String>();
         if (job.waitsSlot()) {
             told.add(text("plan.leaf.job_waits_slot", Map.of()));
@@ -555,7 +558,7 @@ final class PlanRoute {
             told.add(PlanViewFormatting.jobOutcome(locale, job.outcome()));
         }
         var state = stateOf(job.status());
-        return new Part("job:" + node.id(), Kind.WAIT,
+        return new Part("job:" + entry.nodeId(), Kind.WAIT,
                             state == NodeState.PLANNED ? RouteSign.toDo(ascii) : RouteSign.of(state, ascii),
                             text("plan.leaf.job", Map.of("kind", PlanViewFormatting.clean(job.kind()))), joined(told),
                             duration(job.durationSeconds()), List.of(), false, false);
@@ -643,7 +646,7 @@ final class PlanRoute {
         var parts = new ArrayList<Part>();
         node.steps().stream().filter(RouteNode::inPlan).forEach(step -> parts.add(template(step)));
         node.leaves().forEach(task -> parts.add(task(task)));
-        node.jobs().forEach(job -> parts.add(job(node, job)));
+        node.jobs().forEach(entry -> parts.add(job(entry)));
         if (!node.begun()) {
             return notRun(node, parts);
         }
@@ -666,19 +669,28 @@ final class PlanRoute {
         }
     }
 
+    /** The reason by its wire value, however the runtime spelled it; empty where it gave none. */
+    private static String reasonOf(RouteNode node) {
+        var raw = PlanViewFormatting.clean(node.pruneReason());
+        var known = PruneReason.fromValue(raw);
+        return known == null ? raw : known.value();
+    }
+
     private Part leftOut(List<RouteNode> left) {
+        // The id of a reason's line is the same in both languages, as the folds are kept by it.
         var byReason = left.stream().collect(Collectors.groupingBy(
-                            node -> PlanViewFormatting.pruneReason(locale, node.pruneReason()), LinkedHashMap::new,
+                            PlanRoute::reasonOf, LinkedHashMap::new,
                             Collectors.toList()));
         var sign = RouteSign.of(NodeState.NOT_IN_PLAN, ascii).saying("plan.node.state.short.not_in_plan");
         var parts = new ArrayList<Part>();
         for (var entry : byReason.entrySet()) {
             var names = entry.getValue().stream().map(node -> new Part(rowId(node), Kind.NODE, sign, node.name(), "", "",
                                 List.of(), false, false)).toList();
-            if (entry.getKey().isEmpty()) {
+            var reason = PlanViewFormatting.pruneReason(locale, entry.getKey());
+            if (reason.isEmpty()) {
                 parts.addAll(names);
             } else {
-                parts.add(new Part("left:" + entry.getKey(), Kind.GROUP, sign, entry.getKey(),
+                parts.add(new Part("left:reason:" + entry.getKey(), Kind.GROUP, sign, reason,
                                     Integer.toString(names.size()), "", names, FOLDS.opens(Line.NOT_IN_PLAN), false));
             }
         }

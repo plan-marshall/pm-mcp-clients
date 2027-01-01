@@ -57,6 +57,7 @@ public final class WorkerActivityLevel {
     private final String path;
     private String taskState;
     private final Clock clock;
+    private final boolean ascii;
     /** The name of each entry the level holds, in the order of the entries; a name is given once. */
     private final List<Long> names = new ArrayList<>();
     private final Set<Long> openedEntries = new HashSet<>();
@@ -89,7 +90,7 @@ public final class WorkerActivityLevel {
      * @param activity the task's activity
      */
     public WorkerActivityLevel(String planId, String path, TaskActivity activity) {
-        this(planId, path, activity, null, Clock.systemDefaultZone());
+        this(planId, path, activity, null, Clock.systemDefaultZone(), false);
     }
 
     /**
@@ -98,9 +99,11 @@ public final class WorkerActivityLevel {
      * @param activity  the task's activity
      * @param taskState the leaf task's wire status, or {@code null} when the caller has none
      * @param clock     the clock whose zone the times of the entries are shown in
+     * @param ascii     whether the screen writes the rows in the ASCII table, which takes more cells
      */
     public WorkerActivityLevel(String planId, String path, TaskActivity activity, @Nullable String taskState,
-                        Clock clock) {
+                        Clock clock, boolean ascii) {
+        this.ascii = ascii;
         this.clock = Objects.requireNonNull(clock, "clock");
         this.planId = Objects.requireNonNull(planId, "planId");
         this.path = Objects.requireNonNull(path, "path");
@@ -381,15 +384,20 @@ public final class WorkerActivityLevel {
     }
 
     /** What an entry says, under where its row says it; a narrow terminal leaves less room before it. */
-    private static String opened(ActivityLines.Line line, int columns) {
+    private String opened(ActivityLines.Line line, int columns) {
         int room = Math.max(MIN_WRAP, columns - WRAP_MARGIN);
-        var indent = " ".repeat(Math.clamp((long) line.saysColumn() - 2, 0, room - MIN_WRAP));
-        return indent + String.join("\n" + indent, wrap(line.says(), room - indent.length()));
+        int before = TuiLayout.displayWidth(written(line.text())) - TuiLayout.displayWidth(written(line.says()));
+        var indent = " ".repeat(Math.clamp((long) before - 2, 0, room - MIN_WRAP));
+        return indent + String.join("\n" + indent, wrap(written(line.says()), room - indent.length()));
     }
 
     /** Whether the row of an entry already shows all of it. */
-    private static boolean fits(String text, int columns) {
-        return TuiLayout.displayWidth(text) <= columns - ROW_MARGIN;
+    private boolean fits(String text, int columns) {
+        return TuiLayout.displayWidth(written(text)) <= columns - ROW_MARGIN;
+    }
+
+    private String written(String text) {
+        return ascii ? Glyphs.ascii(text) : text;
     }
 
     /**

@@ -18,16 +18,22 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 
 import de.planmarshall.api.json.JsonFormatException;
+import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.process.RouteFolds.Line;
 
 @DisplayName("RouteFolds")
+@EnableGeneratorController
 class RouteFoldsTest {
 
     private static String resource() throws IOException {
@@ -53,7 +59,7 @@ class RouteFoldsTest {
     @EnumSource(Line.class)
     @DisplayName("a table that leaves out a line is refused, and the refusal names it")
     void missingLine(Line line) throws Exception {
-        var json = resource().replace("\"" + line.wire() + "\"", "\"other\"");
+        var json = renamed(line.wire());
 
         var refused = assertThrows(JsonFormatException.class, () -> RouteFolds.fromJson(json));
 
@@ -61,11 +67,37 @@ class RouteFoldsTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"planning_phases", "one_line_from", "short_step_seconds", "fold_ends_when_the_plan_moves_in"})
+    @MethodSource("rules")
     @DisplayName("a table that leaves out a rule is refused")
     void missingRule(String rule) throws Exception {
-        var json = resource().replace("\"" + rule + "\"", "\"other\"");
+        var json = renamed(rule);
 
-        assertThrows(JsonFormatException.class, () -> RouteFolds.fromJson(json));
+        var refused = assertThrows(JsonFormatException.class, () -> RouteFolds.fromJson(json));
+
+        assertEquals("The fold table of the route misses a rule", refused.getMessage());
+    }
+
+    @Test
+    @DisplayName("a table that names a line there is not is refused, and the refusal names it")
+    void unknownLine() throws Exception {
+        var name = otherKey();
+        var json = resource().replaceFirst("(\"open_at_first\"\\s*:\\s*\\{)", "$1 \"" + name + "\": true,");
+
+        var refused = assertThrows(JsonFormatException.class, () -> RouteFolds.fromJson(json));
+
+        assertTrue(refused.getMessage().endsWith(" " + name), refused.getMessage());
+    }
+
+    static Stream<String> rules() throws IOException {
+        return JsonTree.asObject(JsonTree.parse(resource())).keySet().stream().filter(key -> !key.startsWith("_"));
+    }
+
+    /** The table with one of its names replaced by one it does not have. */
+    private static String renamed(String name) throws IOException {
+        return resource().replace("\"" + name + "\"", "\"" + otherKey() + "\"");
+    }
+
+    private static String otherKey() {
+        return "x_" + Generators.letterStrings(4, 9).next();
     }
 }

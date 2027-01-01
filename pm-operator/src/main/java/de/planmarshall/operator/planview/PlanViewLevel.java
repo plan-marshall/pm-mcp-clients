@@ -175,7 +175,11 @@ public final class PlanViewLevel {
         var route = route("en");
         var parts = parts(route);
         var way = route.position(parts);
-        return way.isEmpty() ? parts.getFirst().id() : way.getLast().id();
+        if (way.isEmpty()) {
+            return parts.getFirst().id();
+        }
+        // What the operator folded hides what is below it, and a row nobody sees cannot be selected.
+        return way.stream().filter(part -> !isOpen(part)).findFirst().orElse(way.getLast()).id();
     }
 
     /**

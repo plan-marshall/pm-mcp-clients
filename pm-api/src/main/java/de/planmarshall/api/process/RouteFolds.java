@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.TreeSet;
 
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
@@ -92,7 +93,7 @@ public record RouteFolds(List<String> planningPhases, int oneLineFrom, long shor
     /**
      * @param json the table
      * @return the rules it holds
-     * @throws IOException when it is no JSON, or names not every rule
+     * @throws IOException when it is no JSON, misses a rule, or names a line there is not
      */
     public static RouteFolds fromJson(String json) throws IOException {
         var table = JsonTree.asObject(JsonTree.parse(json));
@@ -100,10 +101,10 @@ public record RouteFolds(List<String> planningPhases, int oneLineFrom, long shor
         var oneLineFrom = JsonTree.positiveInteger(table, "one_line_from");
         var shortStep = JsonTree.positiveInteger(table, "short_step_seconds");
         var movedIn = JsonTree.bool(table, "fold_ends_when_the_plan_moves_in");
-        if (phases == null || oneLineFrom == null || shortStep == null || movedIn == null) {
+        var lines = table == null ? null : JsonTree.asObject(table.get("open_at_first"));
+        if (phases == null || oneLineFrom == null || shortStep == null || movedIn == null || lines == null) {
             throw new JsonFormatException("The fold table of the route misses a rule");
         }
-        var lines = JsonTree.object(table, "open_at_first");
         var open = new EnumMap<Line, Boolean>(Line.class);
         for (var line : Line.values()) {
             var first = JsonTree.bool(lines, line.wire());
@@ -111,6 +112,11 @@ public record RouteFolds(List<String> planningPhases, int oneLineFrom, long shor
                 throw new JsonFormatException("The fold table of the route misses the line " + line.wire());
             }
             open.put(line, first);
+        }
+        var unknown = new TreeSet<>(lines.keySet());
+        open.keySet().forEach(line -> unknown.remove(line.wire()));
+        if (!unknown.isEmpty()) {
+            throw new JsonFormatException("The fold table of the route names a line there is not: " + String.join(", ", unknown));
         }
         return new RouteFolds(phases.stream().map(String::valueOf).toList(), oneLineFrom, shortStep, movedIn, open);
     }

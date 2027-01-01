@@ -304,6 +304,62 @@ class PlanViewLevelTest {
                                 () -> assertTrue(line.endsWith("45 s"), line));
         }
 
+        @Test
+        @DisplayName("has a line of its own for the job of each entry of a phase")
+        void jobsOfSeveralEntries() throws Exception {
+            var job = " \"leaf_job\": {\"kind\": \"compile\", \"status\": \"running\", \"duration_seconds\": 45}";
+            var ids = ids(view(TREE.replace("\"title\": \"phase execute\",", "\"title\": \"phase execute\"," + job + ",")
+                                .replace("{\"node_id\": \"finalize\"", "{\"node_id\": \"execute.again\", \"title\": \"phase execute\","
+                                                    + " \"kind\": \"phase\", \"state\": \"running\"," + job + "}, {\"node_id\": \"finalize\"")));
+
+            assertEquals(List.of("job:execute", "job:execute.again"), ids.stream().filter(id -> id.startsWith("job:")).toList());
+        }
+
+        @ParameterizedTest(name = "a wait for {0} gives TASK-004 {1}")
+        @CsvSource({"TASK-004, 30 min", "TASK-0041, 6 min"})
+        @DisplayName("a running task takes its time from the wait for it, never from one for a task of a longer number")
+        void timeOfTheTasksOwnWait(String task, String time) throws Exception {
+            var wait = "{\"group\": \"models\", \"reason\": \"x\", \"since\": \"2026-10-20T11:30:00Z\", \"subject\": {\"kind\": \"task\","
+                                + " \"address\": \"/api/v1/plans/fix-relay/tasks/" + task + "\", \"label\": \"" + task + "\"}}";
+
+            var line = line(row(view(TREE, null, facts("execute.envelope", wait, null)), "en", "task:TASK-004"), 78);
+
+            assertEquals(at("  \u25b6 TASK-004 tester", time), line);
+        }
+
+        @Test
+        @DisplayName("a task the phase names beside its step stands and counts once")
+        void taskOfThePhaseAndItsStep() throws Exception {
+            var view = view(TREE.replace("\"run_count\": 1, \"current_run\": 1, \"duration_seconds\": 1500,",
+                                "\"run_count\": 1, \"current_run\": 1, \"duration_seconds\": 1500, \"leaf_tasks\": [{\"task_id\": \"TASK-004\","
+                                                    + " \"role\": \"tester\", \"harness\": \"opencode\", \"model\": \"deepseek\", \"attempt\": 2,"
+                                                    + " \"status\": \"running\", \"duration_seconds\": 360, \"tokens_so_far\": 48000}],"));
+
+            assertAll(
+                                () -> assertEquals(at("\u25b6 execute  2 of 4 tasks", "25 min"), drawn(view, "en").get(1)),
+                                () -> assertEquals(1, ids(view).stream().filter("task:TASK-004"::equals).count(), ids(view).toString()));
+        }
+
+        @Test
+        @DisplayName("a task two steps hold stands in the step at work, and the other one still only holds tasks")
+        void taskOfTwoSteps() throws Exception {
+            var view = view(TREE.replace("{\"node_id\": \"execute.envelope\"", "{\"node_id\": \"execute.repair\", \"title\": \"Repair\","
+                                + " \"kind\": \"tasks\", \"state\": \"done\", \"run_count\": 1, \"current_run\": 1, \"duration_seconds\": 60,"
+                                + " \"leaf_tasks\": [{\"task_id\": \"TASK-004\", \"role\": \"tester\", \"harness\": \"opencode\","
+                                + " \"model\": \"deepseek\", \"attempt\": 2, \"status\": \"running\", \"duration_seconds\": 360,"
+                                + " \"tokens_so_far\": 48000}]}, {\"node_id\": \"execute.envelope\""));
+            var route = drawn(view, "en");
+            var place = view.openAllSteps();
+
+            var all = ids(view);
+
+            assertAll(
+                                () -> assertEquals(drawn(view(), "en"), route),
+                                () -> assertEquals("task:TASK-004", place),
+                                () -> assertEquals(1, all.stream().filter("task:TASK-004"::equals).count(), all.toString()),
+                                () -> assertTrue(all.indexOf("task:TASK-004") > all.indexOf("node:execute.envelope"), all.toString()));
+        }
+
         private static final String WAITS = """
                             {"group": "external", "reason": "ci", "since": "2026-10-20T11:30:00Z", "expected_seconds": 900,
                              "subject": {"kind": "pr", "address": "https://github.com/plan-marshall/pm-mcp-clients/pull/214",
@@ -420,6 +476,18 @@ class PlanViewLevelTest {
         }
 
         @Test
+        @DisplayName("a fold is given up when the plan moves into another part, also when it comes back")
+        void foldIsGivenUp() throws Exception {
+            var view = view();
+            view.toggleFoldRow("node:execute");
+
+            view.update(ProcessTree.fromJson(TREE.replace(POSITION, "\"current_position_path\": [\"finalize\"]")), PlanFacts.NONE);
+            view.update(ProcessTree.fromJson(TREE), PlanFacts.NONE);
+
+            assertTrue(ids(view).contains("task:TASK-004"), ids(view).toString());
+        }
+
+        @Test
         @DisplayName("a fold opens when the plan moves into another part, and . opens the place again")
         void foldOpensWhenThePlanMoves() throws Exception {
             var view = view();
@@ -490,6 +558,32 @@ class PlanViewLevelTest {
                                                     "  \u25cb   CI failure  not reached",
                                                     "\u25cb   finalize  not reached",
                                                     "\u00b7 \u25b8 not in this plan  1"), drawn(view, "en")));
+        }
+
+        @Test
+        @DisplayName("open at the phase that was folded, as the place of the plan below it is hidden")
+        void openAtTheFold() throws Exception {
+            var view = view();
+            view.openAllSteps();
+            view.toggleFoldRow("node:execute");
+            view.closeAllSteps();
+
+            var selected = view.openAllSteps();
+
+            assertAll(
+                                () -> assertEquals("node:execute", selected),
+                                () -> assertTrue(ids(view).contains(selected), ids(view).toString()));
+        }
+
+        @Test
+        @DisplayName("name the line of a reason alike in every language, as the folds are kept by it")
+        void idOfAReason() throws Exception {
+            var view = view();
+            view.openAllSteps();
+            view.expandAll(null);
+
+            assertEquals(ids(view), view.rows("de").stream().map(TuiRow::id).toList());
+            assertTrue(ids(view).contains("left:reason:other_lane"), ids(view).toString());
         }
 
         @Test
@@ -626,6 +720,50 @@ class PlanViewLevelTest {
             assertAll(
                                 () -> assertEquals("\u25b6 A model works  6 min", head(view(TREE, null, facts), "en", 80).getFirst()),
                                 () -> assertFalse(head(view(held), "en", 80).getFirst().contains("6 min")));
+        }
+
+        @Test
+        @DisplayName("a wait for the operator with a reason this client does not know still says that it waits for you")
+        void unknownReasonOfTheOperator() throws Exception {
+            var wait = "{\"group\": \"operator\", \"reason\": \"" + Generators.letterStrings(10, 12).next()
+                                + "\", \"since\": \"2026-10-20T11:30:00Z\"}";
+            var view = view(TREE, null, facts("execute", wait, null));
+
+            assertAll(
+                                () -> assertEquals("! Waits for you  30 min", head(view, "en", 80).getFirst()),
+                                () -> assertTrue(drawn(view, "en").contains(at("  ! waits for you", "30 min")), drawn(view, "en").toString()));
+        }
+
+        @Test
+        @DisplayName("a held plan does not take the time a build beside it may need for its own")
+        void holdBesideABuild() throws Exception {
+            var build = "{\"group\": \"build\", \"reason\": \"build\", \"since\": \"2026-10-20T11:30:00Z\", \"expected_seconds\": 900}";
+            var held = TREE.replace("\"phase_state\": \"running\"", "\"phase_state\": \"held\"");
+            var known = facts("execute", build, null);
+            var asked = new PlanFacts.Asked(PlanFacts.Asked.What.HOLD, "a file changed", "", Instant.parse("2026-10-20T11:13:00Z"));
+
+            var line = head(view(held, null, new PlanFacts(known.resource(), known.readAt(), asked, null)), "en", 80).getFirst();
+
+            assertTrue(line.endsWith("  47 min"), line);
+        }
+
+        @Test
+        @DisplayName("a held plan says that it is held, not the usage limit a model beside it waits for")
+        void holdBesideAUsageLimit() throws Exception {
+            var harness = Generators.letterStrings(10, 12).next();
+            var limit = "{\"group\": \"models\", \"reason\": \"usage_limit\", \"since\": \"2026-10-20T11:30:00Z\","
+                                + " \"usage_limit\": {\"harness\": \"" + harness + "\", \"resets_at\": \"2026-10-20T18:00:00Z\", \"text\": \"limit\"}}";
+            var known = facts("execute", limit, null);
+            var asked = new PlanFacts.Asked(PlanFacts.Asked.What.HOLD, "a file changed", "", Instant.parse("2026-10-20T11:13:00Z"));
+            var facts = new PlanFacts(known.resource(), known.readAt(), asked, null);
+
+            var held = head(view(TREE.replace("\"phase_state\": \"running\"", "\"phase_state\": \"held\""), null, facts), "en", 80).getFirst();
+            var running = head(view(TREE, null, facts), "en", 80).getFirst();
+
+            assertAll(
+                                () -> assertFalse(held.contains(harness), held),
+                                () -> assertTrue(held.endsWith("  47 min"), held),
+                                () -> assertTrue(running.contains(harness), running));
         }
 
         @Test

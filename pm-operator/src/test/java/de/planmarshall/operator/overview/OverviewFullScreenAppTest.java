@@ -1465,6 +1465,27 @@ class OverviewFullScreenAppTest {
     }
 
     @Test
+    @DisplayName("ended work opened without any project keeps its own rows after another project's was open above it")
+    void endedWithoutProjectKeepsItsRows() throws Exception {
+        projectsJson = "{\"projects\":[]}";
+        var virtual = VirtualScreenTerminal.create(120, 30);
+        var runtime = createContext(virtual).runtime(false);
+        var app = createApp(virtual, new OverviewFullScreenApp.InitialSelection(null, null, true));
+        app.loadInitialData(runtime);
+        assertEquals(TuiLevel.Kind.ENDED, app.stack().level().kind());
+        var before = lines(app);
+        app.openEnded(runtime, "pm-mcp-clients");
+        assertNotEquals(before, lines(app));
+        var keys = app.keyHandler();
+        keys.handle(TuiKeyAction.BACK);
+
+        keys.handle(TuiKeyAction.HELP);
+
+        assertEquals(before, lines(app));
+        assertNull(app.currentProjectId());
+    }
+
+    @Test
     @DisplayName("keyHandler covers navigation, help, system views, and exit")
     void keyHandlerNavigationAndHelp() throws Exception {
         needsJson = THREE_NEEDS_JSON;

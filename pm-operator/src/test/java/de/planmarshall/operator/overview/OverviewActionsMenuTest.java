@@ -365,6 +365,30 @@ class OverviewActionsMenuTest {
     }
 
     @Test
+    @DisplayName("a completion report has the path of its own plan, also when another plan was opened after it")
+    void completionHasThePathOfItsPlan() throws Exception {
+        var other = plan + "-2";
+        bodyOf.put("/api/v1/plans/" + plan + "/process", process(plan, "running"));
+        bodyOf.put("/api/v1/plans/" + other + "/process", process(other, "running"));
+        bodyOf.put("/api/v1/reports", "{\"items\":[{\"id\":\"rep-1\",\"from\":{\"project_id\":\"" + project
+                            + "\",\"plan_id\":\"" + plan + "\"},\"kind\":\"plan.ended\",\"subject\":\"ended\","
+                            + "\"created_at\":\"2026-10-20T11:00:00Z\",\"sent_at\":\"2026-10-20T11:00:00Z\"}],"
+                            + "\"unread_count\":1,\"has_older\":false,\"older_count\":0}");
+        bodyOf.put("/api/v1/plans/" + plan + "/completion", "{\"plan_id\":\"" + plan + "\",\"title\":\"" + plan
+                            + "\",\"from\":{\"project_id\":\"" + project + "\",\"plan_id\":\"" + plan + "\"},"
+                            + "\"outcome\":\"merged\",\"deliverables\":[],\"replanning_records\":[],\"decision_records\":[]}");
+        open(OverviewFullScreenApp.InitialSelection.plan(plan));
+        assertTrue(app.openPlan(context.runtime(false), other, null));
+        keys.handle(TuiKeyAction.REPORTS);
+        app.stack().select(ReportsLevel.REPORT_PREFIX + "rep-1");
+
+        keys.handle(TuiKeyAction.OPEN);
+
+        assertEquals(TuiLevel.Kind.PLAN_COMPLETION, app.stack().level().kind());
+        assertTrue(app.buildScreen().breadcrumb().startsWith(project + " \u203a " + plan + " \u203a "), app.buildScreen().breadcrumb());
+    }
+
+    @Test
     @DisplayName("a on a task's activity reads the actions of the task's plan")
     void taskActivity() throws Exception {
         bodyOf.put("/api/v1/plans/" + plan + "/process", process(plan, "running")

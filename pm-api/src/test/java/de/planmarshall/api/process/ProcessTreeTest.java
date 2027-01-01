@@ -278,7 +278,7 @@ class ProcessTreeTest {
     void shouldRoundTripHowThePlanEnded() throws Exception {
         var planId = Generators.nonBlankStrings().next();
         var ended = new ProcessEnded(Generators.nonBlankStrings().next(), Generators.nonBlankStrings().next(),
-                Instant.parse("2026-11-03T14:59:41Z"));
+                Instant.ofEpochSecond(Generators.longs(1_700_000_000L, 1_900_000_000L).next()));
         var running = ProcessTree.fromMap(Map.of("plan_id", planId));
         var document = new LinkedHashMap<>(running.toMap());
         document.put("ended", ended.toMap());

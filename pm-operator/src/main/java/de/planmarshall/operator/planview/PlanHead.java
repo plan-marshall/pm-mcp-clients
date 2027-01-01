@@ -49,6 +49,10 @@ import de.planmarshall.operator.tui.Style;
 record PlanHead(RouteSign sign, String state, String time, String command, List<String> told, List<String> facts) {
 
     private static final String DURATION = "duration";
+    /** The role of the sign; a group that waits for others has none. */
+    private static final Map<TimeGroup, Style.Role> ROLES = Map.of(TimeGroup.OPERATOR, Style.Role.ATTENTION,
+                        TimeGroup.PAUSED, Style.Role.ATTENTION, TimeGroup.MODELS, Style.Role.RUNNING,
+                        TimeGroup.BUILD, Style.Role.RUNNING, TimeGroup.RUNTIME, Style.Role.RUNNING);
 
     /**
      * @param tree   the plan's process
@@ -111,15 +115,7 @@ record PlanHead(RouteSign sign, String state, String time, String command, List<
         }
 
         private RouteSign signOf(TimeGroup group) {
-            return new RouteSign(ascii ? group.plainSign() : group.sign(), roleOf(group), null);
-        }
-
-        private static Style.@Nullable Role roleOf(TimeGroup group) {
-            return switch (group) {
-                case OPERATOR, PAUSED -> Style.Role.ATTENTION;
-                case MODELS, BUILD, RUNTIME -> Style.Role.RUNNING;
-                case EXTERNAL, OTHER_WORK, ASLEEP -> null;
-            };
+            return new RouteSign(ascii ? group.plainSign() : group.sign(), ROLES.get(group), null);
         }
 
         /** The part of the time the present second counts for. */
@@ -136,7 +132,7 @@ record PlanHead(RouteSign sign, String state, String time, String command, List<
         }
 
         private String words(StateSentence sentence, @Nullable OpenWait wait, TimeGroup group) {
-            if (wait != null && wait.usageLimit() != null) {
+            if (wait != null && wait.usageLimit() != null && sentence.timeFrom() == StateSentence.TimeFrom.WAIT) {
                 return text("common.time.state.usage_limit", Map.of("harness",
                                     PlanViewFormatting.clean(wait.usageLimit().harness()),
                                     "time", clockTime(wait.usageLimit().resetsAt())));
@@ -182,6 +178,10 @@ record PlanHead(RouteSign sign, String state, String time, String command, List<
                 return task == null || task.durationSeconds() == 0 ? "" : Display.duration(locale, task.durationSeconds());
             }
             var lasted = PlanWaits.lasting(locale, facts.since(since, clock.instant()));
+            if (sentence.timeFrom() != StateSentence.TimeFrom.WAIT) {
+                // A hold lasts as long as the operator lets it; what a build beside it may take is on its own line.
+                return lasted;
+            }
             var expected = waits.stream().map(OpenWait::expected).filter(Objects::nonNull).max(Comparator.naturalOrder());
             return expected.map(span -> lasted + Glyphs.SEP + text(first != null && first.knownGroup() == TimeGroup.BUILD
                                                     ? "common.time.at_most" : "common.time.expected",
@@ -198,11 +198,11 @@ record PlanHead(RouteSign sign, String state, String time, String command, List<
         }
 
         private @Nullable Instant served(StateSentence sentence, List<OpenWait> waits) {
-            return switch (sentence.timeFrom()) {
-                case WAIT -> waits.stream().map(OpenWait::since).min(Comparator.naturalOrder()).orElse(null);
-                case HOLD -> null;
-                case STATE -> facts.time() == null || facts.time().now() == null ? null : facts.time().now().enteredAt();
-            };
+            if (sentence.timeFrom() == StateSentence.TimeFrom.WAIT) {
+                return waits.stream().map(OpenWait::since).min(Comparator.naturalOrder()).orElse(null);
+            }
+            var now = facts.time() == null ? null : facts.time().now();
+            return now == null || sentence.timeFrom() == StateSentence.TimeFrom.HOLD ? null : now.enteredAt();
         }
 
         private List<String> told(StateSentence sentence, @Nullable OpenWait first, TimeGroup group) {

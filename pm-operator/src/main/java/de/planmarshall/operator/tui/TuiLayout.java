@@ -283,7 +283,9 @@ public final class TuiLayout {
         int start = line.lastIndexOf(word);
         while (start >= 0) {
             int end = start + word.length();
-            if (end >= line.length() || !Character.isLetterOrDigit(line.charAt(end))) {
+            // Behind the sign of a cut text the word may have gone on.
+            boolean whole = !line.startsWith(Glyphs.ELLIPSIS, end) && !line.startsWith("...", end);
+            if (whole && (end >= line.length() || !Character.isLetterOrDigit(line.charAt(end)))) {
                 return start;
             }
             start = start == 0 ? -1 : line.lastIndexOf(word, start - 1);

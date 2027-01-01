@@ -9,6 +9,7 @@
  */
 package de.planmarshall.operator.planview;
 
+import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.process.NodeState;
@@ -28,6 +29,9 @@ record RouteSign(String glyph, @Nullable Role role, @Nullable String wordKey) {
 
     private static final String HERE = "plan.route.word.here";
     private static final String WAITS = "plan.route.word.waits";
+    /** The role of a state; what has not happened has none. */
+    private static final Map<NodeState, Role> ROLES = Map.of(NodeState.DONE, Role.DONE, NodeState.FAILED, Role.DANGER,
+                        NodeState.RUNNING, Role.RUNNING, NodeState.WAITING_FOR_OPERATOR, Role.ATTENTION);
 
     /** A line that opens and has no state of its own. */
     static RouteSign fold(boolean ascii) {
@@ -35,7 +39,7 @@ record RouteSign(String glyph, @Nullable Role role, @Nullable String wordKey) {
     }
 
     static RouteSign of(NodeState state, boolean ascii) {
-        return new RouteSign(Glyphs.stateGlyph(state, ascii), role(state), switch (state) {
+        return new RouteSign(Glyphs.stateGlyph(state, ascii), ROLES.get(state), switch (state) {
             case DONE -> "plan.node.state.done";
             case RUNNING -> "plan.node.state.running";
             case WAITING_FOR_OPERATOR -> HERE;
@@ -68,15 +72,5 @@ record RouteSign(String glyph, @Nullable Role role, @Nullable String wordKey) {
 
     RouteSign saying(String key) {
         return new RouteSign(glyph, role, key);
-    }
-
-    private static @Nullable Role role(NodeState state) {
-        return switch (state) {
-            case DONE -> Role.DONE;
-            case FAILED -> Role.DANGER;
-            case RUNNING -> Role.RUNNING;
-            case WAITING_FOR_OPERATOR -> Role.ATTENTION;
-            case PLANNED, NOT_TAKEN, NOT_IN_PLAN -> null;
-        };
     }
 }

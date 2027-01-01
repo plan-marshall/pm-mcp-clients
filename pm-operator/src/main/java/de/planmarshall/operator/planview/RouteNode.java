@@ -10,8 +10,11 @@
 package de.planmarshall.operator.planview;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 
@@ -38,12 +41,23 @@ final class RouteNode {
     private final List<String> ids = new ArrayList<>();
     private final List<RouteNode> steps = new ArrayList<>();
     private final List<LeafTask> leaves = new ArrayList<>();
-    private final List<LeafJob> jobs = new ArrayList<>();
+    private final List<Job> jobs = new ArrayList<>();
+    /** Whether it had tasks before those that stand in another step were dropped. */
+    private boolean heldTasks;
     private NodeState state;
     private int runs;
     private long seconds;
     private @Nullable String waitsFor;
     private final @Nullable String pruneReason;
+
+    /**
+     * A job and the entry it ran in, of which a step called several times has one each.
+     *
+     * @param nodeId the id of the entry
+     * @param job    the job
+     */
+    record Job(String nodeId, LeafJob job) {
+    }
 
     private RouteNode(ProcessNode node) {
         id = node.nodeId();
@@ -70,7 +84,19 @@ final class RouteNode {
                 known.join(node);
             }
         }
+        merged.forEach(node -> node.dropRepeated(new HashSet<>()));
         return merged;
+    }
+
+    /**
+     * A task that several entries hold stands once: in the step at work, else in the first one that holds it,
+     * and in the phase itself only where no step does.
+     */
+    private void dropRepeated(Set<String> seen) {
+        heldTasks = !leaves.isEmpty();
+        steps.stream().filter(RouteNode::inPlan).sorted(Comparator.comparing(step -> !step.active()))
+                            .forEach(step -> step.dropRepeated(seen));
+        leaves.removeIf(task -> isTask(task) && !seen.add(task.taskId()));
     }
 
     private static @Nullable RouteNode find(List<RouteNode> nodes, Predicate<RouteNode> wanted) {
@@ -98,7 +124,7 @@ final class RouteNode {
             }
         }
         if (node.leafJob() != null) {
-            jobs.add(node.leafJob());
+            jobs.add(new Job(node.nodeId(), node.leafJob()));
         }
         // Two steps of one entry that share a name are two steps; a step of another entry is the same one.
         var before = List.copyOf(steps);
@@ -192,7 +218,7 @@ final class RouteNode {
         return leaves;
     }
 
-    List<LeafJob> jobs() {
+    List<Job> jobs() {
         return jobs;
     }
 
@@ -226,7 +252,7 @@ final class RouteNode {
 
     /** @return whether it only holds tasks of the plan, which then stand where it would stand */
     boolean onlyTasks() {
-        return steps.isEmpty() && jobs.isEmpty() && !leaves.isEmpty() && leaves.stream().allMatch(RouteNode::isTask);
+        return steps.isEmpty() && jobs.isEmpty() && (heldTasks || !leaves.isEmpty()) && leaves.stream().allMatch(RouteNode::isTask);
     }
 
     /** @return the tasks of the plan in it and below it, in their order */
