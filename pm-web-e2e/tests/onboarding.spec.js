@@ -412,12 +412,17 @@ test.describe('The Change round trips of the harness and the store (D2)', () => 
     await openResult(page, request);
 
     await page.getByTestId('auto-result-change-harness').click();
+    const declined = page.waitForResponse(
+      (res) => res.url().includes('/api/v1/onboarding/step') && res.request().method() === 'POST',
+    );
     await page.getByRole('button', { name: 'Not now' }).click();
+    expect((await declined).ok()).toBeTruthy();
 
     await expect(
       page.getByRole('heading', { name: 'Look for harnesses on this machine again?' }),
     ).toBeVisible();
     await expect(page.getByTestId('harness-choose-screen')).toHaveCount(0);
+    await expect(page.getByTestId('onboarding-refusal')).toHaveCount(0);
     // The mock keys the later run's consent with a mark and serves it as `harness.consent`.
     await expect.poll(() => mockState(request)).toBe('harness.consent@later');
   });

@@ -1177,9 +1177,16 @@ class OnboardingScenarioTest {
                     continue;
                 }
                 var links = linkIds(scenario, stateId);
+                var preselected = JsonTree.asArray(
+                        JsonTree.asObject(scenario.states().get(stateId).representation()).get("links")).stream()
+                        .map(JsonTree::asObject)
+                        .filter(link -> Boolean.TRUE.equals(link.get("preselected")))
+                        .map(link -> JsonTree.string(link, "id"))
+                        .toList();
                 assertAll(name + " " + stateId,
                         () -> assertTrue(links.contains("step_out"), links.toString()),
                         () -> assertFalse(links.contains("settings"), links.toString()),
+                        () -> assertFalse(preselected.contains("step_out"), preselected.toString()),
                         () -> assertEquals("settings.choose", linkNext(scenario, stateId, "step_out")));
             }
             try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { tick } from 'svelte';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import SettingsView from './SettingsView.svelte';
 import { runtimeStore } from '../stores/runtime';
@@ -297,6 +298,7 @@ describe('the findings of the reviews in the settings page (PLAN-UI3-27)', () =>
       await within(section).findByText('The request took too long');
 
       deliver('device.paired', PAIRED);
+      await tick();
 
       // The event added a row, but the list was never read: no act may revoke others over it.
       expect(within(section).queryByTestId('devices-section-acts')).toBeNull();
