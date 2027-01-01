@@ -676,7 +676,7 @@
       if (typed === undefined || typed === ofRun[field]) continue;
       fields.push({
         label: $t(`project.identity.${field}`),
-        recorded: run?.[field] ?? null,
+        recorded: typeof run?.[field] === 'string' ? run[field] : null,
         yours: typed,
       });
     }
