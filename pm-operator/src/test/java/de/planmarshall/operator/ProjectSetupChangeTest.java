@@ -14,27 +14,27 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import de.planmarshall.operator.tui.Style;
-import de.planmarshall.operator.dialogue.StateDialogue;
-import de.planmarshall.operator.dialogue.ChoicePrompt;
-import java.util.function.Function;
-import java.util.Map;
-import java.util.List;
-import java.util.ArrayList;
-import java.io.StringWriter;
-import java.io.StringReader;
-import java.io.PrintWriter;
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.BufferedReader;
+import java.io.PrintWriter;
+import java.io.StringReader;
+import java.io.StringWriter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+
+import de.planmarshall.mock.StandardScenarios;
+import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.dialogue.StateDialogue;
+import de.planmarshall.operator.tui.Style;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
-
-import de.cuioss.test.generator.Generators;
-import de.cuioss.test.generator.junit.EnableGeneratorController;
-
-import de.planmarshall.mock.StandardScenarios;
 
 /**
  * Where {@code project setup} opens, over the mock's own projects: at the step that is named, or at what the

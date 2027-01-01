@@ -14,11 +14,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.Map;
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
+
+import de.planmarshall.mock.StandardScenarios;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -26,11 +30,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
-
-import de.cuioss.test.generator.Generators;
-import de.cuioss.test.generator.junit.EnableGeneratorController;
-
-import de.planmarshall.mock.StandardScenarios;
 
 /**
  * What the settings say to an answer, over the mock's own states: a value the runtime does not offer is
@@ -177,7 +176,7 @@ class SettingsAnswersTest {
 
         assertAll(
                             () -> assertTrue(text.lines().anyMatch(line -> line.startsWith("  ✓ outline   ")
-                                                && line.contains("sonnet-5.5") && line.contains("← Claude Code · opus-5.5")),
+                                                                    && line.contains("sonnet-5.5") && line.contains("← Claude Code · opus-5.5")),
                                                 text),
                             () -> assertTrue(text.contains("✓ Roles recorded"), text));
     }

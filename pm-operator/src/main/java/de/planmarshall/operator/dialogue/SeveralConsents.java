@@ -12,7 +12,6 @@ package de.planmarshall.operator.dialogue;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonTree;
@@ -109,9 +108,9 @@ final class SeveralConsents {
     private String ask(ChoicePrompt prompt, int index, String no, List<String> remembered) {
         var kind = text(consents.get(index), KIND);
         var answer = prompt.askStateConsent(List.of(
-                            new ChoicePrompt.StateChoice(YES, say("operator.dialogue.yes", Map.of()), null, false),
-                            new ChoicePrompt.StateChoice(REMEMBER, say("operator.dialogue.yes_remember", Map.of()), null, false),
-                            new ChoicePrompt.StateChoice(NO, say(no, Map.of()), null, false)),
+                                                new ChoicePrompt.StateChoice(YES, say("operator.dialogue.yes", Map.of()), null, false),
+                                                new ChoicePrompt.StateChoice(REMEMBER, say("operator.dialogue.yes_remember", Map.of()), null, false),
+                                                new ChoicePrompt.StateChoice(NO, say(no, Map.of()), null, false)),
                             index + 1 + "  " + say("onboard.catalogue.consent.ask." + kind, Map.of()));
         if (REMEMBER.equals(answer)) {
             remembered.add(kind);

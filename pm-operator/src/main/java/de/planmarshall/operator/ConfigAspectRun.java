@@ -12,8 +12,8 @@ package de.planmarshall.operator;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -381,7 +381,7 @@ final class ConfigAspectRun {
             }
             var label = "operator.config.label." + value.key();
             var row = new ArrayList<>(List.of(MessageCatalogue.hasKey(locale, label)
-                                ? MessageCatalogue.format(locale, label, Map.of()) : TerminalSanitizer.sanitizeLine(value.key()),
+                                                    ? MessageCatalogue.format(locale, label, Map.of()) : TerminalSanitizer.sanitizeLine(value.key()),
                                 ConfigCommand.renderedValue(locale, value),
                                 ConfigCommand.levelText(locale, value.origin())));
             var field = fieldOf(value.key());
@@ -463,7 +463,7 @@ final class ConfigAspectRun {
         for (var unused : source.unusedAnswers()) {
             var argument = optionName(unused);
             out.println(MessageCatalogue.format(locale, source.wasSetAside(unused)
-                                ? "operator.config.argument_set_aside" : "operator.config.argument_unused",
+                                                    ? "operator.config.argument_set_aside" : "operator.config.argument_unused",
                                 Map.of("argument", argument)));
         }
     }

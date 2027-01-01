@@ -9,16 +9,17 @@
  */
 package de.planmarshall.mock.runtime;
 
-import org.jspecify.annotations.Nullable;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-import de.planmarshall.api.json.JsonTree;
+
+import org.jspecify.annotations.Nullable;
+
 import de.planmarshall.api.interaction.OperatorStateResource;
+import de.planmarshall.api.json.JsonTree;
 
 /**
  * What the operator answered at the overview of the roles ({@code roles.review}): a decision for each

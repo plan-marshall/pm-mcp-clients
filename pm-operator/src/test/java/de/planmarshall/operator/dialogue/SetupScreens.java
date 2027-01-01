@@ -21,11 +21,10 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import lombok.experimental.UtilityClass;
 
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.operator.StartPrompt;
-
-import lombok.experimental.UtilityClass;
 
 /** The states of the setup as the mock's own scenario serves them, and a dialogue over them. */
 @UtilityClass

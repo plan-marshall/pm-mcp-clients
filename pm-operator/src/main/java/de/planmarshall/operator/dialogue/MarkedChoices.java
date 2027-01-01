@@ -16,7 +16,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
-
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.speech.SpeechMethod;
@@ -245,7 +244,8 @@ final class MarkedChoices {
      * @return the head of the row with its number and its mark, its name alone where it cannot be chosen, or
      *         {@code null} where no choice is made among these rows
      */
-    @Nullable String header(String field, @Nullable String id, String name) {
+    @Nullable
+    String header(String field, @Nullable String id, String name) {
         for (var choice : choices) {
             if (choice.field().equals(field)) {
                 var index = choice.options().indexOf(id);

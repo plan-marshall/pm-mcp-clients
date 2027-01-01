@@ -42,7 +42,6 @@ import de.planmarshall.api.speech.SpeechMethod;
 import de.planmarshall.api.speech.SpeechProvider;
 import de.planmarshall.operator.AsciiOutput;
 import de.planmarshall.operator.OperatorRefusedException;
-import de.planmarshall.operator.OperatorStyle;
 import de.planmarshall.operator.PrintedLines;
 import de.planmarshall.operator.StartPrompt;
 import de.planmarshall.operator.TerminalSanitizer;
@@ -1235,7 +1234,7 @@ public final class StateDialogue {
         var settings = source.laterRun() || frame.stateId().startsWith("settings.");
         return MessageCatalogue.format(locale, settings ? "operator.dialogue.label.machine_settings"
                             : projectName(frame) == null ? "operator.dialogue.label.machine_setup"
-                                                : "operator.dialogue.label.project_setup", Map.of());
+                            : "operator.dialogue.label.project_setup", Map.of());
     }
 
     private String withProject(String label, @Nullable String project) {

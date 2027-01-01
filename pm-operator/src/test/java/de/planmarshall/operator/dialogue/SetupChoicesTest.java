@@ -29,16 +29,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 
+import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.operator.StartPrompt;
+import de.planmarshall.operator.tui.Style;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
-
-import de.planmarshall.api.message.MessageCatalogue;
-import de.planmarshall.operator.StartPrompt;
-import de.planmarshall.operator.tui.Style;
 
 /** How the setup asks, over the mock's own states: what Enter records, the keys, the help and the weights. */
 @DisplayName("the prompts of the setup, over the mock's own states")
@@ -286,8 +286,8 @@ class SetupChoicesTest {
         @DisplayName("each with its own tokens, and none of them said for both")
         void eachHasItsTokens() throws Exception {
             assertEquals(List.of("1  List the models of the enrolled harnesses", "Runs: claude models list, opencode models",
-                                "Model tokens: none", "2  Ask the steward which models suit which work",
-                                "Runs: steward on Claude Code \u00b7 sonnet-5.5", "Model tokens: not known yet: first run"),
+                                                    "Model tokens: none", "2  Ask the steward which models suit which work",
+                                                    "Runs: steward on Claude Code \u00b7 sonnet-5.5", "Model tokens: not known yet: first run"),
                                 content(STATE, "en"));
         }
 
@@ -497,8 +497,8 @@ class SetupChoicesTest {
     void unknownTypeBesideTheRolesIsRefused() throws Exception {
         var roles = List.of(Map.of("role", "outline", "harness_id", "claude", "model_id", "opus-5.5"));
         var source = new SetupScreens.Served(new StateDialogue.Frame("roles.review", "operator_wait", 5, SetupScreens.STEPS,
-                            null, Map.of("roles", roles), List.of(new StateDialogue.Link("accept", "submit", true),
-                                                new StateDialogue.Link("back", "abort", false, Map.of("list", "blob")))),
+                                                null, Map.of("roles", roles), List.of(new StateDialogue.Link("accept", "submit", true),
+                                                                    new StateDialogue.Link("back", "abort", false, Map.of("list", "blob")))),
                             SetupScreens.READY);
 
         var screen = SetupScreens.run(source, "en", "b\n\n");

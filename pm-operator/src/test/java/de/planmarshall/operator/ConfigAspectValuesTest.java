@@ -342,7 +342,7 @@ class ConfigAspectValuesTest {
                             () -> assertTrue((text + err).contains("it takes en, de"), text + err),
                             () -> assertFalse(text.contains("language.interface"), text),
                             () -> assertTrue(server.requests().stream()
-                                                .noneMatch(request -> request.bodyText().contains("\"link\":\"set\"")),
+                                                                    .noneMatch(request -> request.bodyText().contains("\"link\":\"set\"")),
                                                 server.requests().toString()));
     }
 

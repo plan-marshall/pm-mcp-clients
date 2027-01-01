@@ -541,7 +541,7 @@ public final class AspectRunSource implements StateDialogue.Source {
     private boolean refuseAnswers(StateDialogue.Frame frame) {
         var refusals = new ArrayList<String>();
         for (var refused = OfferedValues.firstRefused(frame, facts); refused != null;
-                            refused = OfferedValues.firstRefused(frame, facts)) {
+             refused = OfferedValues.firstRefused(frame, facts)) {
             facts.remove(refused.field());
             refusals.add(refusalOf(refused));
         }
@@ -555,10 +555,10 @@ public final class AspectRunSource implements StateDialogue.Source {
     private String refusalOf(OfferedValues.Refused refused) {
         return MessageCatalogue.format(locale, "operator.config.value_not_offered",
                             Map.of("option", options.getOrDefault(refused.field(),
-                                                OPTION_PREFIX + refused.field().replace('_', '-')),
+                                                                    OPTION_PREFIX + refused.field().replace('_', '-')),
                                                 "value", TerminalSanitizer.sanitizeLine(refused.value()),
                                                 "allowed", refused.allowed().stream().map(TerminalSanitizer::sanitizeLine)
-                                                .collect(Collectors.joining(", "))));
+                                                                    .collect(Collectors.joining(", "))));
     }
 
     /**

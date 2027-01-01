@@ -171,9 +171,9 @@ class ConfigSettingsTest {
         assertAll(
                             () -> assertTrue(text.contains("Change: credentials rotate \"" + key + "\""), text),
                             () -> assertTrue(server.requests().stream().map(request -> request.target())
-                                                .anyMatch(target -> target.startsWith("/api/v1/credentials/")
-                                                                    && target.contains(key.replace("/", "%2F"))
-                                                                    && !target.contains("%22")),
+                                                                    .anyMatch(target -> target.startsWith("/api/v1/credentials/")
+                                                                                        && target.contains(key.replace("/", "%2F"))
+                                                                                        && !target.contains("%22")),
                                                 () -> server.requests().toString()));
     }
 

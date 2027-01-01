@@ -14393,8 +14393,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         synchronized (projectsLock) {
             enrolledProjects.replaceAll(p -> p.projectId().equals(projectId)
                     ? new EnrolledProject(p.projectId(), name, p.remoteUrl(), p.readiness(), p.setupNeedsSummary(),
-                            p.needsOperatorCount(), p.activePlansCount(), p.activeEpicsCount(), p.lastActive(),
-                            p.isFavourite(), p.isReleased(), p.mark())
+                    p.needsOperatorCount(), p.activePlansCount(), p.activeEpicsCount(), p.lastActive(),
+                    p.isFavourite(), p.isReleased(), p.mark())
                     : p);
         }
         broadcastProjectChanged(projectId);

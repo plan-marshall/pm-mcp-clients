@@ -2072,7 +2072,7 @@ public final class ConfigCommand implements Callable<Integer> {
                                     INDEX, idx, TITLE, title, "kind", TerminalSanitizer.sanitizeLine(consent.kind()))));
                 out.println(detailLine(locale, consent) + (consent.scripts().isEmpty() ? ""
                                     : "   " + MessageCatalogue.format(locale, "operator.consents.lists_scripts",
-                                                        Map.of(INDEX, idx))));
+                                    Map.of(INDEX, idx))));
             }
         }
 
@@ -2209,7 +2209,7 @@ public final class ConfigCommand implements Callable<Integer> {
         private void explainEach(PromptKeys keys, String locale, List<ConsentRecord> consents) {
             keys.explainingItems(number -> number > consents.size()
                                 ? MessageCatalogue.format(locale, "operator.dialogue.not_offered",
-                                                    Map.of("input", "?" + number, "offered", keys.offered()))
+                                Map.of("input", "?" + number, "offered", keys.offered()))
                                 : explained(locale, number, consents.get(number - 1)));
         }
 

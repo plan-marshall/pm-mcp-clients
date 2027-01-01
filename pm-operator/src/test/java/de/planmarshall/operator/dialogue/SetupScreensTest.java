@@ -100,7 +100,7 @@ class SetupScreensTest {
         @DisplayName("a model goes by its id and its harness by its name")
         void modelsGoByIdAndHarnessName() throws Exception {
             assertEquals(List.of("Models", "1) [x] opus-5.5   Claude Code", "2) [x] sonnet-5.5   Claude Code",
-                                "3) [x] qwen-coder-32b   OpenCode"),
+                                                    "3) [x] qwen-coder-32b   OpenCode"),
                                 choiceRows("catalogue.select", "Models", 4));
         }
 
@@ -109,9 +109,9 @@ class SetupScreensTest {
         void providersSayTheirVariant() throws Exception {
             assertAll(
                                 () -> assertEquals(List.of("Providers",
-                                                    "1) [x] GitHub   \u2713 available   variant gh   \u2713 token stored",
-                                                    "GitLab   \u2717 not available",
-                                                    "2) [x] SonarCloud   \u2713 available   \u2717 token missing"),
+                                                                        "1) [x] GitHub   \u2713 available   variant gh   \u2713 token stored",
+                                                                        "GitLab   \u2717 not available",
+                                                                        "2) [x] SonarCloud   \u2713 available   \u2717 token missing"),
                                                     content("providers.select", "en")),
                                 () -> assertEquals("2) [x] SonarCloud   \u2713 verf\u00fcgbar   \u2717 Token fehlt",
                                                     content("providers.select", "de").getLast()));
@@ -155,10 +155,10 @@ class SetupScreensTest {
             assertAll(
                                 () -> assertEquals(List.of("accept"), source.sent, screen),
                                 () -> assertEquals(Map.of(
-                                                    "departures", List.of(Map.of("role", "qgate", "decision", "accept"),
-                                                    Map.of("role", "refine", "decision", "reject")),
-                                                    "roles", List.of(Map.of("role", "screener", "harness_id", "opencode",
-                                                    "model_id", "qwen-coder-32b", "effort", ""))),
+                                                                        "departures", List.of(Map.of("role", "qgate", "decision", "accept"),
+                                                                                            Map.of("role", "refine", "decision", "reject")),
+                                                                        "roles", List.of(Map.of("role", "screener", "harness_id", "opencode",
+                                                                                            "model_id", "qwen-coder-32b", "effort", ""))),
                                                     source.bodies.getFirst()),
                                 () -> assertTrue(screen.contains("2) refine \u00b7 rejected"), screen),
                                 () -> assertTrue(screen.contains("Save 5 roles? [Enter]"), screen));
@@ -192,7 +192,7 @@ class SetupScreensTest {
                                 () -> assertTrue(screen.contains("9 is not offered here"), screen),
                                 () -> assertEquals(List.of("outline", "implement", "screener"),
                                                     ((List<?>) source.bodies.getFirst().get("roles")).stream()
-                                                    .map(row -> ((Map<?, ?>) row).get("role")).toList(), screen),
+                                                                        .map(row -> ((Map<?, ?>) row).get("role")).toList(), screen),
                                 () -> assertTrue(screen.contains("5) screener \u00b7 Claude Code \u00b7 sonnet-5.5 \u00b7 medium"), screen));
         }
 
@@ -213,10 +213,10 @@ class SetupScreensTest {
         void arrowsPointToTheProposal() throws Exception {
             assertAll(
                                 () -> assertTrue(content(REVIEW, "en").contains("1) qgate \u00b7 reads only \u00b7 OpenCode \u00b7 "
-                                                    + "qwen-coder-32b \u2190 Claude Code \u00b7 sonnet-5.5 \u00b7 medium"),
+                                                                        + "qwen-coder-32b \u2190 Claude Code \u00b7 sonnet-5.5 \u00b7 medium"),
                                                     content(REVIEW, "en").toString()),
                                 () -> assertTrue(content("roles.propose", "en").contains(
-                                                    "2) refine   reads only   Claude Code \u00b7 opus-5.5 \u2190 Claude Code \u00b7 sonnet-5.5"),
+                                                                        "2) refine   reads only   Claude Code \u00b7 opus-5.5 \u2190 Claude Code \u00b7 sonnet-5.5"),
                                                     content("roles.propose", "en").toString()));
         }
 
@@ -255,9 +255,9 @@ class SetupScreensTest {
                                 () -> assertFalse(title.contains("Verifying"), title),
                                 () -> assertTrue(title.contains("Aider"), title),
                                 () -> assertTrue(content("harness.verify-profile", "en").containsAll(List.of(
-                                                    "\u2713  identity  passed", "\u2717  usage  failed",
-                                                    "\u2717  usage  no cache figures were reported",
-                                                    "\u2192 name the field that carries the cache figures")),
+                                                                        "\u2713  identity  passed", "\u2717  usage  failed",
+                                                                        "\u2717  usage  no cache figures were reported",
+                                                                        "\u2192 name the field that carries the cache figures")),
                                                     content("harness.verify-profile", "en").toString()));
         }
 
@@ -265,10 +265,10 @@ class SetupScreensTest {
         @DisplayName("each store says what speaks for it")
         void storesSayWhy() throws Exception {
             assertEquals(List.of("1) macOS Keychain   \u2605 recommended   \u2190",
-                                "The system keeps them encrypted and unlocks them with your login; no program reads them from a file.",
-                                "2) Files in ~/.plan-marshall-mcp/credentials/",
-                                "Every program you run can read them (mode 0600). Works everywhere, also without a desktop session.",
-                                "The choice holds until you change it; a change moves the tokens and never leaves a copy behind."),
+                                                    "The system keeps them encrypted and unlocks them with your login; no program reads them from a file.",
+                                                    "2) Files in ~/.plan-marshall-mcp/credentials/",
+                                                    "Every program you run can read them (mode 0600). Works everywhere, also without a desktop session.",
+                                                    "The choice holds until you change it; a change moves the tokens and never leaves a copy behind."),
                                 content("store.choose", "en"));
         }
 
