@@ -721,6 +721,41 @@ describe('WorkControlPanel component', () => {
     expect(apply).not.toHaveBeenCalled();
   });
 
+  it('counts the started plan in the Next notice from the count before the action (WR2-134)', async () => {
+    let settle: (actions: WorkActions) => void = () => {};
+    const pending = new Promise<WorkActions>((resolve) => {
+      settle = resolve;
+    });
+    const epicRunning = {
+      subject_id: 'relay-hardening',
+      subject_kind: 'epic' as const,
+      state: 'running',
+      actions: [{ action: 'next', available: true }],
+    };
+    vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue(epicRunning);
+    vi.spyOn(apiClient, 'getEpicArchiveCheck').mockRejectedValue(new Error('none'));
+    vi.spyOn(apiClient, 'applyEpicAction').mockReturnValue(pending);
+    const { rerender } = render(WorkControlPanel, {
+      props: { subjectId: 'relay-hardening', subjectKind: 'epic', running: 1, scope: 3 },
+    });
+    await fireEvent.click(await screen.findByTestId('action-next'));
+    // An event refresh moves the prop to two while the action response is still in flight.
+    await rerender({
+      subjectId: 'relay-hardening',
+      subjectKind: 'epic',
+      running: 2,
+      scope: 3,
+    });
+    settle({
+      ...epicRunning,
+      started_plan: 'relay-token-store',
+      actions: [],
+    });
+    await waitFor(() =>
+      expect(screen.getByTestId('control-notice')).toHaveTextContent('2 of 3 at once'),
+    );
+  });
+
   it('gives the focus back to the opener once the confirmed act settles', async () => {
     let settle: (actions: WorkActions) => void = () => {};
     const pending = new Promise<WorkActions>((resolve) => {

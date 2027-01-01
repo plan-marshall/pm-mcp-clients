@@ -135,6 +135,7 @@
   let alive = true;
   let holdRequest = 0;
   let holdDialog = 0;
+  let dialogOpening = 0;
   let lastSubjectKey = '';
   onDestroy(() => {
     alive = false;
@@ -418,6 +419,7 @@
   function openDialog(next: Exclude<ControlDialog, null>): void {
     rememberOpener();
     setFailure('');
+    dialogOpening += 1;
     dialog = next;
   }
 
@@ -625,28 +627,32 @@
   }
 
   async function confirmPause(): Promise<void> {
+    const opening = dialogOpening;
     const accepted = await handleAction('pause', { point: pausePoint });
-    if (accepted) await closeDialog();
+    if (accepted && opening === dialogOpening) await closeDialog();
   }
 
   async function confirmEnd(): Promise<void> {
     if (!endReason.trim()) return;
+    const opening = dialogOpening;
     const act = endAct();
     const accepted = await handleAction(act, {
       reason: endReason.trim(),
       close_pr: closePullRequest,
     });
-    if (accepted) await closeDialog();
+    if (accepted && opening === dialogOpening) await closeDialog();
   }
 
   async function confirmOverScope(): Promise<void> {
+    const opening = dialogOpening;
     const accepted = await handleAction('next', { over_scope: true });
-    if (accepted) await closeDialog();
+    if (accepted && opening === dialogOpening) await closeDialog();
   }
 
   async function confirmOverlap(): Promise<void> {
+    const opening = dialogOpening;
     const accepted = await handleAction('common_files', { count: overlapCount });
-    if (accepted) await closeDialog();
+    if (accepted && opening === dialogOpening) await closeDialog();
   }
 
   // A new subject starts from nothing; the panel is reused when Overview switches rows. An ended
@@ -1450,8 +1456,9 @@
         loading={busy}
         on:click={() => {
           void (async () => {
+            const opening = dialogOpening;
             const accepted = await handleAction('archive');
-            if (accepted) await closeDialog();
+            if (accepted && opening === dialogOpening) await closeDialog();
           })();
         }}
       >
