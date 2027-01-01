@@ -9,6 +9,7 @@
  */
 package de.planmarshall.operator.overview;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -219,6 +220,24 @@ class OverviewActionsMenuTest {
             assertEquals(List.of(), callsContaining("/actions"), "an ended plan has no actions to read");
             run(entryFor(menu, "chat"));
             assertFalse(callsContaining("POST /api/v1/plans/" + plan + "/chat").isEmpty(), calls.toString());
+        }
+
+        @Test
+        @DisplayName("an ended plan opened by its name offers the chat alone, and names the plan that ended (CR2-109)")
+        void endedPlanByName() throws Exception {
+            bodyOf.put("/api/v1/plans/" + plan + "/process", process(plan, "ended").replace("\"nodes\":",
+                                "\"ended\":{\"outcome\":\"merged\"},\"nodes\":"));
+            open(OverviewFullScreenApp.InitialSelection.plan(plan));
+            assertEquals(TuiLevel.Kind.PLAN, app.stack().level().kind());
+
+            var menu = openMenu();
+
+            assertAll(
+                                () -> assertEquals(List.of("chat"), menu.entries().stream().map(TuiMenuEntry::action).toList()),
+                                () -> assertTrue(menu.entries().getFirst().label()
+                                                                        .contains(plan + " has ended: its view, and a chat about it"),
+                                                    menu.entries().toString()),
+                                () -> assertEquals(List.of(), callsContaining("/actions"), "an ended plan has no actions to read"));
         }
     }
 

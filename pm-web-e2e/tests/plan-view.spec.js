@@ -259,7 +259,7 @@ test.describe('Plan and Epic Views (UC-PLN-1, UC-PLN-5)', () => {
     // muted, their state word kept.
     const notTakenStep = page.getByTestId('select-node-execute.remediation');
     await expect(notTakenStep).toHaveClass(/outline-tree__item--not_taken/);
-    await expect(notTakenStep).toContainText('not taken');
+    await expect(notTakenStep).toContainText('not needed');
     await expect(page.getByTestId('select-node-execute.verify')).not.toHaveClass(
       /outline-tree__item--not_taken/,
     );

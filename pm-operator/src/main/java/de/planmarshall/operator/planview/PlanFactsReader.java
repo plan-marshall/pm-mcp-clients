@@ -1,0 +1,172 @@
+/*
+ * Copyright © 2026-present Oliver Wolff
+ *
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ *
+ * All rights reserved. This file is part of plan-marshall-mcp, which is proprietary software.
+ * No right to use, copy, modify or distribute this file is granted; see the LICENSE.md file at
+ * the root of this repository.
+ */
+package de.planmarshall.operator.planview;
+
+import java.io.IOException;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.jspecify.annotations.Nullable;
+
+import de.planmarshall.api.control.HoldRecord;
+import de.planmarshall.api.control.WorkActions;
+import de.planmarshall.api.http.HttpResponse;
+import de.planmarshall.api.http.HttpRequest;
+import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.api.overview.NeedsOperatorItem;
+import de.planmarshall.api.overview.NeedsOperatorKind;
+import de.planmarshall.api.process.ProcessTree;
+import de.planmarshall.api.time.PlanResource;
+import de.planmarshall.api.time.WaitSubjectKind;
+import de.planmarshall.operator.OperatorUrlUtil;
+import de.planmarshall.operator.overview.OverviewFormatting;
+import de.planmarshall.operator.planview.PlanFacts.Asked;
+import lombok.experimental.UtilityClass;
+
+/**
+ * Reads what stands beside a plan's process on its page: the plan's own resource with its time, its
+ * actions, which say first that it is pausing, and its hold. The page is drawn from its process; what one
+ * of these reads does not answer is left out and never guessed.
+ */
+@UtilityClass
+public class PlanFactsReader {
+
+    private static final String PLANS = "/api/v1/plans/";
+    private static final String PAUSING = "pausing";
+    private static final Set<String> HOLDS = Set.of("integrity_hold", "condition_hold", "stalled");
+
+    /** A way to ask the runtime, which counts what stays unanswered. */
+    @FunctionalInterface
+    public interface Runtime {
+        /**
+         * @param request the request
+         * @return the answer, whatever its status
+         * @throws IOException when the runtime does not answer
+         */
+        HttpResponse send(HttpRequest request) throws IOException;
+    }
+
+    /** Reads the hold of a plan. */
+    @FunctionalInterface
+    public interface Holds {
+        /**
+         * @param planId the plan
+         * @return the hold in force, or {@code null}
+         * @throws IOException when the runtime does not answer
+         */
+        @Nullable
+        HoldRecord of(String planId) throws IOException;
+    }
+
+    /**
+     * @param runtime the runtime
+     * @param holds   the reader of a plan's hold
+     * @param tree    the plan's process
+     * @param needs   what needs the operator, as far as it is known
+     * @param locale  the interface locale
+     * @param now     the client's present
+     * @return the facts
+     */
+    public static PlanFacts read(Runtime runtime, Holds holds, ProcessTree tree, List<NeedsOperatorItem> needs, String locale,
+                        Instant now) {
+        var resource = resource(runtime, tree.planId());
+        var hold = isHeld(tree, resource) ? hold(holds, tree.planId()) : null;
+        var asked = hold != null ? heldBy(hold, tree.planId(), locale) : asked(tree.planId(), needs, locale);
+        if (asked == null && resource != null) {
+            asked = askedBy(resource);
+        }
+        return new PlanFacts(resource, now, asked, pausingPoint(runtime, tree, resource));
+    }
+
+    private static @Nullable PlanResource resource(Runtime runtime, String planId) {
+        try {
+            var answer = runtime.send(HttpRequest.get(PLANS + OperatorUrlUtil.encodePathSegment(planId)));
+            return answer.status() == 200 ? PlanResource.fromJson(answer.bodyText()) : null;
+        } catch (IOException | IllegalArgumentException _) {
+            return null;
+        }
+    }
+
+    private static boolean isHeld(ProcessTree tree, @Nullable PlanResource resource) {
+        return "held".equalsIgnoreCase(tree.phaseState()) || resource != null && resource.time() != null
+                            && resource.time().now() != null && resource.time().now().waits().stream()
+                                                .anyMatch(wait -> HOLDS.contains(wait.reason()));
+    }
+
+    private static @Nullable HoldRecord hold(Holds holds, String planId) {
+        try {
+            return holds.of(planId);
+        } catch (IOException | IllegalArgumentException _) {
+            return null;
+        }
+    }
+
+    private static Asked heldBy(HoldRecord hold, String planId, String locale) {
+        var file = PlanViewFormatting.clean(hold.filePath());
+        var kind = OverviewFormatting.holdText(locale, hold);
+        var text = file.isEmpty() ? kind : MessageCatalogue.format(locale, "common.time.wait.hold", Map.of("file", file));
+        var acts = new ArrayList<String>(hold.acts());
+        var command = OverviewFormatting.commandLine(List.of("plan", "resolve", planId, hold.holdId()))
+                            + (acts.isEmpty() ? "" : " --act " + String.join(" | ", acts));
+        return new Asked(Asked.What.HOLD, text == null ? "" : text, PlanViewFormatting.clean(command), hold.since());
+    }
+
+    private static @Nullable Asked asked(String planId, List<NeedsOperatorItem> needs, String locale) {
+        for (var item : needs) {
+            if (item.plan() != null && planId.equals(item.plan().id())) {
+                var decision = item.kind() == NeedsOperatorKind.DECISION;
+                var id = OverviewFormatting.printedId(item);
+                var what = item.title() == null || item.title().isBlank()
+                                    ? OverviewFormatting.formatNeedsItemKind(item.kind(), locale)
+                                    : PlanViewFormatting.clean(item.title());
+                return new Asked(decision ? Asked.What.DECISION : Asked.What.OTHER, id.isEmpty() ? what : id + " " + what,
+                                    id.isEmpty() ? "" : OverviewFormatting.formatNeedsItemCommand(item), item.since());
+            }
+        }
+        return null;
+    }
+
+    /** The question the plan's own wait names, where the list of what needs the operator does not have it. */
+    private static @Nullable Asked askedBy(PlanResource resource) {
+        if (resource.time() == null || resource.time().now() == null) {
+            return null;
+        }
+        for (var wait : resource.time().now().waits()) {
+            var subject = wait.subject();
+            if (subject != null && subject.knownKind() == WaitSubjectKind.DECISION && subject.address() != null) {
+                var id = PlanViewFormatting.clean(subject.address().substring(subject.address().lastIndexOf('/') + 1));
+                var label = PlanViewFormatting.clean(subject.label());
+                return new Asked(Asked.What.DECISION, label.isEmpty() || label.startsWith(id) ? label : id + " " + label,
+                                    OverviewFormatting.commandLine(List.of("answer", id)), wait.since());
+            }
+        }
+        return null;
+    }
+
+    /** A plan is pausing as soon as one of the answers says so (CR2-108). */
+    private static @Nullable String pausingPoint(Runtime runtime, ProcessTree tree, @Nullable PlanResource resource) {
+        var said = PAUSING.equalsIgnoreCase(tree.phaseState())
+                            || resource != null && PAUSING.equalsIgnoreCase(resource.phaseState());
+        try {
+            var answer = runtime.send(HttpRequest.get(PLANS + OperatorUrlUtil.encodePathSegment(tree.planId()) + "/actions"));
+            if (answer.status() == 200) {
+                var actions = WorkActions.fromJson(answer.bodyText());
+                if (said || PAUSING.equalsIgnoreCase(actions.state())) {
+                    return actions.pausingPoint() == null ? "" : actions.pausingPoint();
+                }
+            }
+        } catch (IOException | IllegalArgumentException _) {
+            // The plan's own answer still says whether it is pausing, only its point stays unknown.
+        }
+        return said ? "" : null;
+    }
+}

@@ -84,10 +84,10 @@ class EpicViewFullScreenTest {
             var thread = ControlFixture.start(control.app(context, virtual,
                                 OverviewFullScreenApp.InitialSelection.plan("fix-relay")), new StringWriter());
             ControlFixture.await(() -> virtual.alternateScreenActive()
-                                && ControlFixture.shows(virtual, "phase execute"));
+                                && ControlFixture.shows(virtual, "All steps"));
             virtual.typeUntil("e", () -> ControlFixture.shows(virtual, "WS-1  Reconnect")
                                 && ControlFixture.shows(virtual, "p project"));
-            virtual.typeUntil("\u001b", () -> ControlFixture.shows(virtual, "phase execute"));
+            virtual.typeUntil("\u001b", () -> ControlFixture.shows(virtual, "All steps"));
             assertTrue(ControlFixture.shows(virtual, "p project"));
             virtual.type("q");
             ControlFixture.join(thread);

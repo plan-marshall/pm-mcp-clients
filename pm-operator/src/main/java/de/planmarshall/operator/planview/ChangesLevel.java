@@ -10,11 +10,11 @@
 package de.planmarshall.operator.planview;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.changes.PlanChangeFile;
@@ -65,13 +65,13 @@ public final class ChangesLevel {
     private static final String MARK_RENAMED = "R";
     private static final String MARK_BINARY = "B";
     private static final String ARROW = " " + Glyphs.ARROW_LEFT + " ";
-    private static final String MARK_SEPARATOR = "  ";
-    private static final String COUNT_SEPARATOR = "  ";
-    /** The columns the path takes before the counts, so the counts stand in one column. */
-    private static final int PATH_WIDTH = 44;
+    private static final String COLUMN_GAP = "  ";
+    /** The cells of a line a row cannot use: the cursor before it and the last column. */
+    private static final int ROW_MARGIN = 3;
     private static final int SHORT_HEAD = 7;
 
     private final String planId;
+    private final String path;
     /**
      * The list the level holds. A capture replaces it on the live refresh's thread while a key's file
      * read was started against the older one, so {@link #showFile} must see the replacement: the
@@ -85,11 +85,13 @@ public final class ChangesLevel {
 
     /**
      * @param planId the plan whose changes these are
+     * @param path   the plan's path ({@link PlanPath})
      * @param answer the answer the runtime served
      * @param size   the size of change the plan carries, or {@code null} when it carries none
      */
-    public ChangesLevel(String planId, PlanChangesAnswer answer, @Nullable ChangeSize size) {
+    public ChangesLevel(String planId, String path, PlanChangesAnswer answer, @Nullable ChangeSize size) {
         this.planId = Objects.requireNonNull(planId, "planId");
+        this.path = Objects.requireNonNull(path, "path");
         this.answer.set(Objects.requireNonNull(answer, "answer"));
         this.size = size;
     }
@@ -111,21 +113,34 @@ public final class ChangesLevel {
 
     /**
      * @param locale the interface locale
-     * @return the header: the plan, and the list's title with the head and the plan's figures; a
-     *         refusal names the plan alone, having no head to name
+     * @return the path of the plan view, on to its changes
      */
     public String breadcrumb(String locale) {
-        if (!(answer.get() instanceof PlanChangesCaptured)) {
-            return PlanViewFormatting.clean(planId);
-        }
-        return PlanViewFormatting.clean(planId) + PlanViewFormatting.PATH_SEPARATOR + title(locale);
+        return path + PlanViewFormatting.PATH_SEPARATOR
+                            + MessageCatalogue.format(locale, "operator.plan.keys.changes", Map.of());
     }
 
     /**
      * @param locale the interface locale
+     * @return the line above the list: the commit it was captured at, and the plan's figures where it carries
+     *         them; {@code null} where nothing was captured
+     */
+    public @Nullable String headLine(String locale) {
+        if (!(answer.get() instanceof PlanChangesCaptured captured)) {
+            return null;
+        }
+        var head = MessageCatalogue.format(locale, "operator.plan.changes.head",
+                            Map.of("head", shortHead(captured)));
+        return size == null ? head : head + PlanViewFormatting.DOT_SEPARATOR
+                            + MessageCatalogue.format(locale, "plan.change.size", size.toMap());
+    }
+
+    /**
+     * @param locale  the interface locale
+     * @param columns the terminal's width in columns
      * @return the list, a file's hunks below its row when it was opened, or the refusal's text
      */
-    public List<TuiRow> rows(String locale) {
+    public List<TuiRow> rows(String locale, int columns) {
         var state = stateRows(locale);
         if (state != null) {
             return state;
@@ -135,8 +150,9 @@ public final class ChangesLevel {
             return List.of(emptyRow(locale));
         }
         var rows = new ArrayList<TuiRow>();
+        var grid = Grid.of(captured.files(), columns - ROW_MARGIN, locale);
         for (var file : captured.files()) {
-            rows.add(fileRow(file, locale));
+            rows.add(row(file, grid.line(file)));
             if (openPath != null && openPath.equals(file.path()) && openFile != null) {
                 appendHunkRows(rows, openFile, locale);
             }
@@ -162,8 +178,9 @@ public final class ChangesLevel {
             return List.of(emptyRow(locale));
         }
         var rows = new ArrayList<TuiRow>();
+        var grid = Grid.of(captured.files(), Integer.MAX_VALUE, locale);
         for (var file : captured.files()) {
-            rows.add(printableFileRow(file, locale));
+            rows.add(row(file, grid.printed(file)));
         }
         return List.copyOf(rows);
     }
@@ -233,7 +250,7 @@ public final class ChangesLevel {
             return null;
         }
         var row = rowOf(captured, path);
-        return row != null ? printableFileRow(row, locale) : null;
+        return row != null ? row(row, Grid.of(List.of(row), Integer.MAX_VALUE, locale).printed(row)) : null;
     }
 
     /**
@@ -327,152 +344,109 @@ public final class ChangesLevel {
      * @return the open file's row and hunks in their printed form, or an empty list when none is open
      */
     public List<TuiRow> openFilePrintableRows(String locale) {
-        if (openPath == null || openFile == null || !(answer.get() instanceof PlanChangesCaptured captured)) {
+        if (openPath == null || openFile == null || !(answer.get() instanceof PlanChangesCaptured)) {
             return List.of();
         }
         var rows = new ArrayList<TuiRow>();
-        captured.files().stream()
-                            .filter(file -> file.path().equals(openPath))
-                            .findFirst()
-                            .ifPresent(file -> rows.add(printableFileRow(file, locale)));
+        var opened = printableFileRowOf(openPath, locale);
+        if (opened != null) {
+            rows.add(opened);
+        }
         appendPrintableHunkRows(rows, openFile, locale);
         return List.copyOf(rows);
     }
 
-    /**
-     * @param locale the interface locale
-     * @return the list's title: {@code changes · at <head> · <size>}, without the size when the
-     *         plan carries none
-     */
-    private String title(String locale) {
-        var params = new LinkedHashMap<String, Object>();
-        params.put("head", shortHead());
-        params.put("size", sizeText(locale));
-        var title = MessageCatalogue.format(locale, "plan.changes.title", params);
-        if (size != null) {
-            return title;
-        }
-        // The plan carries no figures: the title ends at the head, without a dangling separator.
-        var separator = PlanViewFormatting.DOT_SEPARATOR;
-        return title.endsWith(separator) ? title.substring(0, title.length() - separator.length()).strip() : title;
-    }
-
-    private String shortHead() {
-        if (!(answer.get() instanceof PlanChangesCaptured captured)) {
-            return "";
-        }
+    private static String shortHead(PlanChangesCaptured captured) {
         var head = PlanViewFormatting.clean(captured.head());
         return head.length() <= SHORT_HEAD ? head : head.substring(0, SHORT_HEAD);
     }
 
-    private String sizeText(String locale) {
-        return size != null ? MessageCatalogue.format(locale, "plan.change.size", size.toMap()) : "";
+    private static TuiRow row(PlanChangedFile file, String line) {
+        return file.binary() ? TuiRow.leaf(FILE_PREFIX + file.path(), line)
+                            : TuiRow.openable(FILE_PREFIX + file.path(), line, null);
     }
 
     /**
-     * The printed form of a file's row: its full, sanitised path in the column, so that the path a
-     * reader copies is the one {@code --file} accepts. A rename names the full path it came from
-     * after the counts, so that the leading path stays the one the file route takes.
+     * The columns the rows of one list share: the two figures end at the same place in every row, and the path
+     * gives way before the figures and the mark of an unplanned file do.
      *
-     * @param file   the changed file
-     * @param locale the interface locale
-     * @return the row as the one-shot prints it
+     * @param path     the cells of the path column
+     * @param added    the cells of the added lines
+     * @param removed  the cells of the removed lines
+     * @param binary   the word a binary file has in place of the figures
+     * @param notInPlan the mark of a file the plan did not name
      */
-    private TuiRow printableFileRow(PlanChangedFile file, String locale) {
-        var line = new StringBuilder();
-        line.append(mark(file)).append(MARK_SEPARATOR);
-        line.append(TuiLayout.sanitizeCell(file.path())).append(COUNT_SEPARATOR);
-        appendCounts(line, file, locale);
-        var renamedFrom = file.renamedFrom();
-        if (renamedFrom != null) {
-            line.append(MARK_SEPARATOR).append(ARROW).append(TuiLayout.sanitizeCell(renamedFrom));
-        }
-        var text = line.toString();
-        return file.binary() ? TuiRow.leaf(FILE_PREFIX + file.path(), text)
-                            : TuiRow.openable(FILE_PREFIX + file.path(), text, null);
-    }
+    private record Grid(int path, int added, int removed, String binary, String notInPlan) {
 
-    private void appendCounts(StringBuilder line, PlanChangedFile file, String locale) {
-        if (file.binary()) {
-            line.append(MessageCatalogue.format(locale, "plan.changes.binary", Map.of()));
-        } else {
-            line.append(ADDED).append(file.added());
-            if (file.removed() > 0) {
-                line.append(' ').append(REMOVED).append(file.removed());
+        static Grid of(List<PlanChangedFile> files, int room, String locale) {
+            var binary = MessageCatalogue.format(locale, "plan.changes.binary", Map.of());
+            var notInPlan = MessageCatalogue.format(locale, "plan.changes.unplanned", Map.of());
+            int added = widest(files.stream().filter(file -> !file.binary()).map(Grid::addedOf));
+            int removed = widest(files.stream().filter(file -> !file.binary()).map(Grid::removedOf));
+            if (files.stream().anyMatch(PlanChangedFile::binary)) {
+                added = Math.max(added, TuiLayout.displayWidth(binary) - removed - (removed > 0 ? 1 : 0));
             }
+            boolean unplanned = files.stream().anyMatch(PlanChangedFile::unplanned);
+            int rest = MARK_ADDED.length() + COLUMN_GAP.length() * 2 + added + (removed > 0 ? 1 + removed : 0)
+                                + (unplanned ? COLUMN_GAP.length() + TuiLayout.displayWidth(notInPlan) : 0);
+            int path = Math.clamp((long) room - rest, 1, Math.max(1, widest(files.stream().map(Grid::pathOf))));
+            return new Grid(path, added, removed, binary, notInPlan);
         }
-        if (file.unplanned()) {
-            line.append(MARK_SEPARATOR).append(MessageCatalogue.format(locale, "plan.changes.unplanned", Map.of()));
+
+        private static int widest(Stream<String> cells) {
+            return cells.mapToInt(TuiLayout::displayWidth).max().orElse(0);
         }
-    }
 
-    private TuiRow fileRow(PlanChangedFile file, String locale) {
-        var line = new StringBuilder();
-        line.append(mark(file)).append(MARK_SEPARATOR);
-        line.append(inColumn(pathCell(file))).append(COUNT_SEPARATOR);
-        appendCounts(line, file, locale);
-        var row = TuiRow.openable(FILE_PREFIX + file.path(), line.toString(), null);
-        return file.binary() ? TuiRow.leaf(FILE_PREFIX + file.path(), line.toString()) : row;
-    }
-
-    /**
-     * @param cell the path cell
-     * @return the cell padded to the column, and never cut: a rename's two paths stay whole
-     */
-    private static String inColumn(String cell) {
-        return TuiLayout.displayWidth(cell) < PATH_WIDTH ? TuiLayout.pad(cell, PATH_WIDTH) : cell;
-    }
-
-    private static String pathCell(PlanChangedFile file) {
-        var renamedFrom = file.renamedFrom();
-        if (renamedFrom == null) {
-            return abbreviatedPath(file.path());
+        private static String addedOf(PlanChangedFile file) {
+            return ADDED + file.added();
         }
-        var fromName = abbreviatedName(renamedFrom);
-        if (!fromName.equals(abbreviatedName(file.path()))) {
-            // The names differ: both fit beside the counts.
-            return abbreviatedName(file.path()) + ARROW + fromName;
-        }
-        // A move inside the project keeps the name: the row names the directory it came from.
-        return abbreviatedName(file.path()) + ARROW + Glyphs.ELLIPSIS + "/" + parentName(renamedFrom) + "/" + Glyphs.ELLIPSIS;
-    }
 
-    /**
-     * @param path the file's path
-     * @return the name of the directory that holds the file
-     */
-    private static String parentName(String path) {
-        var safe = TuiLayout.sanitizeCell(path);
-        var cut = safe.lastIndexOf('/');
-        if (cut < 0) {
-            return safe;
+        private static String removedOf(PlanChangedFile file) {
+            return file.removed() > 0 ? REMOVED + file.removed() : "";
         }
-        var parent = safe.substring(0, cut);
-        var parentCut = parent.lastIndexOf('/');
-        return parentCut < 0 ? parent : parent.substring(parentCut + 1);
-    }
 
-    /**
-     * @param path the file's path
-     * @return the path as it fits the column: its first segment, an ellipsis, and its last two
-     */
-    private static String abbreviatedPath(String path) {
-        var safe = TuiLayout.sanitizeCell(path);
-        var segments = safe.split("/");
-        if (segments.length <= 3) {
-            return safe;
+        private static String pathOf(PlanChangedFile file) {
+            var from = file.renamedFrom();
+            var path = TuiLayout.sanitizeCell(file.path());
+            return from == null ? path : path + ARROW + TuiLayout.sanitizeCell(from);
         }
-        return segments[0] + "/" + Glyphs.ELLIPSIS + "/" + segments[segments.length - 2] + "/" + segments[segments.length - 1];
-    }
 
-    /**
-     * @param path the file's path
-     * @return its last segment with an ellipsis in front, so both paths of a rename fit the column
-     */
-    private static String abbreviatedName(String path) {
-        var safe = TuiLayout.sanitizeCell(path);
-        var cut = safe.lastIndexOf('/');
-        return cut < 0 ? safe : Glyphs.ELLIPSIS + "/" + safe.substring(cut + 1);
+        /** The path as its column holds it: cut in its folders, so that the file's name stays. */
+        private String fittedPath(PlanChangedFile file) {
+            var from = file.renamedFrom();
+            if (from == null || TuiLayout.displayWidth(pathOf(file)) <= path) {
+                return from == null ? TuiLayout.truncatePath(file.path(), path) : pathOf(file);
+            }
+            int both = path - TuiLayout.displayWidth(ARROW);
+            return TuiLayout.truncatePath(file.path(), both - both / 2) + ARROW + TuiLayout.truncatePath(from, both / 2);
+        }
+
+        private String figures(PlanChangedFile file) {
+            int width = added + (removed > 0 ? 1 + removed : 0);
+            if (file.binary()) {
+                return left(binary, width);
+            }
+            return left(addedOf(file), added) + (removed > 0 ? " " + left(removedOf(file), removed) : "");
+        }
+
+        private static String left(String cell, int columns) {
+            return " ".repeat(Math.max(0, columns - TuiLayout.displayWidth(cell))) + cell;
+        }
+
+        private String unplannedMark(PlanChangedFile file) {
+            return file.unplanned() ? COLUMN_GAP + notInPlan : "";
+        }
+
+        /** The row of the full-screen list: the path first, the figures at one place behind it. */
+        String line(PlanChangedFile file) {
+            return mark(file) + COLUMN_GAP + TuiLayout.pad(fittedPath(file), path) + COLUMN_GAP + figures(file)
+                                + unplannedMark(file);
+        }
+
+        /** The printed row: the figures first, so that the path behind them stays whole and unpadded. */
+        String printed(PlanChangedFile file) {
+            return mark(file) + COLUMN_GAP + figures(file) + COLUMN_GAP + pathOf(file) + unplannedMark(file);
+        }
     }
 
     private static String mark(PlanChangedFile file) {

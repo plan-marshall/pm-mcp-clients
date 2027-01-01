@@ -26,6 +26,7 @@ import java.util.concurrent.Callable;
 import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.MachineApiPaths;
 import de.planmarshall.api.changes.PlanChangeFile;
 import de.planmarshall.api.changes.PlanChangesAnswer;
 import de.planmarshall.api.changes.PlanChangesCaptured;
@@ -39,12 +40,11 @@ import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
-import de.planmarshall.api.process.LeafJob;
 import de.planmarshall.api.process.LeafTask;
-import de.planmarshall.api.process.NodeState;
+import de.planmarshall.api.overview.NeedsOperatorItem;
+import de.planmarshall.api.overview.NeedsOperatorPage;
 import de.planmarshall.api.process.OffTrackInfo;
 import de.planmarshall.api.process.ProcessNode;
-import de.planmarshall.api.process.ProcessTokens;
 import de.planmarshall.api.process.ProcessTree;
 import de.planmarshall.api.process.TaskActivity;
 import de.planmarshall.api.report.ChangeMapRecord;
@@ -60,14 +60,17 @@ import de.planmarshall.api.report.TokenUsageRecord;
 import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.runtime.RuntimeClient;
 import de.planmarshall.api.start.EntryKind;
+import de.planmarshall.operator.actions.WorkActionsClient;
 import de.planmarshall.operator.overview.OverviewFullScreenApp;
 import de.planmarshall.operator.planview.ActivityLines;
 import de.planmarshall.operator.planview.ActivityPages;
 import de.planmarshall.operator.planview.ChangesLevel;
 import de.planmarshall.operator.planview.PlanChangeSizes;
 import de.planmarshall.operator.planview.PlanCompletionLevel;
+import de.planmarshall.operator.planview.PlanFactsReader;
+import de.planmarshall.operator.planview.PlanPath;
+import de.planmarshall.operator.planview.PlanPrint;
 import de.planmarshall.operator.planview.PlanViewFormatting;
-import de.planmarshall.operator.planview.PlanViewLevel;
 import de.planmarshall.operator.tui.FullScreenAvailability;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
@@ -117,6 +120,7 @@ public final class PlanCommand implements Callable<Integer> {
     private static final String KIND = "plan";
     private static final String RUNNING_STATE = "running";
     private static final String PLANS_API = "/api/v1/plans/";
+    private static final String PATH_SEPARATOR = " " + Glyphs.CHEVRON + " ";
     private static final String PROCESS_PATH = "/process";
 
     private static final String KEY_DURATION = "duration";
@@ -312,9 +316,6 @@ public final class PlanCommand implements Callable<Integer> {
             return printActivity(out, err, runtime);
         }
         var path = PLANS_API + OperatorUrlUtil.encodePathSegment(planId) + PROCESS_PATH;
-        if (depth != null) {
-            path += "?depth=" + depth;
-        }
         var response = runtime.send(HttpRequest.get(path));
         if (response.status() == 200) {
             if (pendingUnavailable != null) {
@@ -323,7 +324,7 @@ public final class PlanCommand implements Callable<Integer> {
                 TuiScreenDriver.printUnavailable(context, err, unavailable, TuiLayout.View.PLAN,
                                     pendingUnavailableColumns);
             }
-            printProcess(out, response.bodyText());
+            printProcess(out, runtime, response.bodyText());
             return 0;
         }
         if (response.status() == 404) {
@@ -355,8 +356,12 @@ public final class PlanCommand implements Callable<Integer> {
             }
             // A further page that fails is no first page to print as it came: the read fails as a whole.
             var taskActivity = ActivityPages.readFurther(first, path, runtime::send);
-            var taskState = taskStateOf(runtime, planId, taskActivity.taskId());
-            printTaskActivity(out, planId, taskActivity, taskState);
+            var tree = processOf(runtime, planId);
+            var step = tree == null ? null : stepOf(tree.nodes(), taskActivity.taskId());
+            out.println(pathOf(tree, planId, context.clientEnvironment().locale())
+                                + (step == null ? "" : PATH_SEPARATOR + OutputSafety.stripControlSequences(step.title()))
+                                + PATH_SEPARATOR + OutputSafety.stripControlSequences(taskActivity.taskId()));
+            printTaskActivity(out, taskActivity, step == null ? null : stateOf(step, taskActivity.taskId()));
             return 0;
         }
         if (response.status() == 404) {
@@ -365,11 +370,10 @@ public final class PlanCommand implements Callable<Integer> {
         throw new OperatorRefusedException("plan activity " + planId + " " + activity, response);
     }
 
-    private void printProcess(PrintWriter out, String body) throws IOException {
+    private void printProcess(PrintWriter out, RuntimeClient runtime, String body) throws IOException {
         if (body.contains("\"nodes\"") || body.contains("\"plan_id\"")) {
             try {
-                var tree = ProcessTree.fromJson(body);
-                printProcessTree(out, tree);
+                printPlan(out, runtime, ProcessTree.fromJson(body));
                 return;
             } catch (IOException _) {
                 // Not a process tree the parser can read: fall through to print bodyText
@@ -377,6 +381,24 @@ public final class PlanCommand implements Callable<Integer> {
         }
         out.println(body);
         out.flush();
+    }
+
+    private void printPlan(PrintWriter out, RuntimeClient runtime, ProcessTree tree) {
+        var locale = context.clientEnvironment().locale();
+        var facts = PlanFactsReader.read(runtime::send,
+                            held -> new WorkActionsClient(context).hold(runtime, KIND, held), tree, needs(runtime), locale,
+                            context.clock().instant());
+        new PlanPrint(context, tree, facts, all, depth, tokens, components).print(out);
+    }
+
+    /** What needs the operator, for the question the plan asks; a runtime that does not say it leaves it out. */
+    private static List<NeedsOperatorItem> needs(RuntimeClient runtime) {
+        try {
+            var response = runtime.send(HttpRequest.get(MachineApiPaths.NEEDS_OPERATOR));
+            return response.status() == 200 ? NeedsOperatorPage.fromJson(response.bodyText()).items() : List.of();
+        } catch (IOException | IllegalArgumentException _) {
+            return List.of();
+        }
     }
 
     private int listPlans(PrintWriter out, RuntimeClient runtime) throws IOException {
@@ -506,8 +528,13 @@ public final class PlanCommand implements Callable<Integer> {
             return refuse(spec.commandLine().getErr(),
                                 MessageCatalogue.format(locale, "plan.changes.unavailable", Map.of()));
         }
-        var level = new ChangesLevel(planId, answer, PlanChangeSizes.sizeOf(runtime, planId));
+        var tree = processOf(runtime, planId);
+        var level = new ChangesLevel(planId, pathOf(tree, planId, locale), answer, tree == null ? null : tree.change());
         out.println(level.breadcrumb(locale));
+        var headLine = level.headLine(locale);
+        if (headLine != null) {
+            out.println("  " + headLine);
+        }
         if (changesFile == null || !(answer instanceof PlanChangesCaptured captured)) {
             // The whole list, or the refusal's own text: a plan without a capture holds no file.
             printRows(out, level.printableRows(locale));
@@ -592,41 +619,42 @@ public final class PlanCommand implements Callable<Integer> {
                             .orElse(false);
     }
 
-    private @Nullable String taskStateOf(RuntimeClient runtime, String planId, String taskId) {
+    /** The plan's process, for its path; {@code null} where the runtime does not give it. */
+    private static @Nullable ProcessTree processOf(RuntimeClient runtime, String planId) {
         try {
             var response = runtime.send(HttpRequest.get(PLANS_API + OperatorUrlUtil.encodePathSegment(planId)
                                 + PROCESS_PATH));
-            if (response.status() != 200) {
-                return null;
-            }
-            return findTaskStatus(ProcessTree.fromJson(response.bodyText()).nodes(), taskId);
+            return response.status() == 200 ? ProcessTree.fromJson(response.bodyText()) : null;
         } catch (IOException | IllegalArgumentException _) {
             return null;
         }
     }
 
-    private static @Nullable String findTaskStatus(List<ProcessNode> nodes, String taskId) {
+    private static String pathOf(@Nullable ProcessTree tree, String planId, String locale) {
+        return tree == null ? OutputSafety.stripControlSequences(planId) : PlanPath.of(tree, locale, null);
+    }
+
+    private static @Nullable ProcessNode stepOf(List<ProcessNode> nodes, String taskId) {
         for (var node : nodes) {
-            for (var task : node.leafTasks()) {
-                if (task.taskId().equals(taskId)) {
-                    return task.status();
-                }
+            if (stateOf(node, taskId) != null) {
+                return node;
             }
-            var nested = findTaskStatus(node.subNodes(), taskId);
-            if (nested != null) {
-                return nested;
+            var below = stepOf(node.subNodes(), taskId);
+            if (below != null) {
+                return below;
             }
         }
         return null;
     }
 
-    private void printTaskActivity(PrintWriter out, String planId, TaskActivity act,
+    private static @Nullable String stateOf(ProcessNode node, String taskId) {
+        return node.leafTasks().stream().filter(task -> task.taskId().equals(taskId)).map(LeafTask::status)
+                            .findFirst().orElse(null);
+    }
+
+    private void printTaskActivity(PrintWriter out, TaskActivity act,
                         @Nullable String taskState) {
         var locale = context.clientEnvironment().locale();
-        var cleanPlan = OutputSafety.stripControlSequences(planId);
-        var cleanTask = OutputSafety.stripControlSequences(act.taskId());
-        out.printf("%s" + Glyphs.SEP + "%s%n", cleanPlan, cleanTask);
-
         var duration = Display.duration(locale, act.durationSeconds());
         var tokensStr = MessageCatalogue.format(locale, "report.completion.tokens_count",
                             Map.of(KEY_TOKENS, TokenFormat.formatTokens(act.tokensSoFar(), false, locale)));
@@ -676,383 +704,6 @@ public final class PlanCommand implements Callable<Integer> {
                             : Map.<String, Object>of(KEY_SIGNAL, sig, "action", action);
         out.println("  " + OperatorStyle.paintWarning(MessageCatalogue.format(locale, key, args),
                             OperatorStyle.of(context)));
-    }
-
-    /**
-     * @param tree   the process tree
-     * @param locale the interface locale
-     * @return the pull request part of the tree's head line, empty when the plan has none
-     */
-    private static String pullRequestSuffix(OperatorContext context, ProcessTree tree, String locale) {
-        var number = tree.pullRequestNumber();
-        if (number == null) {
-            return "";
-        }
-        var url = tree.pullRequestUrl();
-        var urlPart = url != null ? " " + OutputSafety.stripControlSequences(url) : "";
-        return Glyphs.SEP + MessageCatalogue.format(locale, "operator.plan.tree.pull_request",
-                            Map.of("number", OperatorStyle.link(context, url, String.valueOf(number)))) + urlPart;
-    }
-
-    private void printProcessTree(PrintWriter out, ProcessTree tree) {
-        var projectStr = OutputSafety.stripControlSequences(tree.project().projectId());
-        @Nullable String epicStr = tree.epic() != null
-                            ? OutputSafety.stripControlSequences(tree.epic().epicId()) : null;
-        var planStr = OutputSafety.stripControlSequences(tree.planId());
-
-        if (!projectStr.isEmpty()) {
-            if (epicStr != null && !epicStr.isEmpty()) {
-                out.printf("%s " + Glyphs.CHEVRON + " %s " + Glyphs.CHEVRON + " %s%n", projectStr, epicStr, planStr);
-            } else {
-                out.printf("%s " + Glyphs.CHEVRON + " %s%n", projectStr, planStr);
-            }
-        }
-
-        var locale = context.clientEnvironment().locale();
-        var durationStr = tree.durationSeconds() > 0 ? Glyphs.SEP + Display.duration(locale, tree.durationSeconds()) : "";
-        var prStr = pullRequestSuffix(context, tree, locale);
-        out.printf("%s" + Glyphs.SEP + "%s" + Glyphs.SEP + "%s%s%s%n",
-                            planStr,
-                            OutputSafety.stripControlSequences(tree.currentPhase()),
-                            OutputSafety.stripControlSequences(PlanViewFormatting.phaseState(locale, tree.phaseState())),
-                            durationStr,
-                            prStr);
-
-        if (!projectStr.isEmpty()) {
-            if (epicStr != null && !epicStr.isEmpty()) {
-                out.printf("  %s" + Glyphs.SEP + "%s %s %s%n",
-                                    MessageCatalogue.format(locale, "operator.plan.tree.context",
-                                                        Map.of(KEY_PROJECT, projectStr)),
-                                    MessageCatalogue.format(locale, "common.kind.epic", Map.of()),
-                                    AsciiOutput.pad(out, epicStr, 20),
-                                    MessageCatalogue.format(locale, "operator.plan.tree.hint_project_epic",
-                                                        Map.of(KEY_PROJECT, projectStr, "epic", epicStr)));
-            } else {
-                out.printf("  %s%s%n",
-                                    MessageCatalogue.format(locale, "operator.plan.tree.context",
-                                                        Map.of(KEY_PROJECT, AsciiOutput.pad(out, projectStr, 35))),
-                                    MessageCatalogue.format(locale, "operator.plan.tree.hint_project",
-                                                        Map.of(KEY_PROJECT, projectStr)));
-            }
-        }
-
-        out.printf("  %s   %s %s%n",
-                            MessageCatalogue.format(locale, "operator.plan.tree.tokens_so_far", Map.of()),
-                            AsciiOutput.pad(out, formatTokens(tree.tokensSoFar(), locale), 25),
-                            MessageCatalogue.format(locale, "operator.plan.tree.tokens_hint",
-                                                Map.of("plan", planStr)));
-
-        int maxDepth = parseDepth(depth, all);
-        renderNodes(out, tree.nodes(), 1, new TreeColumns(maxDepth, stateWidth(out, tree.nodes(), locale, maxDepth)));
-        out.flush();
-    }
-
-    /**
-     * What every row of the printed tree shares.
-     *
-     * @param maxDepth   the deepest level that is printed
-     * @param stateWidth the width of the state column
-     */
-    private record TreeColumns(int maxDepth, int stateWidth) {
-    }
-
-    private void renderNodes(PrintWriter out, List<ProcessNode> nodes, int level, TreeColumns columns) {
-        for (var node : nodes) {
-            renderNode(out, node, level, columns);
-        }
-    }
-
-    /**
-     * @param out      the writer the tree is printed on
-     * @param nodes    the nodes of the tree
-     * @param locale   the interface locale
-     * @param maxDepth the deepest level that is printed
-     * @return the width of the state column: that of its longest cell as the writer writes it, which
-     *         is the longest state word of the language, or a cell the tree prints that is longer (a
-     *         node that ran more than once, the word of a task or of a job)
-     */
-    private static int stateWidth(PrintWriter out, List<ProcessNode> nodes, String locale, int maxDepth) {
-        var cells = new ArrayList<String>();
-        for (var state : NodeState.values()) {
-            cells.add(PlanViewFormatting.shortState(locale, state));
-        }
-        addStateCells(cells, nodes, locale, 1, maxDepth);
-        int width = 0;
-        for (var cell : cells) {
-            width = Math.max(width, AsciiOutput.cells(out, cell));
-        }
-        return width;
-    }
-
-    /** Adds the state cells of the rows {@link #renderNode} prints for these nodes and below them. */
-    private static void addStateCells(List<String> cells, List<ProcessNode> nodes, String locale, int level,
-                        int maxDepth) {
-        for (var node : nodes) {
-            var state = NodeState.fromValue(node.state());
-            if (node.pruneReason() == null && state != NodeState.NOT_IN_PLAN) {
-                cells.add(nodeStateCell(node, state, locale));
-                if (level < maxDepth) {
-                    addLeafStateCells(cells, node, locale);
-                    addStateCells(cells, node.subNodes(), locale, level + 1, maxDepth);
-                }
-            }
-        }
-    }
-
-    private static void addLeafStateCells(List<String> cells, ProcessNode node, String locale) {
-        for (var task : node.leafTasks()) {
-            cells.add(PlanViewFormatting.shortTaskState(locale, task.status()));
-        }
-        var job = node.leafJob();
-        if (job != null) {
-            cells.add(PlanViewFormatting.shortTaskState(locale, job.status()));
-        }
-    }
-
-    /**
-     * @param node   a node the tree prints
-     * @param state  the node's state
-     * @param locale the interface locale
-     * @return the state cell of the node's row: its word of the plan view, never the name the wire
-     *         gives it, and behind it how often a done node ran when it ran more than once
-     */
-    private static String nodeStateCell(ProcessNode node, NodeState state, String locale) {
-        var word = PlanViewFormatting.shortState(locale, state);
-        return node.runCount() > 1 && state == NodeState.DONE ? word + " " + Glyphs.TIMES + node.runCount() : word;
-    }
-
-    /**
-     * @param kind   the kind of a tree node
-     * @param locale the interface locale
-     * @return the word that precedes the node's title: the phase word for a phase, the
-     *         sub-workflow word for a sub-workflow, nothing for any other kind
-     */
-    private static String kindPrefix(@Nullable String kind, String locale) {
-        if (PHASE.equals(kind)) {
-            return MessageCatalogue.format(locale, "plan.node.kind.phase", Map.of());
-        }
-        if ("sub_workflow".equals(kind)) {
-            return MessageCatalogue.format(locale, "plan.node.kind.sub_workflow", Map.of());
-        }
-        return "";
-    }
-
-    /**
-     * @param title the node's title
-     * @param locale the interface locale
-     * @return {@code true} when the title already names its own kind, in the interface's word or in
-     *         the runtime's own English one; a title that merely starts with the kind's letters
-     *         ({@code Phasenplan}) names no kind
-     */
-    private static boolean titleNamesItsKind(String title, String locale) {
-        var phase = MessageCatalogue.format(locale, "plan.node.kind.phase", Map.of());
-        var subWorkflow = MessageCatalogue.format(locale, "plan.node.kind.sub_workflow", Map.of());
-        return startsWithKindWord(title, PHASE) || startsWithKindWord(title, "sub-workflow")
-                            || (!phase.isBlank() && startsWithKindWord(title, phase))
-                            || (!subWorkflow.isBlank() && startsWithKindWord(title, subWorkflow));
-    }
-
-    /**
-     * @param title the node's title
-     * @param word  the kind's word
-     * @return {@code true} when the title is that word or starts with it as a word of its own,
-     *         never when it only starts with its letters
-     */
-    private static boolean startsWithKindWord(String title, String word) {
-        return title.equals(word) || title.startsWith(word + " ");
-    }
-
-    private void renderNode(PrintWriter out, ProcessNode node, int level, TreeColumns columns) {
-        var indent = "  ".repeat(level);
-        var stateEnum = NodeState.fromValue(node.state());
-        // The sign comes from the table the writer writes in, so the plain signs stay distinct
-        // (not in plan `.`, not taken `-`) and the cell is measured as written.
-        var glyph = Glyphs.stateGlyph(stateEnum, AsciiOutput.isConverting(out));
-        var locale = context.clientEnvironment().locale();
-
-        if (node.pruneReason() != null || stateEnum == NodeState.NOT_IN_PLAN) {
-            printNodeNotInPlan(out, locale, indent, signCell(out, null, glyph), node);
-            return;
-        }
-
-        int maxDepth = columns.maxDepth();
-        var stateCol = AsciiOutput.pad(out, nodeStateCell(node, stateEnum, locale), columns.stateWidth());
-
-        var kindPrefix = kindPrefix(node.kind(), locale);
-        var title = OutputSafety.stripControlSequences(node.title());
-        if (titleNamesItsKind(title, locale)) {
-            kindPrefix = "";
-        }
-        var titleCol = kindPrefix.isEmpty() ? title : kindPrefix + " " + title;
-
-        printRow(out, indent, signCell(out, OperatorStyle.stateRole(stateEnum.value()), glyph), stateCol,
-                            titleCol, nodeInfo(node, stateEnum, locale));
-
-        if ((level + 1) <= maxDepth && !node.leafTasks().isEmpty()) {
-            printLeafTasks(out, node.leafTasks(), level + 1, columns.stateWidth());
-        }
-
-        var leafJob = node.leafJob();
-        if ((level + 1) <= maxDepth && leafJob != null) {
-            printLeafJob(out, leafJob, level + 1, columns.stateWidth());
-        }
-
-        if (level < maxDepth && !node.subNodes().isEmpty()) {
-            renderNodes(out, node.subNodes(), level + 1, columns);
-        }
-    }
-
-    private void printNodeNotInPlan(PrintWriter out, String locale, String indent, String glyph, ProcessNode node) {
-        var reason = PlanViewFormatting.pruneReason(locale, node.pruneReason());
-        out.println(indent + glyph + " " + MessageCatalogue.format(
-                            locale, "operator.plan.tree.not_in_plan", Map.of(
-                                                "title", OutputSafety.stripControlSequences(node.title()),
-                                                KEY_REASON, reason.isBlank() ? "" : " (" + reason + ")")));
-    }
-
-    /**
-     * @param node   the node
-     * @param state  the node's state
-     * @param locale the interface locale
-     * @return the parts that follow the node's title, as one text
-     */
-    private static String nodeInfo(ProcessNode node, NodeState state, String locale) {
-        var infoParts = new ArrayList<String>();
-        var currentRunStr = node.currentRun() > 1 && state == NodeState.RUNNING
-                            ? MessageCatalogue.format(locale, "operator.plan.tree.run", Map.of(KEY_RUN, node.currentRun()))
-                            : "";
-        var durationStr = node.durationSeconds() > 0 ? Display.duration(locale, node.durationSeconds()) : "";
-        if (!currentRunStr.isEmpty()) {
-            infoParts.add(currentRunStr);
-        }
-        if (!durationStr.isEmpty()) {
-            infoParts.add(durationStr);
-        }
-        if (!node.leafTasks().isEmpty()) {
-            long doneCount = node.leafTasks().stream()
-                                .filter(task -> "done".equalsIgnoreCase(task.status())
-                                                    || "submitted".equalsIgnoreCase(task.status()))
-                                .count();
-            infoParts.add(MessageCatalogue.format(locale, "operator.plan.tree.tasks",
-                                Map.of("done", doneCount, KEY_TOTAL, node.leafTasks().size())));
-        }
-        if (node.waitsFor() != null && !node.waitsFor().isBlank()) {
-            infoParts.add(MessageCatalogue.format(locale, "operator.plan.tree.waits",
-                                Map.of("target", OutputSafety.stripControlSequences(node.waitsFor()))));
-        }
-        return String.join(Glyphs.SEP, infoParts);
-    }
-
-    private void printLeafTasks(PrintWriter out, List<LeafTask> tasks, int level, int stateWidth) {
-        var locale = context.clientEnvironment().locale();
-        var taskIndent = "  ".repeat(level);
-        for (var task : tasks) {
-            var taskGlyph = signCell(out, OperatorStyle.stateRole(task.status()),
-                                PlanViewLevel.taskGlyph(task.status(), AsciiOutput.isConverting(out)));
-            var taskStateCol = AsciiOutput.pad(out, PlanViewFormatting.shortTaskState(locale, task.status()),
-                                stateWidth);
-            var taskDesc = OutputSafety.stripControlSequences(task.taskId() + " (" + task.role() + ")");
-            var taskInfoParts = new ArrayList<String>();
-            if (task.durationSeconds() > 0) {
-                taskInfoParts.add(Display.duration(locale, task.durationSeconds()));
-            }
-            var taskOutcome = task.outcome();
-            if (taskOutcome != null && !taskOutcome.isBlank()
-                                && !PlanViewLevel.outcomeImpliedByState(task.status(), taskOutcome)) {
-                taskInfoParts.add(closedWord(locale, "plan.task.outcome.", taskOutcome));
-            }
-            if (task.offTrack() != null) {
-                taskInfoParts.add(MessageCatalogue.format(locale, "operator.plan.tree.off_track",
-                                    Map.of(KEY_SIGNAL, PlanViewFormatting.signal(locale, task.offTrack().signal()))));
-            }
-            printRow(out, taskIndent, taskGlyph, taskStateCol, taskDesc,
-                                String.join(Glyphs.SEP, taskInfoParts));
-        }
-    }
-
-    private void printLeafJob(PrintWriter out, LeafJob job, int level, int stateWidth) {
-        var locale = context.clientEnvironment().locale();
-        var jobIndent = "  ".repeat(level);
-        var jobGlyph = signCell(out, OperatorStyle.stateRole(job.status()),
-                            PlanViewLevel.taskGlyph(job.status(), AsciiOutput.isConverting(out)));
-        var jobStateCol = AsciiOutput.pad(out, PlanViewFormatting.shortTaskState(locale, job.status()), stateWidth);
-        var jobDesc = MessageCatalogue.format(locale, "plan.node.kind.job", Map.of())
-                            + OutputSafety.stripControlSequences(" (" + job.kind() + ")");
-        var jobInfoParts = new ArrayList<String>();
-        if (job.durationSeconds() > 0) {
-            jobInfoParts.add(Display.duration(locale, job.durationSeconds()));
-        }
-        if (job.waitsSlot()) {
-            jobInfoParts.add(MessageCatalogue.format(locale, "operator.plan.tree.waits_slot", Map.of()));
-        }
-        var jobOutcome = job.outcome();
-        if (jobOutcome != null && !jobOutcome.isBlank()
-                            && !PlanViewLevel.outcomeImpliedByState(job.status(), jobOutcome)) {
-            jobInfoParts.add(closedWord(locale, "plan.job.outcome.", jobOutcome));
-        }
-        printRow(out, jobIndent, jobGlyph, jobStateCol, jobDesc,
-                            String.join(Glyphs.SEP, jobInfoParts));
-    }
-
-    /**
-     * @param out   the writer the row is printed on
-     * @param role  the colour role of the state, or {@code null}
-     * @param glyph the sign of the state, in the table the writer writes in
-     * @return the painted sign, padded to the widest sign of that table: the plain sign of a running
-     *         node takes two cells, and the rows of the other states stay in its column
-     */
-    private String signCell(PrintWriter out, Style.@Nullable Role role, String glyph) {
-        var converting = AsciiOutput.isConverting(out);
-        int width = 0;
-        for (var state : NodeState.values()) {
-            width = Math.max(width, AsciiOutput.cells(out, Glyphs.stateGlyph(state, converting)));
-        }
-        return paintState(role, glyph) + " ".repeat(Math.max(0, width - AsciiOutput.cells(out, glyph)));
-    }
-
-    /**
-     * @param locale the interface locale
-     * @param prefix the key prefix of a closed list
-     * @param value  the value the runtime served
-     * @return the catalogue word of the value, or the value as written when the list has no key
-     */
-    private static String closedWord(String locale, String prefix, String value) {
-        var key = prefix + value.toLowerCase(Locale.ROOT);
-        return MessageCatalogue.hasKey(locale, key)
-                            ? MessageCatalogue.format(locale, key, Map.of())
-                            : OutputSafety.stripControlSequences(value);
-    }
-
-    private String paintState(Style.@Nullable Role role, String text) {
-        return role == null ? text : OperatorStyle.of(context).paint(role, text);
-    }
-
-    private static void printRow(PrintWriter out, String indent, String glyph, String stateCol, String titleCol,
-                        String info) {
-        var row = indent + glyph + " " + stateCol + " ";
-        out.println(info.isEmpty() ? row + titleCol : row + AsciiOutput.pad(out, titleCol, TITLE_COLUMN) + " " + info);
-    }
-
-    static String formatTokens(ProcessTokens tokens, String locale) {
-        if (tokens.noneYet()) {
-            return MessageCatalogue.format(locale, "plan.view.tokens_none", Map.of());
-        }
-        var prefix = tokens.floor() ? Glyphs.GE + " " : "";
-        return prefix + MessageCatalogue.format(locale, "operator.plan.tokens.split", Map.of(
-                            KEY_TOTAL, TokenFormat.formatTokens(tokens.total(), false, locale),
-                            KEY_INPUT, TokenFormat.formatTokens(tokens.input(), false, locale),
-                            KEY_OUTPUT, TokenFormat.formatTokens(tokens.output(), false, locale)));
-    }
-
-    static String formatTokens(ProcessTokens tokens) {
-        return formatTokens(tokens, "en");
-    }
-
-    private static int parseDepth(@Nullable Integer depth, boolean all) {
-        if (all) {
-            return Integer.MAX_VALUE;
-        }
-        return depth != null ? depth : 3;
     }
 
     /**

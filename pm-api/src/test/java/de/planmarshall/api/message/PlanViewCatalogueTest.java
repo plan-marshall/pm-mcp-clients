@@ -15,6 +15,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.ParameterizedTest;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
@@ -104,6 +106,35 @@ class PlanViewCatalogueTest {
                         + "alle \u00c4nderungen werden gezeigt", de.get("plan.changes.commit.gone")));
     }
 
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            plan.node.state.waiting     | waits for you                                | wartet auf dich
+            plan.node.state.planned     | not reached                                  | nicht erreicht
+            plan.node.state.not_taken   | not needed                                   | nicht gebraucht
+            plan.node.state.running_run | run 7                                        | Lauf 7
+            plan.node.run               | 2 runs                                       | 2 L\u00e4ufe
+            plan.route.names            | init, refine and plan                        | init, refine und plan
+            plan.route.again            | runs again after this                        | l\u00e4uft danach wieder
+            plan.route.steps_done       | 2 steps done, the longest self-review 11 min | 2 Schritte fertig, am l\u00e4ngsten self-review 11 min
+            plan.route.steps_open       | 2 steps not reached, many run only when something is found | 2 Schritte nicht erreicht, viele laufen nur, wenn etwas gefunden wird
+            plan.route.tasks_done       | 2 tasks done                                 | 2 Aufgaben fertig
+            plan.route.tasks_more       | 2 more tasks                                 | 2 weitere Aufgaben
+            plan.route.all_steps        | All steps, in the order of the process       | Alle Schritte, in der Reihenfolge des Prozesses
+            plan.route.word.here        | here                                         | hier
+            plan.route.word.waits       | waits                                        | wartet
+            plan.route.word.to_do       | to do                                        | offen
+            plan.route.word.to_come     | to come                                      | kommt noch
+            """)
+    @DisplayName("should say the words of the route in both languages")
+    void shouldSayTheWordsOfTheRoute(String key, String english, String german) {
+        var values = Map.<String, Object>of("run", 7, "count", 2, "name", "self-review", "duration", "11 min",
+                "landing", "yes", "first", "init, refine", "last", "plan");
+
+        assertAll(
+                () -> assertEquals(english, MessageCatalogue.format("en", key, values)),
+                () -> assertEquals(german, MessageCatalogue.format("de", key, values)));
+    }
+
     @Test
     @DisplayName("should contain the area's literal key set in the English pack")
     void shouldContainAllSpecificationKeys() {
@@ -121,8 +152,6 @@ class PlanViewCatalogueTest {
                 "plan.node.state.not_taken",
                 "plan.node.state.not_in_plan",
                 "plan.node.kind.phase",
-                "plan.node.kind.sub_workflow",
-                "plan.node.kind.job",
                 "plan.node.kind.tasks",
                 "plan.node.kind.waits",
                 "plan.node.select",
@@ -138,7 +167,6 @@ class PlanViewCatalogueTest {
                 "plan.node.run",
                 "plan.not_in_plan.group",
                 "plan.not_in_plan.reason",
-                "plan.leaf.tasks_done",
                 "plan.leaf.task",
                 "plan.leaf.job",
                 "plan.leaf.fired",
@@ -148,7 +176,6 @@ class PlanViewCatalogueTest {
                 "plan.view.ended",
                 "plan.view.state",
                 "plan.view.holds",
-                "plan.view.pull_request",
                 "plan.leaf.job_waits_slot",
                 "plan.view.tokens",
                 "plan.view.tokens_none",
@@ -290,12 +317,6 @@ class PlanViewCatalogueTest {
     @Test
     @DisplayName("should format parameterized plan and epic messages")
     void shouldFormatParameterizedMessages() {
-        var tasksDoneEn = MessageCatalogue.format("en", "plan.leaf.tasks_done", Map.of("done", 2, "total", 5));
-        assertEquals("2 of 5 tasks done", tasksDoneEn);
-
-        var tasksDoneDe = MessageCatalogue.format("de", "plan.leaf.tasks_done", Map.of("done", 2, "total", 5));
-        assertEquals("2 von 5 Aufgaben fertig", tasksDoneDe);
-
         var offTrackEn = MessageCatalogue.format("en", "plan.activity.off_track", Map.of(
                 "signal", "repeating",
                 "value", 5,

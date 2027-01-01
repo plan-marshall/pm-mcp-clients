@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -30,11 +31,15 @@ import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiLevel;
+import de.planmarshall.operator.tui.TuiLink;
+import de.planmarshall.operator.tui.TuiRow;
 import de.planmarshall.operator.tui.TuiScreen;
 import de.planmarshall.operator.tui.TuiSegment;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("EndedWorkLevel")
 @EnableGeneratorController
@@ -80,7 +85,8 @@ class EndedWorkLevelTest {
         var level = new EndedWorkLevel(page);
         var rows = level.rows("en", clock, false, false);
 
-        assertEquals(2, rows.size());
+        // The third row leads to the older page (CR2-052).
+        assertEquals(List.of("pln-1", "epc-1", EndedWorkLevel.OLDER_ROW_ID), rows.stream().map(TuiRow::id).toList());
 
         var planRow = rows.get(0);
         assertEquals("pln-1", planRow.id());
@@ -276,5 +282,38 @@ class EndedWorkLevelTest {
                             .map(AttributedString::toString).toList());
 
         assertTrue(drawn.contains("zurueckgegeben "), drawn);
+    }
+
+    @ParameterizedTest(name = "{0} columns")
+    @ValueSource(ints = {60, 80, 99, 120})
+    @DisplayName("why a plan was stopped stands below its row at every width (CR2-054)")
+    void reasonStandsAtEveryWidth(int columns) {
+        var reason = Generators.letterStrings(10, 30).next();
+        var item = new EndedWorkItem("pln-1", "plan", Generators.letterStrings(5, 9).next(), "aborted", null, null, null,
+                            reason, baseInstant.minusSeconds(3600), null);
+        var level = new EndedWorkLevel(new EndedWorkPage("proj-a", List.of(item), 1, 1, false, false, null));
+
+        var screen = new TuiScreen("Ended", TuiLevel.Kind.ENDED, level.rows("en", clock, false, false), 0, "", false, true, 0);
+        var drawn = new TuiLayout("en", false).render(screen, columns, 24).stream().map(AttributedString::toString).toList();
+
+        assertTrue(drawn.stream().anyMatch(line -> line.strip().equals(reason)), String.join("\n", drawn));
+    }
+
+    @Test
+    @DisplayName("the number of a pull request is a link where its address is a web address (CR2-043)")
+    void pullRequestIsALink() {
+        int number = Generators.integers(1, 999).next();
+        var url = "https://example.org/" + Generators.letterStrings(3, 8).next() + "/pull/" + number;
+        var web = new EndedWorkItem("pln-1", "plan", "Alpha", "merged", null, number, url, null, baseInstant, null);
+        var other = new EndedWorkItem("pln-2", "plan", "Beta", "merged", null, number, "file:///etc/hosts", null, baseInstant, null);
+        var none = new EndedWorkItem("pln-3", "plan", "Gamma", "merged", null, null, null, null, baseInstant, null);
+
+        var rows = new EndedWorkLevel(new EndedWorkPage("proj-a", List.of(web, other, none), 1, 1, false, false, null))
+                            .rows("en", clock, false, false);
+
+        assertAll(
+                            () -> assertEquals(new TuiLink("#" + number, url), rows.get(0).link()),
+                            () -> assertNull(rows.get(1).link()),
+                            () -> assertNull(rows.get(2).link()));
     }
 }

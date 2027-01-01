@@ -16,16 +16,20 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import java.util.stream.Collectors;
 
 import de.planmarshall.api.changes.PlanChangeFile;
 import de.planmarshall.api.changes.PlanChangesAnswer;
 import de.planmarshall.api.overview.ChangeSize;
+import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiRow;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 @DisplayName("ChangesLevel")
 class ChangesLevelTest {
@@ -47,6 +51,9 @@ class ChangesLevelTest {
                         + "{\"path\":\"doc/resources/relay.png\",\"status\":\"modified\",\"added\":0,\"removed\":0,"
                         + "\"binary\":true,\"unplanned\":true}]}";
 
+    private static final String PATH = "pm-mcp-clients \u203a Fix Relay Transport";
+    private static final int WIDTH = 80;
+
     private static final String NOT_CAPTURED = "{\"plan_id\":\"fix-relay\",\"state\":\"not_captured\"}";
 
     private static final String UNAVAILABLE = "{\"plan_id\":\"fix-relay\",\"state\":\"unavailable\","
@@ -65,11 +72,11 @@ class ChangesLevelTest {
                         + "\"binary\":false,\"truncated\":true,\"lines_omitted\":120}";
 
     private static ChangesLevel level() throws Exception {
-        return new ChangesLevel("fix-relay", PlanChangesAnswer.fromJson(LIST), new ChangeSize(4, 147, 15, 1));
+        return new ChangesLevel("fix-relay", PATH, PlanChangesAnswer.fromJson(LIST), new ChangeSize(4, 147, 15, 1));
     }
 
     private static String text(ChangesLevel level) {
-        return level.rows("en").stream().map(TuiRow::line).collect(Collectors.joining("\n"));
+        return level.rows("en", WIDTH).stream().map(TuiRow::line).collect(Collectors.joining("\n"));
     }
 
     @Nested
@@ -104,48 +111,74 @@ class ChangesLevelTest {
     class TheList {
 
         @Test
-        @DisplayName("the head names the plan, the capture's short head and the plan's own figures")
-        void breadcrumb() throws Exception {
+        @DisplayName("the path is the plan's own, and the line above the list has the capture and the figures (CR2-110)")
+        void pathAndHeadLine() throws Exception {
             var level = level();
 
             assertAll(
-                                () -> assertEquals("fix-relay \u203a changes \u00b7 at 9f3c2ab \u00b7 4 files \u00b7 +147 \u221215"
-                                                    + " \u00b7 1 unplanned", level.breadcrumb("en")),
-                                () -> assertEquals("fix-relay \u203a \u00c4nderungen \u00b7 bei 9f3c2ab \u00b7 4 Dateien"
-                                                    + " \u00b7 +147 \u221215 \u00b7 1 ungeplant", level.breadcrumb("de")));
+                                () -> assertEquals(PATH + " \u203a changes", level.breadcrumb("en")),
+                                () -> assertEquals(PATH + " \u203a \u00c4nderungen", level.breadcrumb("de")),
+                                () -> assertEquals("at 9f3c2ab \u00b7 4 files \u00b7 +147 \u221215 \u00b7 1 unplanned",
+                                                    level.headLine("en")),
+                                () -> assertEquals("bei 9f3c2ab \u00b7 4 Dateien \u00b7 +147 \u221215 \u00b7 1 ungeplant",
+                                                    level.headLine("de")));
         }
 
         @Test
-        @DisplayName("without a size of change the head ends at the capture, without a dangling separator")
-        void breadcrumbWithoutSize() throws Exception {
-            var level = new ChangesLevel("fix-relay", PlanChangesAnswer.fromJson(LIST), null);
+        @DisplayName("without a size of change the line above the list ends at the capture")
+        void headLineWithoutSize() throws Exception {
+            var level = new ChangesLevel("fix-relay", PATH, PlanChangesAnswer.fromJson(LIST), null);
 
-            assertEquals("fix-relay \u203a changes \u00b7 at 9f3c2ab", level.breadcrumb("en"));
+            assertEquals("at 9f3c2ab", level.headLine("en"));
         }
 
         @Test
-        @DisplayName("one row per file, with its mark, its counts, the path it came from and its marks")
+        @DisplayName("the figures of every row end at one place and no path is cut where the line has room (CR2-349)")
         void rows() throws Exception {
-            var rows = level().rows("en");
+            var folder = "pm-relay/src/main/java/de/planmarshall/relay/";
+            var renamed = folder + "Frame.java \u2190 " + folder + "Packet.java";
+
+            assertEquals(List.of(
+                                "M  " + padded(folder + "Transport.java", renamed) + "  +48 \u221212",
+                                "A  " + padded("pm-relay/src/test/java/de/planmarshall/relay/TransportTest.java", renamed) + "  +96    ",
+                                "R  " + renamed + "   +3  \u22123",
+                                "B  " + padded("doc/resources/relay.png", renamed) + "   binary  unplanned"),
+                                level().rows("en", 160).stream().map(TuiRow::line).toList());
+        }
+
+        private static String padded(String path, String widest) {
+            return path + " ".repeat(widest.length() - path.length());
+        }
+
+        @ParameterizedTest(name = "{0} at {1} columns")
+        @CsvSource({"en, 60, unplanned", "en, 80, unplanned", "de, 60, ungeplant", "de, 80, ungeplant"})
+        @DisplayName("a narrow line takes the path back in its folders, never the figures or the mark (CR2-106)")
+        void narrowRows(String locale, int columns, String unplanned) throws Exception {
+            var list = LIST.replace("\"removed\":12,\"binary\":false,\"unplanned\":false", "\"removed\":12,\"binary\":false,\"unplanned\":true");
+            var level = new ChangesLevel("fix-relay", PATH, PlanChangesAnswer.fromJson(list), null);
+
+            var rows = level.rows(locale, columns).stream().map(TuiRow::line).toList();
 
             assertAll(
-                                () -> assertEquals(4, rows.size()),
-                                () -> assertTrue(rows.get(0).line().startsWith("M  pm-relay/\u2026/relay/Transport.java"),
-                                                    rows.get(0).line()),
-                                () -> assertTrue(rows.get(0).line().endsWith("+48 \u221212"), rows.get(0).line()),
-                                () -> assertTrue(rows.get(1).line().startsWith("A  pm-relay/\u2026/relay/TransportTest.java"),
-                                                    rows.get(1).line()),
-                                () -> assertTrue(rows.get(1).line().endsWith("+96"), rows.get(1).line()),
-                                () -> assertTrue(rows.get(2).line().startsWith("R  "), rows.get(2).line()),
-                                () -> assertTrue(rows.get(2).line().contains("\u2026/Frame.java"), rows.get(2).line()),
-                                () -> assertTrue(rows.get(2).line().contains("\u2026/Packet.java"),
-                                                    "a renamed file names the path it came from"),
-                                () -> assertFalse(rows.get(2).line().contains("\u2026/Frame.java \u2190 \u2026/Frame.java"),
-                                                    "a move inside the project never names itself as its origin"),
-                                () -> assertTrue(rows.get(3).line().startsWith("B  doc/resources/relay.png"),
-                                                    rows.get(3).line()),
-                                () -> assertTrue(rows.get(3).line().contains("binary"), rows.get(3).line()),
-                                () -> assertTrue(rows.get(3).line().contains("unplanned"), rows.get(3).line()));
+                                () -> assertTrue(rows.stream().allMatch(row -> TuiLayout.displayWidth(row) <= columns - 3),
+                                                    rows.toString()),
+                                () -> assertTrue(rows.getFirst().startsWith("M  pm-relay/"), rows.getFirst()),
+                                () -> assertTrue(rows.getFirst().contains("\u2026/Transport.java  +48 \u221212  " + unplanned),
+                                                    rows.getFirst()),
+                                () -> assertTrue(rows.get(3).endsWith("  " + unplanned), rows.get(3)));
+        }
+
+        @Test
+        @DisplayName("the printed rows have the figures first, so the whole path behind them can be copied (CR2-349)")
+        void printedRows() throws Exception {
+            var folder = "pm-relay/src/main/java/de/planmarshall/relay/";
+
+            assertEquals(List.of(
+                                "M  +48 \u221212  " + folder + "Transport.java",
+                                "A  +96      pm-relay/src/test/java/de/planmarshall/relay/TransportTest.java",
+                                "R   +3  \u22123  " + folder + "Frame.java \u2190 " + folder + "Packet.java",
+                                "B   binary  doc/resources/relay.png  unplanned"),
+                                level().printableRows("en").stream().map(TuiRow::line).toList());
         }
 
         @Test
@@ -192,7 +225,7 @@ class ChangesLevelTest {
                                 () -> assertTrue(text.contains("\u2212    // the packet  name"), text),
                                 () -> assertTrue(text.contains("+    // the frame name"), text),
                                 () -> assertTrue(text.contains("     private final String name;"), text),
-                                () -> assertEquals(4 + 4, level.rows("en").size(), "the list, plus the file's four lines"));
+                                () -> assertEquals(4 + 4, level.rows("en", WIDTH).size(), "the list, plus the file's four lines"));
         }
 
         @Test
@@ -217,7 +250,7 @@ class ChangesLevelTest {
             assertAll(
                                 () -> assertTrue(level.closeFile()),
                                 () -> assertFalse(level.closeFile(), "there is nothing left to close"),
-                                () -> assertEquals(4, level.rows("en").size()));
+                                () -> assertEquals(4, level.rows("en", WIDTH).size()));
         }
 
         @Test
@@ -228,7 +261,7 @@ class ChangesLevelTest {
 
             assertAll(
                                 () -> assertFalse(level.showFile(PlanChangeFile.fromJson(elsewhere), level.answer())),
-                                () -> assertEquals(4, level.rows("en").size()));
+                                () -> assertEquals(4, level.rows("en", WIDTH).size()));
         }
 
         @Test
@@ -253,27 +286,25 @@ class ChangesLevelTest {
         @Test
         @DisplayName("not_captured prints its text, never an empty list")
         void notCaptured() throws Exception {
-            var level = new ChangesLevel("fix-relay", PlanChangesAnswer.fromJson(NOT_CAPTURED), null);
+            var level = new ChangesLevel("fix-relay", PATH, PlanChangesAnswer.fromJson(NOT_CAPTURED), null);
 
             assertAll(
-                                () -> assertEquals(1, level.rows("en").size()),
-                                () -> assertEquals("No changes captured yet", level.rows("en").getFirst().line()),
-                                () -> assertEquals("Noch keine \u00c4nderungen erfasst", level.rows("de").getFirst().line()),
-                                () -> assertEquals("fix-relay", level.breadcrumb("en"),
-                                                    "a refusal has no head to name"));
+                                () -> assertEquals(1, level.rows("en", WIDTH).size()),
+                                () -> assertEquals("No changes captured yet", level.rows("en", WIDTH).getFirst().line()),
+                                () -> assertEquals("Noch keine \u00c4nderungen erfasst", level.rows("de", WIDTH).getFirst().line()),
+                                () -> assertNull(level.headLine("en"), "a refusal has no head to name"));
         }
 
         @Test
         @DisplayName("unavailable prints its text, never an empty list")
         void unavailable() throws Exception {
-            var level = new ChangesLevel("fix-relay", PlanChangesAnswer.fromJson(UNAVAILABLE), null);
+            var level = new ChangesLevel("fix-relay", PATH, PlanChangesAnswer.fromJson(UNAVAILABLE), null);
 
             assertAll(
-                                () -> assertEquals(1, level.rows("en").size()),
+                                () -> assertEquals(1, level.rows("en", WIDTH).size()),
                                 () -> assertEquals("The changes are no longer in the repository",
-                                                    level.rows("en").getFirst().line()),
-                                () -> assertEquals("fix-relay", level.breadcrumb("en"),
-                                                    "a refusal has no head to name"));
+                                                    level.rows("en", WIDTH).getFirst().line()),
+                                () -> assertNull(level.headLine("en"), "a refusal has no head to name"));
         }
     }
 
@@ -295,10 +326,10 @@ class ChangesLevelTest {
                                                     "the open file's row did not change"),
                                 () -> assertTrue(level.hasOpenFile()),
                                 () -> assertTrue(text(level).contains("@@ -20,2 +20,2 @@"), text(level)),
-                                () -> assertTrue(level.breadcrumb("en").contains("a1b2c3d"),
-                                                    level.breadcrumb("en")),
-                                () -> assertTrue(level.breadcrumb("en").contains("+150"),
-                                                    "the figures are the capture's: " + level.breadcrumb("en")));
+                                () -> assertTrue(level.headLine("en").contains("a1b2c3d"),
+                                                    level.headLine("en")),
+                                () -> assertTrue(level.headLine("en").contains("+150"),
+                                                    "the figures are the capture's: " + level.headLine("en")));
         }
 
         @Test
@@ -314,7 +345,7 @@ class ChangesLevelTest {
                                                                         PlanChangeSizes.Probe.NOT_LANDED),
                                                     "the open file's row changed"),
                                 () -> assertFalse(level.hasOpenFile(), "the hunks wait for the read"),
-                                () -> assertEquals(4, level.rows("en").size(), "the list is shown again"));
+                                () -> assertEquals(4, level.rows("en", WIDTH).size(), "the list is shown again"));
         }
 
         @Test
@@ -345,10 +376,10 @@ class ChangesLevelTest {
             level.update(PlanChangesAnswer.fromJson(fresh), PlanChangeSizes.Probe.NOT_LANDED);
 
             assertAll(
-                                () -> assertTrue(level.breadcrumb("en").contains("4 files"),
-                                                    level.breadcrumb("en")),
-                                () -> assertTrue(level.breadcrumb("en").contains("+147"),
-                                                    level.breadcrumb("en")));
+                                () -> assertTrue(level.headLine("en").contains("4 files"),
+                                                    level.headLine("en")),
+                                () -> assertTrue(level.headLine("en").contains("+147"),
+                                                    level.headLine("en")));
         }
 
         @Test
@@ -360,11 +391,11 @@ class ChangesLevelTest {
             level.update(PlanChangesAnswer.fromJson(fresh), PlanChangeSizes.Probe.of(null));
 
             assertAll(
-                                () -> assertTrue(level.breadcrumb("en").contains("a1b2c3d"),
-                                                    level.breadcrumb("en")),
-                                () -> assertFalse(level.breadcrumb("en").contains("+147"),
+                                () -> assertTrue(level.headLine("en").contains("a1b2c3d"),
+                                                    level.headLine("en")),
+                                () -> assertFalse(level.headLine("en").contains("+147"),
                                                     "a plan without figures shows the head alone: "
-                                                                        + level.breadcrumb("en")));
+                                                                        + level.headLine("en")));
         }
 
         @Test
@@ -375,10 +406,10 @@ class ChangesLevelTest {
             level.update(PlanChangesAnswer.fromJson(UNAVAILABLE), PlanChangeSizes.Probe.of(null));
 
             assertAll(
-                                () -> assertEquals(1, level.rows("en").size()),
+                                () -> assertEquals(1, level.rows("en", WIDTH).size()),
                                 () -> assertEquals("The changes are no longer in the repository",
-                                                    level.rows("en").getFirst().line()),
-                                () -> assertEquals("fix-relay", level.breadcrumb("en")));
+                                                    level.rows("en", WIDTH).getFirst().line()),
+                                () -> assertNull(level.headLine("en")));
         }
     }
 
@@ -391,10 +422,10 @@ class ChangesLevelTest {
         void inAPath() throws Exception {
             var planted = LIST.replace("relay/Transport.java",
                                 "relay/\\u001B[2JTransport\\u2028.java");
-            var level = new ChangesLevel("fix-relay", PlanChangesAnswer.fromJson(planted),
+            var level = new ChangesLevel("fix-relay", PATH, PlanChangesAnswer.fromJson(planted),
                                 new ChangeSize(4, 147, 15, 1));
 
-            var text = text(level);
+            var text = level.rows("en", 160).stream().map(TuiRow::line).collect(Collectors.joining("\n"));
 
             assertAll(
                                 () -> assertFalse(text.contains(ESCAPE), text),

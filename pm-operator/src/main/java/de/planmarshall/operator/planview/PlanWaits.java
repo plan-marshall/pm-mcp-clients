@@ -1,0 +1,119 @@
+/*
+ * Copyright © 2026-present Oliver Wolff
+ *
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ *
+ * All rights reserved. This file is part of plan-marshall-mcp, which is proprietary software.
+ * No right to use, copy, modify or distribute this file is granted; see the LICENSE.md file at
+ * the root of this repository.
+ */
+package de.planmarshall.operator.planview;
+
+import java.time.Duration;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
+import org.jspecify.annotations.Nullable;
+
+import de.planmarshall.api.display.Display;
+import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.api.time.OpenWait;
+import de.planmarshall.api.time.TimeGroup;
+import de.planmarshall.api.time.WaitReason;
+import lombok.experimental.UtilityClass;
+
+/**
+ * The words for what a plan waits for. The runtime names the reason and the thing, the client writes the
+ * words ({@code doc/design/shared/time.adoc#sentence}).
+ */
+@UtilityClass
+final class PlanWaits {
+
+    private static final Pattern NUMBER = Pattern.compile("#(\\d{1,18})");
+    private static final Set<WaitReason> HOLDS = Set.of(WaitReason.INTEGRITY_HOLD, WaitReason.CONDITION_HOLD,
+                        WaitReason.STALLED);
+    private static final String NONE = "none";
+
+    /**
+     * @param locale the interface locale
+     * @param wait   the wait
+     * @param facts  what is known beside the process, which names a question and a hold
+     * @return the thing the plan waits for, such as {@code CI of #214}
+     */
+    String name(String locale, OpenWait wait, PlanFacts facts) {
+        if (wait.knownGroup() == TimeGroup.OPERATOR) {
+            return asked(locale, wait, facts);
+        }
+        var label = wait.subject() == null ? "" : PlanViewFormatting.clean(wait.subject().label());
+        return switch (wait.knownReason()) {
+            case CI -> numbered(locale, "common.time.wait.ci", label);
+            case MERGE_QUEUE, MERGE_MUTEX -> numbered(locale, "common.time.wait.merge_queue", label);
+            case REVIEW_BOT_WINDOW -> text(locale, "common.time.wait.reviewer",
+                                Map.of("name", label.isEmpty() ? NONE : label));
+            case PROVIDER_RATE_LIMIT -> text(locale, "common.time.wait.provider", Map.of());
+            case BUILD -> label.isEmpty() ? text(locale, "common.time.now.build", Map.of())
+                                : text(locale, "common.time.wait.build", Map.of("step", label));
+            case PREREQUISITE -> text(locale, "common.time.state.other_plan", Map.of("plan", label.isEmpty()
+                                && wait.subject() != null ? lastSegment(wait.subject().address()) : label));
+            case null, default -> label.isEmpty() ? groupWords(locale, wait) : label;
+        };
+    }
+
+    private static String asked(String locale, OpenWait wait, PlanFacts facts) {
+        if (facts.asked() != null) {
+            return facts.asked().text();
+        }
+        return text(locale, HOLDS.contains(wait.knownReason()) ? "common.time.state.held" : "common.time.now.operator", Map.of());
+    }
+
+    private static String groupWords(String locale, OpenWait wait) {
+        var group = wait.knownGroup();
+        return group == null ? PlanViewFormatting.clean(wait.reason())
+                            : text(locale, "common.time.now." + group.wire(), Map.of());
+    }
+
+    private static String numbered(String locale, String key, String label) {
+        var number = NUMBER.matcher(label);
+        return text(locale, key, Map.of("number", number.find() ? number.group(1) : NONE));
+    }
+
+    private static String lastSegment(@Nullable String address) {
+        return address == null ? "" : PlanViewFormatting.clean(address.substring(address.lastIndexOf('/') + 1));
+    }
+
+    /**
+     * The sentence of a plan that waits for one thing outside alone, which its own page can name.
+     *
+     * @param locale the interface locale
+     * @param wait   the one external wait
+     * @return the sentence, or {@code null} where the reason has none of its own
+     */
+    @Nullable
+    String alone(String locale, OpenWait wait) {
+        var label = wait.subject() == null ? "" : PlanViewFormatting.clean(wait.subject().label());
+        return switch (wait.knownReason()) {
+            case CI -> text(locale, "common.time.state.ci", Map.of());
+            case MERGE_QUEUE, MERGE_MUTEX -> text(locale, "common.time.state.merge_queue", Map.of());
+            case REVIEW_BOT_WINDOW -> label.isEmpty() ? text(locale, "common.time.state.review", Map.of())
+                                : text(locale, "common.time.state.reviewer", Map.of("name", label));
+            case PROVIDER_RATE_LIMIT -> text(locale, "common.time.state.provider", Map.of());
+            case PREREQUISITE -> label.isEmpty() ? null
+                                : text(locale, "common.time.state.other_plan", Map.of("plan", label));
+            case null, default -> null;
+        };
+    }
+
+    /**
+     * @param locale the interface locale
+     * @param span   the time something lasts by now
+     * @return the time; below a minute a bound, so it does not count seconds on a page nobody reads that often
+     */
+    String lasting(String locale, Duration span) {
+        return span.toMinutes() < 1 ? "< " + Display.duration(locale, Duration.ofMinutes(1).toSeconds())
+                            : Display.duration(locale, span.toSeconds());
+    }
+
+    private static String text(String locale, String key, Map<String, Object> values) {
+        return MessageCatalogue.format(locale, key, values);
+    }
+}

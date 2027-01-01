@@ -12,51 +12,56 @@ package de.planmarshall.operator.planview;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
+
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
-import java.util.EnumSet;
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
-
-import de.planmarshall.api.control.HoldRecord;
-import de.planmarshall.api.json.JsonTree;
-import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.process.NodeState;
 import de.planmarshall.api.process.ProcessTree;
-import de.planmarshall.operator.overview.OverviewFormatting;
+import de.planmarshall.api.time.PlanResource;
+import de.planmarshall.operator.planview.PlanViewLevel.EndedInfo;
 import de.planmarshall.operator.tui.Glyphs;
-import de.planmarshall.operator.tui.TuiKeyAction;
-import de.planmarshall.operator.tui.TuiKeyRegistry;
-import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
 import de.planmarshall.operator.tui.TuiSegment;
-
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+/**
+ * Tests {@link PlanViewLevel}: the head above the route, the route with what is done folded, and what the
+ * operator opens and folds in it ({@code doc/design/terminal-client/16-plan-view.adoc#full-screen}).
+ */
 @DisplayName("PlanViewLevel")
 @EnableGeneratorController
 class PlanViewLevelTest {
+
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-10-20T12:00:00Z"), ZoneOffset.UTC);
+
+    private static final String POSITION = "\"current_position_path\": [\"execute\", \"execute.envelope\", \"TASK-004\"]";
 
     private static final String TREE = """
                         {
                           "plan_id": "fix-relay",
                           "title": "Fix Relay Transport",
                           "project": {"project_id": "pm-mcp-clients", "display_name": "pm-mcp-clients"},
-                          "epic": {"epic_id": "relay-hardening", "title": "relay-hardening"},
+                          "epic": {"epic_id": "relay-hardening", "title": "Relay Hardening"},
                           "current_phase": "execute",
                           "phase_state": "running",
+                          "needs_operator": false,
                           "duration_seconds": 7800,
                           "pull_request_number": 214,
-                          "needs_operator": false,
+                          "pull_request_url": "https://github.com/plan-marshall/pm-mcp-clients/pull/214",
                           "tokens_so_far": {
                             "total": 412000, "input": 380000, "output": 32000,
                             "floor": true, "tasks_total": 4, "tasks_measured": 3,
@@ -65,779 +70,633 @@ class PlanViewLevelTest {
                           "nodes": [
                             {"node_id": "init", "title": "phase init", "kind": "phase", "state": "done",
                              "run_count": 1, "current_run": 1, "duration_seconds": 120},
+                            {"node_id": "refine", "title": "phase refine", "kind": "phase", "state": "done",
+                             "run_count": 1, "current_run": 1, "duration_seconds": 840, "sub_nodes": [
+                               {"node_id": "refine.read", "title": "Read the sources", "kind": "state", "state": "done",
+                                "run_count": 1, "current_run": 1, "duration_seconds": 600},
+                               {"node_id": "refine.note", "title": "Write the note", "kind": "state", "state": "done",
+                                "run_count": 1, "current_run": 1, "duration_seconds": 2}]},
                             {"node_id": "execute", "title": "phase execute", "kind": "phase", "state": "running",
                              "run_count": 1, "current_run": 1, "duration_seconds": 1500,
                              "sub_nodes": [
-                               {"node_id": "execute.envelope", "title": "execute.envelope", "kind": "tasks",
+                               {"node_id": "execute.envelope", "title": "Execute the envelope", "kind": "tasks",
                                 "state": "running", "run_count": 3, "current_run": 3, "duration_seconds": 360,
                                 "leaf_tasks": [
                                   {"task_id": "TASK-001", "role": "implement", "harness": "claude",
                                    "model": "sonnet", "attempt": 1, "status": "done", "outcome": "success",
                                    "duration_seconds": 240, "tokens_so_far": 25000},
-                                  {"task_id": "TASK-003", "role": "tester", "harness": "opencode",
+                                  {"task_id": "TASK-002", "role": "implement", "harness": "claude",
+                                   "model": "sonnet", "attempt": 1, "status": "done", "outcome": "success",
+                                   "duration_seconds": 180, "tokens_so_far": 20000},
+                                  {"task_id": "TASK-004", "role": "tester", "harness": "opencode",
                                    "model": "deepseek", "attempt": 2, "status": "running",
-                                   "duration_seconds": 360, "tokens_so_far": 48000}
+                                   "duration_seconds": 360, "tokens_so_far": 48000},
+                                  {"task_id": "TASK-005", "role": "implement", "harness": "claude",
+                                   "model": "sonnet", "attempt": 1, "status": "planned",
+                                   "duration_seconds": 0, "tokens_so_far": 0}
                                 ]},
-                               {"node_id": "remediation", "title": "sub-workflow remediation", "kind": "sub_workflow",
+                               {"node_id": "remediation", "title": "CI failure", "kind": "sub_workflow",
                                 "state": "planned", "run_count": 0, "current_run": 0}
                              ]},
                             {"node_id": "finalize", "title": "phase finalize", "kind": "phase", "state": "planned"},
-                            {"node_id": "refine", "title": "refine, outline, plan", "kind": "phase",
+                            {"node_id": "sanity", "title": "phase sanity-check", "kind": "phase",
                              "state": "not_in_plan", "prune_reason": "other_lane"}
                           ],
-                          "current_position_path": ["execute", "execute.envelope", "TASK-003"]
+                          "current_position_path": ["execute", "execute.envelope", "TASK-004"]
                         }
                         """;
 
     private static PlanViewLevel view() throws Exception {
-        return new PlanViewLevel(ProcessTree.fromJson(TREE));
+        return view(TREE);
     }
 
-    private static final String TREE_WITH_CHANGE = TREE.replace(
-                        "\"current_position_path\"",
-                        "\"change\": {\"files\": 12, \"insertions\": 340, \"deletions\": 27, \"unplanned\": 2},\n"
-                                            + "  \"current_position_path\"");
-
-    @Test
-    @DisplayName("the plan view shows the size of change when the plan carries one and no line without")
-    void changeSizeLine() throws Exception {
-        var withChange = new PlanViewLevel(ProcessTree.fromJson(TREE_WITH_CHANGE));
-        var line = withChange.rows("en").stream()
-                            .filter(row -> PlanViewLevel.CHANGE_ROW_ID.equals(row.id()))
-                            .map(TuiRow::line)
-                            .findFirst()
-                            .orElse("");
-        assertAll(
-                            () -> assertTrue(line.contains("change so far"), line),
-                            () -> assertTrue(line.contains("12 files"), line),
-                            () -> assertTrue(line.contains("+340"), line),
-                            () -> assertTrue(line.contains("\u221227"), line),
-                            () -> assertTrue(line.contains("2 unplanned"), line),
-                            () -> assertFalse(ids(view()).contains(PlanViewLevel.CHANGE_ROW_ID)),
-                            () -> assertTrue(germanChangeLine(withChange).contains("Änderung bisher"),
-                                                germanChangeLine(withChange)));
+    private static PlanViewLevel view(String tree) throws Exception {
+        return view(tree, null, PlanFacts.NONE);
     }
 
-    private static String germanChangeLine(PlanViewLevel level) {
-        return level.rows("de").stream()
-                            .filter(row -> PlanViewLevel.CHANGE_ROW_ID.equals(row.id()))
-                            .map(TuiRow::line)
-                            .findFirst()
-                            .orElse("");
+    private static PlanViewLevel view(String tree, @Nullable EndedInfo ended, PlanFacts facts) throws Exception {
+        return new PlanViewLevel(ProcessTree.fromJson(tree), ended, facts, CLOCK, false);
     }
 
-    @Test
-    @DisplayName("a queued revision shows its line in en and de and goes when none is queued")
-    void queuedRevisionRow() throws Exception {
-        var queued = TREE.replace("\"current_position_path\"",
-                            "\"queued_revision\": {\"chat_id\": \"chat-1\", \"turn_id\": \"turn-3\","
-                                                + " \"subject\": {\"kind\": \"plan\", \"id\": \"fix-relay\"},"
-                                                + " \"chat_open\": true, \"applies\": {\"key\": \"chat.applies.after_task\","
-                                                + " \"args\": {\"task_id\": \"TASK-4\"}}},\n"
-                                                + "  \"current_position_path\"");
-        var level = new PlanViewLevel(ProcessTree.fromJson(queued));
-        var en = level.rows("en").stream().filter(row -> PlanViewLevel.REVISION_ROW_ID.equals(row.id()))
-                            .map(TuiRow::line).findFirst().orElse("");
-        var de = level.rows("de").stream().filter(row -> PlanViewLevel.REVISION_ROW_ID.equals(row.id()))
-                            .map(TuiRow::line).findFirst().orElse("");
-        assertAll(
-                            () -> assertTrue(en.contains("Revision from the chat queued \u00b7 applies after TASK-4"),
-                                                en),
-                            () -> assertTrue(en.contains("a actions"), en),
-                            () -> assertTrue(de.contains("Revision aus dem Chat vorgemerkt \u00b7 gilt nach TASK-4"),
-                                                de),
-                            () -> assertFalse(ids(view()).contains(PlanViewLevel.REVISION_ROW_ID)));
+    /** What the runtime says of the plan's time: where the plan is now, and what it waits for. */
+    private static PlanFacts facts(String nodeId, String waits, PlanFacts.@Nullable Asked asked) throws Exception {
+        return new PlanFacts(PlanResource.fromJson("""
+                            {"plan_id": "fix-relay", "phase_entered_at": "2026-10-20T11:00:00Z",
+                             "time": {"started_at": "2026-10-20T08:05:00Z", "as_of": "2026-10-20T12:00:00Z",
+                               "total_seconds": 14100,
+                               "now": {"node_id": "%s", "entered_at": "2026-10-20T11:30:00Z", "waits": [%s]},
+                               "split": [], "reasons": [], "phases": []}}
+                            """.formatted(nodeId, waits)), CLOCK.instant(), asked, null);
     }
 
-    @Test
-    @DisplayName("a queued revision whose chat has ended names the decision it came from")
-    void queuedRevisionOrigin() throws Exception {
-        var line = revisionLine("""
-                            {"chat_id": "chat-1", "turn_id": "turn-3",
-                             "subject": {"kind": "decision", "id": "fix-relay/Q-016"},
-                             "chat_open": false,
-                             "applies": {"key": "chat.applies.after_task", "args": {"task_id": "TASK-4"}}}""");
-        assertAll(
-                            () -> assertTrue(line.contains(
-                                                "Revision from the chat queued \u00b7 applies after TASK-4"), line),
-                            () -> assertTrue(line.contains("from the chat of Q-016"), line),
-                            () -> assertFalse(line.contains("a actions"), line));
+    private static List<String> drawn(PlanViewLevel view, String locale) {
+        return view.rows(locale).stream().map(row -> line(row, 78)).toList();
     }
 
-    @Test
-    @DisplayName("a queued revision of a plan that starts again says when it applies")
-    void queuedRevisionWhenThePlanStartsAgain() throws Exception {
-        var line = revisionLine("""
-                            {"chat_id": "chat-1", "turn_id": "turn-3",
-                             "subject": {"kind": "plan", "id": "fix-relay"}, "chat_open": true,
-                             "applies": {"key": "chat.applies.on_start", "args": {}}}""");
-        assertAll(
-                            () -> assertTrue(line.contains(
-                                                                    "Revision from the chat queued \u00b7 applies when fix-relay starts again"),
-                                                line),
-                            () -> assertTrue(line.contains("a actions"), line));
+    private static String line(TuiRow row, int columns) {
+        var segments = row.layout() == null ? row.segments() : row.layout().compose(columns, false);
+        return segments.stream().map(TuiSegment::text).collect(Collectors.joining()).stripTrailing();
     }
 
-    @Test
-    @DisplayName("a queued revision with no task bound is called just queued, never after null")
-    void queuedRevisionUnscheduled() throws Exception {
-        var line = revisionLine("""
-                            {"chat_id": "chat-1", "turn_id": "turn-3",
-                             "subject": {"kind": "plan", "id": "fix-relay"}, "chat_open": true,
-                             "applies": {"key": "chat.applies.after_task", "args": {}}}""");
-        assertAll(
-                            () -> assertTrue(line.startsWith("Revision from the chat queued   a actions"), line),
-                            () -> assertFalse(line.contains("null"), line));
+    /** A line of the route with its time at the right end of 78 columns. */
+    private static String at(String text, String time) {
+        return text + " ".repeat(78 - text.length() - time.length()) + time;
     }
 
-    @Test
-    @DisplayName("a paused plan's queued revision prints the point the runtime names")
-    void queuedRevisionOfAPausedPlan() throws Exception {
-        var chatId = "chat-" + Generators.letterStrings(4, 8).next();
-        var turnId = "T-" + Generators.letterStrings(4, 8).next();
-        var paused = TREE.replace("\"phase_state\": \"running\"", "\"phase_state\": \"paused\"")
-                            .replace("\"current_position_path\"",
-                                                "\"queued_revision\": {\"chat_id\": \"" + chatId + "\", \"turn_id\": \""
-                                                                    + turnId + "\","
-                                                                    + " \"subject\": {\"kind\": \"plan\", \"id\": \"fix-relay\"},"
-                                                                    + " \"chat_open\": true, \"applies\": {\"key\": \"chat.applies.on_start\","
-                                                                    + " \"args\": {}}},\n"
-                                                                    + "  \"current_position_path\"");
-        var line = new PlanViewLevel(ProcessTree.fromJson(paused)).rows("en").stream()
-                            .filter(row -> PlanViewLevel.REVISION_ROW_ID.equals(row.id()))
-                            .map(TuiRow::line).findFirst().orElse("");
-
-        assertAll(
-                            () -> assertTrue(line.contains("applies when fix-relay starts again"), line),
-                            () -> assertTrue(line.contains("a actions"), line),
-                            () -> assertFalse(line.contains("after TASK-4"), line));
-    }
-
-    @Test
-    @DisplayName("a paused plan's revision that names a task boundary keeps it")
-    void queuedRevisionOfAPausedPlanKeepsItsTaskBoundary() throws Exception {
-        var chatId = "chat-" + Generators.letterStrings(4, 8).next();
-        var turnId = "T-" + Generators.letterStrings(4, 8).next();
-        var paused = TREE.replace("\"phase_state\": \"running\"", "\"phase_state\": \"paused\"")
-                            .replace("\"current_position_path\"",
-                                                "\"queued_revision\": {\"chat_id\": \"" + chatId + "\", \"turn_id\": \""
-                                                                    + turnId + "\","
-                                                                    + " \"subject\": {\"kind\": \"plan\", \"id\": \"fix-relay\"},"
-                                                                    + " \"chat_open\": true, \"applies\": {\"key\": \"chat.applies.after_task\","
-                                                                    + " \"args\": {\"task_id\": \"TASK-4\"}}},\n"
-                                                                    + "  \"current_position_path\"");
-        var line = new PlanViewLevel(ProcessTree.fromJson(paused)).rows("en").stream()
-                            .filter(row -> PlanViewLevel.REVISION_ROW_ID.equals(row.id()))
-                            .map(TuiRow::line).findFirst().orElse("");
-
-        // The runtime's point decides, not the plan's state (the old override would print on_start).
-        assertAll(
-                            () -> assertTrue(line.contains("applies after TASK-4"), line),
-                            () -> assertFalse(line.contains("starts again"), line));
-    }
-
-    @Test
-    @DisplayName("a queued revision refused or lapsed at the runtime leaves no row")
-    void queuedRevisionRemoved() throws Exception {
-        var chatId = "chat-" + Generators.letterStrings(4, 8).next();
-        var turnId = "T-" + Generators.integers(1, 99).next();
-        var taskId = "TASK-" + Generators.integers(1, 99).next();
-        var queued = TREE.replace("\"current_position_path\"",
-                            "\"queued_revision\": {\"chat_id\": \"" + chatId + "\", \"turn_id\": \"" + turnId + "\","
-                                                + " \"subject\": {\"kind\": \"plan\", \"id\": \"fix-relay\"},"
-                                                + " \"chat_open\": true, \"applies\": {\"key\": \"chat.applies.after_task\","
-                                                + " \"args\": {\"task_id\": \"" + taskId + "\"}}},\n"
-                                                + "  \"current_position_path\"");
-        var level = new PlanViewLevel(ProcessTree.fromJson(queued));
-        var before = ids(level).contains(PlanViewLevel.REVISION_ROW_ID);
-
-        // The reload the level handles (OverviewFullScreenApp refreshes the plan view this way): the
-        // runtime answered a tree whose revision was refused or lapsed, so the row goes with it.
-        level.update(ProcessTree.fromJson(TREE));
-
-        assertAll(
-                            () -> assertTrue(before, "the revision row is there before the reload"),
-                            () -> assertFalse(ids(level).contains(PlanViewLevel.REVISION_ROW_ID), ids(level).toString()),
-                            () -> assertFalse(level.rows("en").stream().map(TuiRow::line)
-                                                                    .anyMatch(line -> line.contains("Revision from the chat")),
-                                                level.rows("en").toString()));
-    }
-
-    private static String revisionLine(String revisionJson) throws Exception {
-        var queued = TREE.replace("\"current_position_path\"",
-                            "\"queued_revision\": " + revisionJson + ",\n  \"current_position_path\"");
-        return new PlanViewLevel(ProcessTree.fromJson(queued)).rows("en").stream()
-                            .filter(row -> PlanViewLevel.REVISION_ROW_ID.equals(row.id()))
-                            .map(TuiRow::line).findFirst().orElse("");
-    }
-
-    @Test
-    @DisplayName("two days renders as 2 d in English and 2 T in German")
-    void twoDaysRendersInBothLanguages() throws Exception {
-        var twoDays = new PlanViewLevel(ProcessTree.fromJson(
-                            TREE.replace("\"duration_seconds\": 7800", "\"duration_seconds\": 172800")));
-
-        var enLine = twoDays.rows("en").getFirst().line();
-        var deLine = twoDays.rows("de").getFirst().line();
-
-        assertTrue(enLine.contains("2 d"), enLine);
-        assertTrue(deLine.contains("2 T"), deLine);
-    }
-
-    @Test
-    @DisplayName("no row repeats a fact of its own row or its details line (D2)")
-    void noRowRepeatsAFact() throws Exception {
-        var rows = view().rows("en");
-
-        var doneTask = row(rows, "task:TASK-001");
-        assertAll(
-                            () -> assertEquals(1, occurrences(doneTask.line(), "done"), doneTask.line()),
-                            () -> assertFalse(doneTask.line().contains("success"),
-                                                "an implied success is not said again: " + doneTask.line()));
-
-        var failed = new PlanViewLevel(ProcessTree.fromJson(TREE.replace(
-                            "\"status\": \"done\", \"outcome\": \"success\"",
-                            "\"status\": \"failed\", \"outcome\": \"failure\""))).rows("en");
-        var failedTask = row(failed, "task:TASK-001");
-        assertAll(
-                            () -> assertEquals(1, occurrences(failedTask.line(), "failed"), failedTask.line()),
-                            () -> assertFalse(failedTask.line().contains("failure"),
-                                                "an implied failure is not said again: " + failedTask.line()));
-
-        var envelope = row(rows, "node:execute.envelope");
-        assertFalse(envelope.line().contains("tasks done"), envelope.line());
-        var tasks = row(rows, "detail:execute.envelope:tasks");
-        assertTrue(tasks.line().contains("1 of 2 tasks done"), tasks.line());
-    }
-
-    @Test
-    @DisplayName("one task is counted in the singular (CR2-343)")
-    void oneTaskIsSingular() {
-        int done = Generators.integers(0, 1).next();
-
-        assertAll(
-                            () -> assertEquals(done + " of 1 task done", MessageCatalogue.format("en",
-                                                "plan.leaf.tasks_done", Map.of("done", done, "total", 1))),
-                            () -> assertEquals(done + " von 1 Aufgabe fertig", MessageCatalogue.format("de",
-                                                "plan.leaf.tasks_done", Map.of("done", done, "total", 1))),
-                            () -> assertEquals("1 of 2 tasks done", MessageCatalogue.format("en",
-                                                "plan.leaf.tasks_done", Map.of("done", 1, "total", 2))),
-                            () -> assertEquals(done + " of 1 task", MessageCatalogue.format("en",
-                                                "overview.progress.tasks", Map.of("done", done, "total", 1))),
-                            () -> assertEquals(done + " von 1 Aufgabe", MessageCatalogue.format("de",
-                                                "overview.progress.tasks", Map.of("done", done, "total", 1))));
-    }
-
-    private static TuiRow row(List<TuiRow> rows, String id) {
-        return rows.stream().filter(row -> id.equals(row.id())).findFirst().orElseThrow();
-    }
-
-    private static int occurrences(String text, String part) {
-        int count = 0;
-        int index = text.indexOf(part);
-        while (index >= 0) {
-            count++;
-            index = text.indexOf(part, index + part.length());
-        }
-        return count;
+    private static List<String> head(PlanViewLevel view, String locale, int columns) {
+        return view.head(locale, columns).lines().stream().map(line -> line.segments().stream().map(TuiSegment::text)
+                            .collect(Collectors.joining()) + (line.right().isEmpty() ? "" : " | " + line.right())).toList();
     }
 
     private static List<String> ids(PlanViewLevel view) {
         return view.rows("en").stream().map(TuiRow::id).toList();
     }
 
-    @Test
-    @DisplayName("opens the path to the plan's current position and selects its running leaf")
-    void opensCurrentPath() throws Exception {
-        var view = view();
-        var rows = view.rows("en");
-        var text = rows.stream().map(TuiRow::line).collect(Collectors.joining("\n"));
-        assertAll(
-                            () -> assertEquals("task:TASK-003", view.initialRowId()),
-                            () -> assertTrue(ids(view).contains("node:execute")),
-                            () -> assertTrue(ids(view).contains("node:execute.envelope")),
-                            () -> assertTrue(ids(view).contains("task:TASK-003")),
-                            () -> assertTrue(text.contains("phase execute")),
-                            () -> assertTrue(text.contains("execute.envelope")),
-                            () -> assertTrue(text.contains("tester")),
-                            () -> assertTrue(text.contains("run 3")),
-                            () -> assertTrue(text.contains("1 of 2 tasks done"))
-        );
-    }
-
-    @Test
-    @DisplayName("a task off track carries its localized signal in the task facts")
-    void taskOffTrackFact() throws Exception {
-        var tree = TREE.replace("\"tokens_so_far\": 48000",
-                            "\"tokens_so_far\": 48000, \"off_track\": {\"signal\": \"repeating\"}");
-        var en = row(new PlanViewLevel(ProcessTree.fromJson(tree)).rows("en"), "task:TASK-003");
-        var de = row(new PlanViewLevel(ProcessTree.fromJson(tree)).rows("de"), "task:TASK-003");
-
-        assertAll(
-                            () -> assertTrue(en.line().contains("off track: repeating"), en.line()),
-                            () -> assertTrue(de.line().contains("vom Weg ab: wiederholend"), de.line())
-        );
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @CsvSource({"en, off track: repeating", "de, vom Weg ab: wiederholend"})
-    @DisplayName("the signal of a task off track stands whole in its row at 80 columns (CR2-074)")
-    void offTrackIsWholeAt80Columns(String locale, String signal) throws Exception {
-        var tree = TREE.replace("\"tokens_so_far\": 48000",
-                            "\"tokens_so_far\": 48000, \"duration_seconds\": 360, \"off_track\": {\"signal\": \"repeating\"}");
-
-        var row = row(new PlanViewLevel(ProcessTree.fromJson(tree)).rows(locale), "task:TASK-003");
-
-        var drawn = row.layout().compose(78, false).stream().map(TuiSegment::text).collect(Collectors.joining());
-        assertTrue(drawn.contains(signal), drawn);
-    }
-
-    @ParameterizedTest(name = "a task {0} carries {1}")
-    @CsvSource({"running, RUNNING", "executing, RUNNING", "done, DONE", "submitted, DONE"})
-    @DisplayName("a task of a leaf carries the glyph of its status; one at work, executing, is running")
-    void taskGlyphFollowsItsStatus(String status, NodeState expected) throws Exception {
-        var view = new PlanViewLevel(ProcessTree.fromJson(TREE.replace("\"attempt\": 2, \"status\": \"running\"",
-                            "\"attempt\": 2, \"status\": \"" + status + "\"")));
-
-        var line = view.rows("en").stream().filter(row -> "task:TASK-003".equals(row.id())).map(TuiRow::line)
-                            .findFirst().orElseThrow().strip();
-
-        assertTrue(line.startsWith(Glyphs.stateGlyph(expected)), line);
-    }
-
-    @Test
-    @DisplayName("the header carries the path from the project through the epic and the plan to the node")
-    void breadcrumb() throws Exception {
-        var view = view();
-        assertEquals("pm-mcp-clients \u203a relay-hardening \u203a Fix Relay Transport \u203a execute.envelope",
-                            view.breadcrumb("en", "node:execute.envelope"));
-        assertEquals("pm-mcp-clients \u203a relay-hardening \u203a Fix Relay Transport \u203a Fix Relay Transport",
-                            view.breadcrumb("en", "summary:plan"));
-    }
-
-    @Test
-    @DisplayName("open and close walk the tree and the close of a closed node moves to its parent")
-    void openAndClose() throws Exception {
-        var view = view();
-        assertTrue(view.closeRow("task:TASK-003").contains("node:execute.envelope"));
-        assertNull(view.closeRow("node:execute.envelope"));
-        assertTrue(ids(view).contains("node:execute.envelope"));
-        assertFalse(ids(view).contains("task:TASK-003"));
-        assertTrue(view.openRow("node:execute.envelope"));
-        assertTrue(ids(view).contains("task:TASK-003"));
-        assertNull(view.closeRow("node:init"));
-    }
-
-    @Test
-    @DisplayName("open all opens every descendant of the selected node")
-    void expandAll() throws Exception {
-        var view = view();
-        view.closeRow("node:execute.envelope");
-        view.expandAll("node:execute");
-        var ids = ids(view);
-        assertTrue(ids.contains("node:execute.envelope"));
-        assertTrue(ids.contains("task:TASK-003"));
-        assertTrue(ids.contains("node:remediation"));
-        assertTrue(ids.contains("node:finalize"));
-    }
-
-    @Test
-    @DisplayName("where it is reopens the path and returns the active row")
-    void whereItIs() throws Exception {
-        var view = view();
-        view.closeRow("node:execute.envelope");
-        assertEquals("task:TASK-003", view.jumpToActive());
-        assertTrue(ids(view).contains("task:TASK-003"));
-    }
-
-    @Test
-    @DisplayName("n hides and shows the nodes not in this plan's lane")
-    void notInPlanToggle() throws Exception {
-        var view = view();
-        assertTrue(ids(view).contains("node:refine"));
-        assertTrue(view.rows("en").stream().map(TuiRow::line)
-                                                .anyMatch(line -> line.contains("(the planning lane this plan did not take)")),
-                            "the row names the reason in the words of the catalogue");
-        view.toggleNonLane();
-        assertFalse(ids(view).contains("node:refine"));
-        view.toggleNonLane();
-        assertTrue(ids(view).contains("node:refine"));
-    }
-
-    @Test
-    @DisplayName("t shows and hides the token breakdown by phase and by role with coverage")
-    void tokensToggle() throws Exception {
-        var view = view();
-        assertFalse(view.tokensVisible());
-        view.toggleTokens();
-        var text = view.rows("en").stream().map(TuiRow::line).collect(Collectors.joining("\n"));
-        assertAll(
-                            () -> assertTrue(view.tokensVisible()),
-                            () -> assertTrue(text.contains("by phase")),
-                            () -> assertTrue(text.contains("by role")),
-                            () -> assertTrue(text.contains("tester")),
-                            () -> assertTrue(text.contains("1 of 4 tasks not measured")),
-                            () -> assertTrue(text.contains("\u2265") || text.contains("412 k"))
-        );
-        view.toggleTokens();
-        assertFalse(view.rows("en").stream().anyMatch(row -> row.line().contains("by phase")));
-    }
-
-    @Test
-    @DisplayName("a plan of an epic offers e; an ended plan offers c")
-    void footerKeys() throws Exception {
-        var view = view();
-        assertTrue(footer(view, "en").contains("e epic"), footer(view, "en"));
-        assertFalse(footer(view, "en").contains("c completion"), footer(view, "en"));
-        var ended = new PlanViewLevel(ProcessTree.fromJson(TREE), new PlanViewLevel.EndedInfo("merged", "done", "2 d ago"));
-        assertTrue(footer(ended, "en").contains("c completion"), footer(ended, "en"));
-    }
-
-    private static String footer(PlanViewLevel view, String locale) {
-        var omitted = EnumSet.noneOf(TuiKeyAction.class);
-        if (view.epicId() == null) {
-            omitted.add(TuiKeyAction.EPIC);
-        }
-        if (!view.isEnded()) {
-            omitted.add(TuiKeyAction.COMPLETION);
-        }
-        return TuiKeyRegistry.footer(TuiLevel.Kind.PLAN, locale, 0, omitted);
-    }
-
-    private static String summary(PlanViewLevel view) {
-        return view.rows("en").stream().filter(row -> PlanViewLevel.SUMMARY_ROW_ID.equals(row.id()))
-                            .map(TuiRow::line).findFirst().orElseThrow();
-    }
-
-    @Test
-    @DisplayName("the summary of an ended plan without a time or a reason ends with its outcome alone")
-    void endedSummaryWithoutTimeOrReason() throws Exception {
-        var ended = new PlanViewLevel(ProcessTree.fromJson(TREE), new PlanViewLevel.EndedInfo("merged", "done", "2 d ago"));
-        var bare = new PlanViewLevel(ProcessTree.fromJson(TREE), new PlanViewLevel.EndedInfo("abandoned", " ", null));
-
-        assertTrue(summary(ended).endsWith("merged · 2 d ago · done"), summary(ended));
-        assertTrue(summary(bare).endsWith("abandoned"), summary(bare));
-    }
-
-    @Test
-    @DisplayName("the summary of a plan that waits says so, and leaves out a pull request and a time it has not")
-    void waitingSummary() throws Exception {
-        var tree = TREE.replace("\"needs_operator\": false", "\"needs_operator\": true")
-                            .replace("\"duration_seconds\": 7800,", "\"duration_seconds\": 0,")
-                            .replace("\"pull_request_number\": 214,", "");
-        var line = summary(new PlanViewLevel(ProcessTree.fromJson(tree), "decision Q-009", null));
-
-        assertTrue(line.endsWith("waits for decision Q-009"), line);
-        assertFalse(line.contains("#214"), line);
-        assertTrue(summary(view()).contains("#214"), summary(view()));
-    }
-
-    @Test
-    @DisplayName("a plan of no epic leaves e out of the footer")
-    void footerWithoutEpic() throws Exception {
-        var tree = TREE.replaceAll("(?s),\\s*\"epic\": \\{[^}]*\\}", "");
-        var view = new PlanViewLevel(ProcessTree.fromJson(tree));
-        assertFalse(footer(view, "en").contains("e epic"), footer(view, "en"));
-        assertNull(view.epicId());
-    }
-
-
-    @Test
-    @DisplayName("a later process replaces the tree while the expansion and the path stay")
-    void updatesTree() throws Exception {
-        var view = view();
-        var fresh = ProcessTree.fromJson(TREE.replace(
-                            "\"current_position_path\": [\"execute\", \"execute.envelope\", \"TASK-003\"]",
-                            "\"current_position_path\": [\"finalize\"]"));
-        view.update(fresh);
-        assertEquals("node:finalize", view.jumpToActive());
-        assertTrue(ids(view).contains("node:execute.envelope"));
-    }
-
-    @Test
-    @DisplayName("rows of a plan with no epic and no tokens still render the plan header")
-    void noEpicNoTokens() throws Exception {
-        var tree = """
-                            {"plan_id":"docs-typo","title":"Docs",
-                              "project":{"project_id":"pm-mcp-clients"},
-                              "current_phase":"execute","phase_state":"running",
-                              "tokens_so_far":{"total":0,"input":0,"output":0,"none_yet":true},
-                              "nodes":[{"node_id":"execute","title":"phase execute","kind":"phase",
-                                        "state":"running"}],
-                              "current_position_path":["execute"]}
-                            """;
-        var view = new PlanViewLevel(ProcessTree.fromJson(tree));
-        var text = view.rows("en").stream().map(TuiRow::line).collect(Collectors.joining("\n"));
-        assertAll(
-                            () -> assertTrue(text.contains("none yet"), text),
-                            () -> assertTrue(view.breadcrumb("en", "node:execute").contains("Docs")),
-                            () -> assertFalse(footer(view, "en").contains("e epic"))
-        );
-    }
-
-    @Test
-    @DisplayName("unknown, summary and null rows are not tasks, nodes, or waits")
-    void lookups() throws Exception {
-        var view = view();
-        assertAll(
-                            () -> assertNull(view.taskIdOf(null)),
-                            () -> assertNull(view.taskIdOf("node:execute")),
-                            () -> assertNull(view.taskIdOf("task:UNKNOWN")),
-                            () -> assertNull(view.waitingPlanOf(null)),
-                            () -> assertNull(view.waitingPlanOf("task:TASK-003")),
-                            () -> assertNull(view.waitingPlanOf("node:unknown")),
-                            () -> assertNull(view.closeRow(null)),
-                            () -> assertNull(view.closeRow("summary:plan")),
-                            () -> assertNull(view.nodeIdOfTask("UNKNOWN"))
-        );
-    }
-
-    @Test
-    @DisplayName("open all without a selection opens the whole tree")
-    void expandAllWithoutSelection() throws Exception {
-        var view = view();
-        view.closeRow("node:execute.envelope");
-        view.expandAll(null);
-        assertTrue(ids(view).contains("task:TASK-001"));
-    }
-
-    @Test
-    @DisplayName("a leaf job renders its kind, status, duration and an outcome its state does not imply")
-    void leafJob() throws Exception {
-        var tree = TREE.replace("\"node_id\": \"finalize\", \"title\": \"phase finalize\", \"kind\": \"phase\", \"state\": \"planned\"",
-                            "\"node_id\": \"finalize\", \"title\": \"phase finalize\", \"kind\": \"phase\", \"state\": \"running\","
-                                                + " \"leaf_job\": {\"kind\": \"compile\", \"status\": \"done\", \"outcome\": \"failure\","
-                                                + " \"duration_seconds\": 45}");
-        var view = new PlanViewLevel(ProcessTree.fromJson(tree));
-        view.expandAll(null);
-        var text = view.rows("en").stream().map(TuiRow::line).collect(Collectors.joining("\n"));
-        assertAll(
-                            () -> assertTrue(text.contains("compile"), text),
-                            () -> assertTrue(text.contains("failure"),
-                                                "a failure beside done is not implied and keeps its word: " + text),
-                            () -> assertFalse(text.contains("success"), text));
-    }
-
-    @Test
-    @DisplayName("an ended plan's summary names the outcome, the time and the reason")
-    void endedSummary() throws Exception {
-        var view = new PlanViewLevel(ProcessTree.fromJson(TREE),
-                            new PlanViewLevel.EndedInfo("cancelled", "replaced", "2 d ago"));
-        var text = view.rows("en").stream().map(TuiRow::line).collect(Collectors.joining("\n"));
-        assertAll(
-                            () -> assertTrue(text.contains("cancelled"), text),
-                            () -> assertTrue(text.contains("2 d ago"), text),
-                            () -> assertTrue(text.contains("replaced"), text),
-                            () -> assertFalse(text.contains("tokens so far"), text)
-        );
-    }
-
-    @Test
-    @DisplayName("a waiting node names its plan for the decision hand-off")
-    void waitingNode() throws Exception {
-        var tree = TREE.replace("\"state\": \"running\", \"run_count\": 3", "\"state\": \"waiting_for_operator\", \"run_count\": 3");
-        var view = new PlanViewLevel(ProcessTree.fromJson(tree));
-        assertEquals("fix-relay", view.waitingPlanOf("node:execute.envelope"));
-        assertNull(view.waitingPlanOf("node:execute"));
-        assertEquals("execute.envelope", view.nodeIdOfTask("TASK-003"));
-        assertNotNull(view.taskIdOf("task:TASK-003"));
-    }
-
-    @Test
-    @DisplayName("a node that names what it waits for names its plan for the hand-off")
-    void nodeWaitsFor() throws Exception {
-        var tree = TREE.replace("\"node_id\": \"finalize\", \"title\": \"phase finalize\", \"kind\": \"phase\", \"state\": \"planned\"",
-                            "\"node_id\": \"finalize\", \"title\": \"phase finalize\", \"kind\": \"phase\", \"state\": \"planned\","
-                                                + " \"waits_for\": \"the review\"");
-        var view = new PlanViewLevel(ProcessTree.fromJson(tree));
-
-        assertEquals("fix-relay", view.waitingPlanOf("node:finalize"));
-        assertNull(view.waitingPlanOf("node:init"));
+    private static TuiRow row(PlanViewLevel view, String locale, String id) {
+        return view.rows(locale).stream().filter(row -> id.equals(row.id())).findFirst().orElseThrow();
     }
 
     @Nested
-    @DisplayName("w finds where the plan is")
-    class WhereItIs {
+    @DisplayName("the route")
+    class Route {
 
-        private static final String PATH = "\"current_position_path\": [\"execute\", \"execute.envelope\", \"TASK-003\"]";
+        @Test
+        @DisplayName("folds what is done, opens where the plan is, and has the time at the right end (CR2-055, CR2-108)")
+        void foldsWhatIsDone() throws Exception {
+            assertEquals(List.of(
+                                at("\u2713 init and refine", "16 min"),
+                                at("\u25b6 execute  2 of 4 tasks", "25 min"),
+                                at("  \u2713 2 tasks done", "7 min"),
+                                at("  \u25b6 TASK-004 tester", "6 min"),
+                                "  \u25cb TASK-005 implement",
+                                "  \u25cb 1 step not reached",
+                                "\u25cb finalize",
+                                "\u25b8 All steps, in the order of the process"), drawn(view(), "en"));
+        }
 
-        private PlanViewLevel view(String tree) throws Exception {
-            return new PlanViewLevel(ProcessTree.fromJson(tree));
+        @ParameterizedTest
+        @CsvSource({"2026-10-20T11:20:00Z, 40 min", "2026-10-20T13:10:00Z, 25 min"})
+        @DisplayName("says how long the plan is in its phase; a beginning after the reading leaves the phase's own time")
+        void presentPhaseTime(String entered, String time) throws Exception {
+            var facts = new PlanFacts(PlanResource.fromJson("""
+                                {"plan_id": "fix-relay", "phase_entered_at": "%s",
+                                 "time": {"started_at": "2026-10-20T08:05:00Z", "as_of": "2026-10-20T12:00:00Z",
+                                   "total_seconds": 14100, "split": [], "reasons": [], "phases": []}}
+                                """.formatted(entered)), CLOCK.instant(), null, null);
+
+            assertEquals(at("\u25b6 execute  2 of 4 tasks", time), drawn(view(TREE, null, facts), "en").get(1));
         }
 
         @Test
-        @DisplayName("a path that ends at a node selects the node and opens it")
-        void pathEndsAtNode() throws Exception {
-            var view = view(TREE.replace(PATH, "\"current_position_path\": [\"execute\", \"execute.envelope\"]"));
-            view.closeRow("node:execute");
-
-            assertEquals("node:execute.envelope", view.jumpToActive());
-
-            assertTrue(ids(view).contains("task:TASK-003"));
+        @DisplayName("speaks German in every word of its own")
+        void german() throws Exception {
+            assertEquals(List.of(
+                                at("\u2713 init und refine", "16 min"),
+                                at("\u25b6 execute  2 von 4 Aufgaben", "25 min"),
+                                at("  \u2713 2 Aufgaben fertig", "7 min"),
+                                at("  \u25b6 TASK-004 tester", "6 min"),
+                                "  \u25cb TASK-005 implement",
+                                "  \u25cb 1 Schritt nicht erreicht",
+                                "\u25cb finalize",
+                                "\u25b8 Alle Schritte, in der Reihenfolge des Prozesses"), drawn(view(), "de"));
         }
 
         @Test
-        @DisplayName("without a path the running node is where the plan is, and it opens")
-        void runningNodeWithoutPath() throws Exception {
-            var view = view(TREE.replace(PATH, "\"current_position_path\": []"));
-            view.closeRow("node:execute");
+        @DisplayName("says each of several waits on a line of its own, below the phase that waits (CR2-001)")
+        void severalWaits() throws Exception {
+            var view = view(TREE, null, facts("execute.envelope", WAITS, null));
 
-            assertEquals("node:execute", view.jumpToActive());
-
-            assertTrue(ids(view).contains("node:execute.envelope"));
+            assertEquals(List.of(
+                                at("\u2713 init and refine", "16 min"),
+                                at("\u25b6 execute  2 of 4 tasks", "1 h"),
+                                at("  \u2713 2 tasks done", "7 min"),
+                                at("  \u25b6 TASK-004 tester", "6 min"),
+                                "  \u25cb TASK-005 implement",
+                                "  \u25cb 1 step not reached",
+                                at("  \u2197 CI of #214  expected 15 min", "30 min"),
+                                at("  \u2197 reviewer CodeRabbit", "20 min"),
+                                "\u25cb finalize",
+                                "\u25b8 All steps, in the order of the process"), drawn(view, "en"));
         }
 
         @Test
-        @DisplayName("a path of ids the tree does not hold falls back to the running node")
-        void unknownPath() throws Exception {
-            var view = view(TREE.replace(PATH, "\"current_position_path\": [\"gone\", \"TASK-999\"]"));
+        @DisplayName("opens planning to its phases, and a phase to its steps that took longer than five seconds")
+        void opensPlanning() throws Exception {
+            var view = view();
 
-            assertEquals("node:execute", view.jumpToActive());
+            assertTrue(view.openRow("route:planning"));
+            assertTrue(view.openRow("node:refine"));
+
+            var ids = ids(view);
+            assertAll(
+                                () -> assertTrue(ids.containsAll(List.of("node:init", "node:refine", "node:refine.read")), ids.toString()),
+                                () -> assertFalse(ids.contains("node:refine.note"), ids.toString()));
         }
 
         @Test
-        @DisplayName("with nothing running the first node is where the plan is, and without nodes the summary")
-        void nothingRunning() throws Exception {
-            var idle = TREE.replace(PATH, "\"current_position_path\": []").replace("\"state\": \"running\"",
-                                "\"state\": \"done\"");
-            assertEquals("node:init", view(idle).jumpToActive());
+        @DisplayName("Space shows the worker of a task below it, and Space again hides it")
+        void taskDetail() throws Exception {
+            var view = view();
 
-            var empty = idle.substring(0, idle.indexOf("\"nodes\": [")) + "\"nodes\": [], \"current_position_path\": []}";
-            var emptyView = view(empty);
-            assertEquals(emptyView.rows("en").getFirst().id(), emptyView.jumpToActive());
+            assertTrue(view.toggleFoldRow("task:TASK-004"));
+            assertEquals("        tester \u00b7 opencode deepseek \u00b7 attempt 2 \u00b7 tokens 48 k",
+                                row(view, "en", "detail:task:TASK-004").line());
+
+            assertTrue(view.toggleFoldRow("task:TASK-004"));
+            assertFalse(ids(view).contains("detail:task:TASK-004"));
+        }
+
+        @ParameterizedTest(name = "a task {0} carries {1}")
+        @CsvSource({"running, RUNNING", "executing, RUNNING", "done, DONE", "submitted, DONE", "failed, FAILED"})
+        @DisplayName("gives a task the sign of its status; one at work, executing, is running")
+        void taskSignFollowsItsStatus(String status, NodeState expected) throws Exception {
+            var view = view(TREE.replace("\"attempt\": 2, \"status\": \"running\"", "\"attempt\": 2, \"status\": \"" + status + "\""));
+            view.expandAll(null);
+
+            var line = line(row(view, "en", "task:TASK-004"), 78).strip();
+
+            assertTrue(line.startsWith(Glyphs.stateGlyph(expected)), line);
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @CsvSource({"en, off track: repeating", "de, vom Weg ab: wiederholend"})
+        @DisplayName("says the signal of a task off track whole at 80 columns (CR2-074)")
+        void offTrackIsWholeAt80Columns(String locale, String signal) throws Exception {
+            var view = view(TREE.replace("\"tokens_so_far\": 48000",
+                                "\"tokens_so_far\": 48000, \"off_track\": {\"signal\": \"repeating\"}"));
+
+            var line = line(row(view, locale, "task:TASK-004"), 78);
+
+            assertTrue(line.contains(signal), line);
+        }
+
+        @Test
+        @DisplayName("says an outcome only where the state does not say it (D2)")
+        void outcomes() throws Exception {
+            var failed = view(TREE.replace("\"attempt\": 2, \"status\": \"running\"",
+                                "\"attempt\": 2, \"status\": \"failed\", \"outcome\": \"failure\""));
+            var odd = view(TREE.replace("\"attempt\": 2, \"status\": \"running\"",
+                                "\"attempt\": 2, \"status\": \"failed\", \"outcome\": \"success\""));
+
+            assertAll(
+                                () -> assertFalse(line(row(failed, "en", "task:TASK-004"), 78).contains("failure")),
+                                () -> assertTrue(line(row(odd, "en", "task:TASK-004"), 78).contains("success")));
+        }
+
+        @Test
+        @DisplayName("has a running job on a line of its own")
+        void runningJob() throws Exception {
+            var view = view(TREE.replace("\"title\": \"phase execute\", \"kind\": \"phase\", \"state\": \"running\",",
+                                                    "\"title\": \"phase execute\", \"kind\": \"phase\", \"state\": \"running\","
+                                                                        + " \"leaf_job\": {\"kind\": \"compile\", \"status\": \"running\","
+                                                                        + " \"duration_seconds\": 45},"));
+
+            var line = line(row(view, "en", "job:execute"), 78);
+
+            assertAll(
+                                () -> assertTrue(line.contains("compile"), line),
+                                () -> assertTrue(line.endsWith("45 s"), line));
+        }
+
+        private static final String WAITS = """
+                            {"group": "external", "reason": "ci", "since": "2026-10-20T11:30:00Z", "expected_seconds": 900,
+                             "subject": {"kind": "pr", "address": "https://github.com/plan-marshall/pm-mcp-clients/pull/214",
+                                         "label": "CI of #214"}},
+                            {"group": "external", "reason": "review_bot_window", "since": "2026-10-20T11:40:00Z",
+                             "subject": {"kind": "reviewer", "label": "CodeRabbit"}}""";
+
+        @Test
+        @DisplayName("names in the head all a plan waits for at once")
+        void severalWaitsInTheHead() throws Exception {
+            var view = view(TREE, null, facts("execute.envelope", WAITS, null));
+
+            assertEquals(List.of(
+                                "\u2197 Waits for CI and reviews  30 min \u00b7 expected 15 min",
+                                "  CI of #214, reviewer CodeRabbit",
+                                "  execute 2/4 \u00b7 started 08:05 \u00b7 3 h 55 min in all \u00b7 #214"), head(view, "en", 80));
+            assertEquals(List.of(
+                                "\u2197 Wartet auf CI und Reviews  30 min \u00b7 erwartet 15 min",
+                                "  CI von #214, Reviewer CodeRabbit",
+                                "  execute 2/4 \u00b7 gestartet 08:05 \u00b7 insgesamt 3 h 55 min \u00b7 #214"), head(view, "de", 80));
+        }
+    }
+
+    @Nested
+    @DisplayName("what is open and where the plan is")
+    class OpenAndFold {
+
+        @Test
+        @DisplayName("the view opens on the task the plan is at")
+        void opensAtThePlace() throws Exception {
+            assertEquals("task:TASK-004", view().initialRowId());
+        }
+
+        @Test
+        @DisplayName("Enter opens a folded line once and never folds it")
+        void enterNeverFolds() throws Exception {
+            var view = view();
+
+            assertTrue(view.openRow("tasks:execute"));
+            assertTrue(ids(view).contains("task:TASK-001"));
+            assertFalse(view.openRow("tasks:execute"));
+            assertTrue(ids(view).contains("task:TASK-001"));
+        }
+
+        @Test
+        @DisplayName("Enter on a line that holds nothing, an unknown line or none changes nothing")
+        void nothingToOpen() throws Exception {
+            var view = view();
+            var before = ids(view);
+
+            assertAll(
+                                () -> assertFalse(view.openRow("node:finalize")),
+                                () -> assertFalse(view.openRow("node:" + Generators.letterStrings(4, 9).next())),
+                                () -> assertFalse(view.openRow(null)),
+                                () -> assertFalse(view.toggleFoldRow("node:finalize")),
+                                () -> assertFalse(view.toggleFoldRow(null)),
+                                () -> assertEquals(before, ids(view)));
+        }
+
+        @Test
+        @DisplayName("open all opens what is below the line, and everything without one")
+        void expandAll() throws Exception {
+            var view = view();
+            view.expandAll("node:execute");
+            assertTrue(ids(view).contains("task:TASK-001"));
+            assertFalse(ids(view).contains("node:init"));
+
+            view.expandAll(null);
+            assertTrue(ids(view).contains("node:init"));
+        }
+
+        @Test
+        @DisplayName("a fold stays while the plan goes on in the same part")
+        void foldStays() throws Exception {
+            var view = view();
+            view.toggleFoldRow("node:execute");
+
+            view.update(ProcessTree.fromJson(TREE.replace("\"TASK-004\"]", "\"TASK-005\"]")), PlanFacts.NONE);
+
+            assertFalse(ids(view).contains("task:TASK-005"));
+        }
+
+        @Test
+        @DisplayName("a fold opens when the plan moves into another part, and . opens the place again")
+        void foldOpensWhenThePlanMoves() throws Exception {
+            var view = view();
+            view.openRow("tasks:execute");
+
+            view.update(ProcessTree.fromJson(TREE.replace(POSITION, "\"current_position_path\": [\"finalize\"]")
+                                .replace("\"title\": \"phase finalize\", \"kind\": \"phase\", \"state\": \"planned\"",
+                                                    "\"title\": \"phase finalize\", \"kind\": \"phase\", \"state\": \"running\", \"sub_nodes\": ["
+                                                                        + "{\"node_id\": \"push\", \"title\": \"Push\", \"kind\": \"state\", \"state\": \"running\"}]")),
+                                PlanFacts.NONE);
+            var moved = ids(view);
+            view.toggleFoldRow("node:finalize");
+            var folded = ids(view);
+            var place = view.jumpToActive();
+
+            assertAll(
+                                () -> assertTrue(moved.contains("node:push"), moved.toString()),
+                                () -> assertFalse(folded.contains("node:push"), folded.toString()),
+                                () -> assertEquals("node:push", place),
+                                () -> assertTrue(ids(view).contains("node:push")));
+        }
+
+        @Test
+        @DisplayName("without a path the running phase is where the plan is, and with nothing running the first line")
+        void placeWithoutAPath() throws Exception {
+            var pathless = TREE.replace(POSITION, "\"current_position_path\": []");
+            var idle = pathless.replace("\"state\": \"running\"", "\"state\": \"done\"");
+
+            assertAll(
+                                () -> assertEquals("task:TASK-004", view(pathless).jumpToActive()),
+                                () -> assertEquals("route:planning", view(idle).jumpToActive()));
+        }
+
+        @Test
+        @DisplayName("a process without parts says that it could not be read, and has no place")
+        void emptyProcess() throws Exception {
+            var view = view(TREE.substring(0, TREE.indexOf("\"nodes\": [")) + "\"nodes\": [], \"current_position_path\": []}");
+
+            assertEquals(List.of("plan:empty"), ids(view));
+        }
+    }
+
+    @Nested
+    @DisplayName("all steps")
+    class AllSteps {
+
+        @Test
+        @DisplayName("replace the route with every phase, what is not in the plan counted at the end (CR2-057)")
+        void everyPhase() throws Exception {
+            var view = view();
+
+            var place = view.openAllSteps();
+
+            assertAll(
+                                () -> assertTrue(view.showsAllSteps()),
+                                () -> assertEquals("task:TASK-004", place),
+                                () -> assertEquals(List.of(
+                                at("\u2713   init", "2 min"),
+                                at("\u2713 \u25b8 refine", "14 min"),
+                                at("\u25b6 \u25be execute", "25 min"),
+                                at("  \u25b6 \u25be Execute the envelope  \u00d73", "6 min"),
+                                at("    \u2713 TASK-001 implement", "4 min"),
+                                at("    \u2713 TASK-002 implement", "3 min"),
+                                at("    \u25b6 TASK-004 tester", "6 min"),
+                                "    \u25cb TASK-005 implement",
+                                "  \u25cb   CI failure  not reached",
+                                "\u25cb   finalize  not reached",
+                                "\u00b7 \u25b8 not in this plan  1"), drawn(view, "en")));
+        }
+
+        @Test
+        @DisplayName("lead back to the line that opened them, with the route as it was")
+        void backToTheRoute() throws Exception {
+            var view = view();
+            view.openRow("tasks:execute");
+            var before = ids(view);
+            view.openAllSteps();
+
+            assertEquals(PlanViewLevel.ALL_STEPS_ROW_ID, view.closeAllSteps());
+
+            assertEquals(before, ids(view));
+            assertEquals(PlanViewLevel.ALL_STEPS_ROW_ID, before.getLast());
+        }
+    }
+
+    @Nested
+    @DisplayName("the head")
+    class Head {
+
+        @Test
+        @DisplayName("says what the plan does and since when, what runs, and how far it is (CR2-002, CR2-108)")
+        void running() throws Exception {
+            assertEquals(List.of(
+                                "\u25b6 A model works  6 min",
+                                "  TASK-004 tester",
+                                "  execute 2/4 \u00b7 2 h 10 min in all \u00b7 #214"), head(view(), "en", 80));
+        }
+
+        @Test
+        @DisplayName("has the tokens and the change from 100 columns; where both have no room, the tokens lose their split")
+        void wide() throws Exception {
+            var tree = TREE.replace(POSITION, "\"change\": {\"files\": 12, \"insertions\": 340, \"deletions\": 27, \"unplanned\": 2}, " + POSITION);
+
+            assertEquals(List.of(
+                                "\u25b6 A model works  6 min",
+                                "  TASK-004 tester",
+                                "  execute 2/4 \u00b7 2 h 10 min in all \u00b7 #214",
+                                "  tokens so far \u2265 412 k \u00b7 change so far 12 files \u00b7 +340 \u221227 \u00b7 2 unplanned"), head(view(tree), "en", 120));
+            assertEquals("  Tokens bisher \u2265 412 Tsd. \u00b7 \u00c4nderung bisher 12 Dateien \u00b7 +340 \u221227 \u00b7 2 ungeplant", head(view(tree), "de", 120).getLast());
+            assertEquals("  tokens so far \u2265 412 k (\u2265 380 k in \u00b7 \u2265 32 k out) \u00b7 1 of 4 tasks not measured \u00b7 change so far 12 files \u00b7 +340 \u221227 \u00b7 2 unplanned",
+                                head(view(tree), "en", 160).getLast());
+            assertEquals(3, head(view(tree), "en", 99).size());
+        }
+
+        @Test
+        @DisplayName("says that nobody measured the tokens instead of a zero (CR2-002)")
+        void notMeasured() throws Exception {
+            var tree = TREE.replace("\"total\": 412000, \"input\": 380000, \"output\": 32000",
+                                "\"total\": 0, \"input\": 0, \"output\": 0").replace("\"tasks_measured\": 3", "\"tasks_measured\": 0")
+                                .replace("\"not_measured\": false", "\"not_measured\": true");
+
+            assertEquals("  tokens so far not measured \u00b7 4 of 4 tasks not measured", head(view(tree), "en", 120).getLast());
+        }
+
+        @Test
+        @DisplayName("has the question of a plan that waits for the operator, and the command that answers it")
+        void asked() throws Exception {
+            var asked = new PlanFacts.Asked(PlanFacts.Asked.What.DECISION, "Q-014 Which port may the relay use?", "answer Q-014",
+                                Instant.parse("2026-10-20T09:28:00Z"));
+            var view = view(TREE.replace("\"phase_state\": \"running\"", "\"phase_state\": \"waiting_for_you\""), null,
+                                facts("execute.envelope", "{\"group\": \"operator\", \"reason\": \"decision\","
+                                                    + " \"since\": \"2026-10-20T09:28:00Z\"}", asked));
+
+            assertEquals(List.of(
+                                "! Waits for your decision  2 h 32 min | answer Q-014",
+                                "  Q-014 Which port may the relay use?",
+                                "  execute 2/4 \u00b7 started 08:05 \u00b7 3 h 55 min in all \u00b7 #214"), head(view, "en", 80));
+            assertEquals(List.of(
+                                "! Wartet auf deine Entscheidung  2 h 32 min | answer Q-014",
+                                "  Q-014 Which port may the relay use?",
+                                "  execute 2/4 \u00b7 gestartet 08:05 \u00b7 insgesamt 3 h 55 min \u00b7 #214"), head(view, "de", 80));
+        }
+
+        @Test
+        @DisplayName("has the pull request's number as a link to its address (CR2-043)")
+        void pullRequestIsALink() throws Exception {
+            var links = view().head("en", 80).lines().stream().map(line -> line.link()).filter(link -> link != null).toList();
+
+            assertAll(
+                                () -> assertEquals(1, links.size()),
+                                () -> assertEquals("#214", links.getFirst().label()),
+                                () -> assertEquals("https://github.com/plan-marshall/pm-mcp-clients/pull/214", links.getFirst().url()));
+        }
+
+        @Test
+        @DisplayName("lets whole facts go on a narrow terminal, the number first")
+        void factsGiveWayWhole() throws Exception {
+            var view = view(TREE, null, facts("execute.envelope", "", null));
+
+            assertEquals(List.of(
+                                "  execute 2/4 \u00b7 started 08:05 \u00b7 3 h 55 min in all \u00b7 #214",
+                                "  execute 2/4 \u00b7 started 08:05 \u00b7 3 h 55 min in all \u00b7 #214",
+                                "  execute 2/4 \u00b7 3 h 55 min in all"), List.of(head(view, "en", 80).getLast(), head(view, "en", 60).getLast(), head(view, "en", 40).getLast()));
+        }
+
+        @Test
+        @DisplayName("has the revision the chat queued, and lets it go with it")
+        void queuedRevision() throws Exception {
+            var task = "TASK-" + Generators.integers(10, 99).next();
+            var view = view(TREE.replace(POSITION, "\"queued_revision\": {\"chat_id\": \"chat-1\", \"turn_id\": \"turn-3\","
+                                + " \"subject\": {\"kind\": \"plan\", \"id\": \"fix-relay\"}, \"chat_open\": true,"
+                                + " \"applies\": {\"key\": \"chat.applies.after_task\", \"args\": {\"task_id\": \"" + task + "\"}}}, " + POSITION));
+            var en = head(view, "en", 80).getLast();
+            var de = head(view, "de", 80).getLast();
+
+            view.update(ProcessTree.fromJson(TREE), PlanFacts.NONE);
+
+            assertAll(
+                                () -> assertTrue(en.contains("Revision from the chat queued \u00b7 applies after " + task), en),
+                                () -> assertTrue(de.contains("Revision aus dem Chat vorgemerkt \u00b7 gilt nach " + task), de),
+                                () -> assertFalse(head(view, "en", 80).getLast().contains("Revision")));
+        }
+    }
+
+    @Nested
+    @DisplayName("an ended plan")
+    class Ended {
+
+        private static final Instant END = Instant.parse("2026-10-20T10:44:00Z");
+
+        @Test
+        @DisplayName("says in its head how and when it ended and why, and opens at its end (CR2-009)")
+        void endedByItsRow() throws Exception {
+            var view = view(TREE, new EndedInfo("cancelled", "the approach is replaced by plan relay-v2", END), PlanFacts.NONE);
+
+            assertAll(
+                                () -> assertTrue(view.isEnded()),
+                                () -> assertEquals(List.of(
+                                "\u2717 Cancelled  today 10:44",
+                                "  the approach is replaced by plan relay-v2",
+                                "  2 h 10 min in all \u00b7 #214"), head(view, "en", 80)),
+                                () -> assertEquals(List.of(
+                                "\u2717 Abgebrochen  heute 10:44",
+                                "  the approach is replaced by plan relay-v2",
+                                "  insgesamt 2 h 10 min \u00b7 #214"), head(view, "de", 80)),
+                                () -> assertEquals("route:end", view.initialRowId()),
+                                () -> assertEquals(List.of(
+                                at("\u2713 init and refine", "16 min"),
+                                at("\u25b6 execute  4 tasks", "25 min"),
+                                at("\u2717 cancelled  the approach is replaced by plan relay-v2", "today 10:44"),
+                                "\u25b8 All steps, in the order of the process"), drawn(view, "en")));
+        }
+
+        @Test
+        @DisplayName("says the same where its process names the end, without a list it was opened from (CR2-009)")
+        void endedByItsProcess() throws Exception {
+            var view = view(TREE.replace(POSITION, "\"ended\": {\"outcome\": \"merged\", \"reason\": \"the change landed\","
+                                + " \"ended_at\": \"2026-10-20T10:44:00Z\"}, " + POSITION));
+
+            assertTrue(view.isEnded());
+            assertEquals(List.of(
+                                "\u2713 Merged  today 10:44",
+                                "  the change landed",
+                                "  2 h 10 min in all \u00b7 #214"), head(view, "en", 80));
+        }
+
+        @Test
+        @DisplayName("has no time and no reason where nobody gave one")
+        void bare() throws Exception {
+            var view = view(TREE, new EndedInfo("abandoned", " ", null), PlanFacts.NONE);
+
+            assertEquals("\u2717 Abandoned", head(view, "en", 80).getFirst());
+        }
+    }
+
+    @Nested
+    @DisplayName("the path")
+    class Path {
+
+        @Test
+        @DisplayName("leads from the project through the epic and the plan to the step, and ends at the plan elsewhere (CR2-351)")
+        void breadcrumb() throws Exception {
+            var view = view();
+            var plan = "pm-mcp-clients \u203a Relay Hardening \u203a Fix Relay Transport";
+
+            assertAll(
+                                () -> assertEquals(plan + " \u203a execute", view.breadcrumb("en", "task:TASK-004")),
+                                () -> assertEquals(plan + " \u203a execute", view.pathOfTask("en", "TASK-001")),
+                                () -> assertEquals(plan + " \u203a finalize", view.breadcrumb("en", "node:finalize")),
+                                () -> assertEquals(plan, view.breadcrumb("en", PlanViewLevel.ALL_STEPS_ROW_ID)),
+                                () -> assertEquals(plan, view.breadcrumb("en", null)));
+        }
+
+        @Test
+        @DisplayName("has no epic for a plan of none")
+        void withoutEpic() throws Exception {
+            var view = view(TREE.replaceAll("(?s),\\s*\"epic\": \\{[^}]*\\}", ""));
+
+            assertNull(view.epicId());
+            assertEquals("pm-mcp-clients \u203a Fix Relay Transport", view.breadcrumb("en", null));
+        }
+    }
+
+    @Nested
+    @DisplayName("what a row leads to")
+    class Lookups {
+
+        @Test
+        @DisplayName("a task leads to its worker; nothing else does")
+        void tasks() throws Exception {
+            var view = view();
+            assertAll(
+                                () -> assertEquals("TASK-004", view.taskIdOf("task:TASK-004")),
+                                () -> assertNull(view.taskIdOf("node:execute")),
+                                () -> assertNull(view.taskIdOf("task:" + Generators.letterStrings(4, 9).next())),
+                                () -> assertNull(view.taskIdOf(null)),
+                                () -> assertEquals("done", view.taskStatusOf("TASK-001")),
+                                () -> assertEquals("running", view.taskStatusOf("TASK-004")),
+                                () -> assertNull(view.taskStatusOf(Generators.letterStrings(4, 9).next())));
+        }
+
+        @Test
+        @DisplayName("a line that waits for the operator leads to what waits")
+        void waitingLine() throws Exception {
+            var view = view(TREE.replace("\"phase_state\": \"running\"", "\"phase_state\": \"waiting_for_you\""));
+
+            assertAll(
+                                () -> assertEquals("fix-relay", view.waitingPlanOf("node:execute")),
+                                () -> assertNull(view.waitingPlanOf("node:finalize")),
+                                () -> assertNull(view.waitingPlanOf(null)),
+                                () -> assertNull(view().waitingPlanOf("node:execute")));
         }
     }
 
     @Test
-    @DisplayName("Enter on a node without children, a task, an unknown node or nothing changes nothing")
-    void openRowChangesNothing() throws Exception {
+    @DisplayName("t shows the tokens by phase and by role above the route, and hides them")
+    void tokens() throws Exception {
         var view = view();
         var before = ids(view);
 
-        assertFalse(view.openRow("node:init"));
-        assertFalse(view.openRow("task:TASK-003"));
-        assertFalse(view.openRow("node:unknown"));
-        assertFalse(view.openRow(null));
-
-        assertEquals(before, ids(view));
-    }
-
-    @Test
-    @DisplayName("← on a task the tree does not hold has no parent to go to")
-    void closeUnknownTask() throws Exception {
-        assertNull(view().closeRow("task:UNKNOWN"));
-    }
-
-    @Test
-    @DisplayName("x on a row that is no node of the tree opens the whole tree")
-    void expandAllFromUnknownRow() throws Exception {
-        var view = view();
-        view.closeRow("node:execute.envelope");
-
-        view.expandAll(Generators.fixedValues("node:unknown", "task:TASK-003", "summary:plan").next());
-
-        assertTrue(ids(view).contains("task:TASK-001"));
-        assertTrue(ids(view).contains("node:remediation"));
-    }
-
-    @Test
-    @DisplayName("the plan line names what a waiting plan waits for, once, and selects the waiting phase")
-    void waitingPlanLineAndSelection() throws Exception {
-        var tree = """
-                            {"plan_id":"drop-legacy-api","title":"Drop the legacy endpoints",
-                              "project":{"project_id":"pm-mcp-clients"},
-                              "current_phase":"finalize","phase_state":"waiting_for_you",
-                              "needs_operator":true,
-                              "nodes":[
-                                {"node_id":"init","title":"phase init","kind":"phase","state":"done"},
-                                {"node_id":"finalize","title":"phase finalize","kind":"phase",
-                                 "state":"waiting_for_operator","waits_for":"decision Q-009"}],
-                              "current_position_path":[]}
-                            """;
-        var view = new PlanViewLevel(ProcessTree.fromJson(tree), "decision Q-009", null);
-        var line = view.rows("en").stream().filter(row -> PlanViewLevel.SUMMARY_ROW_ID.equals(row.id()))
-                            .map(TuiRow::line).findFirst().orElse("");
-        assertAll(
-                            () -> assertTrue(line.contains("waits for decision Q-009"), line),
-                            () -> assertFalse(line.contains("waiting for you \u00b7 waits for you"), line),
-                            () -> assertEquals("node:finalize", view.initialRowId()));
-    }
-
-    @Test
-    @DisplayName("the plan line of a held plan names its hold built from the production hold record")
-    void heldPlanLineNamesHold() throws Exception {
-        var tree = TREE.replace("\"phase_state\": \"running\"", "\"phase_state\": \"held\"");
-        var hold = HoldRecord.fromMap(JsonTree.asObject(JsonTree.parse("""
-                            {"hold_id":"h-1","subject_id":"fix-relay","subject_kind":"plan",
-                             "kind":"condition","cause":"waiting for the base",
-                             "attempts":1,"acts":["release"]}
-                            """)));
-        var holdText = OverviewFormatting.holdText("en", hold);
-        var view = new PlanViewLevel(ProcessTree.fromJson(tree), null, holdText);
-        var line = view.rows("en").stream().filter(row -> PlanViewLevel.SUMMARY_ROW_ID.equals(row.id()))
-                            .map(TuiRow::line).findFirst().orElse("");
-        var unknownKind = new HoldRecord("h-2", "fix-relay", "plan", "mystery", "cause", 1, null, null, null,
-                            null, null, null, List.of(), null, null, null, null);
-        assertAll(
-                            () -> assertTrue(holdText.contains("holds: a condition"), String.valueOf(holdText)),
-                            () -> assertTrue(line.contains("holds: a condition"), line),
-                            () -> assertEquals("holds: mystery", OverviewFormatting.holdText("en", unknownKind)),
-                            () -> assertNull(OverviewFormatting.holdText("en", null)));
-    }
-
-    @Test
-    @DisplayName("a live update replaces and clears the waits-for and hold summary details")
-    void updateRefreshesWaitsAndHold() throws Exception {
-        var view = new PlanViewLevel(ProcessTree.fromJson(TREE), "decision Q-009", "holds: a condition");
-        var old = summaryLine(view);
-        view.update(ProcessTree.fromJson(TREE), null, null);
-        var cleared = summaryLine(view);
-        view.update(ProcessTree.fromJson(TREE), "needs a fix", "holds: a resource");
+        var first = view.toggleTokens();
+        var shown = drawn(view, "en");
+        var after = view.toggleTokens();
 
         assertAll(
-                            () -> assertTrue(old.contains("holds: a condition"), old),
-                            () -> assertFalse(cleared.contains("holds:"), cleared),
-                            () -> assertFalse(cleared.contains("decision Q-009"), cleared),
-                            () -> assertTrue(summaryLine(view).contains("needs a fix"), summaryLine(view)),
-                            () -> assertTrue(summaryLine(view).contains("holds: a resource"), summaryLine(view))
-        );
-    }
-
-    private static String summaryLine(PlanViewLevel view) {
-        return view.rows("en").stream().filter(row -> PlanViewLevel.SUMMARY_ROW_ID.equals(row.id()))
-                            .map(TuiRow::line).findFirst().orElseThrow();
-    }
-
-    @Test
-    @DisplayName("the fallback selection opens every closed ancestor above the waiting leaf")
-    void fallbackSelectionExpandsAncestors() throws Exception {
-        var tree = """
-                            {"plan_id":"deep-plan","title":"Deep Plan",
-                              "project":{"project_id":"pm-mcp-clients"},
-                              "current_phase":"execute","phase_state":"waiting_for_you","needs_operator":true,
-                              "nodes":[{"node_id":"execute","title":"phase execute","kind":"phase","state":"running",
-                                "sub_nodes":[{"node_id":"sub","title":"sub workflow","kind":"sub_workflow",
-                                  "state":"running","sub_nodes":[{"node_id":"leaf","title":"leaf","kind":"tasks",
-                                    "state":"waiting_for_operator"}]}]}],
-                              "current_position_path":[]}
-                            """;
-        var view = new PlanViewLevel(ProcessTree.fromJson(tree));
-
-        assertAll(
-                            () -> assertEquals("node:leaf", view.initialRowId()),
-                            () -> assertTrue(ids(view).contains("node:leaf"), ids(view).toString()),
-                            () -> assertTrue(ids(view).contains("node:sub"), ids(view).toString())
-        );
-    }
-
-    @Test
-    @DisplayName("a task lookup returns the leaf task's wire status")
-    void taskStatusOfLeafTask() throws Exception {
-        var view = view();
-        assertAll(
-                            () -> assertEquals("done", view.taskStatusOf("TASK-001")),
-                            () -> assertEquals("running", view.taskStatusOf("TASK-003")),
-                            () -> assertNull(view.taskStatusOf("UNKNOWN"))
-        );
+                            () -> assertEquals("tokens:0", first),
+                            () -> assertEquals(List.of(
+                                "tokens so far \u2265 412 k (\u2265 380 k in \u00b7 \u2265 32 k out) \u00b7 1 of 4 tasks not measured",
+                                "by phase",
+                                "  execute  \u2265 93 k",
+                                "by role",
+                                "  implement  \u2265 45 k",
+                                "  tester  \u2265 48 k",
+                                "input \u2265 380 k \u00b7 output \u2265 32 k"), shown.subList(0, shown.size() - before.size())),
+                            () -> assertEquals("task:TASK-004", after),
+                            () -> assertEquals(before, ids(view)),
+                            () -> assertNotEquals(before.size(), shown.size()));
     }
 }

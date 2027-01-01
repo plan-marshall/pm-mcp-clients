@@ -1070,7 +1070,7 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
     expect(rail).toBeInTheDocument();
     const init = within(preview).getByTestId('preview-node-phase-1-init');
     expect(init).toHaveTextContent('phase-1-init');
-    expect(init).toHaveTextContent('planned');
+    expect(init).toHaveTextContent('not reached');
     expect(init).toHaveClass('list-row');
     expect(within(preview).getByTestId('preview-node-phase-3-outline')).toHaveTextContent(
       'planned',

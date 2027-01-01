@@ -120,6 +120,8 @@ Alternation alternation, boolean cursorVisible, List<List<CellStyle>> cellStyles
         private final StringBuilder osc = new StringBuilder();
         private int row;
         private int column;
+        private int savedRow;
+        private int savedColumn;
         private int state = GROUND;
         private boolean inverseStyle;
         private boolean boldStyle;
@@ -201,6 +203,16 @@ Alternation alternation, boolean cursorVisible, List<List<CellStyle>> cellStyles
                         yield OSC;
                     }
                     case 'P', 'X', '^', '_' -> STRING;
+                    case '7' -> {
+                        savedRow = row;
+                        savedColumn = column;
+                        yield GROUND;
+                    }
+                    case '8' -> {
+                        row = savedRow;
+                        column = savedColumn;
+                        yield GROUND;
+                    }
                     default -> GROUND;
                 };
                 return;

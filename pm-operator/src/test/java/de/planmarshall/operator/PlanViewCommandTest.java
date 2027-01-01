@@ -79,7 +79,7 @@ class PlanViewCommandTest {
     }
 
     @Test
-    @DisplayName("renders indented process tree with glyphs, path header, and tokens")
+    @DisplayName("prints the head, the route with the word of each sign, and the commands that lead on (DR-32)")
     void shouldRenderIndentedProcessTree() throws Exception {
         fixture.start((request, response) -> {
             if ("/api/v1/plans/fix-relay/process".equals(request.target()) && "GET".equals(request.method())) {
@@ -183,28 +183,26 @@ class PlanViewCommandTest {
         int code = execute("plan", "fix-relay");
         var output = out.toString();
 
-        assertAll(
-                            () -> assertEquals(0, code),
-                            // Path navigation header
-                            () -> assertTrue(output.contains("pm-mcp-clients › relay-hardening › fix-relay")),
-                            // Plan overview line
-                            () -> assertTrue(output.contains("fix-relay · execute · running")),
-                            () -> assertTrue(output.contains("#214")),
-                            // Context commands
-                            () -> assertTrue(output.contains("status --project pm-mcp-clients")),
-                            // Tokens line
-                            () -> assertTrue(output.contains("tokens so far")),
-                            () -> assertTrue(output.contains("412 k")),
-                            // Tree nodes with glyphs and labels
-                            () -> assertTrue(output.contains("✓ done      phase init")),
-                            () -> assertTrue(output.contains("▶ running   phase execute")),
-                            () -> assertTrue(output.contains("○ planned   phase finalize")),
-                            // Sub-nodes
-                            () -> assertTrue(output.contains("envelope-ready")),
-                            // Leaf tasks beneath node
-                            () -> assertTrue(output.contains("TASK-001 (implement)")),
-                            () -> assertTrue(output.contains("TASK-003 (implement)"))
-        );
+        assertEquals(0, code);
+        assertEquals("""
+                            Fix Relay Transport
+                              ▶ A model works  6 min
+                                TASK-003 implement
+                                execute 1/2 · 2 h 10 min in all
+                                #214 https://github.com/plan-marshall/pm-mcp-clients/pull/214
+                                in pm-mcp-clients · epic relay-hardening
+
+                              ✓ done     init                                                          2 min
+                              ▶ running  execute  1 of 2 tasks                                        25 min
+                                ✓ done     TASK-001 implement                                         10 min
+                                ▶ running  TASK-003 implement                                          6 min
+                              ○ to come  finalize
+
+                              plan fix-relay --all             every step of the process
+                              plan fix-relay --tokens          tokens so far 412 k
+                              status --project pm-mcp-clients  its project
+                              epic relay-hardening             its epic
+                            """, output);
     }
 
     @Test
@@ -274,13 +272,13 @@ class PlanViewCommandTest {
             }
         });
 
-        int code = execute("plan", "docs-typo");
+        int code = execute("plan", "docs-typo", "--all");
         var output = out.toString();
 
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(output.contains("pm-mcp-clients › docs-typo")),
-                            () -> assertTrue(output.contains("· not in this plan: refine, outline, plan (the planning lane this plan did not take)"))
+                            () -> assertTrue(output.contains("· outside  not in this plan  1\n"), output),
+                            () -> assertTrue(output.contains("· outside  the planning lane this plan did not take  1\n      · outside  refine, outline, plan\n"), output)
         );
     }
 
@@ -307,7 +305,7 @@ class PlanViewCommandTest {
 
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(output.contains("fix-relay · TASK-003")),
+                            () -> assertTrue(output.contains("fix-relay › TASK-003")),
                             () -> assertTrue(output.contains("implement · claude sonnet · attempt 1")),
                             () -> assertTrue(output.contains("  14:02:11  wrote     Reading the relay's transport"), output),
                             () -> assertTrue(output.contains(
@@ -497,8 +495,8 @@ class PlanViewCommandTest {
         int code2 = execute("plan", "build-plan", "--all");
         var output2 = out.toString();
         assertEquals(0, code2);
-        assertTrue(output2.contains("job (compile)"));
-        assertTrue(output2.contains("waits slot"));
+        assertTrue(output2.contains("job (compile)"), output2);
+        assertTrue(output2.contains("waits for a build slot"), output2);
 
         out.getBuffer().setLength(0);
         int code3 = execute("plan", "non-existent");
@@ -531,7 +529,7 @@ class PlanViewCommandTest {
 
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(output.contains("fix-relay · TASK-003"), output),
+                            () -> assertTrue(output.contains("fix-relay › TASK-003"), output),
                             () -> assertTrue(output.contains("  12:00:01  wrote     " + text), output),
                             () -> assertTrue(output.contains("  12:00:05  changed   " + path), output),
                             () -> assertTrue(output.contains("  12:00:10  asked     " + questionId), output));

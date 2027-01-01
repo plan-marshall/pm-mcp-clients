@@ -55,8 +55,14 @@ public final class ActivityLines {
      *
      * @param entryIndex the index of the entry the line draws, in the list the lines were built from
      * @param text       the line
+     * @param says       what the entry says, without its time and the word of its kind
      */
-    public record Line(int entryIndex, String text) {
+    public record Line(int entryIndex, String text, String says) {
+
+        /** @return the cells before what the entry says */
+        int saysColumn() {
+            return Math.max(0, TuiLayout.displayWidth(text) - TuiLayout.displayWidth(says));
+        }
     }
 
     /**
@@ -72,7 +78,7 @@ public final class ActivityLines {
             var entry = entries.get(index);
             var kind = entry.knownKind();
             if (kind != ActivityEntryKind.TOOL_RESULT && kind != ActivityEntryKind.TURN) {
-                lines.add(new Line(index, line(locale, clock, entry, results.get(index))));
+                lines.add(line(index, locale, clock, entry, results.get(index)));
             }
         }
         return List.copyOf(lines);
@@ -119,14 +125,14 @@ public final class ActivityLines {
         }
     }
 
-    private static String line(String locale, Clock clock, ActivityEntry entry,
+    private static Line line(int index, String locale, Clock clock, ActivityEntry entry,
                         ActivityEntry.@Nullable Result result) {
         var kind = entry.knownKind();
         var kindWord = word(locale, KIND_PREFIX + (kind != null ? kind.value() : "unknown"));
-        var body = kind != null ? body(locale, kind, entry, result) : clean(entry.kind());
+        var body = (kind != null ? body(locale, kind, entry, result) : clean(entry.kind())).stripTrailing();
         var padding = " ".repeat(Math.max(1, KIND_COLUMN - TuiLayout.displayWidth(kindWord)));
-        return (INDENT + time(locale, clock, entry.at()) + KEY_SEPARATOR + kindWord + padding + body)
-                            .stripTrailing();
+        return new Line(index, (INDENT + time(locale, clock, entry.at()) + KEY_SEPARATOR + kindWord + padding + body)
+                            .stripTrailing(), body);
     }
 
     private static String body(String locale, ActivityEntryKind kind, ActivityEntry entry,

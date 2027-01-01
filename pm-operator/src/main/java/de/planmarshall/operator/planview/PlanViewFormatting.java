@@ -157,16 +157,47 @@ public final class PlanViewFormatting {
     /**
      * @param locale the interface locale
      * @param tokens the plan's tokens so far
-     * @return the total with its split, a floor with {@code ≥}, or {@code none yet}
+     * @return the total with its split, a floor with {@code ≥}, and how many tasks were not measured;
+     *         {@code not measured} or {@code none yet} where there is no figure
      */
     static String tokens(String locale, ProcessTokens tokens) {
         if (tokens.noneYet()) {
             return MessageCatalogue.format(locale, "plan.view.tokens_none", Map.of());
         }
+        int unmeasured = Math.max(0, tokens.tasksTotal() - tokens.tasksMeasured());
+        var coverage = unmeasured == 0 ? "" : DOT_SEPARATOR + MessageCatalogue.format(locale, "common.tokens.coverage",
+                            Map.of("unmeasured", unmeasured, "total", tokens.tasksTotal(), "reason", "none"));
+        // What nobody measured is no zero: the plan has cost something, only how much is not known (CR2-002).
+        if (tokens.notMeasured()) {
+            return MessageCatalogue.format(locale, "common.tokens.not_measured", Map.of()) + coverage;
+        }
         return MessageCatalogue.format(locale, "operator.plan.tokens.split", Map.of(
                             "total", TokenFormat.formatTokens(tokens.total(), tokens.floor(), locale),
                             "input", TokenFormat.formatTokens(tokens.input(), tokens.floor(), locale),
-                            "output", TokenFormat.formatTokens(tokens.output(), tokens.floor(), locale)));
+                            "output", TokenFormat.formatTokens(tokens.output(), tokens.floor(), locale))) + coverage;
+    }
+
+    /**
+     * @param locale the interface locale
+     * @param tokens the plan's tokens so far
+     * @return the total alone, a floor with {@code ≥}; {@code not measured} or {@code none yet} where there is
+     *         no figure
+     */
+    static String total(String locale, ProcessTokens tokens) {
+        if (tokens.noneYet()) {
+            return MessageCatalogue.format(locale, "plan.view.tokens_none", Map.of());
+        }
+        return tokens.notMeasured() ? MessageCatalogue.format(locale, "common.tokens.not_measured", Map.of())
+                            : TokenFormat.formatTokens(tokens.total(), tokens.floor(), locale);
+    }
+
+    /**
+     * @param locale the interface locale
+     * @param figure a figure of a task
+     * @return the figure in the unit its size has
+     */
+    static String figure(String locale, long figure) {
+        return TokenFormat.formatTokens(figure, false, locale);
     }
 
     /**

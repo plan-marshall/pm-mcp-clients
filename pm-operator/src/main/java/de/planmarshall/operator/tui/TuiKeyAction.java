@@ -60,8 +60,6 @@ public enum TuiKeyAction {
     EXPAND_ALL("expand_all"),
     /** Jump to where the plan currently executes. */
     WHERE("where"),
-    /** Show or hide the nodes not in this plan's lane. */
-    NON_LANE("not_in_plan"),
     /** Show or hide the token breakdown by phase and by role. */
     TOKENS("tokens"),
     /** Open the plan's changes: the files of its last capture. */

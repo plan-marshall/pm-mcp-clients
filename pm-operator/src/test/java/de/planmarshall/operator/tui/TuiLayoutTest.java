@@ -24,6 +24,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.jline.utils.AttributedString;
 
@@ -975,4 +976,72 @@ class TuiLayoutTest {
                                                 TuiLayout.messageLineCount(screen.rows().subList(0, 1), 80, false)));
     }
 
+    @Nested
+    @DisplayName("the head above the rows and the links of a screen")
+    class HeadAndLinks {
+
+        private final String url = "https://example.org/" + Generators.letterStrings(3, 8).next() + "/pull/41";
+
+        private TuiScreen screen(TuiHead head, List<TuiRow> rows, int selected) {
+            return new TuiScreen("Plan", TuiLevel.Kind.PLAN, rows, selected, "", false, true, 0, null, null, null, 0, 0, 0,
+                                null, false, head);
+        }
+
+        private List<TuiRow> manyRows(int count) {
+            return IntStream.range(0, count).mapToObj(index -> TuiRow.openable("r" + index, "row " + index + ".", null)).toList();
+        }
+
+        @Test
+        @DisplayName("the head stays while the rows scroll below it, and its right end is never cut (CR2-055)")
+        void headStays() {
+            var words = Generators.letterStrings(100, 120).next();
+            var head = new TuiHead(List.of(new TuiHead.Line(List.of(TuiSegment.plain(words)), "12 min", null)));
+
+            var lines = new TuiLayout("en", false).render(screen(head, manyRows(40), 39), 80, 20).stream()
+                                .map(AttributedString::toString).toList();
+
+            assertAll(
+                                () -> assertEquals(20, lines.size()),
+                                () -> assertTrue(lines.get(2).startsWith("  " + words.substring(0, 20)), lines.get(2)),
+                                () -> assertTrue(lines.get(2).endsWith("\u2026  12 min"), lines.get(2)),
+                                () -> assertTrue(lines.get(3).startsWith("\u2500"), lines.get(3)),
+                                () -> assertTrue(lines.stream().anyMatch(line -> line.contains("row 39.")), lines.toString()),
+                                () -> assertTrue(lines.stream().noneMatch(line -> line.contains("row 0.")), lines.toString()));
+        }
+
+        @Test
+        @DisplayName("a screen page of the rows is shorter by the head and its rule")
+        void pageIsShorterByTheHead() {
+            var head = new TuiHead(List.of(new TuiHead.Line("a"), new TuiHead.Line("b")));
+
+            assertAll(
+                                () -> assertEquals(TuiLayout.pageRows(24, null) - 3, TuiLayout.pageRows(24, null, head)),
+                                () -> assertEquals(TuiLayout.pageRows(24, null), TuiLayout.pageRows(24, null, null)));
+        }
+
+        @Test
+        @DisplayName("a link stands where its whole word is drawn, in columns, also behind a wide letter (CR2-043)")
+        void linkStandsAtItsWord() {
+            var head = new TuiHead(List.of(new TuiHead.Line(List.of(TuiSegment.plain("\u6e2f #412 #41 x")), "", new TuiLink("#41", url))));
+            var row = TuiRow.openable("r", "merged #41", null).linked(new TuiLink("#41", url));
+
+            var links = new TuiLayout("en", false).frame(screen(head, List.of(row), 0), 80, 20).links();
+
+            assertAll(
+                                () -> assertEquals(2, links.size(), links.toString()),
+                                () -> assertEquals(2, links.getFirst().line()),
+                                () -> assertEquals(10, links.getFirst().column()),
+                                () -> assertEquals("#41", links.getFirst().text().toString()),
+                                () -> assertEquals(url, links.getFirst().url()));
+        }
+
+        @Test
+        @DisplayName("a word the line has no room for is no link")
+        void cutWordIsNoLink() {
+            var head = new TuiHead(List.of(new TuiHead.Line(List.of(TuiSegment.plain("x".repeat(90) + " #41")), "",
+                                new TuiLink("#41", url))));
+
+            assertEquals(List.of(), new TuiLayout("en", false).frame(screen(head, manyRows(1), 0), 80, 20).links());
+        }
+    }
 }

@@ -377,7 +377,7 @@ class PmConsoleTest {
                                                                     "help <verb> shows")),
                             () -> assertTrue(TestText.plain(output).contains("Usage: pm-operator status"), "Should show help for status"),
                             () -> assertTrue(output.contains("fix-relay  execute  running  " + title), "Should list running plan"),
-                            () -> assertTrue(output.contains("fix-relay · execute · running"), "Should show plan details"),
+                            () -> assertTrue(output.contains("plan fix-relay --all"), "Should show plan details"),
                             () -> assertTrue(output.contains("storage-v2 · epic · running"), () -> "Should show epic details, but was:\n" + output),
                             () -> assertTrue(output.contains("  Q-007  plan "), () -> "Should show questions, but was:\n" + output),
                             () -> assertTrue(TestText.plain(output).contains("✓ Q-007 answered: " + second + ".") || TestText.plain(output).contains("✓ Q-007 beantwortet: " + second + "."), () -> "Should answer question, but was:\n" + output),

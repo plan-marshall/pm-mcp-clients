@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -171,12 +172,17 @@ class OverviewKeysTest {
     }
 
     private void open(int columns, int rows, String lang) throws IOException {
+        open(columns, rows, lang, OverviewFullScreenApp.InitialSelection.DEFAULT);
+    }
+
+    private void open(int columns, int rows, String lang, OverviewFullScreenApp.InitialSelection selection)
+                        throws IOException {
         virtual = VirtualScreenTerminal.create(columns, rows);
         var env = new HashMap<>(fixture.environment());
         env.put("LANG", lang);
         var context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env),
                             virtual::terminal, null);
-        app = new OverviewFullScreenApp(context, virtual.terminal(), OverviewFullScreenApp.InitialSelection.DEFAULT,
+        app = new OverviewFullScreenApp(context, virtual.terminal(), selection,
                             CLOCK, new OverviewStateStore(context.stateDirectory()), new ConsoleNoticeBuffer());
         app.loadInitialData(context.runtime(false));
         keys = app.keyHandler();
@@ -745,5 +751,53 @@ class OverviewKeysTest {
 
     private static NeedsOperatorItem needsItem() throws IOException {
         return NeedsOperatorPage.fromJson(needs(decision("Q-1"))).items().getFirst();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"en_US.UTF-8, Ended work, Nothing has ended yet.", "de_DE.UTF-8, Beendete Arbeit, Noch ist nichts beendet."})
+    @DisplayName("ended work asked for without a project answers about ended work, not about what runs (CR2-051)")
+    void endedWorkWithoutAProject(String lang, String title, String nothing) throws Exception {
+        bodyOf.put("/api/v1/projects", "{\"projects\":[]}");
+        open(100, 30, lang, new OverviewFullScreenApp.InitialSelection(null, null, true));
+
+        var screen = app.buildScreen();
+
+        assertAll(
+                            () -> assertEquals(TuiLevel.Kind.ENDED, app.stack().level().kind()),
+                            () -> assertTrue(screen.breadcrumb().contains(title), screen.breadcrumb()),
+                            () -> assertEquals(List.of(nothing), screen.rows().stream().map(TuiRow::line).toList()));
+    }
+
+    @Test
+    @DisplayName("the last row of ended work reads the older entries; a read that fails keeps it for another try (CR2-052)")
+    void olderEntriesAreARow() throws Exception {
+        var first = "pln-" + Generators.integers(100, 499).next();
+        var older = "pln-" + Generators.integers(500, 999).next();
+        bodyOf.put("/api/v1/projects/" + PROJECT + "/ended?page=1", endedPage(1, first));
+        bodyOf.put("/api/v1/projects/" + PROJECT + "/ended?page=2", endedPage(2, older));
+        open(100, 30, "en_US.UTF-8", new OverviewFullScreenApp.InitialSelection(PROJECT, null, true));
+        assertEquals(List.of(first, EndedWorkLevel.OLDER_ROW_ID), rowIds());
+
+        failingPath = "/api/v1/projects/" + PROJECT + "/ended?page=2";
+        app.stack().select(EndedWorkLevel.OLDER_ROW_ID);
+        keys.handle(TuiKeyAction.OPEN);
+        var said = app.buildScreen().status();
+        assertAll(
+                            () -> assertEquals(List.of(first, EndedWorkLevel.OLDER_ROW_ID), rowIds()),
+                            () -> assertTrue(said != null && !said.isBlank(), "the status row says that the read failed"));
+
+        failingPath = null;
+        keys.handle(TuiKeyAction.OPEN);
+
+        assertAll(
+                            () -> assertEquals(List.of(first, older), rowIds()),
+                            () -> assertEquals(older, app.stack().selected().id()));
+    }
+
+    private static String endedPage(int page, String planId) {
+        return "{\"project_id\":\"" + PROJECT + "\",\"page\":" + page + ",\"total_pages\":2,\"has_newer\":" + (page > 1)
+                            + ",\"has_older\":" + (page < 2) + ",\"items\":[{\"id\":\"" + planId
+                            + "\",\"kind\":\"plan\",\"title\":\"" + planId + "\",\"outcome\":\"merged\",\"ended_at\":\""
+                            + CLOCK.instant() + "\"}]}";
     }
 }

@@ -118,6 +118,13 @@ class PrintedAsWrittenTest {
         return TuiLayout.displayWidth(line.substring(0, line.indexOf(text)));
     }
 
+    /** @return the cell the text starts at in the last line that holds it */
+    private int lastOffsetOf(String text) {
+        var line = out.toString().lines().filter(candidate -> candidate.contains(text)).reduce((_, last) -> last)
+                            .orElseThrow(() -> new AssertionError("no line with " + text + " in:\n" + out));
+        return TuiLayout.displayWidth(line.substring(0, line.indexOf(text)));
+    }
+
     /** @return the cell at which the text behind the given start of a row begins */
     private int offsetBehind(String start) {
         var line = lineWith(start);
@@ -146,12 +153,12 @@ class PrintedAsWrittenTest {
 
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
-                            () -> assertEquals(offsetOf(done), offsetOf(running), out.toString()),
+                            () -> assertEquals(offsetOf(done), lastOffsetOf(running), out.toString()),
                             () -> assertEquals(offsetOf(done), offsetOf(notTaken), out.toString()),
-                            () -> assertTrue(lineWith(running).startsWith("  >> laeuft"), out.toString()),
+                            () -> assertTrue(out.toString().contains("\n  >> laeuft           " + running), out.toString()),
                             () -> assertTrue(lineWith(done).startsWith("  +  fertig"), out.toString()),
                             () -> assertTrue(lineWith(notTaken).startsWith("  -  "), out.toString()),
-                            () -> assertTrue(lineWith(notInPlan).startsWith("  .  "), out.toString()));
+                            () -> assertTrue(lineWith(notInPlan).startsWith("    .  "), out.toString()));
     }
 
     @Test

@@ -27,6 +27,7 @@ import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.RowLayout;
 import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiLevel;
+import de.planmarshall.operator.tui.TuiLink;
 import de.planmarshall.operator.tui.TuiRow;
 
 /**
@@ -37,6 +38,8 @@ public final class EndedWorkLevel {
 
     /** Empty ended work row ID. */
     public static final String EMPTY_ENDED_ROW_ID = "__ended_empty__";
+    /** The last row while the runtime holds entries the list does not show. */
+    public static final String OLDER_ROW_ID = "__ended_older__";
 
     private static final String DOT_SEPARATOR = Glyphs.SEP;
 
@@ -60,7 +63,12 @@ public final class EndedWorkLevel {
         this.items.addAll(initial.items());
     }
 
-    /** @return project ID of this ended work level */
+    /** @return the level where no project was named and none has ended work */
+    static EndedWorkLevel ofNoProject() {
+        return new EndedWorkLevel(new EndedWorkPage("", List.of(), 1, 1, false, false, null));
+    }
+
+    /** @return project ID of this ended work level, empty where none was named */
     public String projectId() {
         return projectId;
     }
@@ -138,10 +146,9 @@ public final class EndedWorkLevel {
      * @return the ended work level
      */
     public TuiLevel level(String locale) {
-        var title = MessageCatalogue.format(locale, "overview.ended.title", Map.of())
-                            + DOT_SEPARATOR
-                            + OverviewFormatting.marked(mark, OverviewFormatting.clean(projectId));
-        return TuiLevel.of(TuiLevel.Kind.ENDED, projectId, title);
+        var title = MessageCatalogue.format(locale, "overview.ended.title", Map.of());
+        return TuiLevel.of(TuiLevel.Kind.ENDED, projectId, projectId.isEmpty() ? title
+                            : title + DOT_SEPARATOR + OverviewFormatting.marked(mark, OverviewFormatting.clean(projectId)));
     }
 
     /**
@@ -155,8 +162,9 @@ public final class EndedWorkLevel {
      */
     public List<TuiRow> rows(String locale, Clock clock, boolean helpVisible, boolean ascii) {
         if (items.isEmpty()) {
-            var emptyText = MessageCatalogue.format(locale, "overview.ended.empty",
-                                Map.of("project", OverviewFormatting.clean(projectId)));
+            var emptyText = projectId.isEmpty() ? MessageCatalogue.format(locale, "overview.ended.empty_all", Map.of())
+                                : MessageCatalogue.format(locale, "overview.ended.empty",
+                                                    Map.of("project", OverviewFormatting.clean(projectId)));
             return List.of(TuiRow.message(EMPTY_ENDED_ROW_ID, emptyText));
         }
 
@@ -165,10 +173,15 @@ public final class EndedWorkLevel {
                             .map(item -> formatOutcome(locale, item, isEpic(item)))
                             .mapToInt(outcome -> TuiLayout.displayWidth(ascii ? Glyphs.ascii(outcome) : outcome))
                             .max().orElse(RowLayout.STATE_COLUMNS);
-        return items.stream()
-                            .map(item -> formatItemRow(locale, clock, helpVisible, item,
-                                                Math.max(RowLayout.STATE_COLUMNS, outcomeColumns)))
-                            .toList();
+        var rows = new ArrayList<TuiRow>();
+        for (var item : items) {
+            rows.add(formatItemRow(locale, clock, helpVisible, item, Math.max(RowLayout.STATE_COLUMNS, outcomeColumns)));
+        }
+        if (hasOlder) {
+            rows.add(TuiRow.openable(OLDER_ROW_ID,
+                                MessageCatalogue.format(locale, "operator.overview.ended.older", Map.of()), null));
+        }
+        return List.copyOf(rows);
     }
 
     private static boolean isEpic(EndedWorkItem item) {
@@ -190,7 +203,8 @@ public final class EndedWorkLevel {
                             .title(OverviewFormatting.marked(item.mark(), kindText + "  " + title))
                             .facts(right)
                             .build();
-        return TuiRow.laidOut(item.id(), layout, details, false, true);
+        return TuiRow.laidOut(item.id(), layout, details, false, true)
+                            .linked(TuiLink.of("#" + item.pullRequestNumber(), item.pullRequestUrl()));
     }
 
     private static String formatKind(String locale, boolean isEpic) {

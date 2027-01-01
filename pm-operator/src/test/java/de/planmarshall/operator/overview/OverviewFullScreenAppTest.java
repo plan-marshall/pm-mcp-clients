@@ -660,7 +660,7 @@ class OverviewFullScreenAppTest {
         if (path.endsWith("/process")) {
             // The keys of a level apply once it is drawn.
             virtual.terminal().raise(Terminal.Signal.WINCH);
-            await("the plan on the screen", () -> String.join("\n", virtual.lines()).contains("held"));
+            await("the plan on the screen", () -> String.join("\n", virtual.lines()).contains("Held, waits for you"));
             virtual.type("d");
             await("the changes", () -> app.buildScreen().kind() == TuiLevel.Kind.PLAN_CHANGES);
         }
@@ -1126,7 +1126,7 @@ class OverviewFullScreenAppTest {
                             () -> streamServed ? app.buildScreen().connected() : requestsOf("/api/v1/events") >= 2);
         assertTrue(app.openPlan(createContext(virtual).runtime(false), "pln-live", null));
         virtual.terminal().raise(Terminal.Signal.WINCH);
-        await("the plan on the screen", () -> String.join("\n", virtual.lines()).contains("held"));
+        await("the plan on the screen", () -> String.join("\n", virtual.lines()).contains("Held, waits for you"));
         virtual.type("d");
         await("the changes on the screen", () -> String.join("\n", virtual.lines()).contains(file));
         virtual.type("R");

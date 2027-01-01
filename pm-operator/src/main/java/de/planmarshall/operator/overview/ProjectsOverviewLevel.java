@@ -44,6 +44,7 @@ import de.planmarshall.operator.tui.RowLayout;
 import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiLevel;
+import de.planmarshall.operator.tui.TuiLink;
 import de.planmarshall.operator.tui.TuiRow;
 import de.planmarshall.operator.tui.TuiSegment;
 
@@ -912,7 +913,7 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages, boolean asc
                                                                     OverviewFormatting.clean(item.title())))
                                                 .facts(status)
                                                 .build(),
-                            null, false, true);
+                            null, false, true).linked(TuiLink.of("#" + item.pullRequestNumber(), item.pullRequestUrl()));
     }
 
     private static boolean isShipped(@Nullable String outcome) {
