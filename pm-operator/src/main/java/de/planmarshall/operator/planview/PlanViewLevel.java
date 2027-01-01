@@ -613,7 +613,8 @@ public final class PlanViewLevel {
     }
 
     private TuiRow tokensRow(String locale) {
-        return TuiRow.leaf(TOKENS_ROW_ID, MessageCatalogue.format(locale, "plan.view.tokens", Map.of())
+        var labelKey = isEnded() ? "plan.view.tokens_ended" : "plan.view.tokens";
+        return TuiRow.leaf(TOKENS_ROW_ID, MessageCatalogue.format(locale, labelKey, Map.of())
                             + "   " + PlanViewFormatting.tokens(locale, tree.tokensSoFar()));
     }
 

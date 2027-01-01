@@ -48,13 +48,14 @@ export const ENTRY_REFRESH_EVENTS: readonly string[] = [
 ];
 
 /**
- * The runtime-wide events that change a plan's process: a new activity, a phase change, a task that
- * went off track, and work that ended.
+ * The runtime-wide events that change a plan's process or its open waits: a new activity, a phase
+ * change, a task that went off track, a wait that opened or closed, and work that ended.
  */
 export const PLAN_PROCESS_REFRESH_EVENTS: readonly string[] = [
   'activity.changed',
   'phase.changed',
   'task.off_track',
+  'plan.wait_changed',
   'project.work_ended',
 ];
 

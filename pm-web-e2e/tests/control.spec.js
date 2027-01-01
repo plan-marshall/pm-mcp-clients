@@ -204,7 +204,8 @@ test.describe('Controlling work (UC-CTL-1..5)', () => {
 
     await openOverflow(page.getByTestId('control-actions'));
     await page.getByTestId('action-cancel').click();
-    await expect(page.getByRole('dialog', { name: 'Cancel fix-relay?' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'End fix-relay?' })).toBeVisible();
+    await expect(page.getByTestId('control-end-what-ends')).toBeVisible();
     await expect(page.getByTestId('confirm-dialog-confirm')).toBeDisabled();
 
     await page.getByTestId('end-reason').fill('replaced by plan relay-v2');
@@ -220,7 +221,9 @@ test.describe('Controlling work (UC-CTL-1..5)', () => {
     await pairBrowser(page, request);
     await page.goto('/plans/relay-cursor-order');
 
-    const dialog = page.getByRole('dialog', { name: /integrity hold/ });
+    // The holds are listed; the dialogue opens only from the Unblock act, titled by the cause.
+    await page.getByTestId('open-hold-H-0001').click();
+    const dialog = page.getByRole('dialog', { name: /references\.json changed outside the runtime/ });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByTestId('key-value-list')).toContainText('references.json');
     await expect(page.getByTestId('hold-act-retry')).toHaveClass(/btn--secondary/);
@@ -228,7 +231,7 @@ test.describe('Controlling work (UC-CTL-1..5)', () => {
 
     // An act that cannot be undone opens its own confirmation, with the reason as a TextField.
     await page.getByTestId('hold-act-accept').click();
-    const confirm = page.getByRole('dialog', { name: 'Accept the change…' });
+    const confirm = page.getByRole('dialog', { name: 'Accept the change' });
     await expect(confirm).toBeVisible();
     await confirm.getByRole('textbox', { name: 'Reason for this act' }).fill('the change is mine');
     await confirm.getByRole('button', { name: 'Back' }).click();
@@ -244,7 +247,8 @@ test.describe('Controlling work (UC-CTL-1..5)', () => {
     await pairBrowser(page, request);
 
     await page.goto('/plans/relay-docs');
-    const held = page.getByRole('dialog', { name: /holds: a held item/ });
+    await page.getByTestId('open-hold-H-0002').click();
+    const held = page.getByRole('dialog', { name: /waits: overlap with relay-auth-v2/ });
     await expect(held).toBeVisible();
     await expect(page.getByTestId('hold-act-end_plan')).toBeVisible();
     await page.keyboard.press('Escape');
@@ -257,14 +261,9 @@ test.describe('Controlling work (UC-CTL-1..5)', () => {
   }) => {
     await pairBrowser(page, request);
     await page.goto('/plans/relay-cursor-order');
-    const dialog = page.getByRole('dialog', { name: /integrity hold/ });
-    await expect(dialog).toBeVisible();
-
-    // The view opens the hold itself while it loads; the operator's own act opens it again.
-    await page.keyboard.press('Escape');
-    await expect(dialog).toHaveCount(0);
-    const opener = page.getByTestId('open-hold');
+    const opener = page.getByTestId('open-hold-H-0001');
     await opener.click();
+    const dialog = page.getByRole('dialog', { name: /references\.json changed outside the runtime/ });
     await expect(dialog).toBeVisible();
 
     await page.keyboard.press('Escape');

@@ -133,6 +133,17 @@ describe('EpicIntentPanel', () => {
     expect(within(container).queryAllByTestId(/^epic-check-evidence-2-/)).toEqual([]);
   });
 
+  it('shortens a path entry in its middle, at the slashes, and leaves a URI whole (WR2-307)', async () => {
+    const container = await renderPanel(epicIntent());
+
+    const evidence = within(container).getAllByTestId(/^epic-check-evidence-0-/);
+    expect(evidence[0]?.querySelector('.path-text')).toBeNull();
+    const path = evidence[1]?.querySelector('.path-text');
+    expect(path).not.toBeNull();
+    expect(path?.querySelector('.path-text__head')).toHaveTextContent('doc/design/shared');
+    expect(path?.querySelector('.path-text__name')).toHaveTextContent('/intent-and-outline.adoc');
+  });
+
   it('shows the non-goals and the unspecified questions, each as its own line', async () => {
     await renderPanel(epicIntent());
 

@@ -6,6 +6,21 @@ export interface PathParts {
   name: string;
 }
 
+/** A URI with a scheme (`pm://plans/…`, `https://…`), which is not a file path. */
+const URI_SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
+
+/**
+ * @param text a piece of record text
+ * @returns whether `text` is one file path with a slash and no whitespace or URI scheme
+ */
+export function isPathLike(text: string | null | undefined): text is string {
+  if (typeof text !== 'string') {
+    return false;
+  }
+  const trimmed = text.trim();
+  return trimmed.length > 0 && !/\s/.test(trimmed) && !URI_SCHEME.test(trimmed) && trimmed.includes('/');
+}
+
 /**
  * Splits a path so that it can be shortened in its middle and keep the file name.
  *

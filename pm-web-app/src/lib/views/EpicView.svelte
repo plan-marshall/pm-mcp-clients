@@ -25,6 +25,7 @@
   import Tabs, { type TabItem } from '../components/Tabs.svelte';
   import ObjectPage from '../templates/ObjectPage.svelte';
   import { displayState, stateTone } from '../display';
+  import { isEndedRowStatus, rowStatusKey } from '../display/rowStatus';
   import { EPIC_TABS, formatAddress, type EpicTab } from '../routes';
   import { stripControlSequences } from '../utils/outputSafety';
   import {
@@ -223,6 +224,9 @@
       .join(' '),
   );
 
+
+  /** The status line an act of the epic leaves, shown in the page's notice region above the view. */
+  let controlNotice = $state('');
 
   /** Whether the tokens line shows its plan-by-plan disclosure. */
   let tokensOpen = $state(false);
@@ -695,17 +699,56 @@
     return formatTime(at, 'relative', $currentLocale);
   }
 
-  /** The plan the epic would start next: the first staged row that waits for nothing. */
+  /** The plan the epic would start next: the first launchable staged row, else one awaiting scope. */
   function nextPlanId(): string {
     if (!resource) return '';
+    let scopeWait = '';
     for (const workstream of resource.workstreams) {
       for (const row of workstream.rows) {
-        if (row.status === 'staged' && (!row.wait_reason || row.wait_reason === 'none')) {
+        if (row.status !== 'staged') continue;
+        if (!row.wait_reason || row.wait_reason === 'none') {
           return row.plan_id;
+        }
+        if (row.wait_reason === 'scope' && scopeWait === '') {
+          scopeWait = row.plan_id;
         }
       }
     }
-    return '';
+    return scopeWait;
+  }
+
+  /**
+   * @returns why no plan can start now, one named row after another, for the disabled Next plan's
+   *   reason (`control.epic.next_none`)
+   */
+  function nextBlockedReasons(): string {
+    if (!resource) return '';
+    const parts: string[] = [];
+    for (const workstream of resource.workstreams) {
+      for (const row of workstream.rows) {
+        if (isEndedRowStatus(row.status)) continue;
+        const wait = waitLabel(row);
+        parts.push(`${row.plan_id} ${wait || rowStatus(row.status)}`);
+      }
+    }
+    return parts.length > 0 ? parts.join('; ') : $t('epic.plans.none');
+  }
+
+  /**
+   * @returns how many of the epic's plans that are not yet ended fall under an end, by state
+   */
+  function planStateCounts(): { status: string; count: number }[] {
+    if (!resource) return [];
+    const counts = new Map<string, number>();
+    for (const workstream of resource.workstreams) {
+      for (const row of workstream.rows) {
+        const key = rowStatusKey(row.status);
+        if (!isEndedRowStatus(row.status)) {
+          counts.set(key, (counts.get(key) ?? 0) + 1);
+        }
+      }
+    }
+    return [...counts.entries()].map(([status, count]) => ({ status, count }));
   }
 
   /** Whether a workstream shows its rows: the operator's fold wins over the resource's default. */
@@ -743,16 +786,6 @@
       }
     }
     return parts.join(' · ');
-  }
-
-  /** The closed status vocabulary's key for a row's wire status. */
-  function rowStatusKey(status: string): string {
-    // The queue writes the two two-word statuses with a space; the vocabulary keys them with `_`.
-    if (status === 'waiting for you') return 'waiting';
-    if (status === 'handed back') return 'handed_back';
-    // A row the queue reports as `merged` or `completed` has shipped (`epic-view.adoc#layout`).
-    if (status === 'merged' || status === 'completed') return 'shipped';
-    return status;
   }
 
   /**
@@ -1063,7 +1096,7 @@
     <ObjectPage
       compact={listColumn}
       inColumn={!listColumn}
-      notice={resourceErrorCode !== null}
+      notice={resourceErrorCode !== null || controlNotice !== ''}
     >
       <!-- The head names the epic: its mark replaces the kind icon, hidden beside the title
            below it, and the kind's word stays as it stood. -->
@@ -1127,7 +1160,11 @@
           scopeKnown={resource !== null && resourceErrorCode === null}
           resourceFailed={resourceErrorCode !== null}
           running={resource?.running ?? null}
+          planStateCounts={resourceErrorCode === null ? planStateCounts() : []}
           nextPlan={resourceErrorCode === null ? nextPlanId() : ''}
+          nextBlockedReason={resourceErrorCode === null && nextPlanId() === ''
+            ? nextBlockedReasons()
+            : ''}
           autoStart={resource?.auto_start ?? null}
           epicTitle={epic.title}
           epicMark={shownMarks.mark}
@@ -1136,24 +1173,24 @@
           onDecompose={decompose}
           onChat={listColumn ? null : openEpicChat}
           chatCount={listColumn ? 0 : chatHiddenReplies}
+          onNoticeChange={(message) => (controlNotice = message)}
           onChanged={() => void loadEpic(false)}
         />
       </div>
 
       <div slot="tabs" class="epic-tabstrip">
         {#if resource}
-          <div class="epic-tokens mono" data-testid="epic-tokens">
+          <div class="epic-tokens" data-testid="epic-tokens">
             <span class="tokens-label">{$t('overview.epic.tokens')}:</span>
-            <span class="tokens-value">{totalLine(resource.tokens.total)}</span>
+            <span class="tokens-value mono">{totalLine(resource.tokens.total)}</span>
             {#if resource.tokens.total.not_measured_tasks > 0}
               <span class="tokens-unmeasured" data-testid="epic-tokens-unmeasured">
                 {unmeasuredLine(resource.tokens.total.not_measured_tasks)}
               </span>
             {/if}
             {#if resource.tokens.plans.length > 0 || resource.tokens.own.measured}
-              <span class="tokens-sep" aria-hidden="true">·</span>
               <Button
-                variant="ghost"
+                variant="secondary"
                 size="sm"
                 aria-expanded={tokensOpen}
                 data-testid="epic-tokens-disclosure"
@@ -1338,6 +1375,9 @@
       {/if}
 
       <svelte:fragment slot="notice">
+        {#if controlNotice !== ''}
+          <p class="epic-view__notice" data-testid="control-notice" role="status">{controlNotice}</p>
+        {/if}
         {#if resourceErrorCode !== null && resource !== null}
           <p class="epic-view__stale" data-testid="epic-resource-stale" role="status">
             <span>{$t('epic.views.read_failed')}</span>
@@ -1565,6 +1605,13 @@
     gap: var(--space-4);
   }
 
+  .epic-view__notice {
+    margin: 0;
+    padding: 0;
+    color: var(--color-text-secondary);
+    font-size: var(--text-sm);
+  }
+
   .epic-view__stale {
     display: flex;
     flex-wrap: wrap;
@@ -1754,10 +1801,6 @@
   }
 
   .workstream__sep {
-    color: var(--color-text-muted);
-  }
-
-  .tokens-sep {
     color: var(--color-text-muted);
   }
 

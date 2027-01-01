@@ -4,7 +4,8 @@ import { render, screen, fireEvent } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import { tick } from 'svelte';
 import NodeNarrative from './NodeNarrative.svelte';
-import type { ProcessNode, ProcessTree } from '../api/client';
+import { formatTime } from '../display/format';
+import type { OpenWait, ProcessNode, ProcessTree } from '../api/client';
 import { runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
 import { ruleOf, stylesheetOf } from '../test/stylesheet';
@@ -123,6 +124,77 @@ describe('NodeNarrative component', () => {
     expect(screen.getByTestId('node-narrative-prune')).toHaveTextContent('the planning lane this plan did not take');
     expect(screen.getByTestId('node-narrative-prune')).not.toHaveTextContent('other_lane');
     expect(screen.getByTestId('node-narrative')).toHaveTextContent('2 runs');
+  });
+
+  it('draws each open wait on a line of its own, with its subject, age, expected time and last change (DR-05)', () => {
+    const waits: OpenWait[] = [
+      {
+        group: 'external',
+        reason: 'ci',
+        since: '2026-10-16T14:02:00Z',
+        expected_seconds: 900,
+        last_change: '2026-10-16T14:02:00Z',
+        subject: { kind: 'pr', label: 'CI of #214' },
+      },
+      {
+        group: 'external',
+        reason: 'review_bot_window',
+        since: '2026-10-16T14:10:00Z',
+        expected_seconds: 600,
+        subject: { kind: 'reviewer', label: 'CodeRabbit' },
+      },
+      {
+        group: 'external',
+        reason: 'prerequisite',
+        since: '2026-10-16T14:20:00Z',
+        subject: { kind: 'plan', label: 'relay-auth-v2' },
+      },
+    ];
+    render(NodeNarrative, {
+      props: {
+        node: execute,
+        plan,
+        waits,
+        asOf: '2026-10-16T14:49:00Z',
+        onSelectTask: vi.fn(),
+        onSelectNode: vi.fn(),
+      },
+    });
+
+    const items = screen.getAllByTestId(/^node-wait-\d+$/);
+    expect(items).toHaveLength(3);
+    expect(items[0]).toHaveTextContent('CI of #214');
+    expect(screen.getByTestId('node-wait-open-0')).toHaveTextContent('Open for: 47 min');
+    expect(screen.getByTestId('node-wait-expected-0')).toHaveTextContent('Expected: 15 min');
+    expect(screen.getByTestId('node-wait-last-change-0')).toHaveTextContent(
+      `Last change: ${formatTime('2026-10-16T14:02:00Z', 'short', 'en')}`,
+    );
+    expect(items[1]).toHaveTextContent('reviewer CodeRabbit');
+    expect(screen.getByTestId('node-wait-open-1')).toHaveTextContent('Open for: 39 min');
+    expect(items[2]).toHaveTextContent('waited for “relay-auth-v2”');
+  });
+
+  it('reads the pull-request number from its path segment, not from the repository name', () => {
+    render(NodeNarrative, {
+      props: {
+        node: execute,
+        plan,
+        waits: [
+          {
+            group: 'external',
+            reason: 'ci',
+            since: '2026-10-16T14:02:00Z',
+            expected_seconds: 900,
+            subject: { kind: 'pr', address: 'https://github.com/team/repo2/pull/214' },
+          },
+        ],
+        asOf: '2026-10-16T14:49:00Z',
+        onSelectTask: vi.fn(),
+        onSelectNode: vi.fn(),
+      },
+    });
+
+    expect(screen.getByTestId(/^node-wait-0$/)).toHaveTextContent('CI of #214');
   });
 
   it('draws the kind as an icon named by the kind word, as the tree does', () => {

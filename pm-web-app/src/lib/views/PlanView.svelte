@@ -44,6 +44,7 @@
     type ActivityEntry,
     type ProcessTree,
     type ProcessNode,
+    type OpenWait,
     type LeafTask,
     type TaskActivity,
     type ProcessTokens,
@@ -67,6 +68,7 @@
     setChatOpen,
   } from '../stores/runtime';
   import { changesIdentityMark, refreshesPlanProcess } from '../stores/refreshEvents';
+  import { refreshesEpicView } from './epicEvents';
   import { PLAN_EVENTS, isPlanDecisionEvent } from './planEvents';
   import { refreshesIntentView, changedRevision } from '../components/intentEvents';
   import {
@@ -610,17 +612,21 @@
    * The plan-level off-track signal: the first off-track task's, found in the tree the process
    * resource already carries (the task-level banner stays in the inspector).
    */
-  const planOffTrack = $derived<OffTrackInfo | null>(firstOffTrack(plan?.nodes ?? []));
+  const planOffTrack = $derived<{ taskId: string; offTrack: OffTrackInfo } | null>(
+    firstOffTrack(plan?.nodes ?? []),
+  );
 
   /**
    * @param nodes the process tree
-   * @returns the first off-track task signal at any depth, or `null`
+   * @returns the first off-track task and its signal at any depth, or `null`
    */
-  function firstOffTrack(nodes: ProcessNode[]): OffTrackInfo | null {
+  function firstOffTrack(
+    nodes: ProcessNode[],
+  ): { taskId: string; offTrack: OffTrackInfo } | null {
     for (const node of nodes) {
       const task = (node.leaf_tasks ?? []).find((entry) => entry.off_track);
       if (task?.off_track) {
-        return task.off_track;
+        return { taskId: task.task_id, offTrack: task.off_track };
       }
       const found = firstOffTrack(node.sub_nodes ?? []);
       if (found) {
@@ -841,7 +847,7 @@
     ].join(' · '),
   );
 
-  /** The address of the plan's process designer, a head link (`navigation.adoc#levels`). */
+  /** The address of the plan's process designer, the last of the plan's acts (`plan-view.adoc:59`). */
   const designerHref = $derived(
     plan ? `/designer?project=${encodeURIComponent(plan.project.project_id)}` : '',
   );
@@ -966,6 +972,20 @@
   const taskLevelTaskId = $derived(
     $runtimeStore.currentRoute === 'task' ? ($runtimeStore.selectedTaskId ?? null) : null,
   );
+  const ENDED_TASK_STATUSES = new Set(['done', 'failed', 'cancelled', 'ended', 'submitted']);
+
+  /**
+   * @param status a task's wire status
+   * @returns whether the task has ended, so its tokens and activity speak in the past
+   */
+  function isEndedTaskStatus(status: string | null | undefined): boolean {
+    return status !== null && status !== undefined && ENDED_TASK_STATUSES.has(status);
+  }
+
+  /** A refused act of the plan's control panel, drawn below the head so the acts do not jump. */
+  let controlFailure = $state('');
+  /** The status line an act of the plan leaves, shown in the page's notice region above the view. */
+  let controlNotice = $state('');
 
   /**
    * The part the rail and the outline inspect. `phaseNode` is the path the address names; a plain
@@ -977,6 +997,10 @@
     nodeIdOfPath(plan?.nodes ?? [], $runtimeStore.phaseNode ?? null) ?? fallbackNodeId,
   );
   const selectedNode = $derived(findNode(plan?.nodes ?? [], selectedNodeId));
+  /** The part of the process the open task of the task level belongs to, or `null`. */
+  const taskPartNodeId = $derived(
+    taskLevelTaskId !== null && plan !== null ? findTaskNodeId(plan.nodes, taskLevelTaskId) : null,
+  );
   let taskActivity = $state<TaskActivity | null>(null);
   let isLoadingActivity = $state(false);
   /** Set by a failed activity read, so the next accepted read of the plan reads it again. */
@@ -1026,6 +1050,8 @@
 
   let unsubscribeEvents: (() => void) | null = null;
   let unsubscribeActivity: (() => void) | null = null;
+  /** Bumped on epic-moving events, so the work column reloads the compact epic head and rows. */
+  let epicListRefresh = $state(0);
   let clockTimer: ReturnType<typeof setInterval> | null = null;
   /**
    * The activity load that owns the panel.
@@ -1070,6 +1096,9 @@
         if (decisionReadFailed && waiting) {
           void loadOpenDecision();
         }
+      }
+      if (refreshesEpicView(event)) {
+        epicListRefresh += 1;
       }
       if (event === PLAN_EVENTS.REVISION_QUEUED) {
         applyQueuedRevision(data);
@@ -1161,6 +1190,20 @@
     }
   });
 
+  /** The plan the open waits belong to, the node they belong to (`time.now.node_id`), and the waits themselves. */
+  let planWaitsPlanId = $state<string | null>(null);
+  let planWaitsNodeId = $state<string | null>(null);
+  let planWaits = $state<OpenWait[]>([]);
+  /** The instant the plan's wait figures are of (`time.as_of`). */
+  let planTimeAsOf = $state<string | null>(null);
+  /** The browser's clock when that `time.as_of` arrived, so an open wait keeps advancing. */
+  let planTimeAsOfReceivedAt = $state<number | null>(null);
+  const planTimeAsOfLive = $derived.by(() => {
+    if (!planTimeAsOf) return null;
+    const base = Date.parse(planTimeAsOf);
+    if (Number.isNaN(base) || planTimeAsOfReceivedAt === null) return planTimeAsOf;
+    return new Date(base + Math.max(0, clock - planTimeAsOfReceivedAt)).toISOString();
+  });
   let processLoadGeneration = 0;
   /** Whether the view is gone: nothing is read for it then, so no late answer leaves a page. */
   let destroyed = false;
@@ -1186,12 +1229,36 @@
     }
     errorCode = null;
     try {
+      // The plan resource carries the open waits (`time.now.waits[]`); it is read beside the
+      // process and never holds the process back. A runtime that serves none leaves the narrative
+      // without a wait section.
+      const waitsRead = apiClient.getPlanResource(currentId).catch(() => null);
       const res = await apiClient.getPlanProcess(currentId);
       if (gen !== processLoadGeneration) return;
+      void waitsRead.then((resource) => {
+        if (gen !== processLoadGeneration || destroyed) return;
+        planWaitsPlanId = currentId;
+        planWaitsNodeId = resource?.time?.now?.node_id ?? null;
+        planWaits = resource?.time?.now?.waits ?? [];
+        const asOf = resource?.time?.as_of ?? null;
+        // An unchanged instant is the same figures: keep the origin so open waits do not rewind.
+        if (asOf !== planTimeAsOf || planTimeAsOfReceivedAt === null) {
+          planTimeAsOfReceivedAt = asOf ? Date.now() : null;
+        }
+        planTimeAsOf = asOf;
+      });
       const first = initialReadPending;
       initialReadPending = false;
       const previousPlanId = plan?.plan_id ?? null;
+      const previousSelectedId = selectedNodeId;
+      const previousSelectedState =
+        previousSelectedId === null
+          ? null
+          : (findNode(plan?.nodes ?? [], previousSelectedId)?.state ?? null);
       plan = res;
+      const refreshedSelected = findNode(res.nodes ?? [], previousSelectedId);
+      const becameOmitted =
+        refreshedSelected?.state === 'not_in_plan' && previousSelectedState !== 'not_in_plan';
       // The work list column follows the project of the plan it loaded; holding it here is what keeps
       // the column mounted while a switch inside the project loads.
       if (res.project?.project_id) {
@@ -1246,7 +1313,7 @@
       } else if (
         taskLevelTaskId === null &&
         res.nodes &&
-        !isNodeShown(res.nodes, namedNodeIn(res.nodes))
+        (becameOmitted || !isNodeShown(res.nodes, namedNodeIn(res.nodes)))
       ) {
         // Keep the inspected part while it still exists; otherwise fall back deliberately, so a
         // refresh never leaves the narrative on an item the tree no longer shows. At the task level
@@ -1254,7 +1321,7 @@
         // part this refresh held only in the view (`plan-view-interaction.adoc#defaults`).
         const next = defaultNodeSelection(res.nodes);
         fallbackNodeId = next;
-        syncStaleNode(res.nodes, next);
+        syncStaleNode(res.nodes, next, becameOmitted);
       }
     } catch (err: unknown) {
       if (gen !== processLoadGeneration) return;
@@ -1368,7 +1435,6 @@
   function findNode(nodes: ProcessNode[], nodeId: string | null): ProcessNode | null {
     if (!nodeId) return null;
     for (const node of nodes) {
-      if (node.state === 'not_in_plan') continue;
       if (node.node_id === nodeId) return node;
       const found = findNode(node.sub_nodes ?? [], nodeId);
       if (found) return found;
@@ -1388,6 +1454,21 @@
       if (task) return task;
       const found = findTask(node.sub_nodes ?? [], taskId);
       if (found) return found;
+    }
+    return null;
+  }
+
+  /**
+   * @param nodes the process tree
+   * @param taskId the leaf task to locate
+   * @returns the id of the node that holds the task, or `null` when no visible node carries it
+   */
+  function findTaskNodeId(nodes: ProcessNode[], taskId: string): string | null {
+    for (const node of nodes) {
+      if (node.state === 'not_in_plan') continue;
+      if (node.leaf_tasks?.some((task) => task.task_id === taskId)) return node.node_id;
+      const found = findTaskNodeId(node.sub_nodes ?? [], taskId);
+      if (found !== null) return found;
     }
     return null;
   }
@@ -1466,16 +1547,29 @@
    */
   function nodeIdOfPath(nodes: ProcessNode[], path: string | null): string | null {
     if (!path) return null;
-    const segments = path.split('/').filter((segment) => segment.length > 0);
+    // An engine's ids carry slashes of their own (`phases.execute/execute.envelope-ready`), so a
+    // path is also a node id as it stands; only a path of flat ids (`execute/land`) needs walking.
+    const direct = findNode(nodes, path);
+    if (direct !== null) return direct.node_id;
+    let segments = path.split('/').filter((segment) => segment.length > 0);
     if (segments.length === 0) return null;
     let level = nodes;
     let node: ProcessNode | null = null;
-    for (const segment of segments) {
-      node =
-        level.find(
-          (candidate) => candidate.state !== 'not_in_plan' && candidate.node_id === segment,
-        ) ?? null;
-      if (node === null) return null;
+    while (segments.length > 0) {
+      let next: ProcessNode | null = null;
+      let consumed = 0;
+      for (const candidate of level) {
+        const idSegments = candidate.node_id.split('/').filter((segment) => segment.length > 0);
+        if (idSegments.length === 0 || idSegments.length > segments.length) continue;
+        if (idSegments.every((segment, index) => segment === segments[index])) {
+          next = candidate;
+          consumed = idSegments.length;
+          break;
+        }
+      }
+      if (next === null) return null;
+      node = next;
+      segments = segments.slice(consumed);
       level = node.sub_nodes ?? [];
     }
     return node?.node_id ?? null;
@@ -1488,8 +1582,8 @@
    */
   function isNodeShown(nodes: ProcessNode[], nodeId: string | null): boolean {
     if (!nodeId) return false;
-    const node = findNode(nodes, nodeId);
-    return node !== null && node.state !== 'not_in_plan';
+    // A part left out of the plan can be selected and shows its reason (`plan-view-interaction.adoc`).
+    return findNode(nodes, nodeId) !== null;
   }
 
   /**
@@ -1510,12 +1604,14 @@
    *
    * @param nodes the process tree
    * @param nextNodeId the node the fallback chose, or `null`
+   * @param force whether the selected node became omitted though its path still resolves
    */
-  function syncStaleNode(nodes: ProcessNode[], nextNodeId: string | null): void {
+  function syncStaleNode(nodes: ProcessNode[], nextNodeId: string | null, force = false): void {
     const named = [$runtimeStore.phaseNode ?? null, $runtimeStore.rememberedNode?.nodeId ?? null];
-    const stale = named.some(
-      (nodePath) => nodePath !== null && nodeIdOfPath(nodes, nodePath) === null,
-    );
+    const hasNamed = named.some((nodePath) => nodePath !== null);
+    const stale =
+      (force && hasNamed) ||
+      named.some((nodePath) => nodePath !== null && nodeIdOfPath(nodes, nodePath) === null);
     if (!stale) return;
     selectPlanNode(nextNodeId, { keepTab: activeTab !== 'process' });
   }
@@ -1869,9 +1965,11 @@
    * never unmarked.
    */
   const railSelectedId = $derived.by<string | null>(() => {
-    if (!selectedNodeId) return null;
-    if (railLevelNodes.some((node) => node.node_id === selectedNodeId)) return selectedNodeId;
-    const ancestors = plan ? (ancestorIdsOf(plan.nodes, selectedNodeId) ?? []) : [];
+    // At the task level the part the open task belongs to is the selection of the plan's column.
+    const target = taskLevelTaskId !== null ? (taskPartNodeId ?? selectedNodeId) : selectedNodeId;
+    if (!target) return null;
+    if (railLevelNodes.some((node) => node.node_id === target)) return target;
+    const ancestors = plan ? (ancestorIdsOf(plan.nodes, target) ?? []) : [];
     for (const id of [...ancestors].reverse()) {
       if (railLevelNodes.some((node) => node.node_id === id)) return id;
     }
@@ -2076,7 +2174,6 @@
    */
   function ancestorIdsOf(nodes: ProcessNode[], nodeId: string): string[] | null {
     for (const node of nodes) {
-      if (node.state === 'not_in_plan') continue;
       if (node.node_id === nodeId) return [];
       const below = ancestorIdsOf(node.sub_nodes ?? [], nodeId);
       if (below !== null) return [node.node_id, ...below];
@@ -2452,6 +2549,9 @@
     taskLevelTaskId && plan ? findTask(plan.nodes, taskLevelTaskId) : null,
   );
 
+  /** The role the open task was asked of, or `''`. */
+  const taskLevelRole = $derived(taskAtLevel?.role ?? taskActivity?.role ?? '');
+
   /** The plan's own address: the level its head returns to from the open task. */
   const planLevelHref = $derived(
     formatAddress({
@@ -2575,18 +2675,11 @@
         />
       {/if}
 
-      <!-- Pruned / Not in plan section -->
+      <!-- Pruned / Not in plan section: each omitted part can be selected and shows its reason. -->
       {#if prunedNodes.length > 0}
         <div class="not-in-plan-box" data-testid="not-in-plan-box">
           <span class="not-in-plan-glyph">·</span>
-          <span class="not-in-plan-text">
-            {$t('plan.not_in_plan.group')}: {prunedNodes
-              .map((node) => stripControlSequences(node.title))
-              .join(', ')}
-            {#if prunedReasons.length > 0}
-              ({prunedReasons.map((reason) => displayPruneReason(reason, $t)).join(' · ')})
-            {/if}
-          </span>
+          <span class="not-in-plan-text">{$t('plan.not_in_plan.group')}: {#each prunedNodes as node, index (node.node_id)}<Button variant="ghost" size="sm" look="bare" class="not-in-plan-node" data-testid={`pruned-node-${node.node_id}`} aria-pressed={selectedNodeId === node.node_id} on:click={() => selectNode(node.node_id)}>{stripControlSequences(node.title)}{#if index < prunedNodes.length - 1},{' '}{/if}</Button>{/each}{#if prunedReasons.length > 0} ({prunedReasons.map((reason) => displayPruneReason(reason, $t)).join(' · ')}){/if}</span>
         </div>
       {/if}
     </div>
@@ -2639,7 +2732,9 @@
     <ObjectPage inColumn>
       <span slot="kind" data-testid="task-kind"><KindMark kind="task" /></span>
       <span slot="title" data-testid="task-title">{stripControlSequences(taskId)}</span>
-      <span slot="id" data-testid="task-role">{taskAtLevel?.role ?? taskActivity?.role ?? ''}</span>
+      <span slot="id" data-testid="task-role"
+        >{#if taskLevelRole}{$t('common.phase.role_label')} {taskLevelRole}{/if}</span
+      >
       <span slot="state" class="task-state-line" data-testid="task-state-line">
         {#if taskAtLevel}
           <span data-testid="task-state">
@@ -2662,7 +2757,11 @@
           {#if taskAtLevel.tokens_so_far > 0}
             <span class="task-meta mono"
               >{formatTokens(taskAtLevel.tokens_so_far, false, $currentLocale)}
-              {$t('plan.view.tokens')}</span
+              {$t(
+                isEndedTaskStatus(taskAtLevel.status)
+                  ? 'plan.view.tokens_ended'
+                  : 'plan.view.tokens',
+              )}</span
             >
           {/if}
         {/if}
@@ -2707,7 +2806,13 @@
           <!-- Activity Entries -->
           <div class="activity-entries">
             {#if activityEntries.length === 0}
-              <div class="activity-empty text-muted">{$t('plan.activity.empty')}</div>
+              <div class="activity-empty text-muted"
+                >{$t(
+                  taskAtLevel && isEndedTaskStatus(taskAtLevel.status)
+                    ? 'plan.activity.empty_ended'
+                    : 'plan.activity.empty',
+                )}</div
+              >
             {:else}
               {#each activityEntries as row, index (row.index)}
                 {@const entry = row.entry}
@@ -2801,7 +2906,13 @@
           </div>
         {:else}
           <div class="no-task-selected text-muted" data-testid="task-no-activity">
-            <p>{$t('plan.activity.empty')}</p>
+            <p
+              >{$t(
+                taskAtLevel && isEndedTaskStatus(taskAtLevel.status)
+                  ? 'plan.activity.empty_ended'
+                  : 'plan.activity.empty',
+              )}</p
+            >
           </div>
         {/if}
       </section>
@@ -2844,6 +2955,7 @@
       projectId={listProjectId}
       currentPlanId={planId}
       parentEpicId={plan?.plan_id === planId ? (plan?.epic?.epic_id ?? null) : listEpicId}
+      epicRefreshToken={epicListRefresh}
     />
   {:else if plan}
     {@render planListColumn(plan)}
@@ -2897,7 +3009,23 @@
            column where the window has room (`plan-view-interaction.adoc#layout`). -->
         {@render taskColumn(taskLevelTaskId)}
       {:else}
-        <ObjectPage inColumn>
+        <ObjectPage inColumn notice={controlFailure !== '' || controlNotice !== ''}>
+          <div slot="notice">
+            {#if controlFailure !== ''}
+              <div
+                class="plan-control-failure"
+                data-testid="plan-control-failure"
+                role="alert"
+              >
+                {controlFailure}
+              </div>
+            {/if}
+            {#if controlNotice !== ''}
+              <p class="plan-control-notice" data-testid="control-notice" role="status">
+                {controlNotice}
+              </p>
+            {/if}
+          </div>
           <span slot="kind" data-testid="plan-kind" bind:this={objectMark}><KindMark kind="plan" /></span>
           <span slot="title" data-testid="plan-title">{stripControlSequences(plan.title)}</span>
           <span slot="id" class="plan-id-chip" data-testid="plan-id-chip"
@@ -2929,7 +3057,8 @@
           </span>
 
           <div slot="primary" class="plan-acts" bind:this={ownActs}>
-            <!-- The plan's own actions, settings and holds; its chat is the page's side column -->
+            <!-- The plan's own actions, settings and holds; its chat is the page's side column.
+                 The way to the process designer is the last of the row of acts. -->
             <WorkControlPanel
               subjectId={plan.plan_id}
               subjectKind="plan"
@@ -2938,22 +3067,25 @@
               pullRequestNumber={plan.pull_request_number ?? null}
               onChat={openPlanChat}
               chatCount={chatHiddenReplies}
+              showInlineFailure={false}
+              onFailureChange={(message) => (controlFailure = message)}
+              onNoticeChange={(message) => (controlNotice = message)}
               onChanged={() => void loadPlanProcess(false)}
             />
-          </div>
-
-          <div slot="secondary" class="plan-head-links">
             <Link
               href={designerHref}
               label={$t('designer.plan.open')}
               advisory={$t('designer.plan.open.title')}
               testid="design-process-link"
             />
+          </div>
+
+          <div slot="secondary" class="plan-head-links">
             {#if ended}
               <Link
                 href={completionHref}
-                label={$t('report.action.details')}
-                advisory={$t('report.action.details.title')}
+                label={$t('report.completion.open')}
+                advisory={$t('report.completion.open.title')}
                 testid="completion-report-link"
                 onactivate={() => openInPlace('completion-report', planId)}
               />
@@ -2981,8 +3113,19 @@
                 <span class="warning-icon"><Icon name="state.alert" size={16} /></span>
                 <span class="off-track-msg">
                   {$t('plan.view.off_track', {
-                    signal: displayState('signal', planOffTrack.signal, $t),
+                    signal: displayState('signal', planOffTrack.offTrack.signal, $t),
                   })}
+                  <Link
+                    href={formatAddress({
+                      route: 'task',
+                      planId,
+                      taskId: planOffTrack.taskId,
+                    }) ?? '#'}
+                    label={stripControlSequences(planOffTrack.taskId)}
+                    advisory={$t('plan.view.select_task.title')}
+                    testid="plan-off-track-task"
+                    onactivate={() => selectTask(planOffTrack.taskId)}
+                  />
                 </span>
               </div>
             {/if}
@@ -3050,14 +3193,16 @@
               id="plan-head-details"
             >
               <!-- Tokens So Far -->
-              <div class="plan-tokens mono" data-testid="plan-tokens">
-                <span class="tokens-label">{$t('plan.view.tokens')}</span>
-                <span class="tokens-value"
+              <div class="plan-tokens" data-testid="plan-tokens">
+                <span class="tokens-label"
+                  >{$t(ended ? 'plan.view.tokens_ended' : 'plan.view.tokens')}</span
+                >
+                <span class="tokens-value mono"
                   >{formatTokensLine(plan.tokens_so_far, $currentLocale)}</span
                 >
                 {#if !plan.tokens_so_far.none_yet}
                   <Button
-                    variant="ghost"
+                    variant="secondary"
                     size="sm"
                     aria-expanded={showTokenBreakdown}
                     aria-controls="plan-token-breakdown"
@@ -3285,6 +3430,11 @@
                     <NodeNarrative
                       node={selectedNode}
                       {plan}
+                      waits={planWaitsPlanId === plan?.plan_id &&
+                      planWaitsNodeId === selectedNode.node_id
+                        ? planWaits
+                        : []}
+                      asOf={planTimeAsOfLive}
                       onSelectTask={selectTask}
                       onSelectNode={selectNode}
                     />
@@ -3406,6 +3556,7 @@
     font-size: var(--text-xs);
     color: var(--color-text-secondary);
     display: flex;
+    align-items: baseline;
     gap: var(--space-2);
   }
 
@@ -3674,7 +3825,7 @@
 
   .tool-name {
     font-weight: 600;
-    color: var(--color-brand);
+    color: var(--color-text-primary);
   }
 
   .tool-target {
@@ -3712,6 +3863,36 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
+  }
+
+  .plan-control-failure {
+    margin: 0;
+    padding: var(--space-2);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-danger-subtle);
+    color: var(--color-danger);
+    font-size: var(--text-sm);
+  }
+
+  .plan-control-notice {
+    margin: 0;
+    padding: 0;
+    color: var(--color-text-secondary);
+    font-size: var(--text-sm);
+  }
+
+  .not-in-plan-node {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline dotted;
+    cursor: pointer;
+  }
+
+  .not-in-plan-node[aria-pressed='true'] {
+    font-weight: var(--weight-semibold);
   }
 
   .plan-head-links {
@@ -3818,6 +3999,8 @@
 
   .plan-panel-host[data-layout='stacked'] .plan-content {
     flex-direction: column;
+    overflow-x: hidden;
+    overflow-y: auto;
   }
 
   .plan-panel-host[data-layout='side'] .plan-tree-panel {
@@ -3833,7 +4016,9 @@
 
   .plan-panel-host[data-layout='stacked'] .plan-tree-panel,
   .plan-panel-host[data-layout='stacked'] .plan-detail-panel {
+    flex: 0 0 auto;
     min-inline-size: 0;
+    overflow: visible;
     border-inline-end: none;
   }
 

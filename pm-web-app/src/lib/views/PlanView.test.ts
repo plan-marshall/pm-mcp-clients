@@ -8,6 +8,7 @@ import {
   apiClient,
   type ActivityEntry,
   type DecisionEnvelope,
+  type OpenWait,
   type OutlineRecord,
   type PlanChangesAnswer,
   type PlanChangeFile,
@@ -312,6 +313,35 @@ describe('PlanView component', () => {
     expect(screen.getByTestId('plan-pr-chip')).toHaveTextContent('PR #214');
 
     expect(screen.getByTestId('plan-tokens')).toHaveTextContent(/412 k/);
+    // The tokens line is not mono as a whole: only its figure is, and the switch keeps the baseline.
+    expect(screen.getByTestId('plan-tokens')).not.toHaveClass('mono');
+    expect(screen.getByTestId('plan-tokens').querySelector('.tokens-value')).toHaveClass('mono');
+    expect(ruleOf(stylesheetOf(path.resolve(__dirname, 'PlanView.svelte')), '.plan-tokens')).toMatch(
+      /align-items:\s*baseline;/,
+    );
+    expect(screen.getByTestId('tokens-toggle').className).toContain('btn--secondary');
+  });
+
+  it('draws tool names in the text colour with their weight kept (WR2-304)', async () => {
+    render(PlanView);
+    await screen.findByTestId('plan-title');
+
+    const sheet = stylesheetOf(path.resolve(__dirname, 'PlanView.svelte'));
+    expect(ruleOf(sheet, '.tool-name')).toMatch(/color:\s*var\(--color-text-primary\);/);
+    expect(ruleOf(sheet, '.tool-name')).toMatch(/font-weight:\s*600;/);
+  });
+
+  it('says pausing in the head when the runtime reports a pausing plan (WR2-008)', async () => {
+    vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue({
+      ...mockPlan,
+      phase_state: 'pausing',
+    });
+
+    render(PlanView);
+    await screen.findByTestId('plan-title');
+
+    expect(screen.getByTestId('plan-state')).toHaveTextContent('pausing');
+    expect(screen.getByTestId('plan-state')).not.toHaveTextContent('running');
   });
 
   it('folds the tokens and the change line behind one disclosure in the phone head', async () => {
@@ -664,6 +694,15 @@ describe('PlanView component', () => {
     // The reason reaches the screen as its catalogue word, never as the raw wire value.
     expect(prunedBox).toHaveTextContent('not in this plan: refine, outline (the planning lane this plan did not take)');
     expect(prunedBox).not.toHaveTextContent('other_lane');
+
+    // A part left out of the plan can be selected and shows its reason (Settle first).
+    await fireEvent.click(screen.getByTestId('pruned-node-outline'));
+    const narrative = await screen.findByTestId('node-narrative');
+    expect(narrative).toHaveTextContent('outline');
+    expect(narrative).toHaveTextContent('not in this plan');
+    expect(narrative).toHaveTextContent('Left out because');
+    expect(narrative).toHaveTextContent('the planning lane this plan did not take');
+    expect(screen.getByTestId('pruned-node-outline')).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('does not render an in-page back button (D3)', async () => {
@@ -746,6 +785,17 @@ describe('PlanView component', () => {
     expect(screen.getByTestId('design-process-link')).toHaveAttribute(
       'href',
       '/designer?project=pm-mcp-clients',
+    );
+  });
+
+  it('puts the designer link last in the row of the plan’s acts, not among the head links', async () => {
+    render(PlanView);
+
+    await screen.findByTestId('plan-title');
+    const acts = document.querySelector('.plan-acts');
+    expect(acts?.lastElementChild).toBe(screen.getByTestId('design-process-link'));
+    expect(document.querySelector('.plan-head-links')).not.toContainElement(
+      screen.getByTestId('design-process-link'),
     );
   });
 
@@ -885,7 +935,9 @@ describe('PlanView component', () => {
     expect(banner).toHaveTextContent('The plan has ended: merged');
     expect(banner).toHaveTextContent(`ended ${endedAt}`);
     expect(banner).toHaveTextContent('Reason: the fallback held');
+    expect(screen.getByTestId('plan-tokens')).not.toHaveTextContent('tokens so far');
 
+    expect(screen.getByTestId('completion-report-link')).toHaveTextContent('Completion report');
     expect(screen.getByTestId('completion-report-link')).toHaveAttribute(
       'href',
       '/plans/fix-relay?mode=ended&open=completion-report:fix-relay',
@@ -1222,7 +1274,8 @@ describe('PlanView component', () => {
 
     const feed = await screen.findByTestId('activity-feed');
     expect(screen.getByTestId('task-title')).toHaveTextContent('TASK-002');
-    expect(feed).toHaveTextContent('No activity entries yet.');
+    expect(feed).toHaveTextContent('No activity recorded.');
+    expect(feed).not.toHaveTextContent('No activity entries yet.');
     expect(screen.queryAllByTestId('activity-entry')).toHaveLength(0);
     expect(screen.queryByTestId('task-no-activity')).not.toBeInTheDocument();
   });
@@ -1264,7 +1317,7 @@ describe('PlanView component', () => {
     await fireEvent.click(screen.getByTestId('task-TASK-002'));
 
     const empty = await screen.findByTestId('task-no-activity');
-    expect(empty).toHaveTextContent('No activity entries yet.');
+    expect(empty).toHaveTextContent('No activity recorded.');
     expect(screen.queryByTestId('plan-error')).not.toBeInTheDocument();
   });
 
@@ -1423,6 +1476,127 @@ describe('PlanView component', () => {
     expect(narrative).not.toHaveTextContent('removed step');
     expect(screen.queryByTestId('node-child-task-TASK-900')).not.toBeInTheDocument();
     expect(screen.queryByTestId('node-child-node-execute.pruned')).not.toBeInTheDocument();
+  });
+
+  it('shows every open wait of the current part on its own line (DR-05)', async () => {
+    vi.spyOn(apiClient, 'getPlanResource').mockResolvedValue({
+      plan_id: 'fix-relay',
+      time: {
+        as_of: '2026-10-16T14:49:00Z',
+        now: {
+          node_id: 'execute',
+          entered_at: '2026-10-16T14:40:00Z',
+          unmeasured: false,
+          waits: [
+            {
+              group: 'external',
+              reason: 'ci',
+              since: '2026-10-16T14:02:00Z',
+              expected_seconds: 900,
+              last_change: '2026-10-16T14:02:00Z',
+              subject: { kind: 'pr', label: 'CI of #214' },
+            },
+            {
+              group: 'external',
+              reason: 'review_bot_window',
+              since: '2026-10-16T14:10:00Z',
+              expected_seconds: 600,
+              subject: { kind: 'reviewer', label: 'CodeRabbit' },
+            },
+          ],
+        },
+      },
+    });
+    render(PlanView);
+    await screen.findByTestId('plan-title');
+
+    const waits = await screen.findByTestId('node-waits');
+    expect(waits.querySelectorAll('.node-wait')).toHaveLength(2);
+    expect(screen.getByTestId('node-wait-0')).toHaveTextContent('CI of #214');
+    expect(screen.getByTestId('node-wait-1')).toHaveTextContent('reviewer CodeRabbit');
+  });
+
+  it('refreshes its waits on plan.wait_changed and advances an open wait with the clock', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    vi.setSystemTime(new Date('2026-10-16T14:49:00Z'));
+    let onEvent: ((event: string, data?: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      onEvent = callback;
+      return () => {};
+    });
+    const resource = (asOf: string, waits: OpenWait[]) => ({
+      plan_id: 'fix-relay',
+      time: {
+        as_of: asOf,
+        now: { node_id: 'execute', entered_at: asOf, unmeasured: false, waits },
+      },
+    });
+    const wait: OpenWait = {
+      group: 'external',
+      reason: 'ci',
+      since: '2026-10-16T14:02:00Z',
+      expected_seconds: 900,
+      last_change: '2026-10-16T14:02:00Z',
+      subject: { kind: 'pr', label: 'CI of #214' },
+    };
+    const refreshedWait: OpenWait = {
+      ...wait,
+      subject: { kind: 'pr', label: 'CI of #215' },
+    };
+    const readResource = vi
+      .spyOn(apiClient, 'getPlanResource')
+      .mockResolvedValueOnce(resource('2026-10-16T14:49:00Z', [wait]))
+      .mockResolvedValueOnce(resource('2026-10-16T14:49:00Z', [refreshedWait]))
+      .mockResolvedValueOnce(resource('2026-10-16T15:04:00Z', []));
+    render(PlanView);
+    await screen.findByTestId('plan-title');
+
+    await waitFor(() =>
+      expect(screen.getByTestId('node-wait-open-0')).toHaveTextContent('Open for: 47 min'),
+    );
+    vi.setSystemTime(new Date('2026-10-16T15:19:00Z'));
+    await vi.advanceTimersByTimeAsync(30_000);
+    await waitFor(() =>
+      expect(screen.getByTestId('node-wait-open-0')).toHaveTextContent('Open for: 1 h 17 min'),
+    );
+
+    onEvent?.('plan.wait_changed', { plan_id: 'fix-relay' });
+    await waitFor(() => expect(readResource).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getByTestId('node-wait-0')).toHaveTextContent('CI of #215'));
+    expect(screen.getByTestId('node-wait-open-0')).toHaveTextContent('Open for: 1 h 17 min');
+
+    onEvent?.('plan.wait_changed', { plan_id: 'fix-relay' });
+    await waitFor(() => expect(readResource).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(screen.queryByTestId('node-waits')).not.toBeInTheDocument());
+  });
+
+  it('labels the role of an open task as the one who asked it (WR2-320)', async () => {
+    openTaskLevelInStore('TASK-003');
+    render(PlanView);
+    await screen.findByTestId('task-column');
+
+    expect(screen.getByTestId('task-role')).toHaveTextContent('asked by implement');
+  });
+
+  it('shows a refused act below the head, not inside the row of acts (WR2-277)', async () => {
+    vi.spyOn(apiClient, 'getPlanActions').mockResolvedValue({
+      subject_id: 'fix-relay',
+      subject_kind: 'plan',
+      state: 'running',
+      actions: [{ action: 'pause', available: true }],
+    } as never);
+    vi.spyOn(apiClient, 'getPlanHolds').mockResolvedValue([]);
+    vi.spyOn(apiClient, 'applyPlanAction').mockRejectedValue(new ClientError('timeout'));
+    render(PlanView);
+    await screen.findByTestId('plan-title');
+
+    await fireEvent.click(await screen.findByTestId('action-pause'));
+    await fireEvent.click(screen.getByTestId('pause-confirm'));
+
+    const failure = await screen.findByTestId('plan-control-failure');
+    expect(failure).toHaveTextContent('The action did not go through');
+    expect(document.querySelector('.plan-acts')).not.toContainElement(failure);
+    expect(screen.queryByTestId('control-failure')).not.toBeInTheDocument();
   });
 
   it('keeps the selection when a row of the outline collapses', async () => {
@@ -2839,6 +3013,49 @@ describe('PlanView’s Changes tab', () => {
       expect(screen.getByTestId('node-narrative-title')).toHaveTextContent('land');
     });
 
+    it('opens on an engine node whose id carries the path slashes', async () => {
+      const enginePlan: ProcessTree = {
+        ...capturedPlan,
+        nodes: [
+          {
+            ...capturedPlan.nodes[0]!,
+            node_id: 'phases.init',
+            sub_nodes: [],
+          },
+          {
+            ...capturedPlan.nodes[1]!,
+            node_id: 'phases.execute',
+            sub_nodes: [
+              {
+                node_id: 'phases.execute/execute.envelope',
+                title: 'execute.envelope',
+                kind: 'tasks',
+                state: 'running',
+                run_count: 1,
+                current_run: 1,
+                duration_seconds: 30,
+                sub_nodes: [],
+                leaf_tasks: [],
+              },
+            ],
+          },
+        ],
+      };
+      vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(enginePlan);
+      runtimeStore.update((state) => ({ ...state, phaseNode: 'phases.execute/execute.envelope' }));
+      window.history.replaceState(
+        {},
+        '',
+        '/plans/fix-relay?node=phases.execute/execute.envelope',
+      );
+      adoptRouteFromLocation();
+
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+
+      expect(screen.getByTestId('node-narrative-title')).toHaveTextContent('execute.envelope');
+    });
+
     it('keeps the Intent tab a load names and selects its node on the return to Process', async () => {
       window.history.replaceState({}, '', '/plans/fix-relay?tab=intent&node=execute');
       adoptRouteFromLocation();
@@ -2883,6 +3100,19 @@ describe('PlanView’s Changes tab', () => {
       // A task is a level: it pushes, so the history's back returns to the plan.
       expect(push).toHaveBeenCalledTimes(1);
       push.mockRestore();
+    });
+
+    it('marks the part of the plan column the open task belongs to', async () => {
+      window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
+      runtimeStore.update((state) => ({
+        ...state,
+        currentRoute: 'task',
+        selectedTaskId: 'TASK-003',
+      }));
+      render(PlanView);
+      await screen.findByTestId('task-column');
+
+      expect(screen.getByTestId('select-node-execute')).toHaveAttribute('aria-current', 'true');
     });
 
     it('drops the node from the address and the memory when a task is selected after it', async () => {
@@ -3527,7 +3757,13 @@ describe('PlanView head on the object page (PLAN-55 D1)', () => {
     render(PlanView);
     await screen.findByTestId('plan-title');
 
-    expect(screen.getByTestId('plan-off-track')).toHaveTextContent('off track: repeating');
+    const banner = screen.getByTestId('plan-off-track');
+    expect(banner).toHaveTextContent('off track: repeating');
+    expect(banner).toHaveTextContent('TASK-003');
+    expect(screen.getByTestId('plan-off-track-task')).toHaveAttribute(
+      'href',
+      '/plans/fix-relay/tasks/TASK-003',
+    );
   });
 
   it('shows the queued revision line when the plan reports one', async () => {
@@ -4815,6 +5051,16 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
     reportBox(column, 719, 600);
     await tick();
     expect(host).toHaveAttribute('data-layout', 'stacked');
+
+    // Stacked, the route is not cut at a fixed share of the column: the stacked content scrolls
+    // while the route keeps its whole height (WR2-081).
+    const stylesheet = stylesheetOf(path.resolve(__dirname, 'PlanView.svelte'));
+    expect(ruleOf(stylesheet, ".plan-panel-host[data-layout='stacked'] .plan-content")).toMatch(
+      /overflow-y:\s*auto;/,
+    );
+    expect(stylesheet).toMatch(
+      /\.plan-panel-host\[data-layout='stacked'\] \.plan-tree-panel,\s*\.plan-panel-host\[data-layout='stacked'\] \.plan-detail-panel\s*\{[^}]*overflow:\s*visible;/,
+    );
   });
 
   it('observes the column once, also across a read of the process (WC-179)', async () => {
@@ -4845,6 +5091,34 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
     reportBox(column, 720, 600);
     await tick();
     expect(screen.getByTestId('plan-panel-host')).toHaveAttribute('data-layout', 'side');
+  });
+
+  it('re-measures the column when the object page is replaced for a task and back', async () => {
+    const observe = vi.spyOn(globalThis.ResizeObserver.prototype, 'observe');
+    const unobserve = vi.spyOn(globalThis.ResizeObserver.prototype, 'unobserve');
+    render(PlanView);
+    await screen.findByTestId('plan-title');
+    const planMain = screen.getByTestId('object-page-main');
+    await waitFor(() =>
+      expect(observe.mock.calls.some(([target]) => target === planMain)).toBe(true),
+    );
+
+    window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
+    runtimeStore.update((state) => ({
+      ...state,
+      currentRoute: 'task',
+      selectedTaskId: 'TASK-003',
+    }));
+    await screen.findByTestId('task-column');
+    // The plan becomes the compact list column beside the task: its object page is a new element
+    // and the observer must measure that one now, leaving the old main behind.
+    const compactPlan = screen.getByTestId('plan-list-column');
+    const compactMain = compactPlan.querySelector<HTMLElement>('[data-testid="object-page-main"]');
+    expect(compactMain).not.toBeNull();
+    await waitFor(() =>
+      expect(observe.mock.calls.some(([target]) => target === compactMain)).toBe(true),
+    );
+    expect(unobserve.mock.calls.some(([target]) => target === planMain)).toBe(true);
   });
 
   it('lays the changes side by side at a 720 px column and stacked at 719 px', async () => {
