@@ -60,8 +60,7 @@ import org.junit.jupiter.api.condition.OS;
 class OverviewReportsKeysTest {
 
     private static final String REPORTS_PATH = "/api/v1/reports";
-    private static final String NOT_FOUND_REFUSAL =
-                        "The runtime refused the request Its code is not_found (status 404); this client does not know it.";
+    private static final String PROJECT_REFUSED = "\u2717 refused-project cannot be opened.";
 
     private final Clock clock = Clock.fixed(Instant.parse("2026-10-20T12:00:00Z"), ZoneOffset.UTC);
     private final List<String> calls = new CopyOnWriteArrayList<>();
@@ -287,7 +286,7 @@ class OverviewReportsKeysTest {
             keys.handle(TuiKeyAction.OPEN);
 
             assertEquals(TuiLevel.Kind.REPORTS, app.stack().level().kind());
-            assertEquals(NOT_FOUND_REFUSAL, statusLine());
+            assertEquals(PROJECT_REFUSED, statusLine());
             assertEquals(List.of(), calls);
         }
 
@@ -402,7 +401,7 @@ class OverviewReportsKeysTest {
             keys.handle(TuiKeyAction.PROJECT);
 
             assertEquals(TuiLevel.Kind.REPORTS, app.stack().level().kind());
-            assertEquals(NOT_FOUND_REFUSAL, statusLine());
+            assertEquals(PROJECT_REFUSED, statusLine());
         }
 
         @Test
@@ -471,7 +470,7 @@ class OverviewReportsKeysTest {
             keys.handle(TuiKeyAction.OPEN);
 
             assertEquals(TuiLevel.Kind.REPORTS, app.stack().level().kind());
-            assertEquals(NOT_FOUND_REFUSAL, statusLine());
+            assertEquals("\u2717 " + plan + " cannot be opened.", statusLine());
             assertEquals(List.of(), calls);
         }
 

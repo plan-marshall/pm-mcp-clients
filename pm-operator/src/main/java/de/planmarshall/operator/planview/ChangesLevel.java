@@ -174,18 +174,18 @@ public final class ChangesLevel {
      */
     private @Nullable List<TuiRow> stateRows(String locale) {
         if (answer.get() instanceof PlanChangesNotCaptured) {
-            return List.of(TuiRow.leaf(REFUSAL_ROW_ID,
+            return List.of(TuiRow.message(REFUSAL_ROW_ID,
                                 MessageCatalogue.format(locale, "plan.changes.not_captured", Map.of())));
         }
         if (answer.get() instanceof PlanChangesUnavailable) {
-            return List.of(TuiRow.leaf(REFUSAL_ROW_ID,
+            return List.of(TuiRow.message(REFUSAL_ROW_ID,
                                 MessageCatalogue.format(locale, "plan.changes.unavailable", Map.of())));
         }
         return null;
     }
 
     private static TuiRow emptyRow(String locale) {
-        return TuiRow.leaf(EMPTY_ROW_ID, MessageCatalogue.format(locale, "plan.changes.none", Map.of()));
+        return TuiRow.message(EMPTY_ROW_ID, MessageCatalogue.format(locale, "plan.changes.none", Map.of()));
     }
 
     /**
@@ -499,7 +499,7 @@ public final class ChangesLevel {
             hunkIndex++;
         }
         if (file.truncated()) {
-            rows.add(TuiRow.leaf(TRUNCATED_ROW_ID, MessageCatalogue.format(locale, "plan.changes.truncated",
+            rows.add(TuiRow.message(TRUNCATED_ROW_ID, MessageCatalogue.format(locale, "plan.changes.truncated",
                                 Map.of("lines", file.linesOmitted()))));
         }
     }
@@ -516,7 +516,7 @@ public final class ChangesLevel {
             hunkIndex++;
         }
         if (file.truncated()) {
-            rows.add(TuiRow.leaf(TRUNCATED_ROW_ID, MessageCatalogue.format(locale, "plan.changes.truncated",
+            rows.add(TuiRow.message(TRUNCATED_ROW_ID, MessageCatalogue.format(locale, "plan.changes.truncated",
                                 Map.of("lines", file.linesOmitted()))));
         }
     }

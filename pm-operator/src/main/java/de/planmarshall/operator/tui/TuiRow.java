@@ -38,9 +38,22 @@ import org.jspecify.annotations.Nullable;
  * @param openable      {@code true} when {@code Enter} opens a level from this row
  * @param layout        the row's grid cells, which the renderer composes at the terminal's width,
  *                      or {@code null} when the row carries no layout
+ * @param kind          whether the row is a row of the level or a message that is no selectable row
  */
 public record TuiRow(String id, List<TuiSegment> segments, @Nullable String details, boolean needsOperator,
-boolean openable, @Nullable RowLayout layout) {
+boolean openable, @Nullable RowLayout layout, Kind kind) {
+
+    /** What a row is: a row of the level, a heading, or a message written into the view. */
+    public enum Kind {
+        /** A row of the level, which may be selected and opened. */
+        ROW,
+        /** A band heading, which names what follows and is no row of the level ({@code CR2-062}). */
+        HEADING,
+        /** A group sub-heading inside a band ({@code CR2-059}). */
+        SUBHEADING,
+        /** A message with no object to select or open ({@code CR2-352}). */
+        MESSAGE
+    }
 
     /**
      * @param id            the stable id of the row
@@ -48,10 +61,26 @@ boolean openable, @Nullable RowLayout layout) {
      * @param details       the details line, or {@code null}
      * @param needsOperator whether the row carries the {@code !} marker
      * @param openable      whether {@code Enter} opens a level from this row
+     * @param layout        the grid cells of the row, or {@code null}
+     * @param kind          whether the row is a row of the level or a message
      */
     public TuiRow {
         Objects.requireNonNull(id, "id");
         segments = List.copyOf(Objects.requireNonNull(segments, "segments"));
+        Objects.requireNonNull(kind, "kind");
+    }
+
+    /**
+     * @param id            the stable id of the row
+     * @param segments      the ordered segments of the first line
+     * @param details       the details line, or {@code null}
+     * @param needsOperator whether the row carries the {@code !} marker
+     * @param openable      whether {@code Enter} opens a level from this row
+     * @param layout        the grid cells of the row, or {@code null}
+     */
+    public TuiRow(String id, List<TuiSegment> segments, @Nullable String details, boolean needsOperator,
+                        boolean openable, @Nullable RowLayout layout) {
+        this(id, segments, details, needsOperator, openable, layout, Kind.ROW);
     }
 
     /**
@@ -63,7 +92,7 @@ boolean openable, @Nullable RowLayout layout) {
      */
     public TuiRow(String id, List<TuiSegment> segments, @Nullable String details, boolean needsOperator,
                         boolean openable) {
-        this(id, segments, details, needsOperator, openable, null);
+        this(id, segments, details, needsOperator, openable, null, Kind.ROW);
     }
 
     /**
@@ -81,12 +110,49 @@ boolean openable, @Nullable RowLayout layout) {
     }
 
     /**
+     * @return whether the row is a selectable row of the level, never a heading or a message
+     */
+    public boolean selectable() {
+        return kind == Kind.ROW;
+    }
+
+    /**
      * @param id   the stable id of the row
      * @param line the first line of the row
      * @return a leaf row without details, marker, or an opened level
      */
     public static TuiRow leaf(String id, String line) {
         return new TuiRow(id, List.of(TuiSegment.plain(Objects.requireNonNull(line, "line"))), null, false, false);
+    }
+
+    /**
+     * @param id   the stable id of the message row
+     * @param line the first line of the message
+     * @return a message row with no selection and no level to open
+     */
+    public static TuiRow message(String id, String line) {
+        return new TuiRow(id, List.of(TuiSegment.plain(Objects.requireNonNull(line, "line"))), null, false, false,
+                            null, Kind.MESSAGE);
+    }
+
+    /**
+     * @param id      the stable id of the message row
+     * @param segments the ordered segments of the message
+     * @return a message row with no selection and no level to open
+     */
+    public static TuiRow message(String id, List<TuiSegment> segments) {
+        return new TuiRow(id, segments, null, false, false, null, Kind.MESSAGE);
+    }
+
+    /**
+     * @param id         the stable id of the heading
+     * @param segments   the ordered segments of the heading
+     * @param openable   whether {@code Enter} opens a level from the heading
+     * @param subhead    whether it is a group sub-heading inside a band
+     * @return a heading row
+     */
+    public static TuiRow heading(String id, List<TuiSegment> segments, boolean openable, boolean subhead) {
+        return new TuiRow(id, segments, null, false, openable, null, subhead ? Kind.SUBHEADING : Kind.HEADING);
     }
 
     /**

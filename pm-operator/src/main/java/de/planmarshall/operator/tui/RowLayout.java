@@ -132,16 +132,26 @@ public final class RowLayout {
      *
      * @param kind     the cell's kind
      * @param segments the cell's visible text with its role
+     * @param columns  the width of the cell in the grid, 0 for a cell of no fixed width
      */
-    public record Cell(Kind kind, List<TuiSegment> segments) {
+    public record Cell(Kind kind, List<TuiSegment> segments, int columns) {
 
         /**
          * @param kind     the cell's kind
          * @param segments the cell's visible text with its role
+         * @param columns  the width of the cell in the grid, 0 for a cell of no fixed width
          */
         public Cell {
             Objects.requireNonNull(kind, "kind");
             segments = List.copyOf(Objects.requireNonNull(segments, "segments"));
+        }
+
+        /**
+         * @param kind     the cell's kind, which declares its width
+         * @param segments the cell's visible text with its role
+         */
+        public Cell(Kind kind, List<TuiSegment> segments) {
+            this(kind, segments, kind.width());
         }
 
         /**
@@ -156,22 +166,25 @@ public final class RowLayout {
         }
 
         private int declaredWidth() {
-            return kind.width();
+            return columns;
         }
     }
 
     private final List<Cell> cells;
     private final List<Kind> order;
     private final int factsReserve;
+    /** The columns the leading fact takes more in the ASCII table, where an umlaut is two letters. */
+    private final int factsAsciiExtra;
     private final int idColumns;
     private final int titleColumns;
     private final int indent;
 
-    private RowLayout(List<Cell> cells, List<Kind> order, int factsReserve, int idColumns, int titleColumns,
-                        int indent) {
+    private RowLayout(List<Cell> cells, List<Kind> order, int factsReserve, int factsAsciiExtra, int idColumns,
+                        int titleColumns, int indent) {
         this.cells = List.copyOf(cells);
         this.order = List.copyOf(order);
         this.factsReserve = factsReserve;
+        this.factsAsciiExtra = factsAsciiExtra;
         this.idColumns = idColumns;
         this.titleColumns = titleColumns;
         this.indent = indent;
@@ -182,7 +195,8 @@ public final class RowLayout {
      * @return this row with that leading indent
      */
     public RowLayout indented(int columns) {
-        return new RowLayout(cells, order, factsReserve, idColumns, titleColumns, Math.max(0, columns));
+        return new RowLayout(cells, order, factsReserve, factsAsciiExtra, idColumns, titleColumns,
+                            Math.max(0, columns));
     }
 
     /**
@@ -207,14 +221,14 @@ public final class RowLayout {
         if (!(obj instanceof RowLayout other)) {
             return false;
         }
-        return factsReserve == other.factsReserve && idColumns == other.idColumns
-                            && titleColumns == other.titleColumns && indent == other.indent
+        return factsReserve == other.factsReserve && factsAsciiExtra == other.factsAsciiExtra
+                            && idColumns == other.idColumns && titleColumns == other.titleColumns && indent == other.indent
                             && cells.equals(other.cells) && order.equals(other.order);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(cells, order, factsReserve, idColumns, titleColumns, indent);
+        return Objects.hash(cells, order, factsReserve, factsAsciiExtra, idColumns, titleColumns, indent);
     }
 
     /**
@@ -577,7 +591,7 @@ public final class RowLayout {
                         List<Piece> facts, int columns, String suffix, boolean ascii) {
         var content = new Content(id, title, facts, orderedFixedCells());
         int room = gridRoom(columns, content, head);
-        int titleWidth = Math.min(gridTitleWidth(head, facts, room), titleRoom(room));
+        int titleWidth = Math.min(gridTitleWidth(head, facts, room), titleRoom(room, ascii));
         int factsWidth = factsWidth(head, facts, room, titleWidth);
         return emit(content, titleWidth, factsWidth, suffix, ascii, true);
     }
@@ -586,7 +600,7 @@ public final class RowLayout {
                         List<Piece> facts, int columns, String suffix, boolean ascii) {
         var content = new Content(id, title, facts, orderedFixedCells());
         int room = plainRoom(columns, content, head, ascii);
-        int titleWidth = head.isEmpty() ? 0 : Math.clamp(width(head), 0, titleRoom(room));
+        int titleWidth = head.isEmpty() ? 0 : Math.clamp(width(head), 0, titleRoom(room, ascii));
         int factsWidth = factsWidth(head, facts, room, titleWidth);
         return emit(content, titleWidth, factsWidth, suffix, ascii, false);
     }
@@ -620,12 +634,17 @@ public final class RowLayout {
     }
 
     /**
-     * @param room the columns the head and the facts share
+     * @param room  the columns the head and the facts share
+     * @param ascii whether the row is written in the ASCII table
      * @return the room the head keeps after the reserved facts, never negative
      */
-    private int titleRoom(int room) {
-        long available = (long) room - factsReserve;
+    private int titleRoom(int room, boolean ascii) {
+        long available = (long) room - reservedFacts(ascii);
         return available > 0 ? (int) available : 0;
+    }
+
+    private int reservedFacts(boolean ascii) {
+        return ascii ? factsReserve + factsAsciiExtra : factsReserve;
     }
 
     private int gridTitleWidth(List<Piece> head, List<Piece> facts, int room) {
@@ -662,7 +681,7 @@ public final class RowLayout {
                     yield headCells(content.id(), content.title(), titleWidth, suffix);
                 }
                 case FACTS -> factsWidth > 0
-                                    ? truncate(content.facts(), factsWidth, suffix, factsReserve)
+                                    ? truncate(content.facts(), factsWidth, suffix, reservedFacts(ascii))
                                     : List.<Piece>of();
                 default -> fixedRendered(cellOf(content.fixed(), kind), suffix, ascii, grid);
             };
@@ -1047,6 +1066,7 @@ public final class RowLayout {
         private final List<Cell> cells = new ArrayList<>(5);
         private @Nullable List<Kind> order;
         private int factsReserve;
+        private int factsAsciiExtra;
 
         private Builder() {
         }
@@ -1087,6 +1107,17 @@ public final class RowLayout {
          */
         public Builder state(@Nullable String text, Style.@Nullable Role role) {
             return cell(Kind.STATE, text, role);
+        }
+
+        /**
+         * @param text    the word of the state
+         * @param role    the role the state is drawn with, or {@code null}
+         * @param columns the width of the state column, that of the longest word of the list
+         * @return this builder
+         */
+        public Builder state(String text, Style.@Nullable Role role, int columns) {
+            cells.add(new Cell(Kind.STATE, List.of(segment(text, role)), columns));
+            return this;
         }
 
         /**
@@ -1208,6 +1239,20 @@ public final class RowLayout {
         }
 
         /**
+         * Sets the facts and keeps the first of them whole at every width, the cut behind it included.
+         *
+         * @param lead  the fact that is never cut, or an empty text to reserve nothing
+         * @param facts all facts of the row, the lead first
+         * @return this builder
+         */
+        public Builder factsLedBy(String lead, String facts) {
+            int width = TuiLayout.displayWidth(lead);
+            boolean alone = lead.isEmpty() || lead.equals(facts);
+            factsAsciiExtra = Math.max(0, TuiLayout.displayWidth(Glyphs.ascii(lead)) - width);
+            return facts(facts).factsReserve(alone ? width : width + ASCII_SUFFIX.length());
+        }
+
+        /**
          * Reserves columns for the leading facts: the title takes at most the room those columns
          * leave, and the reserved leading facts are never cut. A row that declines to reserve
          * nothing keeps the whole room for the title.
@@ -1267,8 +1312,8 @@ public final class RowLayout {
          * @return the row
          */
         public RowLayout build() {
-            return new RowLayout(cells, order == null ? DEFAULT_ORDER : order, factsReserve, idColumns,
-                                titleColumns, indent);
+            return new RowLayout(cells, order == null ? DEFAULT_ORDER : order, factsReserve, factsAsciiExtra,
+                                idColumns, titleColumns, indent);
         }
     }
 }

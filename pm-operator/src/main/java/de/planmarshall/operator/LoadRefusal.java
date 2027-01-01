@@ -15,6 +15,7 @@ import java.util.Map;
 import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.resource.ErrorTexts;
+import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.TuiRow;
 
 /**
@@ -96,10 +97,10 @@ public record LoadRefusal(String title, String cause, String fix, String level) 
     }
 
     /**
-     * @return the refusal as one line of the status line: what happened and why
+     * @return the refusal as one line of the status line: its sign, what happened and why, as two sentences
      */
     public String line() {
-        return title + " " + cause;
+        return Glyphs.CROSS + " " + title + ". " + cause;
     }
 
     /**
@@ -108,9 +109,9 @@ public record LoadRefusal(String title, String cause, String fix, String level) 
     public List<TuiRow> rows() {
         var id = ROW_ID + "." + level;
         return List.of(
-                            TuiRow.leaf(id, "  " + title),
-                            TuiRow.leaf(id + ".cause", "  " + cause),
-                            TuiRow.leaf(id + ".fix", "  " + fix));
+                            TuiRow.message(id, "  " + title),
+                            TuiRow.message(id + ".cause", "  " + cause),
+                            TuiRow.message(id + ".fix", "  " + fix));
     }
 
     private static String clean(String text) {

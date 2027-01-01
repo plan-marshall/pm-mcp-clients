@@ -351,8 +351,8 @@ class KeysOnEveryLevelTest {
     }
 
     @Test
-    @DisplayName("on the worker's activity Enter opens an entry, the footer offers Enter open only on an entry, and a long entry is readable in full")
-    void activityEnterOpensAnEntryAndFooterOffersOpenOnlyThen() throws Exception {
+    @DisplayName("on the worker's activity Enter opens an entry, the head is no row to open, and a long entry is readable in full")
+    void activityEnterOpensAnEntryAndTheHeadIsNoRow() throws Exception {
         open(80, 30, OverviewFullScreenApp.InitialSelection.plan(PLAN));
         app.stack().select(rowOf("TASK-003"));
         assertTrue(keys.handle(TuiKeyAction.OPEN));
@@ -368,9 +368,9 @@ class KeysOnEveryLevelTest {
         assertTrue(compact(opened).contains(compact(LONG_TEXT)),
                             "the entry is not readable in full:\n" + opened);
 
-        app.stack().select("activity:subheader");
-        var footerOnHead = new TuiLayout("en").render(app.buildScreen(), 80, 24).getLast().toString();
-        assertFalse(footerOnHead.contains("Enter open"), "the footer offers Enter open on the head: " + footerOnHead);
+        assertTrue(app.stack().visibleRows().stream().anyMatch(row -> "activity:subheader".equals(row.id())));
+        assertFalse(app.stack().select("activity:subheader"), "the head can be selected");
+        assertEquals(entryId, app.stack().selected().id());
     }
 
 }

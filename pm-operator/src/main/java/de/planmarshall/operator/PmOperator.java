@@ -196,6 +196,14 @@ public final class PmOperator implements Callable<Integer> {
     }
 
     /**
+     * @param exitCode the exit code of a command
+     * @return whether the command was refused, by the runtime or by the operator checks
+     */
+    public static boolean isRefusal(int exitCode) {
+        return exitCode == EXIT_FAILURE || exitCode == OperatorGate.EXIT_OPERATOR_CHECKS;
+    }
+
+    /**
      * @return the one writer of printed lines over {@code out}, wrapping at the terminal's width; the
      *         writer beneath when the run is machine-readable
      */

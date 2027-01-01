@@ -9,9 +9,11 @@
  */
 package de.planmarshall.operator.overview;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
+import de.planmarshall.api.overview.NeedsOperatorItem;
 import de.planmarshall.api.overview.NeedsOperatorKind;
 
 /**
@@ -30,7 +32,7 @@ public enum OverviewGroup {
     /** The machine's own setup, credentials and cleanup. */
     MACHINE("operator.overview.group.machine");
 
-    private static final List<OverviewGroup> ORDER = List.of(DECIDE, REVIEW, UNBLOCK, MACHINE);
+    private static final List<OverviewGroup> ORDER = List.of(values());
 
     private final String labelKey;
 
@@ -57,6 +59,15 @@ public enum OverviewGroup {
      */
     public static List<OverviewGroup> ordered() {
         return ORDER;
+    }
+
+    /**
+     * @param items the items the runtime serves
+     * @return the items in the order of their groups, in the served order within a group, so that a number names
+     *         the same need in every list of the same items
+     */
+    public static List<NeedsOperatorItem> inOrder(List<NeedsOperatorItem> items) {
+        return items.stream().sorted(Comparator.comparingInt(item -> ORDER.indexOf(of(item.kind())))).toList();
     }
 
     /**

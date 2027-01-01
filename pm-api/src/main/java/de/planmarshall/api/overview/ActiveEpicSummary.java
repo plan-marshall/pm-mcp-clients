@@ -108,7 +108,7 @@ public record ActiveEpicSummary(
 
         var title = JsonTree.string(map, "title");
         var runningSinceStr = ActivePlanSummary.firstString(map, "running_since", "created_at");
-        Instant runningSince = runningSinceStr != null ? Instant.parse(runningSinceStr) : null;
+        Instant runningSince = NeedsOperatorItem.instantOf(runningSinceStr);
 
         int runningPlans = intOrZero(map, "running_plans_count");
         int stagedPlans = intOrZero(map, "staged_plans_count");

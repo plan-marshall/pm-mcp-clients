@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -26,6 +27,7 @@ import java.io.StringWriter;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -230,6 +232,7 @@ class OverviewFullScreenAppTest {
     /** What the read of {@link #heldPath} waits for before it is answered. */
     private final CountDownLatch heldRead = new CountDownLatch(1);
     private volatile @Nullable String heldPath;
+    private volatile String planState = "running";
     /** The routes of the plan whose task is live, or {@code null} to leave them unserved. */
     private volatile FakeRuntimeServer.@Nullable Handler liveRoutes;
     private final Clock clock = Clock.fixed(Instant.parse("2026-10-20T12:00:00Z"), ZoneOffset.UTC);
@@ -272,10 +275,10 @@ class OverviewFullScreenAppTest {
                                       "project": {"project_id": "pm-mcp-clients", "display_name": "pm-mcp-clients"},
                                       "epic": {"epic_id": "epc-client-work", "title": "client work"},
                                       "current_phase": "execute",
-                                      "phase_state": "running",
+                                      "phase_state": "%s",
                                       "nodes": []
                                     }
-                                    """);
+                                    """.formatted(planState));
             } else if (("/api/v1/epics/" + epicId).equals(path)) {
                 response.json(200, """
                                     {"epic_id":"%s","project_id":"pm-mcp-clients","display_name":"%s",
@@ -671,6 +674,64 @@ class OverviewFullScreenAppTest {
         failingPath = null;
         await("the connection", () -> app.buildScreen().connected());
         leave(virtual, view);
+    }
+
+    @Test
+    @DisplayName("a read the runtime accepts and never answers is given up and made again (PLAN-27 L3-3)")
+    void silentReadIsMadeAgain() throws Exception {
+        var path = "/api/v1/projects/pm-mcp-clients";
+        var virtual = VirtualScreenTerminal.create(120, 30);
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
+        app.answerLimit(Duration.ofMillis(200));
+        var view = show(app);
+        await("a second try", () -> requestsOf("/api/v1/events") >= 2);
+        heldPath = path;
+        var reads = requestsOf(path);
+
+        eventsServed = true;
+
+        await("the silent read made again", () -> requestsOf(path) >= reads + 2);
+        heldPath = null;
+        await("the connection", () -> app.buildScreen().connected());
+        heldRead.countDown();
+        leave(virtual, view);
+    }
+
+    @Test
+    @DisplayName("the reading the view repeats never starts a runtime, not on an epic either (PLAN-27 L3-1)")
+    void readingAnEpicStartsNoRuntime() throws Exception {
+        var virtual = VirtualScreenTerminal.create(120, 30);
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
+        var runtime = createContext(virtual).runtime(false);
+        app.loadInitialData(runtime);
+        assertTrue(app.openEpicView(epicId));
+        fixture.stop();
+        Files.deleteIfExists(fixture.paths().socket());
+
+        app.refreshActiveLevels();
+
+        assertFalse(Files.exists(fixture.paths().runtimeStartLock()), "a start takes this lock first");
+    }
+
+    @Test
+    @DisplayName("the hold of a plan is read again within the limit of the other reads")
+    void silentHoldReadIsGivenUp() throws Exception {
+        planState = "held";
+        var virtual = VirtualScreenTerminal.create(120, 30);
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
+        app.answerLimit(Duration.ofSeconds(2));
+        app.loadInitialData(createContext(virtual).runtime(false));
+        assertTrue(app.openPlan(createContext(virtual).runtime(false), "pln-overview-resource", null));
+        heldPath = "/api/v1/plans/pln-overview-resource/holds";
+        var reads = requestsOf(heldPath);
+
+        try {
+            assertTimeoutPreemptively(Duration.ofSeconds(20), app::refreshActiveLevels);
+        } finally {
+            heldRead.countDown();
+        }
+
+        assertTrue(requestsOf(heldPath) > reads, "the hold was read");
     }
 
     @Test
@@ -1098,6 +1159,32 @@ class OverviewFullScreenAppTest {
     }
 
     @Test
+    @DisplayName("Ctrl+C at the key a command waits for leaves without reading the level again (CR2-004)")
+    void interruptAtTheAwaitedKeyReadsNothing() throws Exception {
+        eventsServed = true;
+        needsJson = THREE_NEEDS_JSON;
+        var virtual = VirtualScreenTerminal.create(120, 30);
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
+        var ran = new CountDownLatch(1);
+        app.verbRunner(_ -> {
+            ran.countDown();
+            return 0;
+        });
+        var view = show(app);
+        await("the connection", () -> app.buildScreen().connected());
+        app.stack().select(rowOf(app, "Stalled epic"));
+        var reads = requestsOf("/api/v1/machine/needs-operator");
+
+        virtual.type("!");
+        assertTrue(ran.await(5, TimeUnit.SECONDS), "the command ran");
+        virtual.type("\u0003");
+        view.join(TimeUnit.SECONDS.toMillis(5));
+
+        assertFalse(view.isAlive(), "Ctrl+C leaves the view");
+        assertEquals(reads, requestsOf("/api/v1/machine/needs-operator"));
+    }
+
+    @Test
     @DisplayName("a read of an epic that ends late leaves the level opened meanwhile as it is")
     void lateEpicReadLeavesTheNewLevel() throws Exception {
         var virtual = VirtualScreenTerminal.create(120, 30);
@@ -1305,7 +1392,8 @@ class OverviewFullScreenAppTest {
                             () -> assertEquals(1, counts[2]),
                             () -> assertEquals(4, screen.needsCount()),
                             () -> assertEquals(1, screen.runsCount()),
-                            () -> assertEquals(0, screen.pausedCount()),
+                            () -> assertEquals(1, screen.pausedCount(),
+                                                "the plan that waits and is in no item of the list"),
                             () -> assertEquals(0, OverviewFullScreenApp.overviewHeaderCounts(null)[0])
         );
     }
@@ -1396,9 +1484,9 @@ class OverviewFullScreenAppTest {
         assertSelected(app, handler, TuiKeyAction.FIRST, "Waiver plan");
         assertSelected(app, handler, TuiKeyAction.MOVE_DOWN, "Landing of the relay");
         assertSelected(app, handler, TuiKeyAction.MOVE_UP, "Waiver plan");
-        assertSelected(app, handler, TuiKeyAction.PAGE_DOWN, "Overview resource of the runtime");
+        assertSelected(app, handler, TuiKeyAction.PAGE_DOWN, "Console history of answers");
         assertSelected(app, handler, TuiKeyAction.PAGE_UP, "Waiver plan");
-        assertSelected(app, handler, TuiKeyAction.LAST, "Overview resource of the runtime");
+        assertSelected(app, handler, TuiKeyAction.LAST, "Console history of answers");
 
         // Help toggle on overview
         assertTrue(handler.handle(TuiKeyAction.HELP));
@@ -1490,11 +1578,12 @@ class OverviewFullScreenAppTest {
         // Switch back to plan
         assertTrue(handler.handle(TuiKeyAction.SWITCH_VIEW));
 
-        // The fixture serves no plan's process: Enter stays on the project and names the refusal
+        // The fixture serves no process of this plan: Enter stays on the project and names the refusal
         // (coverage-fix: drillDownWorkItem refused plan; it opened a made-up plan level before).
+        assertTrue(app.stack().select("pln-console-history"));
         assertTrue(handler.handle(TuiKeyAction.OPEN));
         assertEquals(TuiLevel.Kind.PROJECT_BY_PLAN, app.stack().level().kind());
-        assertEquals("The runtime refused the request Its code is not_found (status 404); this client does not know it.",
+        assertEquals("\u2717 pln-console-history cannot be opened.",
                             app.buildScreen().status());
     }
 
@@ -1513,8 +1602,7 @@ class OverviewFullScreenAppTest {
         assertTrue(handler.handle(TuiKeyAction.OPEN));
 
         assertEquals(TuiLevel.Kind.ENDED, app.stack().level().kind());
-        assertEquals("The runtime refused the request Its code is not_found (status 404); this client does not know it.",
-                            app.buildScreen().status());
+        assertEquals("\u2717 pln-relay-drops cannot be opened.", app.buildScreen().status());
     }
 
     @Test
@@ -1814,12 +1902,14 @@ class OverviewFullScreenAppTest {
         @DisplayName("an entry of the stream leaves the selection where the operator put it")
         void keepsTheSelection() throws Exception {
             var keys = openTheActivity();
+            send("activity", text(2, second));
+            await("the second entry", () -> entryTexts().equals(List.of(first, second)));
             assertTrue(keys.handle(TuiKeyAction.FIRST));
             var chosen = app.stack().selected().id();
 
-            send("activity", text(2, second));
+            send("activity", text(3, third));
 
-            await("the entry of the stream", () -> entryTexts().equals(List.of(first, second)));
+            await("the entry of the stream", () -> entryTexts().size() == 3);
             assertEquals(chosen, app.stack().selected().id());
         }
 

@@ -24,11 +24,15 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import de.planmarshall.api.display.Display;
+import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.overview.ActiveEpicSummary;
 import de.planmarshall.api.overview.ActivePlanSummary;
+import de.planmarshall.api.overview.EndedOutcome;
+import de.planmarshall.api.overview.EpicTerminalReason;
 import de.planmarshall.api.overview.NeedsOperatorItem;
 import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.api.overview.ProjectSummary;
@@ -94,15 +98,15 @@ class OverviewFormattingTest {
     @Test
     @DisplayName("needsOperator evaluates projects and setup correctly")
     void projectNeedsOperator() {
-        var normalProject = new ProjectSummary("proj1", "Proj 1", 1, 0, 0, null, false, null, null);
+        var normalProject = new ProjectSummary("proj1", "Proj 1", 1, 0, 0, null, false, null, null, false);
         assertFalse(OverviewFormatting.needsOperator(normalProject));
         assertEquals(0, OverviewFormatting.projectAttentionCount(normalProject));
 
-        var setupProject = new ProjectSummary("proj2", "Proj 2", 0, 0, 0, null, true, null, null);
+        var setupProject = new ProjectSummary("proj2", "Proj 2", 0, 0, 0, null, true, null, null, false);
         assertTrue(OverviewFormatting.needsOperator(setupProject));
         assertEquals(1, OverviewFormatting.projectAttentionCount(setupProject));
 
-        var busyProject = new ProjectSummary("proj3", "Proj 3", 2, 1, 3, null, false, null, null);
+        var busyProject = new ProjectSummary("proj3", "Proj 3", 2, 1, 3, null, false, null, null, false);
         assertTrue(OverviewFormatting.needsOperator(busyProject));
         assertEquals(3, OverviewFormatting.projectAttentionCount(busyProject));
     }
@@ -111,11 +115,11 @@ class OverviewFormattingTest {
     @DisplayName("sortProjects keeps the order the runtime serves, activity moves no row")
     void sortProjectsKeepsServedOrder() {
         var p1 = new ProjectSummary("p1", "Old Normal", 1, 0, 0, null, false, Instant.parse("2026-10-20T10:00:00Z"),
-                            null);
+                            null, false);
         var p2 = new ProjectSummary("p2", "New Normal", 1, 0, 0, null, false, Instant.parse("2026-10-20T11:00:00Z"),
-                            null);
+                            null, false);
         var p3 = new ProjectSummary("p3", "Attention", 1, 0, 1, null, false, Instant.parse("2026-10-20T09:00:00Z"),
-                            null);
+                            null, false);
 
         var sorted = OverviewFormatting.sortProjects(List.of(p1, p2, p3));
         assertEquals(List.of("p1", "p2", "p3"), sorted.stream().map(ProjectSummary::projectId).toList());
@@ -207,10 +211,10 @@ class OverviewFormattingTest {
     @DisplayName("sortPlans and sortProjects keep the served order with null instants")
     void sortComparatorTransitivity() {
         var p1 = new ProjectSummary("p1", "With Instant 10", 1, 0, 0, null, false, baseInstant.minusSeconds(100),
-                            null);
-        var p2 = new ProjectSummary("p2", "Null Instant", 1, 0, 0, null, false, null, null);
+                            null, false);
+        var p2 = new ProjectSummary("p2", "Null Instant", 1, 0, 0, null, false, null, null, false);
         var p3 = new ProjectSummary("p3", "With Instant 20", 1, 0, 0, null, false, baseInstant.minusSeconds(50),
-                            null);
+                            null, false);
 
         var sorted = OverviewFormatting.sortProjects(List.of(p1, p2, p3));
         assertEquals(List.of("p1", "p2", "p3"), sorted.stream().map(ProjectSummary::projectId).toList());
@@ -469,7 +473,7 @@ class OverviewFormattingTest {
                             NeedsOperatorKind.CONDITION, null, null, epic, null, null, "nothing")));
         assertEquals(List.of("epic", "epic-1"), OverviewFormatting.needsItemCommand(new NeedsOperatorItem(
                             NeedsOperatorKind.WAITS_FOR_YOU, null, null, epic, null, null, "nothing")));
-        assertEquals(List.of("epic", "epic-1"), OverviewFormatting.needsItemCommand(new NeedsOperatorItem(
+        assertEquals(List.of("plan", "plan-1"), OverviewFormatting.needsItemCommand(new NeedsOperatorItem(
                             NeedsOperatorKind.HELD, null, null, epic, plan, null, "nothing")));
         assertEquals(List.of("plan", "plan-1"), OverviewFormatting.needsItemCommand(new NeedsOperatorItem(
                             NeedsOperatorKind.HELD, null, null, null, plan, null, "nothing")));
@@ -487,6 +491,26 @@ class OverviewFormattingTest {
                             NeedsOperatorKind.CLEANUP_DUE, null, null, null, null, null, "nothing")));
         assertEquals(List.of("plans"), OverviewFormatting.needsItemCommand(new NeedsOperatorItem(
                             NeedsOperatorKind.OTHER, null, null, null, plan, null, "nothing")));
+    }
+
+    @Test
+    @DisplayName("German names every outcome apart, aborted and cancelled among them (CR2-053)")
+    void germanOutcomesAreDistinct() {
+        var outcomes = Stream.concat(Arrays.stream(EndedOutcome.values()).map(EndedOutcome::value),
+                            Arrays.stream(EpicTerminalReason.values()).map(EpicTerminalReason::value)).distinct().toList();
+        var words = Stream.concat(outcomes.stream(), Stream.of("other")).map(OverviewFormattingTest::germanOutcome)
+                            .toList();
+
+        assertAll(
+                            () -> assertEquals(words.size(), Set.copyOf(words).size(), words.toString()),
+                            () -> assertEquals("abgebrochen", germanOutcome("cancelled")),
+                            () -> assertEquals("gestoppt", germanOutcome("aborted")));
+    }
+
+    private static String germanOutcome(String outcome) {
+        var key = "overview.ended.short." + outcome;
+        assertTrue(MessageCatalogue.hasKey("de", key), key);
+        return MessageCatalogue.format("de", key, Map.of());
     }
 
     @Test

@@ -44,6 +44,7 @@ import de.planmarshall.api.runtime.RuntimeClient;
 import de.planmarshall.api.runtime.RuntimeRecord;
 import de.planmarshall.api.runtime.RuntimeUnavailableException;
 import de.planmarshall.operator.overview.OverviewFormatting;
+import de.planmarshall.operator.overview.OverviewGroup;
 import de.planmarshall.operator.planview.PlanViewFormatting;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
@@ -242,7 +243,7 @@ final class StatusCommand implements Callable<Integer>, ChecksItsLine {
             out.println(MessageCatalogue.format(locale, "operator.needs.title",
                                 Map.of(TOTAL, scoped ? items.size() : load.total())));
             var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
-            for (var row : OverviewFormatting.printedNeedsRows(items, 1, locale, context.clock(),
+            for (var row : OverviewFormatting.printedNeedsRows(OverviewGroup.inOrder(items), 1, locale, context.clock(),
                                 room, ascii)) {
                 out.println(row);
             }
@@ -455,7 +456,7 @@ final class StatusCommand implements Callable<Integer>, ChecksItsLine {
     private void renderEndedOverview(PrintWriter out, ProjectOverviewResponse overview, String locale)
                         throws IOException {
         if (overview.projects().isEmpty()) {
-            out.println(MessageCatalogue.format(locale, "overview.ended.empty", Map.of(PROJECT_PARAM, "all")));
+            out.println(MessageCatalogue.format(locale, "overview.ended.empty_all", Map.of()));
             return;
         }
         for (var p : overview.projects()) {
@@ -617,7 +618,12 @@ final class StatusCommand implements Callable<Integer>, ChecksItsLine {
                             .toList();
 
         if (filteredProjects.isEmpty()) {
-            out.println(MessageCatalogue.format(locale, "overview.projects.empty", Map.of()));
+            if (project != null && !".".equals(project) && !project.isBlank()) {
+                out.println(MessageCatalogue.format(locale, "operator.status.project_unknown",
+                                    Map.of(PROJECT_PARAM, OutputSafety.stripControlSequences(project))));
+            } else {
+                out.println(MessageCatalogue.format(locale, "overview.projects.empty", Map.of()));
+            }
             return;
         }
 

@@ -124,8 +124,7 @@ class OverviewRecordsTest {
                 "decision",
                 false,
                 now,
-                null
-        );
+                null, false);
 
         var json = summary.toJson();
         var parsed = ProjectSummary.fromJson(json);
@@ -369,7 +368,7 @@ class OverviewRecordsTest {
 
         // Null display name defaults to projectId
         var rawId = Generators.nonBlankStrings().next();
-        var nullNameSummary = new ProjectSummary(rawId, null, 0, 0, 0, null, false, null, null);
+        var nullNameSummary = new ProjectSummary(rawId, null, 0, 0, 0, null, false, null, null, false);
         assertEquals(rawId, nullNameSummary.displayName());
 
         // ProjectOverviewResponse from array
@@ -435,10 +434,43 @@ class OverviewRecordsTest {
     }
 
     @Test
+    @DisplayName("a malformed time never ends the reading: optional times stay null and an ended item is a format failure")
+    void malformedTimeIsNoUncheckedFailure() {
+        var garbage = Generators.letterStrings(4, 12).next();
+        var projectId = Generators.nonBlankStrings().next();
+        var planId = Generators.nonBlankStrings().next();
+        var epicId = Generators.nonBlankStrings().next();
+        var endedId = Generators.nonBlankStrings().next();
+        var projectMap = new LinkedHashMap<String, Object>();
+        projectMap.put("project_id", projectId);
+        projectMap.put("last_activity_at", garbage);
+        var planMap = new LinkedHashMap<String, Object>();
+        planMap.put("plan_id", planId);
+        planMap.put("phase_entered_at", garbage);
+        planMap.put("running_since", garbage);
+        var epicMap = new LinkedHashMap<String, Object>();
+        epicMap.put("epic_id", epicId);
+        epicMap.put("running_since", garbage);
+        var endedMap = new LinkedHashMap<String, Object>();
+        endedMap.put("id", endedId);
+        endedMap.put("ended_at", garbage);
+
+        assertAll(
+                () -> assertNull(ProjectSummary.fromMap(projectMap).lastActivityAt()),
+                () -> {
+                    var plan = ActivePlanSummary.fromMap(planMap);
+                    assertNull(plan.phaseEnteredAt());
+                    assertNull(plan.runningSince());
+                },
+                () -> assertNull(ActiveEpicSummary.fromMap(epicMap).runningSince()),
+                () -> assertThrows(JsonFormatException.class, () -> EndedWorkItem.fromMap(endedMap)));
+    }
+
+    @Test
     @DisplayName("validates error conditions on missing required fields or bad JSON")
     void recordValidationErrors() {
         assertThrows(NullPointerException.class, () -> new ProjectSummary(null, "Name", 0, 0, 0, null, false, null,
-                null));
+                null, false));
         assertThrows(NullPointerException.class, () -> new ActivePlanSummary(null, "T", "p", "s", null, null, null, 0,
                 0, null, null, null, null, null, null, null, null, null, null, null, null, false));
         assertThrows(NullPointerException.class, () -> new ActiveEpicSummary(null, "T", null, 0, 0, 0, 0, null, null,

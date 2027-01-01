@@ -16,14 +16,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.jline.utils.AttributedString;
 
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.operator.overview.ProjectsOverviewLevel;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -57,6 +62,108 @@ class TuiLayoutTest {
                                                 || line.toString().startsWith("  "))
                             .findFirst()
                             .orElseThrow();
+    }
+
+    private static List<String> plainLines(List<AttributedString> lines) {
+        return lines.stream().map(AttributedString::toString).toList();
+    }
+
+    @Test
+    @DisplayName("a filter being typed shows a cursor and the apply and clear keys, an applied one does not (CR2-059)")
+    void filterEditingLooksDifferent() {
+        var row = TuiRow.leaf("a", "alpha");
+        var editing = new TuiScreen("Running work", TuiLevel.Kind.OVERVIEW, List.of(row), 0, "fix", false, true,
+                            0, null, null, null, 0, 0, 0, null, true);
+        var applied = new TuiScreen("Running work", TuiLevel.Kind.OVERVIEW, List.of(row), 0, "fix", false, true,
+                            0, null, null, null, 0, 0, 0, null, false);
+        var editingLines = plainLines(layout.render(editing, 80, 10));
+        var appliedLines = plainLines(layout.render(applied, 80, 10));
+
+        assertAll(
+                            () -> assertTrue(editingLines.stream().anyMatch(line -> line.contains("\u258f")),
+                                                editingLines.toString()),
+                            () -> assertTrue(editingLines.stream()
+                                                                    .anyMatch(line -> line.contains("Enter apply") && line.contains("Esc clear")),
+                                                editingLines.toString()),
+                            () -> assertFalse(appliedLines.stream().anyMatch(line -> line.contains("Enter apply")),
+                                                appliedLines.toString()),
+                            () -> assertFalse(appliedLines.stream().anyMatch(line -> line.contains("\u258f")),
+                                                appliedLines.toString()));
+    }
+
+    @Test
+    @DisplayName("a filter without a match writes what it found and how to get back (CR2-060)")
+    void filterNoMatchNamesIt() {
+        var screen = new TuiScreen("Running work", TuiLevel.Kind.OVERVIEW, List.of(), -1, "zzz", false, true,
+                            0, null, null, null, 0, 0, 0, null, false);
+        var lines = plainLines(layout.render(screen, 80, 10));
+
+        assertAll(
+                            () -> assertTrue(lines.stream().anyMatch(line -> line.contains("Nothing matches zzz.")),
+                                                lines.toString()),
+                            () -> assertTrue(lines.stream().anyMatch(line -> line.contains("Esc clears the filter")),
+                                                lines.toString()));
+    }
+
+    @Test
+    @DisplayName("a view that holds a message alone has no selection and offers no Enter (CR2-352)")
+    void messageOnlyViewHasNoSelection() {
+        var level = new ProjectsOverviewLevel(List.of());
+        var rows = level.rows("en", Clock.fixed(Instant.parse("2026-10-20T12:00:00Z"),
+                            ZoneOffset.UTC));
+        var stack = new TuiViewStack();
+        stack.push(TuiLevel.root(TuiLevel.Kind.OVERVIEW, "Overview"), rows, null);
+        var screen = new TuiScreen("Overview", TuiLevel.Kind.OVERVIEW, stack.visibleRows(), -1, "", false, true, 0);
+        var rendered = layout.render(screen, 80, 12);
+        var footer = plainLines(List.of(rendered.getLast())).getFirst();
+
+        assertAll(
+                            () -> assertEquals(-1, stack.selectedIndex()),
+                            () -> assertTrue(rendered.stream().noneMatch(line -> line.toString().startsWith("\u203a")),
+                                                rendered.toString()),
+                            () -> assertFalse(footer.contains("Enter open"), footer),
+                            () -> assertFalse(footer.contains("move"), footer),
+                            () -> assertTrue(footer.contains("leave"), footer));
+    }
+
+    @Test
+    @DisplayName("a message below the last row is drawn with it where the list is longer than the screen (CR2-352)")
+    void trailingMessageIsReached() {
+        var rows = new ArrayList<TuiRow>();
+        for (int index = 1; index <= 40; index++) {
+            rows.add(TuiRow.leaf("line-" + index, Generators.letterStrings(4, 9).next()));
+        }
+        var note = Generators.letterStrings(10, 20).next();
+        rows.add(TuiRow.message("note", note));
+        var screen = new TuiScreen("Changes", TuiLevel.Kind.PLAN_CHANGES, rows, 39, "", false, true, 0);
+
+        var drawn = plainLines(layout.render(screen, 80, 24));
+
+        assertTrue(drawn.stream().anyMatch(line -> line.contains(note)), String.join("\n", drawn));
+    }
+
+    @Test
+    @DisplayName("a plan view that holds a message alone still names its actions (CR2-352)")
+    void messageOnlyPlanNamesItsActions() {
+        var screen = new TuiScreen("Plan", TuiLevel.Kind.PLAN, List.of(TuiRow.message("note", "nothing")), -1, "",
+                            false, true, 0);
+
+        var footer = plainLines(layout.render(screen, 200, 24)).getLast();
+
+        assertAll(
+                            () -> assertTrue(footer.contains("a actions"), footer),
+                            () -> assertFalse(footer.contains("Enter open"), footer));
+    }
+
+    @Test
+    @DisplayName("at 80 columns the help overlay never parts a key from what it does")
+    void helpKeepsAKeyWithItsWord() {
+        var screen = new TuiScreen("Overview", TuiLevel.Kind.OVERVIEW, List.of(TuiRow.leaf("row", "row")), 0, "",
+                            true, true, 0);
+
+        var box = String.join("\n", plainLines(layout.render(screen, 80, 24)));
+
+        assertTrue(box.contains("/ filter"), box);
     }
 
     @Test
@@ -823,4 +930,49 @@ class TuiLayoutTest {
             );
         }
     }
+
+    @Test
+    @DisplayName("the lines of a message are counted in the glyphs the view is drawn with")
+    void messageLinesAreCountedInTheGlyphsDrawn() {
+        var words = Generators.integers(4, 9).next();
+        var text = "relay ".repeat(words) + "\u00fc";
+        var message = List.of(TuiRow.message("refusal", text));
+        // The text fills its line; the ASCII form of its last letter is one column wider.
+        int columns = text.length() + 3;
+
+        assertAll(
+                            () -> assertEquals(1, TuiLayout.messageLineCount(message, columns, false)),
+                            () -> assertEquals(2, TuiLayout.messageLineCount(message, columns, true)));
+    }
+
+    @Test
+    @DisplayName("a long warning goes on the next line as well and keeps its sign (CR2-352)")
+    void longWarningIsWrapped() {
+        var message = String.join(" ", Stream.generate(Generators.letterStrings(6, 9)::next).limit(20).toList());
+        var row = TuiRow.message("warning", List.of(TuiSegment.styled("! ", Style.Role.ATTENTION), TuiSegment.plain(message)));
+        var screen = new TuiScreen("Activity", TuiLevel.Kind.PLAN_ACTIVITY, List.of(row), -1, "", false, true, 0);
+
+        var drawn = plainLines(layout.render(screen, 80, 24)).stream().map(String::strip).collect(Collectors.joining(" "));
+
+        assertTrue(drawn.contains("! " + message), drawn);
+    }
+
+    @Test
+    @DisplayName("a message longer than the line goes on the next one, since no help shows it (CR2-352)")
+    void longMessageIsWrapped() {
+        var words = Stream.generate(Generators.letterStrings(6, 9)::next).limit(20).toList();
+        var message = String.join(" ", words);
+        var screen = new TuiScreen("Overview", TuiLevel.Kind.OVERVIEW, List.of(TuiRow.message("refusal", "  " + message),
+                            TuiRow.leaf("row", "the row")), 1, "", false, true, 0);
+
+        var drawn = plainLines(layout.render(screen, 80, 24));
+
+        var text = drawn.stream().map(String::strip).collect(Collectors.joining(" "));
+        assertAll(
+                            () -> assertTrue(text.contains(message), String.join("\n", drawn)),
+                            () -> assertTrue(text.contains("the row"), String.join("\n", drawn)),
+                            () -> assertEquals(drawn.stream().filter(line -> words.stream().anyMatch(line::contains)).count(),
+                                                TuiLayout.messageLineCount(screen.rows().subList(0, 1), 80, false)));
+    }
+
 }

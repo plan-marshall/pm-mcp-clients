@@ -278,7 +278,7 @@ public record ActivePlanSummary(
     }
 
     private static @Nullable Instant instantOrNull(@Nullable String text) {
-        return text != null ? Instant.parse(text) : null;
+        return NeedsOperatorItem.instantOf(text);
     }
 
     /**

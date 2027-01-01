@@ -25,6 +25,7 @@ import de.planmarshall.api.overview.EndedWorkPage;
 import de.planmarshall.operator.OperatorStyle;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.RowLayout;
+import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
 
@@ -149,22 +150,34 @@ public final class EndedWorkLevel {
      * @param locale      target locale
      * @param clock       reference clock
      * @param helpVisible whether the help overlay is active (to reveal plain PR URLs)
+     * @param ascii       whether the rows are written in the ASCII table, in which a word can be longer
      * @return list of TUI rows
      */
-    public List<TuiRow> rows(String locale, Clock clock, boolean helpVisible) {
+    public List<TuiRow> rows(String locale, Clock clock, boolean helpVisible, boolean ascii) {
         if (items.isEmpty()) {
             var emptyText = MessageCatalogue.format(locale, "overview.ended.empty",
                                 Map.of("project", OverviewFormatting.clean(projectId)));
-            return List.of(TuiRow.leaf(EMPTY_ENDED_ROW_ID, emptyText));
+            return List.of(TuiRow.message(EMPTY_ENDED_ROW_ID, emptyText));
         }
 
+        // The outcome is what the list is read for: its column takes the longest one of the list.
+        var outcomeColumns = items.stream()
+                            .map(item -> formatOutcome(locale, item, isEpic(item)))
+                            .mapToInt(outcome -> TuiLayout.displayWidth(ascii ? Glyphs.ascii(outcome) : outcome))
+                            .max().orElse(RowLayout.STATE_COLUMNS);
         return items.stream()
-                            .map(item -> formatItemRow(locale, clock, helpVisible, item))
+                            .map(item -> formatItemRow(locale, clock, helpVisible, item,
+                                                Math.max(RowLayout.STATE_COLUMNS, outcomeColumns)))
                             .toList();
     }
 
-    private static TuiRow formatItemRow(String locale, Clock clock, boolean helpVisible, EndedWorkItem item) {
-        boolean isEpic = "epic".equalsIgnoreCase(item.kind());
+    private static boolean isEpic(EndedWorkItem item) {
+        return "epic".equalsIgnoreCase(item.kind());
+    }
+
+    private static TuiRow formatItemRow(String locale, Clock clock, boolean helpVisible, EndedWorkItem item,
+                        int outcomeColumns) {
+        boolean isEpic = isEpic(item);
         var kindText = formatKind(locale, isEpic);
         var title = OverviewFormatting.clean(item.title());
         var outcomeText = formatOutcome(locale, item, isEpic);
@@ -173,7 +186,7 @@ public final class EndedWorkLevel {
         var right = formatRight(endedTime, prText);
         var details = formatDetails(item, helpVisible);
         var layout = RowLayout.builder()
-                            .state(outcomeText, OperatorStyle.stateRole(outcomeKey(item, isEpic)))
+                            .state(outcomeText, OperatorStyle.stateRole(outcomeKey(item, isEpic)), outcomeColumns)
                             .title(OverviewFormatting.marked(item.mark(), kindText + "  " + title))
                             .facts(right)
                             .build();
