@@ -9259,7 +9259,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             for (var epicRow : rowsOf(copy, KEY_EPICS)) {
                 if (epicRow instanceof Map<?, ?> epicMap && epicMap.get(KEY_PLANS) instanceof List<?> epicPlans) {
                     var epicCopy = orderedMap(epicMap);
-                    epicCopy.put(KEY_PLANS, withQueuedRevisions(orderedActiveWork(epicPlans)));
+                    var orderedPlans = withQueuedRevisions(orderedActiveWork(epicPlans));
+                    epicCopy.put(KEY_PLANS, orderedPlans);
+                    if (!epicCopy.containsKey("running_plans_count")) {
+                        epicCopy.put("running_plans_count", runningPlanCount(orderedPlans));
+                    }
                     epics.add(epicCopy);
                 } else {
                     epics.add(epicRow);
@@ -9557,6 +9561,21 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             copy.put(String.valueOf(entry.getKey()), entry.getValue());
         }
         return copy;
+    }
+
+    /**
+     * @param plans the plans of one epic, as its overview row lists them
+     * @return how many of them are running
+     */
+    private static int runningPlanCount(List<?> plans) {
+        var running = 0;
+        for (var element : plans) {
+            var plan = JsonTree.asObject(element);
+            if (plan != null && ACTIVITY_RUNNING.equals(JsonTree.string(plan, KEY_PHASE_STATE))) {
+                running++;
+            }
+        }
+        return running;
     }
 
     private boolean handleProjectOverviewRoutes(MockHttpRequest request, MockHttpResponse response) throws IOException {
@@ -16029,6 +16048,25 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 }
             }
         }
+        for (var entry : mergedRoutes().entrySet()) {
+            if (!isProjectDetailRoute(entry.getKey())) {
+                continue;
+            }
+            var detail = JsonTree.asObject(entry.getValue().representation());
+            if (detail == null) {
+                continue;
+            }
+            var projectId = JsonTree.string(detail, KEY_PROJECT_ID);
+            if (projectId == null) {
+                continue;
+            }
+            var work = readProjectWork(detail);
+            for (var epic : work.epics()) {
+                if (epicId.equals(JsonTree.string(epic, KEY_EPIC_ID))) {
+                    return new ListedEpic(projectId, epic, plansOfEpic(work, epic, epicId));
+                }
+            }
+        }
         return null;
     }
 
@@ -16070,7 +16108,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         map.put(KEY_EPIC_ID, epicId);
         map.put(KEY_PROJECT_ID, listed.projectId());
         map.put(SCOPE_KEY, 1);
-        map.put(ACTIVITY_RUNNING, intMember(listed.row(), "running_plans_count"));
+        map.put(ACTIVITY_RUNNING,
+                (int) rows.stream().filter(row -> ACTIVITY_RUNNING.equals(row.get(KEY_STATUS))).count());
         map.put("workstreams", List.of(Map.of(KEY_ID, WORKSTREAM_FIRST,
                 "name", summaryText(listed.row(), KEY_TITLE, epicId), "open", true, "rows", rows)));
         return EpicResource.fromMap(map);

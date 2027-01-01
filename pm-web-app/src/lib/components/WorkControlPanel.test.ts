@@ -756,6 +756,33 @@ describe('WorkControlPanel component', () => {
     );
   });
 
+  it('keeps a reopened dialogue when an earlier opening’s completion lands', async () => {
+    let settle: (actions: WorkActions) => void = () => {};
+    const pending = new Promise<WorkActions>((resolve) => {
+      settle = resolve;
+    });
+    const onChanged = vi.fn();
+    vi.spyOn(apiClient, 'applyPlanAction').mockReturnValue(pending);
+    const rendered = render(WorkControlPanel, {
+      props: { subjectId: 'fix-relay', subjectKind: 'plan', onChanged },
+    });
+
+    await fireEvent.click(await screen.findByTestId('action-pause'));
+    await fireEvent.click(screen.getByTestId('pause-confirm'));
+    await fireEvent.click(screen.getByTestId('pause-keep'));
+    await waitFor(() =>
+      expect(screen.queryByTestId('control-dialog-pause')).not.toBeInTheDocument(),
+    );
+
+    // The row menu opens the same plan's pause again while the first request still runs.
+    await rendered.component.runAct('pause');
+    await waitFor(() => expect(screen.getByTestId('control-dialog-pause')).toBeInTheDocument());
+
+    settle(running);
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    expect(screen.getByTestId('control-dialog-pause')).toBeInTheDocument();
+  });
+
   it('gives the focus back to the opener once the confirmed act settles', async () => {
     let settle: (actions: WorkActions) => void = () => {};
     const pending = new Promise<WorkActions>((resolve) => {
