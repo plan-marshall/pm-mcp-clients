@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { get } from 'svelte/store';
-  import { t } from '../i18n';
+  import { hasMessage, t } from '../i18n';
   import KindMark from './KindMark.svelte';
   import SubjectMark from './SubjectMark.svelte';
   import RowLink from './RowLink.svelte';
@@ -23,21 +23,6 @@
   import UpLink from './UpLink.svelte';
   import WorkControlPanel from './WorkControlPanel.svelte';
   import { upOf, buildChain } from '../navigation/chain';
-
-  /** The closed vocabulary of an epic row's status, as `epic_view` carries its words. */
-  const ROW_STATUSES = [
-    'staged',
-    'running',
-    'pausing',
-    'paused',
-    'waiting',
-    'held',
-    'handed_back',
-    'cancelled',
-    'abandoned',
-    'shipped',
-    'ended',
-  ];
 
   /**
    * @param status the wire status of an epic row
@@ -136,6 +121,7 @@
     }
     if (epicLoadedFor === id) return;
     epicLoadedFor = id;
+    epicResource = null;
     untrack(() => {
       void loadEpic(id);
     });
@@ -225,7 +211,8 @@
    */
   function rowStatusLabel(status: string): string {
     const key = rowStatusKey(status);
-    return ROW_STATUSES.includes(key) ? $t(`epic.views.row.${key}`) : displayState('plan', status, $t);
+    const messageKey = `epic.views.row.${key}`;
+    return hasMessage(messageKey) ? $t(messageKey) : displayState('plan', status, $t);
   }
 
   /**
@@ -316,6 +303,16 @@
 
   /** The parent epic's workstreams, once read; the grouped form of the column. */
   const epicWorkstreams = $derived(epicResource?.workstreams ?? []);
+  /** The plan the epic would start next, for the compact head's Next plan. */
+  const epicNextPlan = $derived(
+    epicWorkstreams
+      .flatMap((stream) => stream.rows)
+      .find(
+        (row) =>
+          row.status === 'staged' &&
+          (!row.wait_reason || row.wait_reason === 'none' || row.wait_reason === 'scope'),
+      )?.plan_id ?? '',
+  );
   /** The opened plan pinned beside an epic whose workstreams do not name it. */
   const pinnedOutsideEpic = $derived.by<WorkRowItem | null>(() => {
     if (!epicResource || epicWorkstreams.length === 0 || !currentPlanId) return null;
@@ -478,6 +475,9 @@
             subjectId={parentEpicId}
             subjectKind="epic"
             projectId={projectId}
+            scope={epicResource.scope ?? 0}
+            running={epicResource.running ?? null}
+            nextPlan={epicNextPlan}
             compact
             onChanged={() => void loadEpic(parentEpicId)}
           />

@@ -159,6 +159,61 @@ describe('HoldResolutionModal component', () => {
     expect(screen.getByRole('dialog', { name: 'Cancel the CI run' })).toBeInTheDocument();
   });
 
+  it('explains the CI cancel and protected-path accept with their own consequences (WR2-141)', async () => {
+    render(HoldResolutionModal, {
+      props: {
+        hold: { ...conditionHold, acts: ['cancel_run', 'accept_paths'] },
+        open: true,
+      },
+    });
+
+    await fireEvent.click(screen.getByTestId('hold-act-cancel_run'));
+    expect(screen.getByRole('dialog', { name: 'Cancel the CI run' })).toHaveTextContent(
+      'takes the route of a failed run',
+    );
+    await fireEvent.click(screen.getByTestId('confirm-dialog-cancel'));
+    await fireEvent.click(screen.getByTestId('hold-act-accept_paths'));
+    expect(screen.getByRole('dialog', { name: 'Accept these changes' })).toHaveTextContent(
+      'exactly these files',
+    );
+  });
+
+  it('hides absent awaited clauses and reads the pull-request number from its path segment', () => {
+    const awaitedHold = {
+      ...conditionHold,
+      kind: 'overdue',
+      since: '2026-10-16T14:49:00Z',
+      pull_request_url: 'https://github.com/plan-marshall/2026/pull/214',
+      acts: ['observe_now'],
+      awaited: {
+        kind: 'wait',
+        id: 'ci-1',
+        since: '2026-10-16T13:30:00Z',
+        duration: 900,
+        last_change: '2026-10-16T14:02:00Z',
+      },
+    } as HoldRecord;
+    render(HoldResolutionModal, { props: { hold: awaitedHold, open: true } });
+    expect(screen.getByTestId('key-value-list')).toHaveTextContent(
+      'the checks of #214 · no change for 47 min',
+    );
+
+    render(HoldResolutionModal, {
+      props: {
+        hold: {
+          ...conditionHold,
+          acts: ['retry'],
+          awaited: { kind: 'job', id: 'build-17', since: '2026-10-16T13:30:00Z' },
+        },
+        open: true,
+      },
+    });
+    const factsText = screen.getAllByTestId('key-value-list').at(-1)?.textContent ?? '';
+    expect(factsText).toContain('job build-17');
+    expect(factsText).not.toContain('· expected');
+    expect(factsText).not.toContain('last change');
+  });
+
   it('holds an ending act of a hold back until the reason is given (WR2-125)', async () => {
     const onResolve = vi.fn();
     render(HoldResolutionModal, {

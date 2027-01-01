@@ -174,6 +174,29 @@ describe('NodeNarrative component', () => {
     expect(items[2]).toHaveTextContent('waited for “relay-auth-v2”');
   });
 
+  it('reads the pull-request number from its path segment, not from the repository name', () => {
+    render(NodeNarrative, {
+      props: {
+        node: execute,
+        plan,
+        waits: [
+          {
+            group: 'external',
+            reason: 'ci',
+            since: '2026-10-16T14:02:00Z',
+            expected_seconds: 900,
+            subject: { kind: 'pr', address: 'https://github.com/team/repo2/pull/214' },
+          },
+        ],
+        asOf: '2026-10-16T14:49:00Z',
+        onSelectTask: vi.fn(),
+        onSelectNode: vi.fn(),
+      },
+    });
+
+    expect(screen.getByTestId(/^node-wait-0$/)).toHaveTextContent('CI of #214');
+  });
+
   it('draws the kind as an icon named by the kind word, as the tree does', () => {
     render(NodeNarrative, {
       props: { node: execute, plan, onSelectTask: vi.fn(), onSelectNode: vi.fn() },

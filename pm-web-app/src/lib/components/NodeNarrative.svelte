@@ -49,7 +49,10 @@
     const label = subject?.label ? stripControlSequences(subject.label) : '';
     const address = subject?.address ?? '';
     const segment = address.split('/').filter(Boolean).at(-1) ?? '';
-    const number = /(\d+)/.exec(address)?.[1] ?? 'none';
+    const number =
+      /\/(?:pull|merge_requests)\/(\d+)(?:$|[/?#])/.exec(address)?.[1] ??
+      /^(\d+)$/.exec(segment)?.[1] ??
+      'none';
     if (wait.reason === 'review_bot_window' || subject?.kind === 'reviewer') {
       return $t('common.time.wait.reviewer', { name: label || 'none' });
     }

@@ -971,6 +971,15 @@
   const taskLevelTaskId = $derived(
     $runtimeStore.currentRoute === 'task' ? ($runtimeStore.selectedTaskId ?? null) : null,
   );
+  const ENDED_TASK_STATUSES = new Set(['done', 'failed', 'cancelled', 'ended', 'submitted']);
+
+  /**
+   * @param status a task's wire status
+   * @returns whether the task has ended, so its tokens and activity speak in the past
+   */
+  function isEndedTaskStatus(status: string | null | undefined): boolean {
+    return status !== null && status !== undefined && ENDED_TASK_STATUSES.has(status);
+  }
 
   /** A refused act of the plan's control panel, drawn below the head so the acts do not jump. */
   let controlFailure = $state('');
@@ -1175,7 +1184,8 @@
     }
   });
 
-  /** The node the plan's open waits belong to (`time.now.node_id`), and the waits themselves. */
+  /** The plan the open waits belong to, the node they belong to (`time.now.node_id`), and the waits themselves. */
+  let planWaitsPlanId = $state<string | null>(null);
   let planWaitsNodeId = $state<string | null>(null);
   let planWaits = $state<OpenWait[]>([]);
   /** The instant the plan's wait figures are of (`time.as_of`). */
@@ -1213,6 +1223,7 @@
       if (gen !== processLoadGeneration) return;
       void waitsRead.then((resource) => {
         if (gen !== processLoadGeneration || destroyed) return;
+        planWaitsPlanId = currentId;
         planWaitsNodeId = resource?.time?.now?.node_id ?? null;
         planWaits = resource?.time?.now?.waits ?? [];
         planTimeAsOf = resource?.time?.as_of ?? null;
@@ -2718,7 +2729,9 @@
             <span class="task-meta mono"
               >{formatTokens(taskAtLevel.tokens_so_far, false, $currentLocale)}
               {$t(
-                taskAtLevel.status !== 'running' ? 'plan.view.tokens_ended' : 'plan.view.tokens',
+                isEndedTaskStatus(taskAtLevel.status)
+                  ? 'plan.view.tokens_ended'
+                  : 'plan.view.tokens',
               )}</span
             >
           {/if}
@@ -2766,7 +2779,7 @@
             {#if activityEntries.length === 0}
               <div class="activity-empty text-muted"
                 >{$t(
-                  taskAtLevel && taskAtLevel.status !== 'running'
+                  taskAtLevel && isEndedTaskStatus(taskAtLevel.status)
                     ? 'plan.activity.empty_ended'
                     : 'plan.activity.empty',
                 )}</div
@@ -2866,7 +2879,7 @@
           <div class="no-task-selected text-muted" data-testid="task-no-activity">
             <p
               >{$t(
-                taskAtLevel && taskAtLevel.status !== 'running'
+                taskAtLevel && isEndedTaskStatus(taskAtLevel.status)
                   ? 'plan.activity.empty_ended'
                   : 'plan.activity.empty',
               )}</p
@@ -3387,7 +3400,10 @@
                     <NodeNarrative
                       node={selectedNode}
                       {plan}
-                      waits={planWaitsNodeId === selectedNode.node_id ? planWaits : []}
+                      waits={planWaitsPlanId === plan?.plan_id &&
+                      planWaitsNodeId === selectedNode.node_id
+                        ? planWaits
+                        : []}
                       asOf={planTimeAsOf}
                       onSelectTask={selectTask}
                       onSelectNode={selectNode}

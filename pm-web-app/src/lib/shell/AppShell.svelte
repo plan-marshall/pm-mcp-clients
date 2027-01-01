@@ -192,6 +192,9 @@
     min-block-size: 0;
     overflow-x: hidden;
     overflow-y: auto;
+    /* The scrollbar's gutter is always reserved, so a scrollbar appearing never changes the width
+       of the measured content under it. */
+    scrollbar-gutter: stable;
     /* A control the keyboard scrolls into view stops clear of the edge, its focus ring included. */
     scroll-padding-block: var(--space-4);
   }

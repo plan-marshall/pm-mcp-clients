@@ -939,6 +939,77 @@ describe('WorkListColumn component', () => {
     expect(screen.getByTestId('workstream-WS-2')).toHaveTextContent('Relay Docs');
   });
 
+  it('passes the loaded scope and running count to the compact epic head (WR2-080)', async () => {
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(mockDetail);
+    vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue({
+      epic_id: 'relay-hardening',
+      project_id: 'pm-mcp-clients',
+      display_name: 'pm-mcp-clients',
+      state: 'running',
+      auto_start: true,
+      overlap_max_files: 0,
+      scope: 3,
+      running: 3,
+      workstreams: [
+        {
+          id: 'WS-1',
+          name: 'Transport',
+          open: true,
+          rows: [
+            { plan_id: 'fix-relay', title: 'Fix Relay Transport', status: 'running' },
+            {
+              plan_id: 'relay-scope',
+              title: 'Relay Scope',
+              status: 'staged',
+              wait_reason: 'scope',
+            },
+          ],
+        },
+      ],
+      sources: [],
+      landings: 0,
+      findings: { new: 0, open: 0, kept: 0 },
+      watches: { new: 0, open: 0, kept: 0 },
+      tokens: {
+        total: 0,
+        input: 0,
+        output: 0,
+        measured: true,
+        floor: false,
+        measured_tasks: 0,
+        not_measured_tasks: 0,
+      },
+      events: [],
+    } as never);
+    vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+      subject_id: 'relay-hardening',
+      subject_kind: 'epic',
+      state: 'running',
+      actions: [{ action: 'next', available: true }],
+    } as never);
+    vi.spyOn(apiClient, 'getEpicArchiveCheck').mockRejectedValue(new Error('none'));
+    runtime.openPlanView('fix-relay');
+    runtime.runtimeStore.update((s) => ({
+      ...s,
+      currentProcessTree: {
+        plan_id: 'fix-relay',
+        title: 'Fix Relay Transport',
+        project: { project_id: 'pm-mcp-clients', display_name: 'pm-mcp-clients', link: '' },
+        epic: { epic_id: 'relay-hardening', title: 'Relay Hardening', link: '' },
+      } as unknown as ProcessTree,
+    }));
+
+    render(WorkListColumn, {
+      projectId: 'pm-mcp-clients',
+      currentPlanId: 'fix-relay',
+      parentEpicId: 'relay-hardening',
+    });
+    const next = await screen.findByTestId('action-next');
+    await fireEvent.click(next);
+    const dialog = await screen.findByTestId('control-dialog-over-scope');
+    expect(dialog).toHaveTextContent('relay-scope');
+  });
+
   it('brings the open row into view again when the epic’s workstreams arrive and move it (D6)', async () => {
     const detail: ProjectDetailResponse = {
       project_id: 'pm-mcp-clients',

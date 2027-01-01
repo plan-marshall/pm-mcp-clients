@@ -1866,7 +1866,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 copy.put(KEY_ACTIVITY, activity);
             }
             var override = controlPlanOverrides.get(planId);
-            if (override != null) {
+            // A later end transition (an epic's cancel with its plans) wins over an earlier pause/start override.
+            if (override != null && !STATE_ENDED.equals(copy.get(KEY_PHASE_STATE))) {
                 copy.put(KEY_PHASE_STATE, override);
             }
             var queued = planQueuedRevisions.get(planId);

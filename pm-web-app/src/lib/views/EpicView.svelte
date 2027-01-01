@@ -237,6 +237,7 @@
     'completed',
     'done',
     'ended',
+    'handed_back',
   ]);
 
   /** Whether the tokens line shows its plan-by-plan disclosure. */
@@ -710,17 +711,22 @@
     return formatTime(at, 'relative', $currentLocale);
   }
 
-  /** The plan the epic would start next: the first staged row that waits for nothing. */
+  /** The plan the epic would start next: the first launchable staged row, else one awaiting scope. */
   function nextPlanId(): string {
     if (!resource) return '';
+    let scopeWait = '';
     for (const workstream of resource.workstreams) {
       for (const row of workstream.rows) {
-        if (row.status === 'staged' && (!row.wait_reason || row.wait_reason === 'none')) {
+        if (row.status !== 'staged') continue;
+        if (!row.wait_reason || row.wait_reason === 'none') {
           return row.plan_id;
+        }
+        if (row.wait_reason === 'scope' && scopeWait === '') {
+          scopeWait = row.plan_id;
         }
       }
     }
-    return '';
+    return scopeWait;
   }
 
   /**

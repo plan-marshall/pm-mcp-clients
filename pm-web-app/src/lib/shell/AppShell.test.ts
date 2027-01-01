@@ -286,6 +286,7 @@ describe('AppShell', () => {
 
       expect(body).toMatch(/overflow-y:\s*auto/);
       expect(body).toMatch(/min-block-size:\s*0/);
+      expect(body).toMatch(/scrollbar-gutter:\s*stable/);
     });
 
     it('keeps room at the edges for a control the keyboard scrolls into view (WR2-270)', () => {

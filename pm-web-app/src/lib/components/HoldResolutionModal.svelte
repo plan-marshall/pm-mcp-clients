@@ -100,6 +100,12 @@
     if (act === 'rebaseline') {
       return $t('control.hold.rebaseline.explain');
     }
+    if (act === 'cancel_run') {
+      return $t('control.hold.cancel_run.explain');
+    }
+    if (act === 'accept_paths') {
+      return $t('control.hold.accept_paths.explain');
+    }
     if (act === 'cancel_epic') {
       return $t('control.cancel_epic.afterwards');
     }

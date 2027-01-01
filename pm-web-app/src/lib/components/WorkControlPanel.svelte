@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { onDestroy, tick } from 'svelte';
   import { currentLocale, t } from '../i18n';
   import { formatTime } from '../display/format';
   import { awaitedText } from '../utils/holdAwaits';
@@ -132,20 +132,32 @@
   let busy = $state(false);
   let notice = $state('');
   let failure = $state('');
+  let alive = true;
+  let holdRequest = 0;
+  onDestroy(() => {
+    alive = false;
+  });
 
   /** The label of the archive check's carried line: the counts print below the checks, never raw. */
   const ARCHIVE_CARRIED = 'control.archive.carried';
 
   /** @param message the failure to show, or `''` to clear it */
   function setFailure(message: string): void {
+    if (!alive) return;
     failure = message;
     onFailureChange?.(message);
   }
 
   /** @param message the notice to show, or `''` to clear it */
   function setNotice(message: string): void {
+    if (!alive) return;
     notice = message;
     onNoticeChange?.(message);
+  }
+
+  /** @param subject the subject identity a request was started for @returns whether it still owns the panel */
+  function ownsSubject(subject: string): boolean {
+    return alive && subjectIdentity() === subject;
   }
 
   /** The process tree of this plan, when the store holds it; the end dialogue counts what ends from it. */
@@ -246,7 +258,8 @@
         actsFor(subjectKind, actState, actions?.actions).filter(
           (spec) =>
             handledActs.has(spec.id) &&
-            !(subjectKind === 'epic' && spec.id === 'settings' && !offerEpicSettings),
+            !(subjectKind === 'epic' && spec.id === 'settings' && !offerEpicSettings) &&
+            !(compact && (spec.id === 'findings' || spec.id === 'watches')),
         ),
   );
   let barActs = $derived(actSpecs.map(toBarAct));
@@ -402,6 +415,7 @@
    */
   function openDialog(next: Exclude<ControlDialog, null>): void {
     rememberOpener();
+    setFailure('');
     dialog = next;
   }
 
@@ -672,7 +686,7 @@
     loadPending = true;
     const generation = ++loadGeneration;
     /** Whether this read is still the latest started for the panel. */
-    const current = (): boolean => generation === loadGeneration;
+    const current = (): boolean => alive && generation === loadGeneration;
     try {
       const next = ended
         ? null
@@ -747,6 +761,7 @@
     action: string,
     payload: Record<string, unknown> = {},
   ): Promise<boolean> {
+    const subject = subjectIdentity();
     setNotice('');
     setFailure('');
     if (action === 'settings') {
@@ -782,6 +797,7 @@
         subjectKind === 'epic'
           ? await apiClient.applyEpicAction(subjectId, action, wanted)
           : await apiClient.applyPlanAction(subjectId, action, wanted);
+      if (!ownsSubject(subject)) return false;
       actions = response;
       if (action === 'auto') {
         const nextAuto =
@@ -818,10 +834,14 @@
       onChanged();
       return true;
     } catch (err: unknown) {
-      setFailure($t('control.action.failed', { reason: reasonOf(err) }));
+      if (ownsSubject(subject)) {
+        setFailure($t('control.action.failed', { reason: reasonOf(err) }));
+      }
       return false;
     } finally {
-      busy = false;
+      if (alive) {
+        busy = false;
+      }
     }
   }
 
@@ -1001,6 +1021,7 @@
   async function resolveHold(payload: { act: string; reason?: string }): Promise<void> {
     const hold = activeHold ?? holds[0];
     if (!hold) return;
+    const subject = subjectIdentity();
     busy = true;
     try {
       const result = await apiClient.resolveHold(
@@ -1009,8 +1030,10 @@
         payload.act,
         payload.reason,
       );
+      if (!ownsSubject(subject)) return;
       holdOutcome = result;
       holds = await apiClient.getPlanHolds(subjectId).catch(() => []);
+      if (!ownsSubject(subject)) return;
       if (result.released) {
         holdOpen = false;
         activeHold = null;
@@ -1024,9 +1047,13 @@
       }
       onChanged();
     } catch (err: unknown) {
-      setFailure($t('control.hold.act_failed', { reason: reasonOf(err) }));
+      if (ownsSubject(subject)) {
+        setFailure($t('control.hold.act_failed', { reason: reasonOf(err) }));
+      }
     } finally {
-      busy = false;
+      if (alive) {
+        busy = false;
+      }
     }
   }
 
@@ -1043,17 +1070,26 @@
    * @param wanted the hold the operator asked to unblock, or none for the first hold reported
    */
   async function openHold(wanted?: HoldRecord | null): Promise<void> {
+    const explicit = wanted !== null && wanted !== undefined;
+    const subject = subjectIdentity();
+    const request = ++holdRequest;
     holdOutcome = null;
-    const wantedId = wanted?.hold_id ?? activeHold?.hold_id ?? holds[0]?.hold_id ?? null;
+    const wantedId = explicit
+      ? wanted!.hold_id
+      : (activeHold?.hold_id ?? holds[0]?.hold_id ?? null);
     if (subjectKind === 'plan') {
       try {
         holds = await apiClient.getPlanHolds(subjectId);
       } catch (err: unknown) {
+        if (request !== holdRequest || !ownsSubject(subject)) return;
         setFailure($t('control.hold.act_failed', { reason: reasonOf(err) }));
         return;
       }
+      if (request !== holdRequest || !ownsSubject(subject)) return;
     }
-    const selected = holds.find((entry) => entry.hold_id === wantedId) ?? holds[0] ?? null;
+    const selected = explicit
+      ? (holds.find((entry) => entry.hold_id === wantedId) ?? null)
+      : (holds.find((entry) => entry.hold_id === wantedId) ?? holds[0] ?? null);
     if (selected === null) {
       return;
     }
@@ -1164,6 +1200,9 @@
         </label>
       {/each}
     </fieldset>
+    {#if failure}
+      <p class="control-body__hint" role="alert" data-testid="control-dialog-failure">{failure}</p>
+    {/if}
     <svelte:fragment slot="footer">
       <Button variant="ghost" data-testid="pause-keep" on:click={closeDialog}>
         {$t('control.pause.keep_running')}
@@ -1227,6 +1266,9 @@
     {#if !endReason.trim()}
       <p class="control-body__hint">{$t('control.end.reason_required')}</p>
     {/if}
+    {#if failure}
+      <p class="control-body__hint" role="alert" data-testid="control-dialog-failure">{failure}</p>
+    {/if}
   </ConfirmDialog>
 
   <Dialog
@@ -1251,6 +1293,9 @@
         })}
       {/if}
     </p>
+    {#if failure}
+      <p class="control-body__hint" role="alert" data-testid="control-dialog-failure">{failure}</p>
+    {/if}
     <svelte:fragment slot="footer">
       <Button variant="ghost" data-testid="over-scope-leave" on:click={closeDialog}>
         {$t('control.epic.next_leave')}
@@ -1280,6 +1325,9 @@
       {$t('control.epic.overlap', { count: overlapCount })}
       <input type="number" min="0" data-testid="overlap-count" bind:value={overlapCount} />
     </label>
+    {#if failure}
+      <p class="control-body__hint" role="alert" data-testid="control-dialog-failure">{failure}</p>
+    {/if}
     <svelte:fragment slot="footer">
       <Button variant="ghost" data-testid="overlap-leave" on:click={closeDialog}>
         {$t('control.epic.leave_it')}
@@ -1361,6 +1409,9 @@
       </p>
     {:else}
       <p class="control-body__line">…</p>
+    {/if}
+    {#if failure}
+      <p class="control-body__hint" role="alert" data-testid="control-dialog-failure">{failure}</p>
     {/if}
     <svelte:fragment slot="footer">
       <Button variant="ghost" data-testid="archive-not-yet" on:click={closeDialog}>

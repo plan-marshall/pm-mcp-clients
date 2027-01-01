@@ -442,7 +442,7 @@
 
   .intent-criterion {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) minmax(0, 14rem);
+    grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: baseline;
     gap: var(--space-1) var(--space-2);
   }

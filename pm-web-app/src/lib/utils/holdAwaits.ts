@@ -11,7 +11,7 @@ export type Translate = (key: string, params?: Record<string, string | number>) 
  * @returns the pull request number of the hold, from its link or from the awaited id, or `null`
  */
 function awaitedNumber(hold: HoldRecord): number | null {
-  const fromUrl = /\/(\d+)(?:$|\/)/.exec(hold.pull_request_url ?? '');
+  const fromUrl = /\/(?:pull|merge_requests)\/(\d+)(?:$|[/?#])/.exec(hold.pull_request_url ?? '');
   if (fromUrl) return Number.parseInt(fromUrl[1], 10);
   const fromId = /(\d+)/.exec(hold.awaited?.id ?? '');
   return fromId ? Number.parseInt(fromId[1], 10) : null;
@@ -54,7 +54,9 @@ export function awaitedText(hold: HoldRecord, translate: Translate, locale: Loca
     id: stripControlSequences(awaited.id),
     since: formatTime(awaited.since, 'short', locale),
     duration:
-      typeof awaited.duration === 'number' ? formatDuration(awaited.duration * 1000, locale) : '',
-    lastChange: awaited.last_change ? formatTime(awaited.last_change, 'short', locale) : '',
+      typeof awaited.duration === 'number'
+        ? formatDuration(awaited.duration * 1000, locale)
+        : 'none',
+    lastChange: awaited.last_change ? formatTime(awaited.last_change, 'short', locale) : 'none',
   });
 }

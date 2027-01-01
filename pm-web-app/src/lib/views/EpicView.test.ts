@@ -1661,6 +1661,7 @@ describe('EpicView component', () => {
             },
             { plan_id: 'relay-wait', title: 'Relay wait', status: 'waiting for you' },
             { plan_id: 'relay-ended', title: 'Relay ended', status: 'ended' },
+            { plan_id: 'relay-handed', title: 'Relay handed back', status: 'handed back' },
           ],
         },
       ],
@@ -1710,6 +1711,43 @@ describe('EpicView component', () => {
     const next = await screen.findByTestId('action-next');
     expect(next).toHaveAttribute('aria-disabled', 'true');
     expect(next).toHaveAttribute('title', 'No plan can start: no plans');
+  });
+
+  it('keeps Next enabled for a staged plan that waits only for scope and opens the over-scope dialogue (WR2-134)', async () => {
+    vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue({
+      ...mockResource,
+      running: 3,
+      scope: 3,
+      workstreams: [
+        {
+          id: 'WS-1',
+          name: 'Reconnect',
+          open: true,
+          rows: [
+            { plan_id: 'relay-running', title: 'Relay running', status: 'running' },
+            {
+              plan_id: 'relay-scope',
+              title: 'Relay scope',
+              status: 'staged',
+              wait_reason: 'scope',
+            },
+          ],
+        },
+      ],
+    });
+    vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+      subject_id: 'relay-hardening',
+      subject_kind: 'epic',
+      state: 'running',
+      actions: [{ action: 'next', available: true }],
+    });
+    vi.spyOn(apiClient, 'getEpicArchiveCheck').mockRejectedValue(new Error('none'));
+    render(EpicView);
+    const next = await screen.findByTestId('action-next');
+    expect(next).not.toHaveAttribute('aria-disabled', 'true');
+    await fireEvent.click(next);
+    const dialog = await screen.findByTestId('control-dialog-over-scope');
+    expect(dialog).toHaveTextContent('relay-scope');
   });
 
   it('names every tab panel after its own tab', async () => {
