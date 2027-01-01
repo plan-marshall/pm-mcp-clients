@@ -161,14 +161,16 @@
    * Asks before a changed form is closed where closing is no route change (a dialog, a step of
    * the same view).
    *
+   * @param act what the act leaves, where it is another thing than closing the form: an act that
+   *   goes on over everything the page holds asks as a step, whatever the form itself holds
    * @returns a promise of `true` when the form may close: it is unchanged, or the operator chose
    *          to leave; of `false` while the question is already on screen
    */
-  export function canLeave(): Promise<boolean> {
+  export function canLeave(act?: 'step'): Promise<boolean> {
     if (leaveQuestionStands()) return Promise.resolve(false);
     // Closing this form loses only what it holds itself, never words waiting for another form.
-    if (!(dirtyWhenClosing ?? dirty)) return Promise.resolve(true);
-    left = closes;
+    if (!(act ? dirty : (dirtyWhenClosing ?? dirty))) return Promise.resolve(true);
+    left = act ?? closes;
     return guard.canLeave();
   }
 </script>

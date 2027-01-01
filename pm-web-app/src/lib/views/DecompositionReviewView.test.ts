@@ -9,6 +9,7 @@ import { messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
 import { allowDictation, microphoneOf } from '../test/voice';
 import { actSettled } from '../test/settled';
+import * as clipboard from '../utils/clipboard';
 
 function cut(overrides: Partial<EpicDecomposition> = {}): EpicDecomposition {
   return {
@@ -686,6 +687,105 @@ describe('the decomposition review', () => {
     await screen.findByTestId('unsaved-changes-dialog');
     await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
     await vi.waitFor(() => expect(screen.queryByTestId('draft-again-panel')).toBeNull());
+  });
+
+  describe('words that are typed or wait (PLAN-UI3-40)', () => {
+    /** Types an instruction on a plan and has words heard while it is sent, which then wait. */
+    async function leaveWordsWaiting(): Promise<void> {
+      const { stopIn } = allowDictation();
+      await fireEvent.click(screen.getByTestId('plan-edit-relay-auth-v2'));
+      const field = within(screen.getByTestId('decomposition-instruction')).getByRole('textbox');
+      await fireEvent.input(field, { target: { value: 'split the token work' } });
+      const { answer: transcribe } = await stopIn(field);
+      await fireEvent.keyDown(field, { key: 'Enter' });
+      await vi.waitFor(() => expect(field).toHaveAttribute('readonly'));
+      transcribe();
+      await actSettled(vi.mocked(apiClient.transcribe).mock.results.at(-1)?.value);
+    }
+
+    /** An instruction the test answers as taken. */
+    function heldInstruct() {
+      let answer: (taken: boolean) => void = () => {};
+      const act = vi.fn(() => new Promise<boolean>((resolve) => (answer = resolve)));
+      return { act, take: () => answer(true) };
+    }
+
+    it('asks before Agree drops a typed instruction: Stay keeps it, and only going on commits', async () => {
+      const onAgree = vi.fn();
+      render(DecompositionReviewView, {
+        props: { decomposition: cut({ findings: [] }), onAgree },
+      });
+      await fireEvent.click(screen.getByTestId('plan-edit-relay-auth-v2'));
+      const field = within(screen.getByTestId('decomposition-instruction')).getByRole('textbox');
+      await fireEvent.input(field, { target: { value: 'split the token work' } });
+
+      await fireEvent.click(screen.getByTestId('agree-commit'));
+
+      const question = await screen.findByTestId('unsaved-changes-dialog');
+      expect(question).toHaveTextContent('Continue without what you typed?');
+      expect(onAgree).not.toHaveBeenCalled();
+      await fireEvent.click(screen.getByTestId('confirm-dialog-cancel'));
+      await vi.waitFor(() => expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull());
+      expect(field).toHaveValue('split the token work');
+      expect(onAgree).not.toHaveBeenCalled();
+
+      await fireEvent.click(screen.getByTestId('agree-commit'));
+      await screen.findByTestId('unsaved-changes-dialog');
+      await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+      await vi.waitFor(() => expect(onAgree).toHaveBeenCalledOnce());
+    });
+
+    it('says that words wait, and asks before Agree drops them', async () => {
+      const { act, take } = heldInstruct();
+      const onAgree = vi.fn();
+      render(DecompositionReviewView, {
+        props: { decomposition: cut({ findings: [] }), onInstruct: act, onAgree },
+      });
+      expect(screen.queryByTestId('decomposition-words-waiting')).toBeNull();
+      await leaveWordsWaiting();
+      take();
+
+      expect(await screen.findByTestId('decomposition-words-waiting')).toHaveTextContent(
+        'The words of a refused or dictated instruction wait',
+      );
+      await fireEvent.click(screen.getByTestId('agree-commit'));
+      await screen.findByTestId('unsaved-changes-dialog');
+      expect(onAgree).not.toHaveBeenCalled();
+    });
+
+    it('shows the words of a plan a later draft no longer has, with its name, to copy or drop', async () => {
+      const { act, take } = heldInstruct();
+      const copied = vi.spyOn(clipboard, 'copyToClipboard').mockResolvedValue(true);
+      const named = cut({ findings: [] });
+      named.workstreams[1]!.staged_plans[0]!.title = 'The token exchange';
+      const { rerender } = render(DecompositionReviewView, {
+        props: { decomposition: named, onInstruct: act },
+      });
+      await leaveWordsWaiting();
+      take();
+      await screen.findByTestId('decomposition-words-waiting');
+      expect(screen.queryByTestId('words-gone')).toBeNull();
+
+      await rerender({
+        decomposition: { ...named, workstreams: [named.workstreams[0]!] },
+        onInstruct: act,
+      });
+
+      const gone = await screen.findByTestId('words-gone');
+      expect(gone).toHaveTextContent('The token exchange');
+      expect(gone).toHaveTextContent('Add a retry.');
+      // No dialogue gives these words back, so the line that promises it goes.
+      expect(screen.queryByTestId('decomposition-words-waiting')).toBeNull();
+      await fireEvent.click(within(gone).getByRole('button', { name: 'Copy' }));
+      expect(copied).toHaveBeenCalledWith('Add a retry.');
+      await vi.waitFor(() => expect(gone).toHaveTextContent('Copied'));
+
+      await fireEvent.click(within(gone).getByRole('button', { name: 'Drop the words' }));
+      await vi.waitFor(() => expect(screen.queryByTestId('words-gone')).toBeNull());
+      const leaving = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(leaving);
+      expect(leaving.defaultPrevented).toBe(false);
+    });
   });
 
   it('opens the words form of Instruct again with the words sent last and sends nothing', async () => {
