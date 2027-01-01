@@ -179,6 +179,26 @@ class TuiViewStackTest {
         );
     }
 
+    @Test
+    @DisplayName("a page that ends on a heading or a message at the edge takes the last row before it")
+    void pageOverTheEdgeHeadings() {
+        stack.replaceRoot(ROOT, List.of(
+                            TuiRow.heading("band", List.of(TuiSegment.plain("Needs you")), false),
+                            TuiRow.leaf("first", "first"),
+                            TuiRow.leaf("middle", "middle"),
+                            TuiRow.leaf("last", "last"),
+                            TuiRow.message("note", "nothing else")), null);
+
+        stack.page(1, 10);
+        var down = stack.selected();
+        stack.page(-1, 10);
+        var up = stack.selected();
+
+        assertAll(
+                            () -> assertEquals("last", down == null ? null : down.id()),
+                            () -> assertEquals("first", up == null ? null : up.id()));
+    }
+
     @Nested
     @DisplayName("while the stack is empty")
     class Empty {

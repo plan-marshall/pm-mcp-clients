@@ -125,17 +125,28 @@ public final class TuiViewStack {
         }
 
         private @Nullable String firstSelectableAtOrAfter(int from) {
-            for (int index = Math.max(0, Math.min(from, visible.size() - 1)); index < visible.size(); index++) {
-                if (visible.get(index).selectable()) {
-                    return visible.get(index).id();
-                }
+            int start = Math.clamp(from, 0, visible.size() - 1);
+            int index = selectableFrom(start, 1);
+            if (index < 0) {
+                index = selectableFrom(start, -1);
             }
-            for (int index = Math.min(from, visible.size() - 1); index >= 0; index--) {
+            return index < 0 ? null : visible.get(index).id();
+        }
+
+        /**
+         * @param from the index the search starts at
+         * @param step {@code 1} to search downwards, {@code -1} upwards
+         * @return the index of the first row the operator can select, or {@code -1} when there is none
+         */
+        private int selectableFrom(int from, int step) {
+            int index = from;
+            while (index >= 0 && index < visible.size()) {
                 if (visible.get(index).selectable()) {
-                    return visible.get(index).id();
+                    return index;
                 }
+                index += step;
             }
-            return null;
+            return -1;
         }
     }
 
@@ -281,11 +292,13 @@ public final class TuiViewStack {
             }
         }
         // Headings and messages are no row the operator selects (CR2-062, CR2-352).
-        while (next >= 0 && next < size && !frame.visible.get(next).selectable()) {
-            next += step;
+        int target = frame.selectableFrom(next, step);
+        if (target < 0) {
+            // Nothing but headings up to the edge: the last row before them (or after them) is meant.
+            target = frame.selectableFrom(next, -step);
         }
-        if (next >= 0 && next < size) {
-            frame.selectedId = frame.visible.get(next).id();
+        if (target >= 0) {
+            frame.selectedId = frame.visible.get(target).id();
         }
     }
 
