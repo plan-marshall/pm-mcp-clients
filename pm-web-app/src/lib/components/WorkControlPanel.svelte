@@ -394,7 +394,11 @@
     return $t(`control.plan.${action}`);
   }
 
-  /** The act a plan's end is named by: cancel, abandon, or the abort of an integrity hold. */
+  /**
+   * The wording of a plan's end: cancel, abandon, or the abort of an integrity hold. The action
+   * the runtime offers for all three is `cancel` or `abandon`; abort is only the word for a plan
+   * held by an integrity hold.
+   */
   function endAct(): 'cancel' | 'abandon' | 'abort' {
     if (actions?.hold_kind === 'integrity_hold') {
       return 'abort';
@@ -499,16 +503,21 @@
     if (!CONTROL_EVENTS.has(event)) return false;
     if (event === 'reset') return true;
     const payload = (data ?? {}) as Record<string, unknown>;
+    // The stream delivers the envelope's data, whose scope names the subject of the event.
+    const scope = payload['scope'];
+    if (scope !== null && typeof scope === 'object') {
+      const record = scope as Record<string, unknown>;
+      const kind = record['kind'];
+      const id = record['id'];
+      if (typeof kind === 'string' && kind !== subjectKind) return false;
+      if (id === subjectId) return true;
+    }
     const candidates = [
       payload['plan_id'],
       payload['epic_id'],
       payload['subject_id'],
       payload['id'],
     ];
-    if (event === 'scope.started' || event === 'scope.ended' || event === 'task.off_track') {
-      const kind = payload['kind'];
-      if (kind !== subjectKind) return false;
-    }
     return candidates.some((value) => value === subjectId);
   }
 
@@ -695,7 +704,8 @@
   async function confirmEnd(): Promise<void> {
     if (!endReason.trim()) return;
     const opening = dialogOpening;
-    const act = endAct();
+    // The act the runtime offers is cancel or abandon; abort of an integrity hold is its wording.
+    const act = endAction;
     const accepted = await handleAction(act, {
       reason: endReason.trim(),
       close_pr: closePullRequest,
@@ -1157,6 +1167,7 @@
     holdOpen = false;
     holdDialog += 1;
     holdOutcome = null;
+    setFailure('');
   }
 
   /**
@@ -1170,6 +1181,7 @@
     const explicit = wanted !== null && wanted !== undefined;
     const subject = subjectIdentity();
     const request = ++holdRequest;
+    setFailure('');
     holdOutcome = null;
     const wantedId = explicit
       ? wanted!.hold_id
@@ -1207,7 +1219,7 @@
   {#if notice && !onNoticeChange}
     <p class="work-control__notice" data-testid="control-notice" role="status">{notice}</p>
   {/if}
-  {#if failure && showInlineFailure}
+  {#if failure && showInlineFailure && !holdOpen}
     <p class="work-control__failure" data-testid="control-failure" role="alert">{failure}</p>
   {/if}
 
@@ -1650,6 +1662,7 @@
   outcome={holdOutcome}
   onResolve={resolveHold}
   onClose={closeHold}
+  onActStart={() => setFailure('')}
 />
 
 <style>

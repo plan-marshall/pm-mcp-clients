@@ -76,8 +76,8 @@
   let upgradeEpoch = 0;
   /** Counts the reads of the upgrade, and the latest whose answer was taken up. */
   let upgradeReads = 0;
-  /** How many reads of the upgrade's status are in flight at once. */
-  let inFlightUpgradeReads = 0;
+  /** How many reads of the upgrade's status are in flight for each upgrade epoch. */
+  const inFlightUpgradeReads = new Map<number, number>();
   let upgradeAnswered = 0;
   /** When the figures shown were read, so a read that fails can say how old they are. */
   let snapshotAt = $state<Date | null>(null);
@@ -538,20 +538,26 @@
     const epoch = upgradeEpoch;
     upgradeReads += 1;
     const read = upgradeReads;
-    inFlightUpgradeReads += 1;
+    inFlightUpgradeReads.set(epoch, (inFlightUpgradeReads.get(epoch) ?? 0) + 1);
     let status: Awaited<ReturnType<typeof apiClient.getStatus>> | null = null;
     try {
       status = await apiClient.getStatus();
     } catch {
       status = null;
     } finally {
-      inFlightUpgradeReads -= 1;
+      const left = (inFlightUpgradeReads.get(epoch) ?? 1) - 1;
+      if (left > 0) inFlightUpgradeReads.set(epoch, left);
+      else inFlightUpgradeReads.delete(epoch);
     }
     if (!isMounted || epoch !== upgradeEpoch || read < upgradeAnswered) return;
     if (!status) {
-      // A read that fails leaves no proof that the upgrade still runs: with no earlier read in
-      // flight the old progress is taken away rather than shown as current.
-      if (inFlightUpgradeReads === 0 && upgradePhase === 'progress' && !isExecutingAction) {
+      // A read of this epoch that fails leaves no proof that the upgrade still runs: with no
+      // earlier read of the same epoch in flight the old progress is taken away.
+      if (
+        (inFlightUpgradeReads.get(epoch) ?? 0) === 0 &&
+        upgradePhase === 'progress' &&
+        !isExecutingAction
+      ) {
         upgradeAnswered = read;
         upgradePhase = 'idle';
         upgradeInfo = {};

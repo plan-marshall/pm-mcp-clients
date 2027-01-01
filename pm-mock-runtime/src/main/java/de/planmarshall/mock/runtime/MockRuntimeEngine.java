@@ -14791,7 +14791,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         if (stopNowBody != null) {
             // Outside systemLock: the scenario's move takes the engine monitor (see the lock order).
-            followStopNowLink(request);
+            // A restart runs again at once, so the state's stop_now link to a stopped state is not taken.
+            if (!THEN_RESTART.equalsIgnoreCase(stopRequest.then())) {
+                followStopNowLink(request);
+            }
             response.json(200, stopNowBody);
         }
     }
@@ -15100,6 +15103,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 var resp = new LinkedHashMap<>(activeCleanupJob.toMap());
                 if (activeCleanupJob.state() != CleanupJobState.OPEN) {
                     resp.put("links", Map.of());
+                    resp.put("next_check_at", SWEEP_TOMORROW);
                 }
                 resp.put(KEY_KEPT_COUNT, keptItems.size());
                 resp.put(FIXTURE_DURATIONS, cleanupDurations.get().toMap());
@@ -15407,8 +15411,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         var page = Math.max(1, parsePositive(pageParam, 1));
         var pageSize = Math.max(1, parsePositive(sizeParam, 2));
-        var from = Math.min(list.size(), (page - 1) * pageSize);
-        var to = Math.min(list.size(), from + pageSize);
+        var fromLong = (long) (page - 1) * pageSize;
+        var from = (int) Math.min(list.size(), fromLong);
+        var to = (int) Math.min(list.size(), fromLong + pageSize);
         var pageBody = new LinkedHashMap<String, Object>();
         pageBody.put("items", list.subList(from, to));
         pageBody.put("page", page);
@@ -15442,37 +15447,39 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     private void handlePutKeptCleanup(MockHttpRequest request, MockHttpResponse response) throws IOException {
         List<String> retainedIds = new ArrayList<>();
-        var bodyRefused = false;
-        if (request.body().length > 0) {
-            try {
-                var parsed = JsonTree.asObject(JsonTree.parse(request.body()));
-                if (parsed != null && parsed.containsKey("all")) {
-                    bodyRefused = true;
-                } else if (parsed != null && parsed.get("item_ids") instanceof List<?> list) {
-                    for (var obj : list) {
-                        retainedIds.add(String.valueOf(obj));
-                    }
-                }
-            }
-            catch (IOException _) {
-                // A body the parser refuses leaves the defaults in place.
-            }
+        if (request.body().length == 0) {
+            response.json(400, Map.of(KEY_ERROR, ERR_INVALID_ARGUMENTS, KEY_MESSAGE,
+                    "the kept list is the list that stays; item_ids is required"));
+            return;
         }
-        if (bodyRefused) {
+        Map<String, Object> parsed;
+        try {
+            parsed = JsonTree.asObject(JsonTree.parse(request.body()));
+        }
+        catch (IOException _) {
+            response.json(400, Map.of(KEY_ERROR, ERR_INVALID_ARGUMENTS, KEY_MESSAGE,
+                    "the kept list body is no JSON object"));
+            return;
+        }
+        if (parsed == null || parsed.containsKey("all")) {
             response.json(400, Map.of(KEY_ERROR, ERR_INVALID_ARGUMENTS, KEY_MESSAGE,
                     "the kept list is the list that stays; there is no 'all' member"));
             return;
         }
-        var updatedList = new ArrayList<Map<String, Object>>();
+        if (!(parsed.get("item_ids") instanceof List<?> list)) {
+            response.json(400, Map.of(KEY_ERROR, ERR_INVALID_ARGUMENTS, KEY_MESSAGE,
+                    "the kept list is the list that stays; item_ids is required"));
+            return;
+        }
+        for (var obj : list) {
+            retainedIds.add(String.valueOf(obj));
+        }
         var released = 0;
         synchronized (systemLock) {
             var before = keptItems.size();
             keptItems.removeIf(item -> !retainedIds.contains(item.id()));
             keptProjects.keySet().removeIf(id -> !retainedIds.contains(id));
             released = before - keptItems.size();
-            for (var k : keptItems) {
-                updatedList.add(keptItemMap(k));
-            }
         }
         var answer = new LinkedHashMap<String, Object>();
         answer.put("released_count", released);

@@ -320,6 +320,7 @@ describe('frontmatter', () => {
         type: 4,
         icon: 5,
         'entry:start': 6,
+        'entry:start-description': 7,
         'exit:merged': 8,
         modified: 13,
         release: 14,

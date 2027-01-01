@@ -257,7 +257,7 @@ class DesignerScenarioTest {
 
                 var removed = client.send(HttpRequest.json("DELETE",
                         "/api/v1/projects/pm-mcp-clients/workflows/landing.custom",
-                        "{\"digest\":\"sha256:placed-landing.custom\"}")
+                        "{\"digest\":\"sha256:placed-landing.custom-r1\"}")
                         .withHeader("Authorization", auth));
                 assertEquals(200, removed.status());
                 assertEquals("workflow.unit_deleted", sse.next().event());
@@ -336,7 +336,7 @@ class DesignerScenarioTest {
             assertEquals("sha256:machine-r2", result.catalogueDigest());
 
             var removed = client.send(HttpRequest.json("DELETE", "/api/v1/workflows/landing.custom",
-                    "{\"digest\":\"sha256:placed-landing.custom\"}")
+                    "{\"digest\":\"sha256:placed-landing.custom-r1\"}")
                     .withHeader("Authorization", auth));
             assertEquals(200, removed.status());
             var machine = client.send(HttpRequest.get("/api/v1/workflows").withHeader("Authorization", auth));
@@ -463,6 +463,40 @@ class DesignerScenarioTest {
         }
     }
 
+    @Test
+    @DisplayName("refuses a stale digest after a second placing at the same level")
+    void shouldRefuseAStaleDigestAfterASecondPlacing() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.DESIGNER)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            var first = client.send(HttpRequest.json("PUT",
+                    "/api/v1/projects/pm-mcp-clients/workflows/landing.custom",
+                    JsonTree.write(Map.of("text", MACHINE_UNIT))).withHeader("Authorization", auth));
+            assertEquals(200, first.status());
+            var second = client.send(HttpRequest.json("PUT",
+                    "/api/v1/projects/pm-mcp-clients/workflows/landing.custom",
+                    JsonTree.write(Map.of("text", MACHINE_UNIT, "digest",
+                            "sha256:placed-landing.custom-r1"))).withHeader("Authorization", auth));
+            assertEquals(200, second.status());
+            assertEquals("sha256:placed-landing.custom-r2",
+                    JsonTree.string(JsonTree.asObject(JsonTree.parse(second.bodyText())), "digest"),
+                    "the placing answers with the digest of the copy it left");
+
+            var stale = client.send(HttpRequest.json("DELETE",
+                    "/api/v1/projects/pm-mcp-clients/workflows/landing.custom",
+                    "{\"digest\":\"sha256:placed-landing.custom-r1\"}")
+                    .withHeader("Authorization", auth));
+            assertEquals(409, stale.status());
+            assertEquals("conflict", errorOf(stale.bodyText()));
+
+            var fresh = client.send(HttpRequest.json("DELETE",
+                    "/api/v1/projects/pm-mcp-clients/workflows/landing.custom",
+                    "{\"digest\":\"sha256:placed-landing.custom-r2\"}")
+                    .withHeader("Authorization", auth));
+            assertEquals(200, fresh.status());
+        }
+    }
+
     private static String errorOf(String body) throws IOException {
         return JsonTree.string(JsonTree.asObject(JsonTree.parse(body)), "error");
     }
@@ -540,7 +574,7 @@ class DesignerScenarioTest {
             assertEquals(2, units.size());
             var finalize = units.stream().filter(u -> "phase-6-finalize".equals(u.name()))
                     .findFirst().orElseThrow();
-            assertEquals("sha256:placed-phase-6-finalize", finalize.levels().getFirst().digest());
+            assertEquals("sha256:placed-phase-6-finalize-r5", finalize.levels().getFirst().digest());
             assertEquals("Finalize", finalize.frontmatter().displayName());
         }
     }

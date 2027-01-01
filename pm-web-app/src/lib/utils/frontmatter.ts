@@ -610,7 +610,8 @@ function writeInterfaceKind(block: string[], kind: 'entry' | 'exit', items: Inte
     if (description.length > 0) newLines.push(fieldText(`${kind}_description`, description));
   });
 
-  for (let index = 0; index < block.length; index++) {
+  let index = 0;
+  while (index < block.length) {
     const rowIndex = rowStartToRow.get(index);
     if (rowIndex !== undefined) {
       const row = rows[rowIndex];
@@ -618,7 +619,7 @@ function writeInterfaceKind(block: string[], kind: 'entry' | 'exit', items: Inte
         const replacement = replacements.get(row.start);
         output.push(...(replacement ?? block.slice(row.start, row.start + row.count)));
       }
-      index += row.count - 1;
+      index += row.count;
       if (newLines.length > 0 && row.start === lastRowOfKind) {
         output.push(...newLines.splice(0));
       }
@@ -628,6 +629,7 @@ function writeInterfaceKind(block: string[], kind: 'entry' | 'exit', items: Inte
       output.push(...newLines.splice(0));
     }
     output.push(block[index]);
+    index += 1;
   }
   if (newLines.length > 0) {
     // No row of the kind yet: insert at its canonical place (after the icon, before reads/inputs
@@ -834,14 +836,25 @@ export function frontmatterLines(text: string): FrontmatterLines | null {
     version: 'release',
     signature: 'signature',
   };
+  let currentRow: string | null = null;
   for (let index = 1; index < close; index++) {
     const line = parsed.rawBlock[index];
     const iface = /^(entry|exit):\s*(\S+)/.exec(line);
     if (iface) {
       const key = `${iface[1]}:${iface[2]}`;
       if (fields[key] === undefined) fields[key] = index + 1;
+      currentRow = key;
       continue;
     }
+    const description = /^(entry|exit)_description:/.exec(line);
+    if (description) {
+      if (currentRow !== null) {
+        const key = `${currentRow}-description`;
+        if (fields[key] === undefined) fields[key] = index + 1;
+      }
+      continue;
+    }
+    currentRow = null;
     const scalar = /^([A-Za-z][A-Za-z0-9_-]*):/.exec(line);
     if (scalar && keys[scalar[1]] && fields[keys[scalar[1]]] === undefined) {
       fields[keys[scalar[1]]] = index + 1;

@@ -60,9 +60,11 @@
     hasSignature,
     editFrontmatter,
     parseUnit,
+    frontmatterLines,
     scalarText,
     touchFrontmatter,
     unitNameOf,
+    withDescriptions,
     withEditorLineEnds,
     type FrontmatterFields,
   } from '../utils/frontmatter';
@@ -441,55 +443,16 @@
   let hasFrontmatter = $derived(parseUnit(text).hasFrontmatter);
   /** The kind the text's frontmatter gives; a text without one keeps the opened unit's kind. */
   let placedKind = $derived((hasFrontmatter && frontmatter.type) || unitKind);
+  /** Where the frontmatter stands and where each field and row has its line, in core's grammar. */
+  let textFrontmatterLines = $derived(frontmatterLines(text));
   /** The 1-based line where the frontmatter opens and closes in the text (core's grammar: line 1). */
-  let frontmatterRange = $derived.by<{ from: number; to: number } | null>(() => {
-    const lines = text.split('\n');
-    if (lines[0] !== '---') return null;
-    const close = lines.findIndex((line, index) => index > 0 && line.trim() === '---');
-    if (close < 0) return null;
-    return { from: 1, to: close + 1 };
-  });
+  let frontmatterRange = $derived(
+    textFrontmatterLines
+      ? { from: textFrontmatterLines.from, to: textFrontmatterLines.to }
+      : null,
+  );
   /** The 1-based line of each frontmatter field and entry/exit row. */
-  let frontmatterFieldLines = $derived.by<Record<string, number>>(() => {
-    const found: Record<string, number> = {};
-    const lines = text.split('\n');
-    if (lines[0] !== '---') return found;
-    const close = lines.findIndex((line, index) => index > 0 && line.trim() === '---');
-    if (close < 0) return found;
-    const scalarKeys: Record<string, string> = {
-      name: 'displayName',
-      description: 'description',
-      type: 'type',
-      icon: 'icon',
-      author: 'author',
-      modification_date: 'modified',
-      version: 'release',
-      signature: 'signature',
-    };
-    let currentRow: string | null = null;
-    for (let index = 1; index < close; index += 1) {
-      const line = lines[index];
-      const iface = /^(entry|exit):\s*(\S+)/.exec(line);
-      if (iface) {
-        const key = `${iface[1]}:${iface[2]}`;
-        if (found[key] === undefined) found[key] = index + 1;
-        currentRow = key;
-        continue;
-      }
-      const scalar = /^([A-Za-z][A-Za-z0-9_-]*):/.exec(line);
-      if (!scalar) continue;
-      const field = scalarKeys[scalar[1]];
-      if (field && found[field] === undefined) found[field] = index + 1;
-      if (scalar[1] === 'entry_description' || scalar[1] === 'exit_description') {
-        if (currentRow && found[`${currentRow}-description`] === undefined) {
-          found[`${currentRow}-description`] = index + 1;
-        }
-      } else {
-        currentRow = null;
-      }
-    }
-    return found;
-  });
+  let frontmatterFieldLines = $derived(textFrontmatterLines?.fields ?? {});
   /** The selected unit's icon; an empty draft shows the neutral fallback until validation refuses it. */
   let currentIcon = $derived(frontmatter.icon || 'workflow.default');
 
@@ -1510,11 +1473,9 @@
       .filter((id) => id.length > 0);
     applyFrontmatterEdit((fields) => {
       const existing = kind === 'entries' ? fields.entries : fields.exits;
-      // The description follows its row: typing on a row's id keeps the text that row had.
-      const next = ids.map((id, index) => ({
-        id,
-        description: existing[index]?.description,
-      }));
+      // The description follows its row: by id where it stays, else by position where its id was
+      // renamed; removing or reordering a row keeps the others' descriptions with them.
+      const next = withDescriptions(existing, ids);
       if (kind === 'entries') fields.entries = next;
       else fields.exits = next;
     });
@@ -2063,11 +2024,7 @@
     // A removal stands only where the scope has a copy of its own: a compiled default, or a copy
     // of another level, is no removal of this scope's list.
     const scopeLevel = projectId ? 'project' : 'machine';
-    if (
-      !isPhone &&
-      !(unit.name === unitName && isCompiledLevel) &&
-      unit.levels.some((entry) => entry.level === scopeLevel)
-    ) {
+    if (!isPhone && unit.levels.some((entry) => entry.level === scopeLevel)) {
       items.push({
         id: `unit-remove-${unit.name}`,
         label: $t('designer.remove.action'),

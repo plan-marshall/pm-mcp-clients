@@ -448,7 +448,7 @@ describe('WorkControlPanel component', () => {
     await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
 
     await waitFor(() => {
-      expect(apiClient.applyPlanAction).toHaveBeenCalledWith('relay-cursor-order', 'abort', {
+      expect(apiClient.applyPlanAction).toHaveBeenCalledWith('relay-cursor-order', 'cancel', {
         reason: 'replaced',
         close_pr: false,
       });
@@ -1720,6 +1720,52 @@ describe('WorkControlPanel component', () => {
     expect(screen.getByTestId('hold-reason')).toHaveValue('the reason typed');
   });
 
+  it('moves the focus to the page heading when no act is left in its own panel', async () => {
+    const planA: WorkActions = {
+      ...running,
+      subject_id: 'plan-a',
+      actions: [
+        { action: 'pause', available: true },
+        { action: 'cancel', available: true },
+      ],
+    };
+    const planAEnded: WorkActions = {
+      ...planA,
+      state: 'ended',
+      actions: [],
+    };
+    const planB: WorkActions = { ...running, subject_id: 'plan-b' };
+    vi.spyOn(apiClient, 'getPlanActions').mockImplementation(async (id) =>
+      id === 'plan-a' ? planA : planB,
+    );
+    const pauseA = Promise.withResolvers<WorkActions>();
+    vi.spyOn(apiClient, 'applyPlanAction').mockReturnValue(pauseA.promise);
+    const heading = document.createElement('h1');
+    heading.textContent = 'Page heading';
+    document.body.append(heading);
+    try {
+      const other = render(WorkControlPanel, {
+        props: { subjectId: 'plan-b', subjectKind: 'plan' },
+      });
+      const own = render(WorkControlPanel, {
+        props: { subjectId: 'plan-a', subjectKind: 'plan' },
+      });
+      await within(own.container).findByTestId('action-pause');
+      await within(other.container).findByTestId('action-pause');
+      vi.mocked(apiClient.getPlanActions).mockImplementation(async (id) =>
+        id === 'plan-a' ? planAEnded : planB,
+      );
+      await fireEvent.click(within(own.container).getByTestId('action-pause'));
+      await fireEvent.click(await screen.findByTestId('pause-confirm'));
+      pauseA.resolve(planA);
+
+      await waitFor(() => expect(document.activeElement).toBe(heading));
+      expect(within(other.container).getByTestId('action-pause')).not.toHaveFocus();
+    } finally {
+      heading.remove();
+    }
+  });
+
   it('moves the focus into its own panel, not into a second panel on the page', async () => {
     const planA: WorkActions = {
       ...running,
@@ -1794,19 +1840,34 @@ describe('WorkControlPanel component', () => {
     await screen.findByTestId('control-hold-H-0001');
     const actionsBefore = actions.mock.calls.length;
     const holdsBefore = holds.mock.calls.length;
-    (handler as ((event: string, data: unknown) => void) | null)?.('hold.opened', {
-      subject_id: 'fix-relay',
+    const emit = (event: string, data: unknown) =>
+      (handler as ((event: string, data: unknown) => void) | null)?.(event, data);
+    emit('hold.opened', {
+      scope: { kind: 'plan', id: 'fix-relay' },
+      hold_id: 'H-0002',
+      kind: 'held',
     });
     await waitFor(() => expect(screen.getByTestId('control-hold-H-0002')).toBeInTheDocument());
     expect(holds.mock.calls.length).toBeGreaterThan(holdsBefore);
     expect(actions.mock.calls.length).toBeGreaterThan(actionsBefore);
 
     const readAgain = holds.mock.calls.length;
-    (handler as ((event: string, data: unknown) => void) | null)?.('hold.opened', {
-      subject_id: 'relay-other',
+    emit('hold.cleared', {
+      scope: { kind: 'plan', id: 'fix-relay' },
+      hold_id: 'H-0002',
+      kind: 'held',
+      cleared_by: 'act',
+    });
+    await waitFor(() => expect(holds.mock.calls.length).toBeGreaterThan(readAgain));
+
+    const beforeOther = holds.mock.calls.length;
+    emit('hold.opened', {
+      scope: { kind: 'plan', id: 'relay-other' },
+      hold_id: 'H-0003',
+      kind: 'held',
     });
     await tick();
-    expect(holds.mock.calls.length).toBe(readAgain);
+    expect(holds.mock.calls.length).toBe(beforeOther);
   });
 
   describe('the chat act', () => {

@@ -433,6 +433,7 @@ describe('HoldResolutionModal component', () => {
       ...conditionHold,
       kind: 'overdue',
       cause: 'no_change',
+      since: '2026-10-16T14:49:00Z',
       acts: ['observe_now'],
       awaited: {
         kind: 'wait',

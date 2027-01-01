@@ -605,6 +605,10 @@ public final class CleanupCommand implements Callable<Integer>, ChecksItsLine {
     }
 
     private static boolean isNothingDue(Map<String, Object> state) {
+        var jobState = JsonTree.string(state, "state");
+        if (jobState != null && !"open".equals(jobState)) {
+            return true;
+        }
         return Boolean.FALSE.equals(state.get("open"));
     }
 

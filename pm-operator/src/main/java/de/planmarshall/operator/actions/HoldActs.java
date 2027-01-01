@@ -12,6 +12,9 @@ package de.planmarshall.operator.actions;
 import java.util.Map;
 import java.util.Set;
 
+import org.jspecify.annotations.Nullable;
+
+import de.planmarshall.api.control.HoldRecord;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.tui.Glyphs;
 
@@ -24,8 +27,23 @@ import de.planmarshall.operator.tui.Glyphs;
  */
 public final class HoldActs {
 
-    /** The act that accepts an integrity hold's changed file. */
+    /** The act that accepts an integrity hold's changed file (legacy wire name). */
     public static final String ACCEPT = "accept";
+
+    /** The contract act that accepts an integrity hold's changed file. */
+    public static final String ACCEPT_EDIT = "accept-edit";
+
+    /** The act that takes changed git metadata as the project's baseline. */
+    public static final String REBASELINE = "rebaseline";
+
+    /** The contract act that retries a stalled or failed scope at once. */
+    public static final String RETRY_NOW = "retry_now";
+
+    /** The contract act that recycles the worker of a stalled task. */
+    public static final String RECYCLE_WORKER = "recycle_worker";
+
+    /** The contract act that cancels the held plan or epic. */
+    public static final String CANCEL = "cancel";
 
     /** The act that aborts a plan held by an integrity hold. */
     public static final String ABORT = "abort";
@@ -50,8 +68,8 @@ public final class HoldActs {
 
     private static final String KEY_PREFIX = "operator.actions.key.";
 
-    private static final Set<String> WITHOUT_CONSENT = Set.of("retry", "recycle", OBSERVE_NOW, SHOW_PR, "grant",
-                        "add_credential", "raise_budget");
+    private static final Set<String> WITHOUT_CONSENT = Set.of("retry", "recycle", RETRY_NOW, RECYCLE_WORKER,
+                        OBSERVE_NOW, SHOW_PR, "grant", "add_credential", "raise_budget");
 
     private HoldActs() {
     }
@@ -83,18 +101,35 @@ public final class HoldActs {
         return MessageCatalogue.format(locale, labelKey(act), Map.of());
     }
 
+    /**
+     * @param locale the interface locale
+     * @param hold   the hold the act is offered by, for the scope of its cancel wording
+     * @param act    the runtime's act
+     * @return the localized label of the act
+     */
+    public static String label(String locale, @Nullable HoldRecord hold, String act) {
+        if (CANCEL.equals(act)) {
+            var key = hold != null && "epic".equals(hold.subjectKind()) ? "control.hold.act.cancel_epic"
+                                : hold != null && "integrity_hold".equals(hold.kind()) ? "control.hold.act.abort_plan"
+                                                    : "control.hold.act.end_plan";
+            return MessageCatalogue.format(locale, key, Map.of());
+        }
+        return label(locale, act);
+    }
+
     private static String labelKey(String act) {
         return switch (act) {
-            case ACCEPT -> "control.hold.act.accept_change";
+            case ACCEPT, ACCEPT_EDIT -> "control.hold.act.accept_change";
             case ABORT -> "control.hold.act.abort_plan";
-            case END_PLAN -> "control.hold.act.end_plan";
+            case END_PLAN, CANCEL -> "control.hold.act.end_plan";
             case CANCEL_EPIC -> "control.hold.act.cancel_epic";
             case SHOW_PR -> "operator.actions.hold.act.show_pr";
             case GIVE_UP_REMOVAL -> "control.hold.act.give_up_removal";
             case OBSERVE_NOW -> "control.hold.act.observe_now";
             case CANCEL_RUN -> "control.hold.act.cancel_run";
-            case "retry" -> "control.hold.act.retry";
-            case "recycle" -> "control.hold.act.recycle";
+            case REBASELINE -> "control.hold.act.rebaseline";
+            case "retry", RETRY_NOW -> "control.hold.act.retry";
+            case "recycle", RECYCLE_WORKER -> "control.hold.act.recycle";
             case "grant" -> "operator.actions.hold.act.grant";
             case "add_credential" -> "operator.actions.hold.act.add_credential";
             case "raise_budget" -> "operator.actions.hold.act.raise_budget";
@@ -113,13 +148,27 @@ public final class HoldActs {
     }
 
     /**
+     * @param locale the interface locale
+     * @param hold   the hold the act is offered by
+     * @param act    the runtime's act
+     * @return the label of the act without the dots that promise a dialogue
+     */
+    public static String question(String locale, @Nullable HoldRecord hold, String act) {
+        var label = label(locale, hold, act);
+        return label.endsWith(Glyphs.ELLIPSIS) ? label.substring(0, label.length() - Glyphs.ELLIPSIS.length()) : label;
+    }
+
+    /**
      * @param act the runtime's act
      * @return the catalogue name of the act's mnemonic
      */
     public static String keyName(String act) {
         return switch (act) {
-            case ACCEPT -> "accept_change";
+            case ACCEPT, ACCEPT_EDIT -> "accept_change";
             case ABORT -> "abort_plan";
+            case RETRY_NOW -> "retry";
+            case RECYCLE_WORKER -> "recycle";
+            case CANCEL -> "end_plan";
             default -> act;
         };
     }

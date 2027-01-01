@@ -205,7 +205,8 @@ final class HoldDialogue {
         choice.title(text("operator.actions.hold.which", Map.of(PLAN, clean(planId))));
         choice.explanation(text("operator.actions.hold.which_explain", Map.of()));
         for (var hold : holds) {
-            choice.addChoice(hold.holdId(), clean(hold.holdId()), clean(hold.cause()), null, false);
+            choice.addChoice(hold.holdId(), clean(hold.holdId()),
+                                    HoldCauseText.text(prompt.locale(), hold.kind(), hold.cause()), null, false);
         }
         return choice.ask().key();
     }
@@ -289,7 +290,8 @@ final class HoldDialogue {
     }
 
     private int released(String act, HoldResolutionResult result) {
-        var key = ACT_ACCEPT.equals(act) ? "operator.actions.hold.goes_on" : "control.hold.released";
+        var key = ACT_ACCEPT.equals(act) || HoldActs.ACCEPT_EDIT.equals(act)
+                            ? "operator.actions.hold.goes_on" : "control.hold.released";
         var subject = clean(result.subject());
         prompt.raw(Style.Role.DONE, Glyphs.CHECK + " " + text(key, Map.of(PLAN, subject, "subject", subject)));
         return 0;
@@ -297,7 +299,7 @@ final class HoldDialogue {
 
     private @Nullable HoldRecord afterStillHeld(HoldRecord hold, HoldResolutionResult result) throws IOException {
         prompt.line("control.hold.still_held",
-                            Map.of("cause", OutputSafety.stripControlSequences(
+                            Map.of("cause", HoldCauseText.text(prompt.locale(), hold.kind(),
                                                 result.cause() != null ? result.cause() : "")));
         var holds = client.holds(kind, planId);
         if (holds.isEmpty()) {
@@ -317,7 +319,7 @@ final class HoldDialogue {
         prompt.raw(since == null ? title : text("operator.actions.hold.since",
                             Map.of("title", title, "time", timeOrEmpty(since))));
         indented("operator.actions.hold.cause",
-                            Map.of("cause", OutputSafety.stripControlSequences(hold.cause())));
+                            Map.of("cause", HoldCauseText.text(prompt.locale(), hold.kind(), hold.cause())));
         if (hold.attempts() > 0) {
             indented("control.hold.tried",
                                 Map.of("count", hold.attempts(),
@@ -345,7 +347,8 @@ final class HoldDialogue {
         parts.add(awaitedObject(hold, awaited));
         var now = clock.instant();
         var lastChange = awaited.lastChange();
-        parts.add(lastChange != null
+        var longRunning = "long_running".equals(hold.cause());
+        parts.add(lastChange != null && !longRunning
                             ? text("operator.actions.hold.awaits.no_change", Map.of(ARG_SPAN, span(lastChange, now)))
                             : text("operator.actions.hold.awaits.waiting", Map.of(ARG_SPAN, span(awaited.since(), now))));
         var expected = awaited.duration();
@@ -410,9 +413,10 @@ final class HoldDialogue {
         var acts = new LinkedHashMap<String, String>();
         var used = new HashSet<>(Set.of(ChoicePrompt.leaveKey(prompt.locale())));
         for (var act : offered) {
-            var key = ActionMenus.freeKey(used, actKey(act), actLabel(act));
+            var label = HoldActs.label(prompt.locale(), hold, act);
+            var key = ActionMenus.freeKey(used, actKey(act), label);
             acts.put(key, act);
-            keys.key(key, actLabel(act));
+            keys.key(key, label);
         }
         var ask = ask();
         ask.explanation(text("operator.actions.hold.explain", Map.of("leave", ChoicePrompt.leaveKey(prompt.locale()))));
@@ -442,16 +446,22 @@ final class HoldDialogue {
     }
 
     private @Nullable String question(HoldRecord hold, String act) {
-        var asked = text("operator.actions.hold.confirm", Map.of("action", HoldActs.question(prompt.locale(), act)));
+        var asked = text("operator.actions.hold.confirm",
+                            Map.of("action", HoldActs.question(prompt.locale(), hold, act)));
         return switch (act) {
-            case ACT_ACCEPT -> text("operator.actions.hold.accept_prompt", Map.of("file", clean(hold.filePath())))
+            case ACT_ACCEPT, HoldActs.ACCEPT_EDIT -> text("operator.actions.hold.accept_prompt",
+                                Map.of("file", clean(hold.filePath())))
                                 + GAP + text("operator.actions.hold.confirm_accept", Map.of(KIND_ARGUMENT, kind));
+            case HoldActs.REBASELINE -> asked + GAP + text("control.hold.rebaseline.explain", Map.of());
             case HoldActs.CANCEL_RUN -> asked + GAP
                                 + text("operator.actions.hold.confirm_cancel_run", Map.of(KIND_ARGUMENT, kind));
             case HoldActs.GIVE_UP_REMOVAL -> asked + GAP + text("control.hold.give_up_removal.explain", Map.of());
             // The subject's own end is the end dialogue (endsSubject): what arrives here is the end of
             // a plan that an epic's hold offers, and the end of the epic that a plan's hold offers.
             case HoldActs.END_PLAN -> asked + GAP + endOfThePlan(hold);
+            case HoldActs.CANCEL -> "epic".equals(hold.subjectKind())
+                                ? asked + GAP + text("control.cancel_epic.afterwards", Map.of())
+                                : asked + GAP + endOfThePlan(hold);
             case HoldActs.CANCEL_EPIC -> asked + GAP + text("control.cancel_epic.afterwards", Map.of());
             default -> openQuestion(act, asked);
         };
@@ -474,7 +484,8 @@ final class HoldDialogue {
 
     /** Whether the act ends what is held: the plan's end of an epic's item ends that plan, not the epic. */
     private boolean endsSubject(String act) {
-        return HoldActs.ABORT.equals(act) || (PLAN.equals(kind) ? HoldActs.END_PLAN : HoldActs.CANCEL_EPIC).equals(act);
+        return HoldActs.ABORT.equals(act) || HoldActs.CANCEL.equals(act)
+                            || (PLAN.equals(kind) ? HoldActs.END_PLAN : HoldActs.CANCEL_EPIC).equals(act);
     }
 
     /** @return whether a pull request was printed: a hold that names none prints the act's label alone */
@@ -487,10 +498,6 @@ final class HoldDialogue {
         var clean = OutputSafety.stripControlSequences(url);
         prompt.line("operator.actions.pr_open", Map.of("number", number(clean), "url", clean));
         return true;
-    }
-
-    private String actLabel(String act) {
-        return HoldActs.label(prompt.locale(), act);
     }
 
     private static String keyName(String act) {
@@ -510,6 +517,10 @@ final class HoldDialogue {
     }
 
     private static String number(String url) {
+        var match = java.util.regex.Pattern.compile("/(?:pull|merge_requests)/(\\d+)(?:$|[/?#])").matcher(url);
+        if (match.find()) {
+            return match.group(1);
+        }
         var slash = url.lastIndexOf('/');
         return slash >= 0 && slash + 1 < url.length() ? url.substring(slash + 1) : "";
     }

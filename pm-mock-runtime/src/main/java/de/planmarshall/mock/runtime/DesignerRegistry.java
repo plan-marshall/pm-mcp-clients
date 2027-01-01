@@ -10,6 +10,7 @@
 package de.planmarshall.mock.runtime;
 
 import java.io.IOException;
+import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
@@ -18,6 +19,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -461,7 +463,8 @@ final class DesignerRegistry {
                 ? existing.levels().stream().filter(entry -> entry.level().equals(level))
                         .mapToInt(WorkflowUnit.UnitLevel::revision).max().orElse(0) + 1
                 : 1;
-        var placedLevel = new WorkflowUnit.UnitLevel(level, text, revision, "sha256:placed-" + name);
+        var placedLevel = new WorkflowUnit.UnitLevel(level, text, revision,
+                "sha256:placed-" + name + "-r" + revision);
         var levels = new ArrayList<WorkflowUnit.UnitLevel>();
         levels.add(placedLevel);
         if (existing != null) {
@@ -475,7 +478,7 @@ final class DesignerRegistry {
                 : List.of(UnitPlacingResult.STEP_WRITTEN, UnitPlacingResult.STEP_COMMITTED,
                 UnitPlacingResult.STEP_LANDED);
         return new UnitPlacingResult(name, target, UnitPlacingResult.STATUS_LANDED, steps, digest(target),
-                author, release, "sha256:placed-" + name, null);
+                author, release, placedLevel.digest(), null);
     }
 
     /**
@@ -583,7 +586,7 @@ final class DesignerRegistry {
     private static List<WorkflowFinding> staticRules(FrontmatterData frontmatter, List<String> lines,
             int bodyLine, @Nullable String project) {
         var findings = new ArrayList<WorkflowFinding>();
-        if (frontmatter.authorLine > 0 && frontmatter.author.toLowerCase().contains("plan-marshall")) {
+        if (frontmatter.authorLine > 0 && isReservedAuthor(frontmatter.author)) {
             findings.add(new WorkflowFinding(WorkflowFinding.STAGE_RULES, RULE_AUTHOR,
                     frontmatter.authorLine, 1, WorkflowFinding.SEVERITY_ERROR,
                     "the author is still plan-marshall; name yourself", project));
@@ -596,6 +599,15 @@ final class DesignerRegistry {
             }
         }
         return findings;
+    }
+
+    /** @return whether the author names the binary after NFKC, format-character removal, strip and case folding */
+    private static boolean isReservedAuthor(String author) {
+        var folded = Normalizer.normalize(author, Normalizer.Form.NFKC)
+                .replaceAll("\\p{Cf}", "")
+                .strip()
+                .toLowerCase(Locale.ROOT);
+        return "plan-marshall".equals(folded);
     }
 
     private static List<WorkflowFinding> compiledInvariants(String name, List<String> lines, int bodyLine,
@@ -670,10 +682,6 @@ final class DesignerRegistry {
         return java.util.Arrays.stream(text.split("\n", -1))
                 .map(line -> line.endsWith("\r") ? line.substring(0, line.length() - 1) : line)
                 .toList();
-    }
-
-    private static List<String> strippedLines(String text) {
-        return rawLines(text).stream().map(String::strip).toList();
     }
 
     private static WorkflowUnit toUnit(Map<String, Object> map) {
@@ -771,6 +779,8 @@ final class DesignerRegistry {
         private String previousKey = "";
         private boolean inputOpen;
         private boolean inputTypeSeen;
+        private String inputName = "";
+        private boolean inputOptional;
         private boolean slotOpen;
         private boolean slotTypeSeen;
         private String lastElement = "";
@@ -844,7 +854,9 @@ final class DesignerRegistry {
                         "the key '%s' is not followed by ': '".formatted(key));
             } else {
                 column = colon + 3;
-                value = value(rest.substring(1), number, column);
+                var raw = rest.substring(1);
+                value = "input_default".equals(key) && raw.length() >= 2 && raw.startsWith("[")
+                        && raw.endsWith("]") ? raw : value(raw, number, column);
             }
             field(key, value, number, column);
             previousKey = key;
@@ -1037,6 +1049,16 @@ final class DesignerRegistry {
             }
             inputOpen = true;
             inputTypeSeen = false;
+            inputName = value;
+            inputOptional = false;
+        }
+
+        private void refuseBesideOptional(String key, int number, int column) {
+            if (inputOptional) {
+                throw new Refusal(number, column,
+                        "the input '%s' is optional and declares a %s; two ways to say the same".formatted(
+                                inputName, key));
+            }
         }
 
         private void inputField(String key, String value, int number, int column) {
@@ -1053,6 +1075,7 @@ final class DesignerRegistry {
                         throw new Refusal(number, column,
                                 "the input_type '%s' is no input type".formatted(value));
                     }
+                    inputOptional = value.endsWith("?");
                     inputTypeSeen = true;
                 }
                 case "input_default" -> {
@@ -1060,6 +1083,7 @@ final class DesignerRegistry {
                         throw new Refusal(number, 1,
                                 "the input_default stands out of the order of its input; it follows 'input_type'");
                     }
+                    refuseBesideOptional(key, number, column);
                     if (value.isEmpty()) {
                         throw new Refusal(number, column, "the input_default is empty");
                     }
@@ -1069,6 +1093,7 @@ final class DesignerRegistry {
                         throw new Refusal(number, 1,
                                 "the input_fallback stands out of the order of its input; it follows 'input_type'");
                     }
+                    refuseBesideOptional(key, number, column);
                     checkConfigKey(value, number, column);
                 }
                 default -> {

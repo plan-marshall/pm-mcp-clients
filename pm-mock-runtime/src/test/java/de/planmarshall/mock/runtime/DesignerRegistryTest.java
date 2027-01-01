@@ -264,6 +264,25 @@ class DesignerRegistryTest {
         }
 
         @Test
+        @DisplayName("reads a bracketed list default and refuses a default beside an optional input")
+        void readsABracketedListDefaultAndRefusesDefaultBesideOptional() {
+            var name = lowerLetters();
+            var withList = unit(name).replace("icon: workflow.default",
+                    "icon: workflow.default\ninput: modes\ninput_type: list<enum[a|b|stepped_out]>\n"
+                            + "input_default: [a, b]");
+            var accepted = validate(withList, null);
+            assertTrue(accepted.valid(), () -> String.valueOf(accepted.findings()));
+
+            var optionalWithDefault = unit(name).replace("icon: workflow.default",
+                    "icon: workflow.default\ninput: maybe\ninput_type: int?\ninput_default: 1");
+            var refused = validate(optionalWithDefault, null);
+            assertFalse(refused.valid());
+            assertEquals("FRONTMATTER", refused.findings().getFirst().rule());
+            assertTrue(refused.findings().getFirst().message().contains("is optional and declares a input_default"),
+                    refused.findings().getFirst().message());
+        }
+
+        @Test
         @DisplayName("reads entries and exits with their descriptions from the closed keys")
         void readsEntriesAndExitsWithDescriptions() {
             var text = unit(lowerLetters(), "state a")

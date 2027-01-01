@@ -766,6 +766,7 @@
 
   function closeDeleteModal() {
     isDeleteModalOpen = false;
+    actionError = '';
   }
 
   /**
@@ -832,7 +833,6 @@
     // The sentence names what was removed, from what was checked less whatever the runtime could
     // not delete; it is read before the call that empties the list underneath it.
     const checked = { ...checkedCounts };
-    const excludedCount = uncheckedCount;
     isDeleting = true;
     beginAct();
     const jobId = job.job_id;
@@ -842,8 +842,8 @@
       const res = await apiClient.executeCleanup(jobId, excluded);
       if (res.decision && res.decision !== 'delete') {
         ownDecisions.delete(jobId);
-        actionError = decidedLine({ who: res.who ?? '', decision: res.decision });
         closeDeleteModal();
+        actionError = decidedLine({ who: res.who ?? '', decision: res.decision });
         void loadData();
         return;
       }
@@ -870,8 +870,8 @@
       const decided = alreadyDecidedOf(err);
       if (decided) {
         ownDecisions.delete(jobId);
-        actionError = decidedLine(decided);
         closeDeleteModal();
+        actionError = decidedLine(decided);
         void loadData();
       } else {
         // Before the flag falls, so a refusal's read is the load the end below sees.
@@ -1054,7 +1054,7 @@
         // kept meanwhile stays; a page that fails sends nothing.
         const fresh = await apiClient.getKeptCleanup();
         const stays = fresh.items
-          .filter((kept) => !pressed.has(kept.item_id))
+          .filter((kept) => !pressedKeys.has(keptKeyOf(kept)))
           .map((kept) => kept.item_id);
         res = await apiClient.releaseKeptCleanup(stays);
       }

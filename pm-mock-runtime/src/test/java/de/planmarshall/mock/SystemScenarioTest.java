@@ -279,6 +279,53 @@ class SystemScenarioTest {
     }
 
     @Test
+    @DisplayName("a stop now ends without a drain, seen by its runtime.stopping event and no runtime.draining event")
+    void stopNowSendsStoppingAndNoDrainingEvent() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.SYSTEM)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            var boundary = "subworkflow.returned";
+            try (var exchange = client.open(HttpRequest.get("/api/v1/events").withHeader("Authorization", auth))) {
+                assertTrue(exchange.isEventStream());
+                var sse = exchange.events();
+                var events = new CopyOnWriteArrayList<String>();
+                var boundaryLatch = new CountDownLatch(1);
+                var reader = new Thread(() -> {
+                    try {
+                        SseEvent ev;
+                        while ((ev = sse.next()) != null) {
+                            events.add(String.valueOf(ev.event()));
+                            if (boundary.equals(ev.event())) {
+                                boundaryLatch.countDown();
+                            }
+                        }
+                    }
+                    catch (IOException _) {
+                        // stream closed
+                    }
+                });
+                reader.setDaemon(true);
+                reader.start();
+
+                var stop = client.send(HttpRequest.post("/api/v1/operator/runtime/stop")
+                        .withHeader("Authorization", auth)
+                        .withBody(JsonTree.write(Map.of("when", "now", "then", "exit"))));
+                assertEquals(200, stop.status(), stop.bodyText());
+                var answer = JsonTree.asObject(JsonTree.parse(stop.bodyText()));
+                assertEquals("stopping", answer.get("state"));
+                assertFalse(answer.containsKey("drain_remaining_items"), "a stop now starts no drain");
+                runtime.engine().broadcast(boundary, Map.of());
+
+                assertTrue(boundaryLatch.await(5, TimeUnit.SECONDS), "the boundary arrives: " + events);
+                var stopping = events.indexOf("runtime.stopping");
+                assertTrue(stopping >= 0, "the stop now reaches the client: " + events);
+                assertFalse(events.subList(0, events.indexOf(boundary)).contains("runtime.draining"),
+                        "a stop now sends no runtime.draining event: " + events);
+            }
+        }
+    }
+
+    @Test
     @DisplayName("withdraws an operator's drain on the operator path and refuses a drain of a signal and a stop too late")
     void shouldAnswerTheWithdrawalOnTheOperatorPath() throws Exception {
         try (var runtime = MockRuntime.start(StandardScenarios.SYSTEM)) {

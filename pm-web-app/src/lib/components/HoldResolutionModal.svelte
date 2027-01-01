@@ -27,6 +27,8 @@
   export let failure = '';
   export let onResolve: (payload: { act: string; reason?: string }) => void = () => {};
   export let onClose: () => void = () => {};
+  /** Called when an act starts, so the owner clears a failure of its previous act. */
+  export let onActStart: () => void = () => {};
 
   const ACT_KEYS: Record<string, string> = {
     retry: 'control.hold.act.retry',
@@ -74,8 +76,6 @@
   ]);
 
   let confirming: string | null = null;
-  /** Whether the confirmed act was sent and its answer is awaited. */
-  let submitted = false;
   let reason = '';
 
   /** @param act an offered act @returns the catalogue key of its label */
@@ -158,9 +158,9 @@
   }
 
   function startAct(act: string): void {
+    onActStart();
     if (IRREVERSIBLE.has(act)) {
       confirming = act;
-      submitted = false;
       reason = '';
       return;
     }
@@ -173,21 +173,19 @@
     const text = reason.trim();
     // The confirmation stays with its text and a busy sign until the answer is there; a failure
     // stands in it, so the reason can be corrected and sent again.
-    submitted = true;
     onResolve(text ? { act, reason: text } : { act });
   }
 
   function cancelConfirm(): void {
     if (busy) return;
     confirming = null;
-    submitted = false;
     reason = '';
+    onActStart();
   }
 
   function close(): void {
     if (busy) return;
     confirming = null;
-    submitted = false;
     reason = '';
     onClose();
   }
@@ -196,7 +194,6 @@
   // runtime no longer reports, leaves no pending act behind.
   $: if (!open || hold === null) {
     confirming = null;
-    submitted = false;
     reason = '';
   }
 
@@ -206,7 +203,6 @@
   $: if (outcome !== lastOutcome) {
     lastOutcome = outcome;
     if (outcome !== null) {
-      submitted = false;
       confirming = null;
       reason = '';
     }

@@ -3550,7 +3550,7 @@ describe('ProcessDesigner: the route, the ways in and call addresses (PLAN-14 D1
     });
   });
 
-  it('opens a unit at the compiled level read-only and offers no save or remove', async () => {
+  it('opens a unit at the compiled level read-only and removes the scope copy from its row', async () => {
     render(ProcessDesigner, {
       props: {
         projectId: 'pm-mcp-clients',
@@ -3565,8 +3565,9 @@ describe('ProcessDesigner: the route, the ways in and call addresses (PLAN-14 D1
     expect(screen.queryByTestId('place-button')).toBeNull();
     expect(screen.getByTestId('designer-head-level')).toHaveTextContent('the compiled default');
 
+    // Viewing the compiled default does not hide the removal of the project's own copy.
     await fireEvent.click(screen.getByTestId('unit-menu-phase-6-finalize'));
-    expect(screen.queryByTestId('action-unit-remove-phase-6-finalize')).toBeNull();
+    expect(screen.getByTestId('action-unit-remove-phase-6-finalize')).toBeInTheDocument();
     await fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
     await fireEvent.click(screen.getByRole('tab', { name: 'About' }));
     expect(screen.queryByTestId('designer-author-input')).toBeNull();
@@ -4364,20 +4365,46 @@ describe('ProcessDesigner: the about tab (PLAN-14 D5)', () => {
     await openAboutTab();
 
     const entries = screen.getByTestId('frontmatter-entries');
-    await fireEvent.input(entries, { target: { value: 'startx, adopt' } });
-    expect(
-      (screen.getByTestId('frontmatter-entry-description-startx') as HTMLTextAreaElement).value,
-    ).toBe('The plan starts.');
-    expect((screen.getByTestId('workflow-text') as HTMLTextAreaElement).value).toContain(
-      'entry: startx\nentry_description: The plan starts.\nentry: adopt\nentry_description: The plan adopts a source.',
-    );
-
-    await fireEvent.input(entries, { target: { value: 'start, adopt' } });
+    /** Types one character at a time from the current value to the target value. */
+    const typeTo = async (target: string) => {
+      let current = (entries as HTMLInputElement).value;
+      while (current !== target) {
+        let prefix = 0;
+        while (
+          prefix < current.length &&
+          prefix < target.length &&
+          current[prefix] === target[prefix]
+        ) {
+          prefix++;
+        }
+        current =
+          target.length > current.length
+            ? `${current.slice(0, prefix)}${target[prefix]}${current.slice(prefix)}`
+            : `${current.slice(0, prefix)}${current.slice(prefix + 1)}`;
+        await fireEvent.input(entries, { target: { value: current } });
+      }
+    };
+    // Rename the id letter by letter, then type it back letter by letter.
+    await typeTo('startx, adopt');
+    await typeTo('startxy, adopt');
+    await typeTo('startx, adopt');
+    await typeTo('start, adopt');
     expect(
       (screen.getByTestId('frontmatter-entry-description-start') as HTMLTextAreaElement).value,
     ).toBe('The plan starts.');
     expect((screen.getByTestId('workflow-text') as HTMLTextAreaElement).value).toContain(
       'entry: start\nentry_description: The plan starts.',
+    );
+
+    // Removing the first row keeps the second row's description with it.
+    await fireEvent.input(entries, { target: { value: 'adopt' } });
+    expect(
+      (screen.getByTestId('frontmatter-entry-description-adopt') as HTMLTextAreaElement).value,
+    ).toBe('The plan adopts a source.');
+    // Reordering keeps each description with its id.
+    await fireEvent.input(entries, { target: { value: 'adopt, start' } });
+    expect((screen.getByTestId('workflow-text') as HTMLTextAreaElement).value).toContain(
+      'entry: adopt\nentry_description: The plan adopts a source.',
     );
 
     const exits = screen.getByTestId('frontmatter-exits');

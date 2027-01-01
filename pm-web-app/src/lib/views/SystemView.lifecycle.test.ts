@@ -544,6 +544,19 @@ describe('acting on the runtime from the system view', () => {
         await waitFor(() => expect(screen.queryByTestId('upgrade-steps')).not.toBeInTheDocument());
       });
 
+      it('takes the stale progress away although a read of an earlier epoch is still pending', async () => {
+        await showUpgrade();
+        await reset();
+        eventHandler?.('runtime.upgrading', { version: '0.10.0', step: 'verifying' });
+        await reset();
+        reads[1].reject(new Error('HTTP 503'));
+
+        await waitFor(() => expect(screen.queryByTestId('upgrade-steps')).not.toBeInTheDocument());
+        reads[0].resolve(STATUS);
+        await tick();
+        expect(screen.queryByTestId('upgrade-steps')).not.toBeInTheDocument();
+      });
+
       it('asks again after Upgrade now when a read was answered while the act was open', async () => {
         let answer: () => void = () => {};
         vi.spyOn(apiClient, 'upgradeRuntime').mockReturnValue(
