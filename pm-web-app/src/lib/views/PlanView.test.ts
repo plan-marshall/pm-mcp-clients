@@ -8,6 +8,7 @@ import {
   apiClient,
   type ActivityEntry,
   type DecisionEnvelope,
+  type OpenWait,
   type OutlineRecord,
   type PlanChangesAnswer,
   type PlanChangeFile,
@@ -1523,11 +1524,14 @@ describe('PlanView component', () => {
       onEvent = callback;
       return () => {};
     });
-    const resource = (asOf: string, waits: unknown[]) => ({
+    const resource = (asOf: string, waits: OpenWait[]) => ({
       plan_id: 'fix-relay',
-      time: { as_of: asOf, now: { node_id: 'execute', waits } },
+      time: {
+        as_of: asOf,
+        now: { node_id: 'execute', entered_at: asOf, unmeasured: false, waits },
+      },
     });
-    const wait = {
+    const wait: OpenWait = {
       group: 'external',
       reason: 'ci',
       since: '2026-10-16T14:02:00Z',
