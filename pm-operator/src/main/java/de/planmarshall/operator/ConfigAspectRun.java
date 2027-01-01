@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -77,7 +78,8 @@ final class ConfigAspectRun {
     boolean yes, boolean noInput, Map<String, String> options) {
 
         Answers {
-            facts = Map.copyOf(Objects.requireNonNull(facts, "facts"));
+            // In the order they were given, so that what is refused is named in that order.
+            facts = Collections.unmodifiableMap(new LinkedHashMap<>(Objects.requireNonNull(facts, "facts")));
             consents = List.copyOf(Objects.requireNonNull(consents, "consents"));
             Objects.requireNonNull(options, "options");
         }
@@ -460,7 +462,8 @@ final class ConfigAspectRun {
     private void reportUnused(AspectRunSource source) {
         for (var unused : source.unusedAnswers()) {
             var argument = optionName(unused);
-            out.println(MessageCatalogue.format(locale, "operator.config.argument_unused",
+            out.println(MessageCatalogue.format(locale, source.wasSetAside(unused)
+                                ? "operator.config.argument_set_aside" : "operator.config.argument_unused",
                                 Map.of("argument", argument)));
         }
     }

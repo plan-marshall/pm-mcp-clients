@@ -321,6 +321,7 @@ class AspectRunSourceTest {
                             Arguments.of("language.choose", Map.of("interface", ",")),
                             Arguments.of("language.choose", Map.of("model", unknown)),
                             Arguments.of("language.choose", Map.of("model", "en-")),
+                            Arguments.of("language.choose", Map.of("model", "de-AT-CH")),
                             Arguments.of("language.choose", Map.of("model", "en-" + unknown)),
                             Arguments.of("harness.choose", Map.of("add", unknown)),
                             Arguments.of("harness.choose", Map.of("add", ",")),
@@ -328,12 +329,14 @@ class AspectRunSourceTest {
                             Arguments.of("harness.choose", Map.of("default", unknown)),
                             Arguments.of("harness.choose", Map.of("default", "claude,opencode")),
                             Arguments.of("harness.choose", Map.of("default", "claude", "remove", "claude")),
+                            Arguments.of("harness.choose", Map.of("default", "claude", "remove", "claude,opencode")),
                             Arguments.of("catalogue.select", Map.of("allow", "claude:" + unknown)),
                             Arguments.of("catalogue.select", Map.of("allow", ",")),
                             Arguments.of("roles.review", Map.of("set", "outline=claude:" + unknown)),
                             Arguments.of("roles.review", Map.of("set", unknown + "=claude:opus-5.5")),
                             Arguments.of("roles.review", Map.of("set", ",")),
                             Arguments.of("roles.review", Map.of("reset", unknown)),
+                            Arguments.of("roles.review", Map.of("reset", "outline,outline")),
                             Arguments.of("store.choose", Map.of("current", unknown)),
                             Arguments.of("store.choose", Map.of("current", "os,file")),
                             Arguments.of("providers.select", Map.of("use", unknown)),
@@ -364,7 +367,8 @@ class AspectRunSourceTest {
     static Stream<Arguments> takenValues() {
         return Stream.of(
                             Arguments.of("language.choose", Map.of("model", "de-AT")),
-                            Arguments.of("language.choose", Map.of("model", "zh-Hans")),
+                            Arguments.of("language.choose", Map.of("model", "zh-hans")),
+                            Arguments.of("language.choose", Map.of("model", "es-419")),
                             Arguments.of("harness.choose", Map.of("add", "codex", "default", "codex", "remove", "claude")),
                             Arguments.of("catalogue.select", Map.of("allow", "claude:opus-5.5,opencode:qwen-coder-32b")),
                             Arguments.of("roles.review", Map.of("set", "outline=claude:sonnet-5.5:high")),
@@ -465,5 +469,73 @@ class AspectRunSourceTest {
         var refused = assertThrows(OperatorRefusedException.class, source::fetch);
 
         assertTrue(refused.message("en").contains("pm-operator runtime upgrade"), refused.message("en"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"reset_all", "defaults"})
+    @DisplayName("putting every role back accepts no departure")
+    void resetRejectsTheDepartures(String field) throws Exception {
+        serveOwnState(served("fully-onboarded", "roles.review@later-proposed"));
+
+        run(Map.of(field, "true"), List.of(), false, true).fetch();
+
+        assertAll(
+                            () -> assertTrue(bodies.get(1).contains("\"decision\":\"reject\""), bodies.get(1)),
+                            () -> assertFalse(bodies.get(1).contains("\"decision\":\"accept\""), bodies.get(1)));
+    }
+
+    @Test
+    @DisplayName("a role without a model stays open where the verb puts it back instead of taking its departure")
+    void resetOfAnOpenRoleIsAsked() throws Exception {
+        serveOwnState("""
+                            {"state":{"state_id":"roles.review","kind":"operator_wait"},
+                             "facts":{"reset":"","roles":[{"role":"screener","origin":"unmet",
+                               "departure":{"harness_id":"claude","model_id":"sonnet-5.5"}}]},
+                             "links":[{"id":"set","rel":"submit","preselected":true}]}
+                            """);
+
+        var frame = run(Map.of("reset", "screener"), List.of(), false, true).fetch();
+
+        assertAll(
+                            () -> assertEquals("roles.review", frame.stateId()),
+                            () -> assertEquals(1, bodies.size(), bodies.toString()));
+    }
+
+    @Test
+    @DisplayName("every refused value is named, and a value that could not be proposed is not called unasked")
+    void everyRefusedValueIsNamed() throws Exception {
+        var unknown = "x" + Generators.letterStrings(5, 9).next();
+        serveOwnState(served("fully-onboarded", "defaults.review@later"));
+        var defaults = run(Map.of("landing", unknown, "posture", unknown), List.of(), false, false);
+        defaults.fetch();
+        bodies.clear();
+        fixture.close();
+        setUp();
+        serveOwnState(served("fully-onboarded", "harness.choose@later"));
+        var harnesses = run(Map.of("add", "codex", "default", unknown), List.of(), false, false);
+        harnesses.fetch();
+
+        var refusal = String.valueOf(defaults.refusal());
+        assertAll(
+                            () -> assertTrue(refusal.contains("--landing does not take " + unknown), refusal),
+                            () -> assertTrue(refusal.contains("--posture does not take " + unknown), refusal),
+                            () -> assertTrue(harnesses.wasSetAside("add")),
+                            () -> assertFalse(defaults.wasSetAside("landing")));
+    }
+
+    @Test
+    @DisplayName("an answer that was given up is not reported as what was set")
+    void abandonedAnswerIsNotReported() throws Exception {
+        serveAWayBackToTheOwnState("current", "os");
+        var source = run(Map.of(), List.of(), false, false);
+        source.fetch();
+
+        source.choose("set", Map.of("current", "file"));
+        var answered = source.ownAnswer();
+        source.choose("choose_another");
+
+        assertAll(
+                            () -> assertEquals(Map.of("current", "file"), answered),
+                            () -> assertEquals(Map.of(), source.ownAnswer()));
     }
 }

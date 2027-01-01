@@ -12,7 +12,6 @@ package de.planmarshall.operator.dialogue;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -20,6 +19,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.BiConsumer;
+import java.util.function.Predicate;
 
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
@@ -76,26 +76,26 @@ final class RolesReview {
     }
 
     /**
-     * @param frame     a state
-     * @param accepting whether the departures are accepted, so that one of them gives its role a model
+     * @param frame    a state
+     * @param accepted whether the departure of a role is accepted, so that it gives the role a model
      * @return the roles of the overview that have no harness or no model yet; none for any other state
      */
-    static List<String> openRoles(StateDialogue.Frame frame, boolean accepting) {
+    static List<String> openRoles(StateDialogue.Frame frame, Predicate<String> accepted) {
         return STATE.equals(frame.stateId())
                             ? rowsOf(frame, FACT_ROLES).stream().filter(StateDialogue::roleUnmet)
-                            .filter(row -> !accepting || !departs(row))
+                            .filter(row -> !departs(row) || !accepted.test(text(row, ROLE)))
                             .map(row -> text(row, ROLE)).toList() : List.of();
     }
 
     /**
-     * @param frame   a state
-     * @param decided the roles that are decided otherwise, whose departure is rejected
+     * @param frame     a state
+     * @param otherwise whether a role is decided otherwise, so that its departure is rejected
      * @return the decision on every departure of the overview; none for any other state
      */
-    static List<Map<String, String>> decisions(StateDialogue.Frame frame, Collection<String> decided) {
+    static List<Map<String, String>> decisions(StateDialogue.Frame frame, Predicate<String> otherwise) {
         return STATE.equals(frame.stateId())
                             ? rowsOf(frame, FACT_ROLES).stream().filter(RolesReview::departs).map(row -> text(row, ROLE))
-                            .map(role -> Map.of(ROLE, role, "decision", decided.contains(role) ? "reject" : "accept")).toList()
+                            .map(role -> Map.of(ROLE, role, "decision", otherwise.test(role) ? "reject" : "accept")).toList()
                             : List.of();
     }
 
@@ -345,9 +345,7 @@ final class RolesReview {
      */
     Map<String, Object> answer() {
         var body = new LinkedHashMap<String, Object>();
-        var otherwise = new HashSet<>(rejected);
-        otherwise.addAll(changed.keySet());
-        var decisions = decisions(frame, otherwise);
+        var decisions = decisions(frame, role -> rejected.contains(role) || changed.containsKey(role));
         if (!decisions.isEmpty()) {
             body.put("departures", decisions);
         }

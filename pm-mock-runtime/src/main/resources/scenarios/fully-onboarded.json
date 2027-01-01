@@ -4552,7 +4552,10 @@
             "rel": "submit",
             "method": "POST",
             "href": "/api/v1/onboarding/roles/set",
-            "preselected": true
+            "preselected": true,
+            "params": {
+              "roles": "list<text>"
+            }
           }
         ]
       },
@@ -4708,7 +4711,10 @@
             "rel": "submit",
             "method": "POST",
             "href": "/api/v1/onboarding/roles/set",
-            "preselected": true
+            "preselected": true,
+            "params": {
+              "roles": "list<text>"
+            }
           }
         ]
       },

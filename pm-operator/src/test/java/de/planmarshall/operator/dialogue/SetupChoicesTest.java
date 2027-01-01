@@ -491,4 +491,20 @@ class SetupChoicesTest {
                             () -> assertEquals(List.of("accept"), accepted.sent),
                             () -> assertEquals(List.of(), rejected.sent));
     }
+
+    @Test
+    @DisplayName("a link whose type this client does not know is refused in the overview of the roles too")
+    void unknownTypeBesideTheRolesIsRefused() throws Exception {
+        var roles = List.of(Map.of("role", "outline", "harness_id", "claude", "model_id", "opus-5.5"));
+        var source = new SetupScreens.Served(new StateDialogue.Frame("roles.review", "operator_wait", 5, SetupScreens.STEPS,
+                            null, Map.of("roles", roles), List.of(new StateDialogue.Link("accept", "submit", true),
+                                                new StateDialogue.Link("back", "abort", false, Map.of("list", "blob")))),
+                            SetupScreens.READY);
+
+        var screen = SetupScreens.run(source, "en", "b\n\n");
+
+        assertAll(
+                            () -> assertEquals(List.of("accept"), source.sent, screen),
+                            () -> assertTrue(screen.contains("cannot be entered here"), screen));
+    }
 }

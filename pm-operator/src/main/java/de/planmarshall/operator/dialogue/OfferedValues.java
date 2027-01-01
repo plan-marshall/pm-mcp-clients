@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
@@ -46,6 +47,8 @@ class OfferedValues {
     private static final String ADD = "add";
     private static final String REMOVE = "remove";
     private static final String RESET = "reset";
+    private static final String DEFAULT = "default";
+    private static final Pattern LANGUAGE_TAG = Pattern.compile("([a-z]{2,3})(?:-[A-Za-z]{4})?(?:-(?:([A-Za-z]{2})|\\d{3}))?");
     private static final List<String> EFFORTS = List.of("low", "medium", "high");
     /** The harnesses whose profiles are shipped: one that was not found yet is added by its id too. */
     private static final List<String> SHIPPED = List.of("claude", "opencode", "codex", "antigravity");
@@ -81,10 +84,12 @@ class OfferedValues {
 
     /**
      * @param facts the facts a verb answers states with
-     * @return the roles the verb decides itself: those it assigns and those it puts back
+     * @param role  a role
+     * @return whether the verb decides the role itself: it assigns it, or puts it or every role back
      */
-    static List<String> decidedRoles(Map<String, String> facts) {
-        return Stream.concat(assignedRoles(facts).stream(), parts(facts.getOrDefault(RESET, ""))).toList();
+    static boolean decides(Map<String, String> facts, String role) {
+        return "true".equals(facts.get("reset_all")) || "true".equals(facts.get("defaults"))
+                            || role.equals(facts.get(RESET)) || assignedRoles(facts).contains(role);
     }
 
     private static @Nullable Refused refused(StateDialogue.Frame frame, Map<String, String> facts, String field,
@@ -95,9 +100,9 @@ class OfferedValues {
             case ADD -> unknownOfList(field, value, Stream.concat(ids(frame, HARNESSES, HARNESS_ID, _ -> true).stream(),
                                 SHIPPED.stream()).distinct().toList());
             case REMOVE -> unknownOfList(field, value, enrolled(frame));
-            case "default" -> unknown(field, value, remaining(frame, facts));
+            case DEFAULT -> refusedDefault(frame, facts, value);
             case "allow" -> unknownOfList(field, value, models(frame));
-            case RESET -> unknownOfList(field, value, ids(frame, ROLES, ROLE, _ -> true));
+            case RESET -> unknown(field, value, ids(frame, ROLES, ROLE, _ -> true));
             case "use", "without" -> unknownOfList(field, value, ids(frame, "providers", "provider", _ -> true));
             case SET -> parts(value).findAny().isEmpty() ? refusedAssignment(frame, value)
                                 : parts(value).map(part -> refusedAssignment(frame, part)).filter(Objects::nonNull)
@@ -136,11 +141,20 @@ class OfferedValues {
                             .map(part -> new Refused(field, part, allowed)).orElse(null);
     }
 
-    /** A language alone or with its script or its country, as {@code de}, {@code zh-Hans} and {@code de-AT}. */
+    /** A language with at most one script and one region, as {@code de}, {@code zh-Hans}, {@code de-AT}, {@code es-419}. */
     private static boolean isLanguage(String value) {
-        var parts = value.split("-", -1);
-        return LANGUAGES.contains(parts[0]) && Stream.of(parts).skip(1)
-                            .allMatch(part -> COUNTRIES.contains(part.toUpperCase(Locale.ROOT)) || part.matches("[A-Z][a-z]{3}"));
+        var tag = LANGUAGE_TAG.matcher(value);
+        return tag.matches() && LANGUAGES.contains(tag.group(1))
+                            && (tag.group(2) == null || COUNTRIES.contains(tag.group(2).toUpperCase(Locale.ROOT)));
+    }
+
+    /** The default is one of the harnesses that stay: one the same verb removes never is, also where none is left. */
+    private static @Nullable Refused refusedDefault(StateDialogue.Frame frame, Map<String, String> facts, String value) {
+        var remaining = remaining(frame, facts);
+        if (!remaining.isEmpty() || enrolled(frame).isEmpty()) {
+            return unknown(DEFAULT, value, remaining);
+        }
+        return new Refused(DEFAULT, value, SHIPPED.stream().filter(harness -> !harness.equals(value)).toList());
     }
 
     /** The harnesses that are enrolled once the verb has added and removed its own. */

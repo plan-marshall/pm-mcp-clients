@@ -95,6 +95,8 @@ public final class AspectRunSource implements StateDialogue.Source {
     private final Set<String> consents;
     private final Flags flags;
     private final Set<String> usedAnswers = new LinkedHashSet<>();
+    /** The values that fit a state where another one was refused, and that it could not show as its proposal. */
+    private final Set<String> setAside = new LinkedHashSet<>();
     private @Nullable String refusal;
     private Map<String, Object> ownAnswer = Map.of();
     private Map<String, Object> ownFacts = Map.of();
@@ -227,6 +229,14 @@ public final class AspectRunSource implements StateDialogue.Source {
     }
 
     /**
+     * @param field the fact's name
+     * @return whether the fact was left out because another value of the verb was refused beside it
+     */
+    public boolean wasSetAside(String field) {
+        return setAside.contains(field);
+    }
+
+    /**
      * @return whether the aspect returned to the machine settings, which ends the run
      */
     public boolean returnedToSettings() {
@@ -327,6 +337,11 @@ public final class AspectRunSource implements StateDialogue.Source {
             if (answer == null) {
                 if (flags.noInput()) {
                     throw new StartPrompt.MissingInputException(current.stateId(), noInputNeed(current), null);
+                }
+                if (isOwnState(current)) {
+                    // Asked (again): what was answered here before holds no longer.
+                    ownAnswer = Map.of();
+                    ownFacts = Map.of();
                 }
                 served = facts.size() < given ? withGivenValues(current) : current;
                 return served;
@@ -474,9 +489,8 @@ public final class AspectRunSource implements StateDialogue.Source {
     }
 
     private @Nullable String answerFor(StateDialogue.Frame frame) {
-        var kind = frame.facts().get(KIND);
-        if (kind instanceof String consentKind) {
-            return asksForAdviceToo(frame) ? answerForBoth(consentKind) : answerForConsent(consentKind);
+        if (frame.facts().get(KIND) instanceof String consentKind) {
+            return answerForKind(frame, consentKind);
         }
         var primary = frame.primary();
         if (primary == null) {
@@ -525,18 +539,26 @@ public final class AspectRunSource implements StateDialogue.Source {
      * @return whether an answer was refused
      */
     private boolean refuseAnswers(StateDialogue.Frame frame) {
-        var refused = OfferedValues.firstRefused(frame, facts);
-        if (refused == null) {
+        var refusals = new ArrayList<String>();
+        for (var refused = OfferedValues.firstRefused(frame, facts); refused != null;
+                            refused = OfferedValues.firstRefused(frame, facts)) {
+            facts.remove(refused.field());
+            refusals.add(refusalOf(refused));
+        }
+        if (refusals.isEmpty()) {
             return false;
         }
-        facts.remove(refused.field());
-        refusal = MessageCatalogue.format(locale, "operator.config.value_not_offered",
+        refusal = String.join(" ", refusals);
+        return true;
+    }
+
+    private String refusalOf(OfferedValues.Refused refused) {
+        return MessageCatalogue.format(locale, "operator.config.value_not_offered",
                             Map.of("option", options.getOrDefault(refused.field(),
                                                 OPTION_PREFIX + refused.field().replace('_', '-')),
                                                 "value", TerminalSanitizer.sanitizeLine(refused.value()),
                                                 "allowed", refused.allowed().stream().map(TerminalSanitizer::sanitizeLine)
                                                 .collect(Collectors.joining(", "))));
-        return true;
     }
 
     /**
@@ -554,13 +576,16 @@ public final class AspectRunSource implements StateDialogue.Source {
                                 proposed.put(field, offered);
                                 usedAnswers.add(field);
                             }));
+        facts.keySet().stream().filter(field -> frame.facts().containsKey(field) && !usedAnswers.contains(field))
+                            .forEach(setAside::add);
         return new StateDialogue.Frame(frame.stateId(), frame.kind(), frame.step(), frame.totalSteps(),
                             frame.summary(), proposed, frame.links());
     }
 
     /** @return whether a role has no model and no answer of the verb gives it one: nothing accepts it then */
     private boolean leavesRolesOpen(StateDialogue.Frame frame) {
-        return !OfferedValues.assignedRoles(facts).containsAll(RolesReview.openRoles(frame, flags.confirm()));
+        return !OfferedValues.assignedRoles(facts).containsAll(RolesReview.openRoles(frame,
+                            role -> flags.confirm() && !OfferedValues.decides(facts, role)));
     }
 
     @Override
@@ -581,6 +606,10 @@ public final class AspectRunSource implements StateDialogue.Source {
             }
         }
         return answered;
+    }
+
+    private @Nullable String answerForKind(StateDialogue.Frame frame, String consentKind) {
+        return asksForAdviceToo(frame) ? answerForBoth(consentKind) : answerForConsent(consentKind);
     }
 
     private static boolean asksForAdviceToo(StateDialogue.Frame frame) {
@@ -704,7 +733,7 @@ public final class AspectRunSource implements StateDialogue.Source {
             answerProvidersAsOneList(body, answered);
             if (flags.confirm()) {
                 // The displayed change is confirmed as it stands: every departure is decided, none left open.
-                var decisions = RolesReview.decisions(answered, OfferedValues.decidedRoles(facts));
+                var decisions = RolesReview.decisions(answered, role -> OfferedValues.decides(facts, role));
                 if (!decisions.isEmpty()) {
                     body.put(FIELD_DEPARTURES, decisions);
                 }
