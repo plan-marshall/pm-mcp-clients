@@ -276,6 +276,25 @@ class SetupChoicesTest {
         }
     }
 
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {"en | s | step_out | b) back | s) back to the settings", "en | b | back | b) back | s) back to the settings",
+                        "de | e | step_out | z) zur\u00fcck | e) zur\u00fcck zu den Einstellungen", "de | z | back | z) zur\u00fcck | e) zur\u00fcck zu den Einstellungen"})
+    @DisplayName("beside the numbers of the choices the way back and the way out to the settings have a key each")
+    void wayBackAndWayOutHaveAKeyEach(String locale, String typed, String link, String back, String out) throws Exception {
+        var speech = state("roles.speech");
+        var links = new ArrayList<>(speech.links());
+        links.add(new StateDialogue.Link("step_out", "abort", false, Map.of("reason", "text[1..2000]")));
+        var later = new StateDialogue.Frame(speech.stateId(), speech.kind(), 1, 1, speech.summary(), speech.facts(), links);
+        var source = new SetupScreens.Served(later, READY);
+
+        var screen = run(source, locale, typed + "\n");
+
+        assertAll(
+                            () -> assertEquals(List.of(link), source.sent, screen),
+                            () -> assertTrue(screen.contains(back + " "), screen),
+                            () -> assertTrue(screen.contains(out), screen));
+    }
+
     @Nested
     @DisplayName("two consents are two questions")
     class TwoConsents {

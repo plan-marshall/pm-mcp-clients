@@ -80,11 +80,11 @@ Harnesses · Change the harnesses again
   3) [ ] Codex   Version 0.40.0   Path /opt/homebrew/bin/codex   ✓ supported
   ✓ can run workers   Tokens: not reported
   default   4) Claude Code ←   5) OpenCode   6) Codex
-Record this choice? [Enter]   change: 1-6   b) back   l) check again   q) leave
-?   › 3 6
+Record this choice? [Enter]   change: 1-6   b) back to the settings
+l) check again   q) leave   ?   › 3 6
   …
-Record this choice? [Enter]   change: 1-6   b) back   l) check again   q) leave
-?   › ⏎
+Record this choice? [Enter]   change: 1-6   b) back to the settings
+l) check again   q) leave   ?   › ⏎
   ✓ Consent remembered: check whether a harness is logged in
   Codex
     ✓  version 0.32.0 is supported (0.32 – 0.x)

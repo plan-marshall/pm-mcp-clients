@@ -978,7 +978,7 @@ public final class StateDialogue {
 
     /** The key of a link beside the numbers of the choices; one the catalogue gives none goes by its own id. */
     private String keyOf(Frame frame, Link link) {
-        var key = linkKey(link);
+        var key = linkKey(frame, link);
         return key != null && !"Enter".equalsIgnoreCase(key) ? key : link.id();
     }
 
@@ -1086,7 +1086,7 @@ public final class StateDialogue {
             } else if (typed.equals(review.adjustKey())) {
                 adjustRoles(prompt, review);
             } else {
-                var link = frame.links().stream().filter(other -> typed.equals(linkKey(other))).findFirst().orElseThrow();
+                var link = frame.links().stream().filter(other -> typed.equals(linkKey(frame, other))).findFirst().orElseThrow();
                 if (!refusesUnknownType(link)) {
                     return new Chosen(link, readValues(prompt, link, frame));
                 }
@@ -1097,7 +1097,7 @@ public final class StateDialogue {
     private PromptKeys rolesKeys(Frame frame, RolesReview review) {
         var keys = review.keys(PromptKeys.of(locale), label(frame, review.recording().id()));
         for (var link : frame.links()) {
-            var key = linkKey(link);
+            var key = linkKey(frame, link);
             if (!link.equals(review.recording()) && key != null) {
                 keys.key(key, answer(frame, link));
             }
@@ -1278,11 +1278,8 @@ public final class StateDialogue {
 
     private List<ChoicePrompt.StateChoice> stateChoices(Frame frame) {
         var choices = new ArrayList<ChoicePrompt.StateChoice>();
-        var hasBack = frame.links().stream().anyMatch(link -> "back".equals(link.id()));
         for (var link : frame.links()) {
-            // Beside a way back of the state's own, the way out of a later run goes by the key of the settings.
-            var key = STEP_OUT.equals(link.id()) && hasBack
-                                ? MessageCatalogue.format(locale, "operator.key.settings", Map.of()) : linkKey(link);
+            var key = linkKey(frame, link);
             var row = rowOf(frame, link.id());
             if (row > 0) {
                 key = String.valueOf(row);
@@ -1313,6 +1310,12 @@ public final class StateDialogue {
                             || "unmet".equals(stringOf(role, "origin"));
     }
 
+    /** The key of a link; beside a way back of the state's own, the way out of a later run goes by that of the settings. */
+    private @Nullable String linkKey(Frame frame, Link link) {
+        return STEP_OUT.equals(link.id()) && frame.links().stream().anyMatch(other -> "back".equals(other.id()))
+                            ? MessageCatalogue.format(locale, "operator.key.settings", Map.of()) : linkKey(link);
+    }
+
     private @Nullable String linkKey(Link link) {
         var candidates = new ArrayList<String>();
         candidates.add(link.id());
@@ -1340,7 +1343,7 @@ public final class StateDialogue {
     private List<ChoicePrompt.StateChoice> consentChoices(Frame frame) {
         var byId = new LinkedHashMap<String, ChoicePrompt.StateChoice>();
         for (var link : frame.links()) {
-            var key = linkKey(link);
+            var key = linkKey(frame, link);
             byId.put(link.id(), new ChoicePrompt.StateChoice(link.id(), answer(frame, link),
                                 key != null ? key : link.id(), false));
         }

@@ -785,6 +785,31 @@ public final class AspectRunSource implements StateDialogue.Source {
     private StateDialogue.Frame send(String chosenLinkId, StateDialogue.@Nullable Frame answered,
                         Map<String, Object> values) throws IOException {
         gate.verifyAct();
+        var body = answerOf(answered, values);
+        if (answered != null && isOwnState(answered)) {
+            ownAnswer = Map.copyOf(body);
+            ownFacts = answered.facts();
+        }
+        if (STEP_OUT_LINK.equals(chosenLinkId)) {
+            // The implicit link requires a reason; the client sends its own fixed text.
+            body.put("reason", MessageCatalogue.format(locale, STEP_OUT_REASON_KEY, Map.of()));
+        }
+        // A typed value named link never overwrites the link id the state is answering.
+        body.put("link", chosenLinkId);
+        var response = runtime.send(HttpRequest.json("POST", stepScopePath, JsonTree.write(body)));
+        if (response.status() != 200) {
+            throw new OperatorRefusedException("the onboarding step", response);
+        }
+        storeRun = storeRun.answered(lastStateId, lastFacts, body);
+        return StateDialogue.fromJson(response.bodyText(), 1, false);
+    }
+
+    /**
+     * @param answered the state the answer belongs to, or {@code null} where it answers the state the runtime reports now
+     * @param values   the values that were typed
+     * @return the values that go with the link: those the verb was given and the state takes, and the typed ones
+     */
+    private Map<String, Object> answerOf(StateDialogue.@Nullable Frame answered, Map<String, Object> values) {
         var body = new LinkedHashMap<String, Object>();
         if (answered != null) {
             for (var entry : facts.entrySet()) {
@@ -804,21 +829,6 @@ public final class AspectRunSource implements StateDialogue.Source {
                 }
             }
         }
-        if (answered != null && isOwnState(answered)) {
-            ownAnswer = Map.copyOf(body);
-            ownFacts = answered.facts();
-        }
-        if (STEP_OUT_LINK.equals(chosenLinkId)) {
-            // The implicit link requires a reason; the client sends its own fixed text.
-            body.put("reason", MessageCatalogue.format(locale, STEP_OUT_REASON_KEY, Map.of()));
-        }
-        // A typed value named link never overwrites the link id the state is answering.
-        body.put("link", chosenLinkId);
-        var response = runtime.send(HttpRequest.json("POST", stepScopePath, JsonTree.write(body)));
-        if (response.status() != 200) {
-            throw new OperatorRefusedException("the onboarding step", response);
-        }
-        storeRun = storeRun.answered(lastStateId, lastFacts, body);
-        return StateDialogue.fromJson(response.bodyText(), 1, false);
+        return body;
     }
 }

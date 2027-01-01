@@ -177,8 +177,8 @@ This table names the keys for reading; their values are texts of the catalogue, 
 
 |`s`
 |`e`
-|`settings` (open the machine settings)
-|`onboard.completed`, `providers.verified`, the settings states that lead back
+|`settings` (open the machine settings; back to them, as the way out of a later run where the state has a way back of its own)
+|`onboard.completed`, `providers.verified`, the settings states that lead back, `store.confirm-move`
 
 |`u`, `w`, `d`
 |`m`, `w`, `d`

@@ -137,7 +137,8 @@ The transcript is the walk of a later run (`pm-operator config roles`), whose li
 ----
 Roles · Change the roles again
   Dictation · the speech role: no method allowed
-Record this choice? [Enter]   b) back   v) dictation   q) leave   ?  › v
+Record this choice? [Enter]   e) adjust roles   b) back to the settings
+v) dictation   q) leave   ?   › v
 Roles · Dictation · the speech role
   The microphone is the web app's; the terminal records no audio.
   1) [ ] The browser's recognition
@@ -172,7 +173,8 @@ y) yes   r) yes, and don't ask again   n) not now   q) leave   ?  › y
 ✓ Dictation: browser, local model
 Roles · Change the roles again
   Dictation · the speech role: browser, local model
-Record this choice? [Enter]   b) back   v) dictation   q) leave   ?  ›
+Record this choice? [Enter]   e) adjust roles   b) back to the settings
+v) dictation   q) leave   ?   ›
 ----
 
 * `v) dictation` (the link `speech`, `operator.key.speech`, German `d`) stands in every prompt of the overview, also while roles are still open, and in the roles step of a later run, which stands in `roles.review` too. The overview says the role in one line, the methods in use or `no method allowed` (`onboard.roles.speech.title`, `onboard.roles.speech.allowed`). The speech role is the web app's microphone; the terminal chooses its methods and asks their consents like the web app's roles step (link:../web-app/onboarding-steps-4-7.adoc#speech[Web App, Onboarding, The Speech Role]) and records no audio, which the first line of the choice says (`onboard.roles.speech.terminal_note`).
