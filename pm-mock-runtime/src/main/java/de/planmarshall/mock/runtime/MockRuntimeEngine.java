@@ -1870,7 +1870,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             // override, also for a static process route whose fixture still says running.
             var recordedEnded = STATE_ENDED.equals(controlPlanStates.get(planId))
                     || STATE_ENDED.equals(planActivities.get(planId));
-            if (override != null && !recordedEnded && !STATE_ENDED.equals(copy.get(KEY_PHASE_STATE))) {
+            if (recordedEnded) {
+                copy.put(KEY_PHASE_STATE, STATE_ENDED);
+            } else if (override != null && !STATE_ENDED.equals(copy.get(KEY_PHASE_STATE))) {
                 copy.put(KEY_PHASE_STATE, override);
             }
             var queued = planQueuedRevisions.get(planId);
