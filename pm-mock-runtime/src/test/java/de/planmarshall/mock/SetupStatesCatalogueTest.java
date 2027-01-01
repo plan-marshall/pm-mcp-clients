@@ -149,7 +149,7 @@ class SetupStatesCatalogueTest {
             }
             var representation = JsonTree.asObject(entry.getValue().representation());
             var state = representation == null ? null : JsonTree.object(representation, "state");
-            if (state != null && "auto".equals(JsonTree.string(state, "kind"))) {
+            if (state != null && "working".equals(JsonTree.string(state, "kind"))) {
                 continue;
             }
             var links = JsonTree.asArray(representation == null ? null : representation.get("links"));

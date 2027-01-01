@@ -390,7 +390,7 @@ class LaterRunRecordsScenarioTest {
             // Another store is recorded once the move of the tokens is confirmed.
             client.send(HttpRequest.json("POST", STEP, "{\"link\":\"move\"}")
                     .withHeader(AUTHORIZATION, auth));
-            runtime.goToState("settings.choose");
+            OperatorInteractionScenarioTest.waitForState(runtime, "settings.choose");
             var again = client.send(HttpRequest.json("POST", STEP,
                     "{\"link\":\"reconfigure:credentials\"}")
                     .withHeader(AUTHORIZATION, auth));
