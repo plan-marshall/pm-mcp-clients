@@ -687,6 +687,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String CHANNEL_CLI = "cli";
     /** The member the chat registry marks its own announcements with; it never reaches the wire. */
     private static final String INTERNAL_KEY = CatalogueEvents.INTERNAL_KEY;
+    /** The mock's own ordering of its plan action publications; it never reaches the wire. */
+    private static final String ACTION_SEQ_KEY = "$action_seq";
     /** The body member a harness step names its chosen harnesses with. */
     private static final String KEY_CHOSEN_HARNESSES = "harnesses";
     /** The fact and body member that names the default harness. */
@@ -1155,6 +1157,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private final Map<String, String> controlPlanPausePoints = new LinkedHashMap<>();
     /** The state a control act gave a plan, overlaid onto its process reads. */
     private final Map<String, String> controlPlanOverrides = new LinkedHashMap<>();
+    /** The sequence of the newest plan control act, so a late publication cannot win over it. */
+    private final Map<String, Integer> controlPlanActionSeq = new LinkedHashMap<>();
     private final Map<String, String> controlPlanEpics = new LinkedHashMap<>();
     private final Map<String, String> controlEpicStates = new LinkedHashMap<>();
     private final Map<String, Boolean> controlEpicAuto = new LinkedHashMap<>();
@@ -3162,6 +3166,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (activity == null) {
             return;
         }
+        var seq = JsonTree.integer(payload, ACTION_SEQ_KEY);
+        if (seq != null && seq < controlPlanActionSeq.getOrDefault(planId, 0)) {
+            return;
+        }
         var terminal = STATE_ENDED.equals(planActivities.get(planId))
                 || STATE_ENDED.equals(controlPlanStates.get(planId));
         if (!terminal || STATE_ENDED.equals(activity)) {
@@ -4984,6 +4992,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             controlPlanStates.clear();
             controlPlanPausePoints.clear();
             controlPlanOverrides.clear();
+            controlPlanActionSeq.clear();
             controlPlanEpics.clear();
             controlEpicStates.clear();
             controlEpicAuto.clear();
@@ -7687,14 +7696,14 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     controlPlanPausePoints.put(planId, point);
                     controlPlanOverrides.put(planId, ACTIVITY_PAUSING);
                     published.add(Map.entry(ActivityChangedEvent.EVENT_NAME,
-                            new ActivityChangedEvent(planId, ACTIVITY_PAUSING, point).toMap()));
+                            planActivityEvent(planId, ACTIVITY_PAUSING, point)));
                 }
                 case ACTION_START -> {
                     controlPlanStates.put(planId, ACTIVITY_RUNNING);
                     controlPlanPausePoints.remove(planId);
                     controlPlanOverrides.put(planId, ACTIVITY_RUNNING);
                     published.add(Map.entry(ActivityChangedEvent.EVENT_NAME,
-                            new ActivityChangedEvent(planId, ACTIVITY_RUNNING, null).toMap()));
+                            planActivityEvent(planId, ACTIVITY_RUNNING, null)));
                 }
                 case ACTION_CANCEL, ACTION_ABANDON -> {
                     controlPlanStates.put(planId, STATE_ENDED);
@@ -7903,10 +7912,16 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         controlPlanPausePoints.remove(planId);
         controlPlanEpics.put(planId, epicId);
         published.add(Map.entry(ActivityChangedEvent.EVENT_NAME,
-                new ActivityChangedEvent(planId, ACTIVITY_RUNNING, null).toMap()));
+                planActivityEvent(planId, ACTIVITY_RUNNING, null)));
         published.add(Map.entry(EventName.EPIC_ROW_CHANGED.wire(),
                 Map.of(EventEnvelope.FIELD_SCOPE, new EventScope(EventScopeKind.EPIC, epicId, null).toMap(),
                         KEY_EPIC_ID, epicId, KEY_PLAN_ID, planId, KEY_STATUS, ACTIVITY_RUNNING)));
+    }
+
+    private Map<String, Object> planActivityEvent(String planId, String activity, @Nullable String point) {
+        var seq = controlPlanActionSeq.merge(planId, 1, Integer::sum);
+        return CatalogueEvents.withOwn(new ActivityChangedEvent(planId, activity, point).toMap(),
+                Map.of(ACTION_SEQ_KEY, seq));
     }
 
     /**
@@ -16014,31 +16029,63 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     private static @Nullable Map<String, Object> planInProject(String projectId, ProjectWork work, String planId) {
-        var rows = new ArrayList<Object>(work.plans());
-        work.epics().forEach(epic -> rows.addAll(rowsOf(epic, KEY_PLANS)));
-        for (var element : rows) {
-            var row = JsonTree.asObject(element);
-            if (row != null && planId.equals(JsonTree.string(row, KEY_PLAN_ID))) {
-                return projectRowSummary(projectId, row, planId);
+        for (var element : work.plans()) {
+            var summary = matchingPlanSummary(projectId, element, planId, null, null);
+            if (summary != null) {
+                return summary;
+            }
+        }
+        for (var epic : work.epics()) {
+            var epicId = JsonTree.string(epic, KEY_EPIC_ID);
+            var epicTitle = JsonTree.string(epic, KEY_TITLE);
+            for (var element : rowsOf(epic, KEY_PLANS)) {
+                var summary = matchingPlanSummary(projectId, element, planId, epicId, epicTitle);
+                if (summary != null) {
+                    return summary;
+                }
             }
         }
         return null;
     }
 
+    private static @Nullable Map<String, Object> matchingPlanSummary(String projectId, Object element, String planId,
+            @Nullable String enclosingEpicId, @Nullable String enclosingEpicTitle) {
+        var row = JsonTree.asObject(element);
+        if (row == null || !planId.equals(JsonTree.string(row, KEY_PLAN_ID))) {
+            return null;
+        }
+        return projectRowSummary(projectId, row, planId, enclosingEpicId, enclosingEpicTitle);
+    }
+
     /**
-     * @param projectId the project that lists the plan
-     * @param row       the project's row for the plan
-     * @param planId    the plan id
+     * @param projectId          the project that lists the plan
+     * @param row                the project's row for the plan
+     * @param planId             the plan id
+     * @param enclosingEpicId    the epic that holds the row, or {@code null} when it lists it itself
+     * @param enclosingEpicTitle the holding epic's title, or {@code null}
      * @return the summary the process synthesis reads, in the phase and the state the row names
      */
-    private static Map<String, Object> projectRowSummary(String projectId, Map<String, Object> row, String planId) {
+    private static Map<String, Object> projectRowSummary(String projectId, Map<String, Object> row, String planId,
+            @Nullable String enclosingEpicId, @Nullable String enclosingEpicTitle) {
         var summary = new LinkedHashMap<String, Object>();
         summary.put(KEY_ID, planId);
         summary.put(KEY_TITLE, summaryText(row, KEY_TITLE, planId));
         summary.put(KEY_PROJECT, projectId);
         var epicId = JsonTree.string(row, KEY_EPIC_ID);
+        if (epicId == null) {
+            epicId = enclosingEpicId;
+        }
+        var epicTitle = JsonTree.string(row, KEY_EPIC_TITLE);
+        if (epicTitle == null) {
+            epicTitle = enclosingEpicTitle;
+        }
         if (epicId != null) {
-            summary.put("epic", Map.of(KEY_EPIC_ID, epicId));
+            var epic = new LinkedHashMap<String, Object>();
+            epic.put(KEY_EPIC_ID, epicId);
+            if (epicTitle != null) {
+                epic.put(KEY_TITLE, epicTitle);
+            }
+            summary.put("epic", epic);
         }
         var pullRequest = JsonTree.integer(row, KEY_PULL_REQUEST);
         if (pullRequest != null) {

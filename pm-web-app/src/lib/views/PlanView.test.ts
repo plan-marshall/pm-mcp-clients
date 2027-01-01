@@ -1539,9 +1539,14 @@ describe('PlanView component', () => {
       last_change: '2026-10-16T14:02:00Z',
       subject: { kind: 'pr', label: 'CI of #214' },
     };
+    const refreshedWait: OpenWait = {
+      ...wait,
+      subject: { kind: 'pr', label: 'CI of #215' },
+    };
     const readResource = vi
       .spyOn(apiClient, 'getPlanResource')
       .mockResolvedValueOnce(resource('2026-10-16T14:49:00Z', [wait]))
+      .mockResolvedValueOnce(resource('2026-10-16T14:49:00Z', [refreshedWait]))
       .mockResolvedValueOnce(resource('2026-10-16T15:04:00Z', []));
     render(PlanView);
     await screen.findByTestId('plan-title');
@@ -1557,6 +1562,11 @@ describe('PlanView component', () => {
 
     onEvent?.('plan.wait_changed', { plan_id: 'fix-relay' });
     await waitFor(() => expect(readResource).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getByTestId('node-wait-0')).toHaveTextContent('CI of #215'));
+    expect(screen.getByTestId('node-wait-open-0')).toHaveTextContent('Open for: 1 h 17 min');
+
+    onEvent?.('plan.wait_changed', { plan_id: 'fix-relay' });
+    await waitFor(() => expect(readResource).toHaveBeenCalledTimes(3));
     await waitFor(() => expect(screen.queryByTestId('node-waits')).not.toBeInTheDocument());
   });
 

@@ -231,7 +231,10 @@ class FixtureConsistencyTest {
                         () -> assertEquals(30, rows.size(), "long-list rows"),
                         () -> assertEquals(25L, runningRows, "long-list running rows"),
                         () -> assertEquals("long-plan-01", JsonTree.string(planProcess, "plan_id"),
-                                "the listed plan resolves to its process"));
+                                "the listed plan resolves to its process"),
+                        () -> assertEquals("relay-hardening",
+                                JsonTree.string(JsonTree.asObject(planProcess.get("epic")), "epic_id"),
+                                "the nested plan carries its enclosing epic"));
             }
         }
 

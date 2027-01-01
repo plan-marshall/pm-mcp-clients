@@ -171,6 +171,27 @@ class ControlScenarioTest {
         }
 
         @Test
+        @DisplayName("a late pause publication does not overwrite a newer start")
+        void latePausePublicationDoesNotOverwriteLaterStart() throws Exception {
+            try (var runtime = MockRuntime.start(READY)) {
+                assertEquals(200, post(runtime, "/api/v1/plans/relay-metrics/actions/start", "{}").status());
+                assertEquals(200, post(runtime, "/api/v1/plans/relay-metrics/actions/pause",
+                        JsonTree.write(Map.of("point", "task"))).status());
+                assertEquals(200, post(runtime, "/api/v1/plans/relay-metrics/actions/start", "{}").status());
+
+                runtime.engine().broadcast("activity.changed",
+                        Map.of("plan_id", "relay-metrics", "activity", "pausing", "point", "task"),
+                        Map.of("$action_seq", 2));
+
+                var process = JsonTree.asObject(JsonTree.parse(
+                        get(runtime, "/api/v1/plans/relay-metrics/process").body()));
+                assertAll(
+                        () -> assertEquals("running", process.get("phase_state")),
+                        () -> assertEquals("running", process.get("activity")));
+            }
+        }
+
+        @Test
         @DisplayName("cancels a plan with its reason, abandons a paused one, and ends a held one")
         void ending() throws Exception {
             try (var runtime = MockRuntime.start(READY)) {

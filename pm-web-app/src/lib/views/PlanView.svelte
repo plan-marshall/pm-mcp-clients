@@ -1240,8 +1240,12 @@
         planWaitsPlanId = currentId;
         planWaitsNodeId = resource?.time?.now?.node_id ?? null;
         planWaits = resource?.time?.now?.waits ?? [];
-        planTimeAsOf = resource?.time?.as_of ?? null;
-        planTimeAsOfReceivedAt = planTimeAsOf ? Date.now() : null;
+        const asOf = resource?.time?.as_of ?? null;
+        // An unchanged instant is the same figures: keep the origin so open waits do not rewind.
+        if (asOf !== planTimeAsOf || planTimeAsOfReceivedAt === null) {
+          planTimeAsOfReceivedAt = asOf ? Date.now() : null;
+        }
+        planTimeAsOf = asOf;
       });
       const first = initialReadPending;
       initialReadPending = false;
