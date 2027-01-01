@@ -130,6 +130,13 @@ export function currentHistoryPosition(): number | null {
 }
 
 /**
+ * @returns the history index of the entry the app currently shows, or `null` when it was never seen
+ */
+export function currentHistoryIndex(): number | null {
+  return trackedIndex;
+}
+
+/**
  * Records the position of the entry the app now shows, after a browser step it adopted or took
  * back.
  *

@@ -781,6 +781,8 @@
    * @param startedPath the checkout a run was just started at, when the screen started one
    */
   async function load(startedPath?: string): Promise<void> {
+    // A busy abandon dialog keeps its target until the act settles; automatic refreshes wait for it.
+    if (isAbandoning && startedPath === undefined) return;
     loadSequence += 1;
     const sequence = loadSequence;
     // The page may be asked for another run while this read is on its way: its answer is then

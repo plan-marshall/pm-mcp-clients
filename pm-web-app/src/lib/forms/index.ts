@@ -13,7 +13,9 @@ import { derived, writable } from 'svelte/store';
 import { t } from '../i18n';
 import {
   adoptHistoryPosition,
+  currentHistoryIndex,
   currentHistoryPosition,
+  indexOfState,
   positionOfState,
 } from '../navigation/history';
 
@@ -616,6 +618,8 @@ function takePendingBrowserStep(): void {
 export function passesBrowserStep(event: PopStateEvent, adopt: () => void): boolean {
   const target = positionOfState(event.state);
   const origin = currentHistoryPosition();
+  const originIndex = currentHistoryIndex() ?? origin;
+  const targetIndex = indexOfState(event.state) ?? target;
   // A restore of a step taken back is never adopted, even when it arrives after confirmation.
   if (restoringTo !== null && target === restoringTo) {
     restoringTo = null;
@@ -642,8 +646,16 @@ export function passesBrowserStep(event: PopStateEvent, adopt: () => void): bool
       ) {
         pendingStepTarget = target;
       }
-      window.history.go(restoringTo - target);
     }
+    const back = originIndex !== null && targetIndex !== null ? originIndex - targetIndex : null;
+    if (back === null) {
+      // The restore cannot compute a way back from this entry: drop it so no leave waits forever.
+      restoringTo = null;
+      pendingStepTarget = null;
+      replayAfterRestore = false;
+      return false;
+    }
+    if (back !== 0) window.history.go(back);
     return false;
   }
   if (origin === null || target === null || target === origin) {

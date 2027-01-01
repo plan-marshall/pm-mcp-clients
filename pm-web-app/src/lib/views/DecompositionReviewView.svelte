@@ -243,7 +243,10 @@
    */
   function streamLine(stream: WorkstreamRecord): string {
     const description = stream.description?.trim() ?? '';
-    return description ? `${stream.name} — ${description}` : stream.name;
+    const plans = stream.staged_plans
+      .map((plan) => `${plan.title || plan.plan_id} (${plan.status})`)
+      .join(', ');
+    return `${stream.name}${description ? ` — ${description}` : ''}: ${plans || '—'}`;
   }
 
   $: beforeStream =
