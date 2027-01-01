@@ -221,6 +221,46 @@ describe('LanListenerModal', () => {
     });
   });
 
+  it('drops the word that the listener is off once it is on again elsewhere (PLAN-UI3-40)', async () => {
+    const off = { ...openStatus, lan_enabled: false, lan_url: undefined, lan_fingerprint: undefined };
+    vi.spyOn(apiClient, 'getConnectionStatus')
+      .mockResolvedValueOnce(openStatus)
+      .mockResolvedValueOnce(off)
+      .mockResolvedValue(openStatus);
+    vi.spyOn(apiClient, 'turnOffLanListener').mockResolvedValue(undefined);
+    render(LanListenerModal, { props: { onClose: () => {}, onChanged: () => {} } });
+    await fireEvent.click(await screen.findByTestId('lan-turn-off-button'));
+    const notice = screen.getByTestId('lan-listener-notice');
+    await waitFor(() => expect(notice).toHaveTextContent('The network listener is off'));
+    await waitFor(() =>
+      expect(screen.getByTestId('lan-listener-state')).toHaveTextContent('Network listener: off'),
+    );
+
+    deliver('listener.changed', { listener: 'lan', state: 'open', port: 7421 });
+
+    await waitFor(() =>
+      expect(screen.getByTestId('lan-listener-state')).toHaveTextContent('Network listener: on'),
+    );
+    expect(notice).not.toHaveTextContent('The network listener is off');
+  });
+
+  it('drops the word that turning off failed once the listener is off elsewhere (PLAN-UI3-40)', async () => {
+    vi.spyOn(apiClient, 'getConnectionStatus')
+      .mockResolvedValueOnce(openStatus)
+      .mockResolvedValue({ ...openStatus, lan_enabled: false });
+    vi.spyOn(apiClient, 'turnOffLanListener').mockRejectedValue(new ClientError('timeout'));
+    render(LanListenerModal, { props: { onClose: () => {}, onChanged: () => {} } });
+    await fireEvent.click(await screen.findByTestId('lan-turn-off-button'));
+    await screen.findByRole('alert');
+
+    deliver('listener.changed', { listener: 'lan', state: 'closed', port: 7421 });
+
+    await waitFor(() =>
+      expect(screen.getByTestId('lan-listener-state')).toHaveTextContent('Network listener: off'),
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('reads its state again and follows its addresses and act when the listener changes elsewhere', async () => {
     const read = vi
       .spyOn(apiClient, 'getConnectionStatus')

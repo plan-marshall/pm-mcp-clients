@@ -1661,7 +1661,7 @@ describe('OnboardingView against the mock runtime states', () => {
         expect(stepSpy).toHaveBeenNthCalledWith(
           3,
           'step_out',
-          expect.objectContaining({ reason: expect.any(String) }),
+          { reason: 'Went back to the settings' },
         ),
       );
       await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
@@ -1670,6 +1670,35 @@ describe('OnboardingView against the mock runtime states', () => {
       expect(get(runtimeStore).isOnboarded).toBe(true);
       expect(screen.queryByTestId('missing-screen')).toBeNull();
       expect(document.querySelector('[role="alert"]')).toBeNull();
+    });
+
+    it('shows the roles after Reassign them, and never the settings it passes on the way (PLAN-UI3-40)', async () => {
+      const state = scenarioState('harness.choose@later');
+      const rows = (state.harnesses as Array<Record<string, unknown>>).map((row) =>
+        row.harness_id === 'opencode' ? { ...row, used_by_roles: 6 } : row,
+      );
+      arrange(onSetUpMachine({ ...state, harnesses: rows }));
+      window.history.replaceState({}, '', '/onboarding');
+      const stepSpy = vi
+        .spyOn(apiClient, 'stepOnboarding')
+        .mockResolvedValueOnce(scenarioState('settings.choose'))
+        .mockResolvedValueOnce(scenarioState('roles.review@later'));
+      const routes: string[] = [];
+      render(OnboardingView);
+      await waitFor(() => expect(apiClient.getOnboardingState).toHaveBeenCalled());
+      await tick();
+      const stop = runtimeStore.subscribe((s) => routes.push(s.currentRoute));
+
+      await fireEvent.click(screen.getByTestId('harness-reassign-opencode'));
+
+      await waitFor(() => expect(screen.getByTestId('roles-screen')).toBeInTheDocument());
+      stop();
+      expect(stepSpy.mock.calls).toEqual([
+        ['step_out', { reason: 'Went back to the settings' }],
+        ['reconfigure:roles', {}],
+      ]);
+      expect(new Set(routes)).toEqual(new Set(['onboarding']));
+      expect(window.location.pathname).toBe('/onboarding');
     });
 
     it('leaves an unreadable harness choice by its step_out, with nothing recorded', async () => {
@@ -1691,7 +1720,7 @@ describe('OnboardingView against the mock runtime states', () => {
       await waitFor(() =>
         expect(stepSpy).toHaveBeenCalledWith(
           'step_out',
-          expect.objectContaining({ reason: expect.any(String) }),
+          { reason: 'Went back to the settings' },
         ),
       );
       await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
@@ -1740,7 +1769,7 @@ describe('OnboardingView against the mock runtime states', () => {
         expect(stepSpy).toHaveBeenNthCalledWith(
           2,
           'step_out',
-          expect.objectContaining({ reason: expect.any(String) }),
+          { reason: 'Went back to the settings' },
         ),
       );
       await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
@@ -1768,7 +1797,7 @@ describe('OnboardingView against the mock runtime states', () => {
         expect(stepSpy).toHaveBeenNthCalledWith(
           2,
           'step_out',
-          expect.objectContaining({ reason: expect.any(String) }),
+          { reason: 'Went back to the settings' },
         ),
       );
       await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
@@ -1853,7 +1882,7 @@ describe('OnboardingView against the mock runtime states', () => {
       await waitFor(() =>
         expect(stepSpy).toHaveBeenCalledWith(
           'step_out',
-          expect.objectContaining({ reason: expect.any(String) }),
+          { reason: 'Went back to the settings' },
         ),
       );
       await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
@@ -1871,7 +1900,7 @@ describe('OnboardingView against the mock runtime states', () => {
       await waitFor(() =>
         expect(stepSpy).toHaveBeenCalledWith(
           'step_out',
-          expect.objectContaining({ reason: expect.any(String) }),
+          { reason: 'Went back to the settings' },
         ),
       );
       await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
@@ -1903,7 +1932,7 @@ describe('OnboardingView against the mock runtime states', () => {
       await waitFor(() =>
         expect(stepSpy).toHaveBeenCalledWith(
           'step_out',
-          expect.objectContaining({ reason: expect.any(String) }),
+          { reason: 'Went back to the settings' },
         ),
       );
       await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
@@ -2001,7 +2030,7 @@ describe('OnboardingView against the mock runtime states', () => {
       await waitFor(() =>
         expect(stepSpy).toHaveBeenCalledWith(
           'step_out',
-          expect.objectContaining({ reason: expect.any(String) }),
+          { reason: 'Went back to the settings' },
         ),
       );
       await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));

@@ -188,6 +188,32 @@ describe('OnboardingView component', () => {
     ]);
   });
 
+  it('ticks what the lines of the run recorded, and no aspect they left open (PLAN-UI3-40)', () => {
+    runtimeStore.update((s) => ({
+      ...s,
+      completedSteps: 4,
+      onboarding: null,
+      currentState: {
+        state: 'auto.run',
+        summary: 'Deciding everything',
+        results: [
+          { aspect: 'language', value: 'Deutsch, models too', reason: 'detected' },
+          { aspect: 'harness' },
+          { aspect: 'catalogue', value: '8 models', reason: 'default' },
+          { aspect: 'roles', value: 'deciding' },
+        ],
+      },
+    }));
+    const { container } = render(OnboardingView);
+
+    const ticked = Array.from(container.querySelectorAll('.step-bar__item--done'));
+    expect(ticked.map((item) => item.querySelector('.step-bar__label')?.textContent)).toEqual([
+      'Language',
+      'Ecosystems',
+      'Models',
+    ]);
+  });
+
   it('renders consent box when in consent state', () => {
     runtimeStore.set(
       makeRuntimeState({

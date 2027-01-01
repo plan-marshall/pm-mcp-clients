@@ -520,7 +520,7 @@ describe('the way back from a later run’s consent (PLAN-UI3-27)', () => {
     await waitFor(() =>
       expect(step).toHaveBeenCalledWith(
         'step_out',
-        expect.objectContaining({ reason: expect.any(String) }),
+        { reason: 'Went back to the settings' },
       ),
     );
     expect(step).toHaveBeenCalledTimes(1);

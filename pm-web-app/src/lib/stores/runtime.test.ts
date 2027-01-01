@@ -2762,6 +2762,25 @@ describe('the onboarding step of a state', () => {
     expect(completedStepNumbers(12)).toEqual([1, 3, 4, 5, 6, 7, 8]);
   });
 
+  it('follows the lines of the automatic run over the count: a line with its reason is done, an open one is not (PLAN-UI3-40)', () => {
+    const results = [
+      { aspect: 'language', value: 'English', reason: 'detected' },
+      { aspect: 'harness' },
+      { aspect: 'models', value: '8 models', reason: 'default' },
+      { aspect: 'roles', value: 'deciding' },
+    ];
+
+    // The count says four steps; the run left the harnesses open and works on the roles.
+    expect(completedStepNumbers(5, { state: 'auto.scan', results })).toEqual([1, 4]);
+    // A run that counts nothing keeps what its lines recorded.
+    expect(completedStepNumbers(0, { state: 'auto.scan', results })).toEqual([1, 4]);
+    // A step no line names follows the count, and so does a state without lines.
+    expect(completedStepNumbers(6, { state: 'auto.scan', results })).toEqual([1, 4, 6]);
+    expect(completedStepNumbers(4, { state: 'auto.scan' })).toEqual([1, 3, 4]);
+    // A step of the first run serves no lines of its own, whatever a member is called.
+    expect(completedStepNumbers(4, { state: 'roles.review', results })).toEqual([1, 3, 4]);
+  });
+
   it('applies the state the automatic run reports, and keeps it when the run is refused', async () => {
     // Arrange
     runtimeStore.set(makeRuntimeState());
@@ -5333,7 +5352,7 @@ describe('one aspect of the machine’s setup run again', () => {
       expect(await openMachineAspect('roles')).toBe(true);
 
       expect(step.mock.calls.map(([link]) => link)).toEqual(['step_out', 'reconfigure:roles']);
-      expect(step.mock.calls[0][1]).toEqual(expect.objectContaining({ reason: expect.any(String) }));
+      expect(step.mock.calls[0][1]).toEqual({ reason: 'Went back to the settings' });
       expect(get(runtimeStore).onboarding?.state).toBe('roles.review');
     });
 
