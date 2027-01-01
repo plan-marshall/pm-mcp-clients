@@ -21,8 +21,9 @@ What the explorer and a project's onboarding show is link:../shared/project-expl
   projects [--list]                     the explorer, full screen; --list prints it into the scrollback
   project add [<path>] [--pilot]        onboard a project; the working directory is the proposed checkout
   project setup <project_id> [<step>]   a later run of a project's onboarding, at a step (identity, own,
-                                        kit, team, architecture, landing, roles, descriptions, commit);
-                                        without a step it asks which, release and unenrol among the choices
+                                        kit, team, architecture, landing, roles, descriptions);
+                                        without a step, a project that is set up
+                                        asks what to change
   project setup --entry -- <entry_id>
                                         the same for a run that has no project id yet, addressed by the
                                         entry its continue link carries; `--` ends the options, so an
@@ -36,6 +37,8 @@ What the explorer and a project's onboarding show is link:../shared/project-expl
 ----
 
 * All are operator verbs and run in the console or as one shell command (xref:01-commands.adoc#command-tree[The Verbs]); `project add` is the direct verb of the onboarding of <<onboarding>>, its arguments the answers of `project.identity` to `project.enrol` (`--pilot` answers the pilot line of the identity). A missing answer is asked, and `--no-input` without a required answer stops with exit code `3`.
+* `project setup <project_id> <step>` opens the step: `identity` asks the new name, `own` and `kit` open the own settings, `team` the team settings, `architecture` and `descriptions` the discovery, `landing` the landing, `roles` the qualification. Where the setup stands at another step, or another one comes back, the client says so, records nothing and ends with `3`: `The setup of cui-parent stands at "…", not at landing. Nothing was sent.` (`project.setup.stands_at`, `.opened_other`), with the command that continues it. A word that is no step is refused with the steps (`project.setup.unknown_step`, exit code `2`).
+* Leaving a setup names its project: `Left [2/10] Identity of cui-parent. Nothing was sent.`
 * `--project ?` of every other verb shows the same list as the explorer, favourites first (xref:02-levels.adoc#addressing[Addressing a Level]).
 * `project release` and `project unenrol` are direct verbs (xref:01-commands.adoc#direct-verbs[A Direct Verb Runs a Sub-Workflow]): `--reason` answers the release's reason; `--yes` answers the confirmation, and without `--yes` the confirmation is always asked. `--no-input` without `--yes` stops with exit code `3` and the line `Needs a choice: --yes` on stdout. `project release` with `--no-input` also requires `--reason`: without one it stops with exit code `3` and `Needs a choice: --reason` instead of asking interactively. `project` alone is a wrong line (exit `2`).
 
@@ -280,7 +283,7 @@ Each project's onboarding runs in a scope of its own, so several can be open tog
 pm › project add ~/git/cui-parent
 [1/10] Checkout · Which checkout is the project?
   …
-[2/10] Identity · How should the project be named?
+[2/10] Identity · project cui-parent · How should the project be named?
   … q
 Left [2/10] Identity of /home/oliver/git/cui-parent. Nothing was sent. Enter continues it.
 pm › ⏎
@@ -297,17 +300,24 @@ pm › project setup pm-mcp-clients
 [#release]
 == Releasing and Unenrolling
 
-What releasing and unenrolling do is link:../shared/project-explorer.adoc#release[Project Explorer, Release and Unenrol]. In the console both are choices of the project's setup and verbs of their own; the transcripts below show the dialogue:
+What releasing and unenrolling do is link:../shared/project-explorer.adoc#release[Project Explorer, Release and Unenrol]. In the console both are verbs of their own; what a project that is set up can change is asked by its setup:
 
 [source,text]
 ----
 pm › project setup plan-marshall
 plan-marshall · Setup · What do you want to change?
-  1) Identity        2) Own settings    3) Kit             4) Team settings
-  5) Architecture    6) Landing         7) Roles           8) Descriptions
-  9) Commit
- 10) Release the project…              11) Unenrol the project…
-› 10
+  1) Go through the whole setup again
+  2) Own settings and kit
+  3) Team settings
+  4) Build map
+  5) The team's providers
+  6) Landing
+  7) Roles
+  8) Architecture and descriptions
+  9) Name of the project
+1-9   q) leave   ?   › q
+Left plan-marshall · Setup. Nothing was sent.
+pm › project release plan-marshall
 Release plan-marshall?
   What ends      3 plans, each ended as released and archived; 1 epic,
                  released with its plans and archived

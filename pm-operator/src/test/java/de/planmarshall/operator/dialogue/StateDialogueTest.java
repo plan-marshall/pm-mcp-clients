@@ -165,7 +165,7 @@ class StateDialogueTest {
         assertEquals(COMPLETED, last.stateId());
         assertEquals(List.of("begin", "set"), source.sent);
         assertTrue(output.contains("Set up this machine for plan-marshall"), output);
-        assertTrue(output.contains("a) Decide everything for me\u2026"), output);
+        assertTrue(output.contains("a) decide everything for me\u2026"), output);
         assertTrue(output.contains("Begin with step 1? [Enter]"), output);
         assertTrue(output.contains("[1/8] Language \u00b7 Choose your languages"), output);
         assertTrue(output.contains("Interface language: Deutsch"), output);
@@ -359,7 +359,23 @@ class StateDialogueTest {
                         Map.entry("landing", "landing"),
                         Map.entry("roles", "roles"),
                         Map.entry("descriptions", "descriptions"),
-                        Map.entry("commit", "commit"));
+                        Map.entry("commit", "commit"),
+                        Map.entry("setup.project-settings", "team"),
+                        Map.entry("setup.route-setup-run", "team"),
+                        Map.entry("setup.seed-build-map", "team"),
+                        Map.entry("setup.detect-domains", "architecture"),
+                        Map.entry("setup.discover-modules", "architecture"),
+                        Map.entry("setup.select-providers", "landing"),
+                        Map.entry("setup.configure-finalize", "landing"),
+                        Map.entry("setup.probe-merge-queue", "landing"),
+                        Map.entry("setup.probe-qualification", "roles"),
+                        Map.entry("setup.qualify-consent", "roles"),
+                        Map.entry("setup.qualify-roles", "roles"),
+                        Map.entry("setup.probe-enrichment", "descriptions"),
+                        Map.entry("setup.enrich-consent", "descriptions"),
+                        Map.entry("setup.enrich-architecture", "descriptions"),
+                        Map.entry("setup.commit-changes", "commit"),
+                        Map.entry("setup.land-changes", "commit"));
 
     @Test
     @DisplayName("every project setup state maps to a step the catalogue defines")
@@ -367,7 +383,7 @@ class StateDialogueTest {
         assertEquals(EXPECTED_PROJECT_STEP_BY_STATE, StateDialogue.PROJECT_STEP_BY_STATE,
                             "the production mapping must match the catalogue contract");
         for (var entry : EXPECTED_PROJECT_STEP_BY_STATE.entrySet()) {
-            var state = "project." + entry.getKey();
+            var state = entry.getKey().startsWith("setup.") ? entry.getKey() : "project." + entry.getKey();
             var suffix = StateDialogue.projectStepOf(state);
             assertEquals(entry.getValue(), suffix, state + " -> " + suffix);
             assertTrue(MessageCatalogue.hasKey("en", "project.step." + suffix), state + " -> " + suffix);
@@ -669,7 +685,7 @@ class StateDialogueTest {
         var rendered = new ByteArrayOutputStream();
         try (var terminal = new DumbTerminal(
                                  new ByteArrayInputStream(
-                                                     "\nAda\n1\ns3cret\n".getBytes(StandardCharsets.UTF_8)),
+                                                     "1\n\nAda\ns3cret\n".getBytes(StandardCharsets.UTF_8)),
                                  rendered)) {
             var reader = LineReaderBuilder.builder().terminal(terminal).build();
             new StateDialogue(source, out, "en",
@@ -689,7 +705,7 @@ class StateDialogueTest {
 
     @ParameterizedTest(name = "letter key {0} selects {1}")
     @CsvSource({"y,yes", "r,yes_remember", "n,no", "b,back", "l,recheck", "x,leave_out", "o,choose_another",
-                        "d,set_default", "e,edit", "s,ask_steward", "v,speech", "a,add", "w,continue_without"})
+                        "e,edit", "s,ask_steward", "v,speech", "a,add", "w,continue_without"})
     @DisplayName("the letter keys of the design work in an onboarding state")
     void letterKeysWorkInAnOnboardingState(String key, String link) throws Exception {
         var frame = new StateDialogue.Frame("harness.blocked", "operator_wait", 2, 7, null, Map.of(),
@@ -733,7 +749,7 @@ class StateDialogueTest {
 
         assertAll(
                             () -> assertEquals(List.of("speech"), source.sent),
-                            () -> assertTrue(writer.toString().contains("d) Diktieren"), writer.toString()));
+                            () -> assertTrue(writer.toString().contains("d) diktieren"), writer.toString()));
     }
 
     @Test
@@ -754,9 +770,9 @@ class StateDialogueTest {
         assertAll(
                             () -> assertEquals(List.of("yes_remember"), source.sent),
                             () -> assertTrue(output.contains("Type y, r or n."), output),
-                            () -> assertTrue(output.contains("y) Yes"), output),
-                            () -> assertTrue(output.contains("r) Yes, and don't ask again"), output),
-                            () -> assertTrue(output.contains("n) Not now"), output));
+                            () -> assertTrue(output.contains("y) yes"), output),
+                            () -> assertTrue(output.contains("r) yes, and don't ask again"), output),
+                            () -> assertTrue(output.contains("n) not now"), output));
 
         var leaving = new RecordingSource(consent);
         var leaveWriter = new StringWriter();
@@ -800,10 +816,10 @@ class StateDialogueTest {
                                                 sequential),
                             () -> assertTrue(sequential.contains("Networked consent"), sequential),
                             () -> assertTrue(sequential.contains("Local consent"), sequential),
-                            () -> assertTrue(sequential.contains("Look for CLI tools and stored tokens?    Keys: y, n"),
+                            () -> assertTrue(sequential.contains("It reads no token's value."),
                                                 sequential),
                             () -> assertTrue(sequential.contains("Type y or n."), sequential),
-                            () -> assertTrue(DialogueOutput.count(sequential, "n) Not now") >= 3,
+                            () -> assertTrue(DialogueOutput.count(sequential, "n) not now") >= 3,
                                                 "each consent is prompted: " + sequential),
                             () -> assertEquals(1, DialogueOutput.count(sequential, "Networked consent")),
                             () -> assertEquals(1, DialogueOutput.count(sequential, "Local consent")));
@@ -814,7 +830,7 @@ class StateDialogueTest {
         var output = noWriter.toString();
         assertAll(
                             () -> assertTrue(output.contains("Nothing was done."), output),
-                            () -> assertTrue(DialogueOutput.count(output, "Not now") >= 2,
+                            () -> assertTrue(DialogueOutput.count(output, "not now") >= 2,
                                                 "the consent frame is drawn again: " + output));
     }
 
@@ -832,7 +848,7 @@ class StateDialogueTest {
         var source = new RecordingSource(frame, completed());
         var writer = new StringWriter();
 
-        dialogue(source, "\nx\n5\n{\"a\":1}\nz\n2\n1 1\na,b\n", writer).run();
+        dialogue(source, "\nz\n2\n3\n3\n\nx\n5\n{\"a\":1}\na,b\n", writer).run();
 
         var body = source.bodies.getFirst();
         assertAll(
@@ -859,7 +875,7 @@ class StateDialogueTest {
         var source = new RecordingSource(frame, completed());
         var writer = new StringWriter();
 
-        dialogue(source, "\n\n\n\n\n", writer).run();
+        dialogue(source, "\n", writer).run();
 
         var body = source.bodies.getFirst();
         var drawn = writer.toString();
@@ -868,9 +884,9 @@ class StateDialogueTest {
                             () -> assertEquals(List.of(first), body.get("marked")),
                             () -> assertEquals(List.of(), body.get("none")),
                             () -> assertFalse(body.containsKey("passed"), body.toString()),
-                            () -> assertEquals(2, drawn.split("Skip\\? \\[Enter\\]", -1).length - 1, drawn),
-                            () -> assertTrue(drawn.contains("Take the marked ones? [Enter]"), drawn),
-                            () -> assertTrue(drawn.contains("Take none? [Enter]"), drawn));
+                            () -> assertTrue(drawn.contains(") [x] " + first), drawn),
+                            () -> assertEquals(1, drawn.split("\\[x]", -1).length - 1, drawn),
+                            () -> assertTrue(drawn.contains("[Enter]   change: 1-8"), drawn));
     }
 
     @Test
@@ -891,7 +907,7 @@ class StateDialogueTest {
         var source = new RecordingSource(frame, completed());
         var writer = new StringWriter();
 
-        dialogue(source, "\nxx\n7\n9\nalpha\nnope\n1 2 1\n{\n\n2 4 5 6\n\n", writer).run();
+        dialogue(source, "nope\n1 4 8 10-12\n\nxx\n7\n{\n", writer).run();
 
         var body = source.bodies.getFirst();
         assertAll(
@@ -920,7 +936,7 @@ class StateDialogueTest {
         var source = new RecordingSource(frame, completed());
         var writer = new StringWriter();
 
-        dialogue(source, "\n2\n", writer).run();
+        dialogue(source, "2\n\n", writer).run();
 
         var drawn = writer.toString();
         assertAll(
@@ -953,8 +969,6 @@ class StateDialogueTest {
     @CsvSource(delimiter = '|', value = {
                         "text                       | Name   q) leave   ?",
                         "int                        | Name   q) leave   ?",
-                        "enum[alpha,beta]           | Name   1) alpha   2) beta   q) leave   ?",
-                        "list<enum[alpha,beta]>     | Name   Take none? [Enter]   1) [ ] alpha   2) [ ] beta   q) leave   ?",
                         "list<text>                 | Name   Take none? [Enter]   q) leave   ?",
                         "text?                      | Name   Skip? [Enter]   q) leave   ?",
                         "int?                       | Name   Skip? [Enter]   q) leave   ?",
@@ -995,12 +1009,12 @@ class StateDialogueTest {
         var writer = new StringWriter();
         var input = Generators.letterStrings(8, 12).next();
 
-        var dialogue = dialogue(new RecordingSource(frame, completed()), "\n" + input + "\nq\n", writer);
+        var dialogue = dialogue(new RecordingSource(frame, completed()), input + "\nq\n", writer);
 
         assertThrows(StartPrompt.StartLeftException.class, dialogue::run);
 
         assertTrue(writer.toString().contains(input + " is not offered here: "
-                            + (type.startsWith("list") ? "Enter, 1, 2, q, ?" : "1, 2, q, ?")), writer.toString());
+                            + (type.startsWith("list") ? "Enter, 1-2, q, ?" : "1-2, q, ?")), writer.toString());
     }
 
     @Test
@@ -1059,8 +1073,8 @@ class StateDialogueTest {
         assertAll(
                             () -> assertTrue(output.contains("Record this choice? [Enter]"), output),
                             () -> assertFalse(output.contains("[1/1]"), output),
-                            () -> assertTrue(output.contains("Change the languages again    Keys:"), output),
-                            () -> assertTrue(output.contains("b) Back"), output),
+                            () -> assertTrue(output.contains("The first language is the one plan-marshall speaks"), output),
+                            () -> assertTrue(output.contains("b) back"), output),
                             () -> assertEquals("Language \u00b7 Change the languages again",
                                                 dialogue(new FakeSource(frame).later(), "", new StringWriter()).stepLine(frame)));
     }
@@ -1195,7 +1209,7 @@ class StateDialogueTest {
                             Map.of(), List.of(new StateDialogue.Link("choose", "next", true)));
         var writer = new StringWriter();
         var out = new PrintWriter(writer, true);
-        var reader = new BufferedReader(new StringReader("\n1\n1\n"));
+        var reader = new BufferedReader(new StringReader("\n1 3\n\n"));
         var dialogue = new StateDialogue(new RecordingSource(language, harness, completed()), out, "en",
                             (loc, stateId) -> new ChoicePrompt(reader, out, loc, stateId));
 
@@ -1276,10 +1290,10 @@ class StateDialogueTest {
     @Test
     @DisplayName("an answer the runtime refuses because the state moved on re-reads the state and shows the new one")
     void refusedAnswerOfAMovedStateReReadsTheState() throws Exception {
-        var propose = StateDialogue.fromJson("""
-                            {"state":"roles.propose","operator":{"state":{"state_id":"roles.propose","kind":"job"},
-                              "facts":{"summary":"The steward proposes 2 departures"},
-                              "links":[{"id":"submitted","rel":"next","method":"POST","preselected":true}]}}
+        var failed = StateDialogue.fromJson("""
+                            {"state":"providers.failed","operator":{"state":{"state_id":"providers.failed","kind":"operator_wait"},
+                              "facts":{"summary":"A provider did not answer"},
+                              "links":[{"id":"retry","rel":"next","method":"POST","preselected":true}]}}
                             """, 7, false);
         var review = StateDialogue.fromJson("""
                             {"state":"roles.review","operator":{"state":{"state_id":"roles.review","kind":"operator_wait"},
@@ -1293,7 +1307,7 @@ class StateDialogueTest {
 
             @Override
             public StateDialogue.Frame fetch() {
-                var frame = moved ? review : propose;
+                var frame = moved ? review : failed;
                 reads.add(frame.stateId());
                 return frame;
             }
@@ -1301,7 +1315,7 @@ class StateDialogueTest {
             @Override
             public StateDialogue.Frame choose(String linkId) throws IOException {
                 sent.add(linkId);
-                if ("submitted".equals(linkId)) {
+                if ("retry".equals(linkId)) {
                     // The automatic move left the state while its prompt was open.
                     moved = true;
                     throw new OperatorRefusedException("onboard", ApiErrorCode.ACT_NOT_AVAILABLE);
@@ -1314,9 +1328,9 @@ class StateDialogueTest {
         dialogue(source, "\n\n", writer).run();
 
         assertAll(
-                            () -> assertEquals(List.of("submitted", "accept"), sent,
+                            () -> assertEquals(List.of("retry", "accept"), sent,
                                                 "the refused answer is not sent to another link of the new state"),
-                            () -> assertEquals(List.of("roles.propose", "roles.review"), reads),
+                            () -> assertEquals(List.of("providers.failed", "roles.review"), reads),
                             // The new state is drawn with its own title of the catalogue.
                             () -> assertTrue(writer.toString().contains("Give every role a harness and a model"),
                                                 writer.toString()));
@@ -1363,7 +1377,7 @@ class StateDialogueTest {
                             """, 7, false);
         var source = new RecordingSource(propose, completed());
         var writer = new StringWriter();
-        dialogue(source, "\n2\n", writer).run();
+        dialogue(source, "2\n\n", writer).run();
         var proposalOutput = writer.toString();
 
         var speech = StateDialogue.fromJson("""
@@ -1389,9 +1403,9 @@ class StateDialogueTest {
                             () -> assertEquals(List.of("yes_remember"), speechSource.sent),
                             () -> assertTrue(speechOutput.contains("Allow these methods for dictation?"),
                                                 speechOutput),
-                            () -> assertTrue(speechOutput.contains("r) Yes, and don't ask again"),
+                            () -> assertTrue(speechOutput.contains("r) yes, and don't ask again"),
                                                 speechOutput),
-                            () -> assertFalse(speechOutput.contains("y) Yes"),
+                            () -> assertFalse(speechOutput.contains("y) yes"),
                                                 "transcribe_browser is remembered only: " + speechOutput));
     }
 

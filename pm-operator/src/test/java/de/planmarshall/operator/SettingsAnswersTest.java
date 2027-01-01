@@ -1,0 +1,219 @@
+/*
+ * Copyright © 2026-present Oliver Wolff
+ *
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ *
+ * All rights reserved. This file is part of plan-marshall-mcp, which is proprietary software.
+ * No right to use, copy, modify or distribute this file is granted; see the LICENSE.md file at
+ * the root of this repository.
+ */
+package de.planmarshall.operator;
+
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
+
+import de.planmarshall.mock.StandardScenarios;
+
+/**
+ * What the settings say to an answer, over the mock's own states: a value the runtime does not offer is
+ * refused before anything is sent, and a recorded one is said back once, in words
+ * ({@code doc/design/terminal-client/08-transcripts-later.adoc}).
+ */
+@EnableGeneratorController
+@DisplayName("the settings answer what was typed")
+class SettingsAnswersTest {
+
+    private static final String EN = "en_US.UTF-8";
+    private static final String DE = "de_DE.UTF-8";
+
+    private static StartTestSupport.Outcome run(String locale, String typed, String... args) throws Exception {
+        return StartTestSupport.runIn(locale, StandardScenarios.FULLY_ONBOARDED, typed, args);
+    }
+
+    private static String plain(StartTestSupport.Outcome outcome) {
+        return TestText.plain(outcome.rendered());
+    }
+
+    static Stream<Arguments> unknownValues() {
+        var unknown = "x" + Generators.letterStrings(4, 9).next();
+        return Stream.of(
+                            Arguments.of("--allow", "claude:" + unknown, List.of("models", "--allow", "claude:" + unknown)),
+                            Arguments.of("--set", "claude:" + unknown,
+                                                List.of("roles", "--set", "outline=claude:" + unknown)),
+                            Arguments.of("--use", unknown, List.of("providers", "--use", unknown)),
+                            Arguments.of("--default", unknown, List.of("harnesses", "--default", unknown, "--consent", "scan_harnesses")),
+                            Arguments.of("--interface", unknown, List.of("language", "--interface", unknown)),
+                            Arguments.of("--landing", unknown, List.of("plan-defaults", "--landing", unknown)));
+    }
+
+    @ParameterizedTest(name = "{0} {1}")
+    @MethodSource("unknownValues")
+    @DisplayName("CR2-024: a value outside what the state offers is refused, and with --no-input the run stops with 3")
+    void unknownValueIsRefused(String option, String value, List<String> verb) throws Exception {
+        var line = new ArrayList<>(List.of("config"));
+        line.addAll(verb);
+        line.add("--no-input");
+
+        var outcome = run(EN, "", line.toArray(String[]::new));
+
+        var text = plain(outcome);
+        assertAll(
+                            () -> assertEquals(3, outcome.code(), text),
+                            () -> assertTrue(text.contains(option + " does not take " + value), text),
+                            () -> assertFalse(text.contains("recorded"), text));
+    }
+
+    @Test
+    @DisplayName("CR2-024: a configuration key the runtime does not know is refused and not written")
+    void unknownKeyIsRefused() throws Exception {
+        var key = "x" + Generators.letterStrings(4, 9).next() + ".value";
+
+        var outcome = run(EN, "", "config", "set", key, "1", "--no-input");
+
+        var text = plain(outcome);
+        assertAll(
+                            () -> assertEquals(1, outcome.code(), text),
+                            () -> assertTrue(text.contains(key), text),
+                            () -> assertFalse(text.contains("✓"), text));
+    }
+
+    @Test
+    @DisplayName("CR2-024: a token kind the provider does not accept is refused before the token is asked for")
+    void unknownTokenKindIsRefused() throws Exception {
+        var kind = "x" + Generators.letterStrings(4, 9).next();
+
+        var outcome = run(EN, "", "credentials", "set", "github", "--kind", kind);
+
+        var text = plain(outcome);
+        assertAll(
+                            () -> assertEquals(1, outcome.code(), text),
+                            () -> assertTrue(text.contains("--kind does not take " + kind), text),
+                            () -> assertTrue(text.contains("fine-grained, classic"), text),
+                            () -> assertFalse(text.contains("not shown while you type"), text));
+    }
+
+    @Test
+    @DisplayName("?n of the consents names each script with its arguments and its digest")
+    void questionMarkListsTheScriptsOfAConsent() throws Exception {
+        var listed = plain(run(EN, "q\n", "config", "consents"));
+        var number = listed.lines().filter(line -> line.contains("run_checkout_scripts")).findFirst()
+                            .map(line -> line.strip().split("\\)")[0]).orElse("none in " + listed);
+
+        var text = plain(run(EN, "?" + number + "\nq\n", "config", "consents"));
+
+        assertAll(
+                            () -> assertTrue(listed.contains("?" + number + " lists them"), listed),
+                            () -> assertTrue(text.contains("./mvnw verify -Ppre-commit"), text),
+                            () -> assertTrue(text.contains("./scripts/setup.sh --offline"), text),
+                            () -> assertTrue(text.contains("4f1c2e9ab07d3358c6e1f0a92b7d84ce5a630f19d2b8c7e4410f6a3d9be2c571"),
+                                                text),
+                            () -> assertTrue(text.contains("b92d07c3e5f8416a0cd37e1b68fa249d73c05e8f1a6b4d92e7308cf5d14ab6e0"),
+                                                text));
+    }
+
+    @Test
+    @DisplayName("CR2-239: what a withdrawal means is said once, where it is decided")
+    void consequenceOfAWithdrawalIsSaidOnce() throws Exception {
+        var text = plain(run(EN, "1\n\nq\n", "config", "consents"));
+
+        assertAll(
+                            () -> assertEquals(1, text.split("sked again", -1).length - 1, text),
+                            () -> assertTrue(text.contains("✓ 1 consent withdrawn."), text));
+    }
+
+    @Test
+    @DisplayName("in German the step of a withdrawn consent stands in the dative")
+    void germanStepStandsInTheDative() throws Exception {
+        var text = plain(run(DE, "4\nb\nv\n", "config", "consents"));
+
+        assertAll(
+                            () -> assertTrue(text.contains("Wird in der Einrichtung") || text.contains("Wird in der Projekteinrichtung"),
+                                                text),
+                            () -> assertFalse(text.contains("Wird in die "), text));
+    }
+
+    @Test
+    @DisplayName("config documents --mode prints the rows of the choice once")
+    void documentsRowsStandOnce() throws Exception {
+        var text = plain(run(EN, "", "config", "documents", "--mode", "copy", "--yes"));
+
+        assertEquals(1, text.lines().filter(line -> line.strip().startsWith("1) ")).count(), text);
+    }
+
+    @Test
+    @DisplayName("CR2-036: a run says each setting with its label and its new value, and that it is recorded")
+    void settingIsSaidWithItsLabelOnce() throws Exception {
+        var text = plain(run(EN, "", "config", "plan-defaults", "--landing", "main", "--yes"));
+
+        assertAll(
+                            () -> assertEquals(1, text.lines().filter(line -> line.startsWith("  ✓ Landing")).count(), text),
+                            () -> assertTrue(text.contains("✓ Plan defaults recorded"), text),
+                            () -> assertFalse(text.contains("plan_defaults."), text),
+                            () -> assertFalse(text.contains("run again"), text));
+    }
+
+    @Test
+    @DisplayName("CR2-209: the result names the role that was set, its new assignment and the one it replaces")
+    void resultNamesTheRoleThatWasSet() throws Exception {
+        var text = plain(run(EN, "", "config", "roles", "--set", "outline=claude:sonnet-5.5:high", "--yes"));
+
+        assertAll(
+                            () -> assertTrue(text.lines().anyMatch(line -> line.startsWith("  ✓ outline   ")
+                                                && line.contains("sonnet-5.5") && line.contains("← Claude Code · opus-5.5")),
+                                                text),
+                            () -> assertTrue(text.contains("✓ Roles recorded"), text));
+    }
+
+    @Test
+    @DisplayName("CR2-225: checked providers stand with their last check, each check and the expiry of their token")
+    void providerChecksStandInLines() throws Exception {
+        var text = plain(run(EN, "", "config", "providers", "--verify", "--yes"));
+
+        assertAll(
+                            () -> assertTrue(text.contains("GitHub (gh)   ✓ ready"), text),
+                            () -> assertTrue(text.contains("last check  ✓ ready, "), text),
+                            () -> assertTrue(text.contains("✓  github.com reachable"), text),
+                            () -> assertTrue(text.contains("✓  permissions: contents, pull requests, checks (read and write)"),
+                                                text),
+                            () -> assertTrue(text.contains("✓  sonarcloud.io reachable"), text),
+                            () -> assertTrue(text.contains("✓ Providers checked: GitHub (gh) ready, SonarCloud ready."),
+                                                text));
+    }
+
+    @Test
+    @DisplayName("credentials verify shows the checks of the provider that uses the token")
+    void credentialCheckStandsInLines() throws Exception {
+        var text = plain(run(EN, "y\n", "credentials", "verify", "github"));
+
+        assertAll(
+                            () -> assertTrue(text.contains("✓  gh 2.71 is logged in as the same account"), text),
+                            () -> assertFalse(text.contains("sonarcloud.io"), text),
+                            () -> assertTrue(text.contains("github verified."), text));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"consents", "documents", "cleanup"})
+    @DisplayName("CR2-241: the title of each part of the settings is bold, as that of the settings")
+    void titlesHaveOneWeight(String part) throws Exception {
+        var rendered = run(EN, "q\n", "config", part).rendered();
+
+        var title = rendered.lines().filter(line -> !TestText.plain(line).isBlank()).findFirst().orElse("");
+        assertTrue(title.contains("\u001b[1m") || title.contains("\u001b[1;"), title);
+    }
+}

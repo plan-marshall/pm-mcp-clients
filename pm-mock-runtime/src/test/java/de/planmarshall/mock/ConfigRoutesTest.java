@@ -363,6 +363,9 @@ class ConfigRoutesTest {
                     "{\"link\":\"reconfigure:providers\"}"), runtime));
             client(runtime).send(authorized(HttpRequest.json("POST", "/api/v1/onboarding/step",
                     "{\"link\":\"set\",\"verify\":\"true\"}"), runtime));
+            // The check a run asks for ends in its result, which leads back to the settings.
+            client(runtime).send(authorized(HttpRequest.json("POST", "/api/v1/onboarding/step",
+                    "{\"link\":\"done\"}"), runtime));
             client(runtime).send(authorized(HttpRequest.json("POST", "/api/v1/onboarding/step",
                     "{\"link\":\"reconfigure:credentials\"}"), runtime));
             client(runtime).send(authorized(HttpRequest.json("POST", "/api/v1/onboarding/step",

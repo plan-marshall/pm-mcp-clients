@@ -548,9 +548,14 @@ public final class ProjectCommand implements Callable<Integer> {
             var dialogue = new StateDialogue(source, out, locale,
                                 stateId -> new ChoicePrompt(startPrompt, stateId)).style(OperatorStyle.of(context));
             try {
-                if (step != null && !step.isBlank()) {
-                    dialogue.initialFrame(source.choose(step));
+                var opened = new ProjectSetupChange(source, out, locale, OperatorStyle.of(context),
+                                    projectId)
+                                    .open(step, stateId -> new ChoicePrompt(startPrompt, stateId)
+                                                        .style(OperatorStyle.of(context)), dialogue);
+                if (opened.exitCode() != null) {
+                    return opened.exitCode();
                 }
+                dialogue.initialFrame(Objects.requireNonNull(opened.frame()));
                 // A project setup that ends without reaching its final state did not complete: the
                 // exit-code table's 3, the same code the onboarding run leaves with.
                 return dialogue.run().isFinal() ? 0 : EXIT_NEEDS_INPUT;

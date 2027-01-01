@@ -15,6 +15,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import lombok.experimental.UtilityClass;
 
+import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLayout;
 
 /**
@@ -32,6 +33,9 @@ public class PromptWrap {
 
     /** The width a prompt is wrapped to where the terminal reports none. */
     public static final int DEFAULT_WIDTH = 80;
+
+    /** What marks the act that Enter takes. */
+    private static final String ENTER = "[Enter]";
 
     /** The separator as the pattern a prompt is split at. */
     private static final Pattern BETWEEN = Pattern.compile(SEPARATOR, Pattern.LITERAL);
@@ -57,6 +61,26 @@ public class PromptWrap {
         }
         var rows = rows(List.of(BETWEEN.split(prompt, -1)), columns);
         return String.join(System.lineSeparator(), rows);
+    }
+
+    /**
+     * Gives the act that Enter takes its weight, its {@code [Enter]} included, and nothing else of the prompt.
+     *
+     * @param prompt the prompt, already wrapped: the weight takes no cells
+     * @param style  the weights the terminal allows
+     * @return the prompt as it is drawn
+     */
+    public static String weighted(String prompt, Style style) {
+        var enter = prompt.indexOf(ENTER);
+        if (enter < 0) {
+            return prompt;
+        }
+        var gap = prompt.lastIndexOf(SEPARATOR, enter);
+        var row = prompt.lastIndexOf('\n', enter);
+        var start = Math.max(gap < 0 ? 0 : gap + SEPARATOR.length(), row + 1);
+        var end = enter + ENTER.length();
+        return prompt.substring(0, start) + style.paint(Style.Role.PLACE, prompt.substring(start, end))
+                            + prompt.substring(end);
     }
 
     /**

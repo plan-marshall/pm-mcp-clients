@@ -99,16 +99,19 @@ final class SpeechDialogue {
     /**
      * @param locale the interface locale
      * @param frame  the state of the choice
+     * @param marks  the methods with their numbers and marks, or {@code null} where the state asks for none
      * @return the lines of the choice: that the terminal records no audio, and each method with
      *         where what is dictated goes and, where its check did not pass or it cannot be used now,
      *         the reason
      */
-    static List<String> choiceContent(String locale, StateDialogue.Frame frame) {
+    static List<String> choiceContent(String locale, StateDialogue.Frame frame, @Nullable MarkedChoices marks) {
         var lines = new ArrayList<String>();
         lines.add(MessageCatalogue.format(locale, "onboard.roles.speech.terminal_note", Map.of()));
         var number = 1;
         for (var method : SpeechMethod.values()) {
-            lines.add(number + ") " + MessageCatalogue.format(locale, KEY_METHOD, Map.of(METHOD, method.wireValue())));
+            var name = MessageCatalogue.format(locale, KEY_METHOD, Map.of(METHOD, method.wireValue()));
+            var marked = marks == null ? null : marks.header(PARAM_METHODS, method.wireValue(), name);
+            lines.add(marked == null ? number + ") " + name : marked);
             lines.add("   " + where(locale, method, null));
             var reason = reasonAtMethod(locale, frame, method);
             if (reason != null) {
@@ -129,22 +132,6 @@ final class SpeechDialogue {
             names.add(MessageCatalogue.format(locale, KEY_METHOD, Map.of(METHOD, method.wireValue())));
         }
         return names;
-    }
-
-    /**
-     * @param locale the interface locale
-     * @param names  names the prompt returned
-     * @return the methods they name, in the order of the contract
-     */
-    static List<SpeechMethod> methodsOf(String locale, List<?> names) {
-        var all = methodNames(locale);
-        var methods = new ArrayList<SpeechMethod>();
-        for (var method : SpeechMethod.values()) {
-            if (names.contains(all.get(method.ordinal()))) {
-                methods.add(method);
-            }
-        }
-        return methods;
     }
 
     /**
@@ -177,6 +164,16 @@ final class SpeechDialogue {
             }
         }
         return null;
+    }
+
+    /**
+     * @param frame the state a check of the walk led to
+     * @return whether the check did not pass
+     */
+    static boolean checkFailed(StateDialogue.Frame frame) {
+        var check = checkOf(frame);
+        var outcome = check != null ? SpeechCheckOutcome.fromWire(JsonTree.string(check, SpeechCheckOutcome.KEY_OUTCOME)) : null;
+        return outcome != null && outcome.reasonKey() != null;
     }
 
     private static @Nullable Map<String, Object> checkOf(StateDialogue.Frame frame) {

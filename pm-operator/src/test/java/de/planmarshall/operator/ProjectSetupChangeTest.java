@@ -1,0 +1,168 @@
+/*
+ * Copyright © 2026-present Oliver Wolff
+ *
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ *
+ * All rights reserved. This file is part of plan-marshall-mcp, which is proprietary software.
+ * No right to use, copy, modify or distribute this file is granted; see the LICENSE.md file at
+ * the root of this repository.
+ */
+package de.planmarshall.operator;
+
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
+
+import de.planmarshall.mock.StandardScenarios;
+
+/**
+ * Where {@code project setup} opens, over the mock's own projects: at the step that is named, or at what the
+ * operator chooses to change ({@code doc/design/terminal-client/17-projects.adoc}).
+ */
+@EnableGeneratorController
+@DisplayName("project setup opens where the operator wants to change something")
+class ProjectSetupChangeTest {
+
+    private static final String EN = "en_US.UTF-8";
+    private static final String DE = "de_DE.UTF-8";
+    /** A project that is set up, and one whose setup has not been finished. */
+    private static final String READY = "pm-mcp-core";
+    private static final String OPEN = "cui-parent";
+
+    private static StartTestSupport.Outcome setup(String locale, String typed, String... args) throws Exception {
+        var line = new String[args.length + 2];
+        line[0] = "project";
+        line[1] = "setup";
+        System.arraycopy(args, 0, line, 2, args.length);
+        return StartTestSupport.runIn(locale, StandardScenarios.PROJECTS_AND_START, typed, line);
+    }
+
+    private static String plain(StartTestSupport.Outcome outcome) {
+        return TestText.plain(outcome.rendered());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', textBlock = """
+                        own          | [4/10] Own settings
+                        kit          | [4/10] Own settings
+                        team         | [5/10] Team settings
+                        architecture | [6/10] Architecture
+                        landing      | [7/10] Landing
+                        roles        | [8/10] Roles
+                        """)
+    @DisplayName("each step the verb names opens that step")
+    void stepOpensThatStep(String step, String line) throws Exception {
+        var text = plain(setup(EN, "q\n", READY, step));
+
+        assertAll(
+                            () -> assertTrue(text.contains(line + " · project " + READY), text),
+                            () -> assertFalse(text.contains("Identity"), text));
+    }
+
+    @Test
+    @DisplayName("the descriptions open behind the discovery of the modules")
+    void descriptionsOpenBehindTheDiscovery() throws Exception {
+        var text = plain(setup(EN, "q\n", READY, "descriptions"));
+
+        assertTrue(text.contains("[9/10] Descriptions · project " + READY + " · Describe the modules of " + READY + "?"),
+                            text);
+    }
+
+    @Test
+    @DisplayName("the identity of a project that is set up is its name")
+    void identityRenames() throws Exception {
+        var name = Generators.letterStrings(4, 12).next();
+
+        var outcome = setup(EN, "\n" + name + "\n", READY, "identity");
+
+        var text = plain(outcome);
+        assertAll(
+                            () -> assertEquals(0, outcome.code(), text),
+                            () -> assertTrue(text.contains("✓ " + READY + " is now called " + name), text),
+                            () -> assertFalse(text.contains(READY + " is ready"), text));
+    }
+
+    @Test
+    @DisplayName("a step the setup does not stand at is said, and Enter records nothing")
+    void anotherStepIsSaidAndNothingIsRecorded() throws Exception {
+        var outcome = setup(EN, "\n\n", OPEN, "roles");
+
+        var text = plain(outcome);
+        assertAll(
+                            () -> assertEquals(3, outcome.code(), text),
+                            () -> assertTrue(text.contains("stands at \"The project's name\", not at roles. Nothing was sent."),
+                                                text),
+                            () -> assertTrue(text.contains("pm-operator project setup " + OPEN), text),
+                            () -> assertFalse(text.contains("is ready"), text));
+    }
+
+    @Test
+    @DisplayName("a word that is no step is refused with the steps there are")
+    void unknownStepIsRefused() throws Exception {
+        var step = "x" + Generators.letterStrings(4, 9).next();
+
+        var outcome = setup(EN, "", READY, step);
+
+        var text = plain(outcome);
+        assertAll(
+                            () -> assertEquals(2, outcome.code(), text),
+                            () -> assertTrue(text.contains(step + " is no step of the setup. Steps: identity, own, kit, team, "
+                                                + "architecture, landing, roles, descriptions"), text));
+    }
+
+    @Test
+    @DisplayName("CR2-178: a project that is set up asks what to change")
+    void setUpProjectAsksWhatToChange() throws Exception {
+        var text = plain(setup(EN, "4\nq\n", READY));
+
+        assertAll(
+                            () -> assertTrue(text.contains(READY + " · Setup · What do you want to change?"), text),
+                            () -> assertTrue(text.contains("1) Go through the whole setup again"), text),
+                            () -> assertTrue(text.contains("2) Own settings and kit"), text),
+                            () -> assertTrue(text.contains("9) Name of the project"), text),
+                            () -> assertTrue(text.contains("[5/10] Team settings · project " + READY), text));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1", "2", "3", "5", "6"})
+    @DisplayName("an aspect that is answered returns to the project and ends the setup")
+    void answeredAspectEndsTheSetup(String number) throws Exception {
+        var outcome = setup(EN, number + "\n\n", READY);
+
+        var text = plain(outcome);
+        assertAll(
+                            () -> assertEquals(0, outcome.code(), text),
+                            () -> assertTrue(text.contains(READY + " is ready"), text));
+    }
+
+    @Test
+    @DisplayName("leaving the question sends nothing and names the project, in German too")
+    void leavingTheQuestionNamesTheProject() throws Exception {
+        var outcome = setup(DE, "?\nv\n", READY);
+
+        var text = plain(outcome);
+        assertAll(
+                            () -> assertEquals(3, outcome.code(), text),
+                            () -> assertTrue(text.contains(READY + " · Einrichtung · Was möchtest du ändern?"), text),
+                            () -> assertTrue(text.contains("Tippe die Nummer dessen"), text),
+                            () -> assertTrue(text.contains(READY + " · Einrichtung verlassen. Es wurde nichts gesendet"), text));
+    }
+
+    @Test
+    @DisplayName("CR2-252: leaving a setup names the project")
+    void leavingASetupNamesTheProject() throws Exception {
+        var text = plain(setup(EN, "q\n", OPEN));
+
+        assertTrue(text.contains("Left [2/10] Identity of " + OPEN), text);
+    }
+}

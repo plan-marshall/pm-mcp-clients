@@ -1753,7 +1753,16 @@ public final class PmConsole {
                                 Map.of("runtime", TerminalSanitizer.sanitizeLine(statusVersion),
                                                     "console", ownVersion))));
         }
+        // Enter on the empty prompt continues the first open setup: the block says which one.
+        badges.get().stream().filter(PmConsole::continuesOnEnter).findFirst()
+                            .ifPresent(setup -> out.println(AsciiOutput.text(context, MessageCatalogue.format(locale(),
+                                                "operator.console.open_setup", Map.of("setup", setup.text())))));
         out.flush();
+    }
+
+    private static boolean continuesOnEnter(ConsoleBadge badge) {
+        return badge.kind() == ConsoleBadge.Kind.MACHINE_SETUP
+                            || badge.kind() == ConsoleBadge.Kind.PROJECT_SETUP && badge.projectId() != null;
     }
 
     private static String lifecycleOf(@Nullable Map<String, Object> status) {

@@ -134,7 +134,7 @@ class ConfigSettingsTest {
                             () -> assertEquals(StartPrompt.EXIT_NOT_FINISHED, code, text + err),
                             () -> assertTrue(text.contains("Change: config language"), text),
                             () -> assertTrue(text.contains("1)"), text),
-                            () -> assertFalse(err.toString().contains("?1 is not offered"), err.toString()));
+                            () -> assertFalse(text.contains("?1 is not offered"), text));
     }
 
     @Test
@@ -151,6 +151,30 @@ class ConfigSettingsTest {
                             () -> assertEquals(StartPrompt.EXIT_NOT_FINISHED, code, out + err.toString()),
                             () -> assertTrue(consents > 0, out.toString()),
                             () -> assertEquals("", lines.get(consents - 1), "a blank line ends the Tokens group: " + lines));
+    }
+
+    @Test
+    @DisplayName("a key with a slash is shown quoted and its token is rotated under the key as it is")
+    void keyWithASlashIsRotatedFromTheMenu() throws Exception {
+        var key = Generators.letterStrings(3, 8).next() + "/" + Generators.letterStrings(3, 8).next();
+        var server = fixture.start((request, response) -> {
+            if ("/api/v1/machine/settings".equals(request.target())) {
+                response.json(200, settings.replace("\"key\":\"github\"", "\"key\":\"" + key + "\""));
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        run(context("?3\n3\n"), "config");
+
+        var text = TestText.plain(out.toString());
+        assertAll(
+                            () -> assertTrue(text.contains("Change: credentials rotate \"" + key + "\""), text),
+                            () -> assertTrue(server.requests().stream().map(request -> request.target())
+                                                .anyMatch(target -> target.startsWith("/api/v1/credentials/")
+                                                                    && target.contains(key.replace("/", "%2F"))
+                                                                    && !target.contains("%22")),
+                                                () -> server.requests().toString()));
     }
 
     private OperatorContext context(String typed) {
@@ -192,7 +216,7 @@ class ConfigSettingsTest {
 
         assertAll(
                             () -> assertEquals(0, outcome.code(), outcome.rendered()),
-                            () -> assertTrue(outcome.rendered().contains("language run again"),
+                            () -> assertTrue(outcome.rendered().contains("Languages recorded"),
                                                 outcome.rendered()));
     }
 

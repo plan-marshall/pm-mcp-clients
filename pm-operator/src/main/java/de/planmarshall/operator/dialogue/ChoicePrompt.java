@@ -22,6 +22,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.IntFunction;
 import org.jline.reader.EndOfFileException;
 import org.jline.reader.LineReader;
 import org.jline.reader.UserInterruptException;
@@ -140,6 +141,7 @@ public final class ChoicePrompt {
     private @Nullable String title;
     private Style.Role titleRole = Style.Role.PLACE;
     private @Nullable String explanation;
+    private @Nullable IntFunction<@Nullable String> itemExplainer;
     private @Nullable String epicTold;
     private boolean noInput;
     private @Nullable String leaveLabel;
@@ -269,6 +271,17 @@ public final class ChoicePrompt {
         return this;
     }
 
+    /**
+     * Explains one item of the list a state prints on {@code ?<n>}.
+     *
+     * @param explainer gives the explanation of a 1-based item number, or {@code null} where there is none
+     * @return this prompt
+     */
+    public ChoicePrompt explainingItems(IntFunction<@Nullable String> explainer) {
+        this.itemExplainer = Objects.requireNonNull(explainer, "explainer");
+        return this;
+    }
+
     public ChoicePrompt epicTold(String epicTold) {
         this.epicTold = epicTold;
         return this;
@@ -393,7 +406,7 @@ public final class ChoicePrompt {
             if (isQuit(line)) {
                 throw left();
             }
-            if (!explained(line, choiceKeys())) {
+            if (!explained(line)) {
                 var chosen = choiceFor(line);
                 if (chosen != null) {
                     return echoed(chosen);
@@ -423,12 +436,18 @@ public final class ChoicePrompt {
                 throw left();
             }
             if ("?".equals(line)) {
-                printExplanation(keys);
+                printExplanation();
+                continue;
+            }
+            if (explainedItem(line)) {
                 continue;
             }
             var matched = keys.match(line);
             if (matched != null) {
                 return matched;
+            }
+            if (keys.accepts(line)) {
+                return line;
             }
             if (line.isEmpty()) {
                 printLine(NO_DEFAULT_KEY, Map.of());
@@ -489,7 +508,7 @@ public final class ChoicePrompt {
             if (isQuit(line)) {
                 throw left();
             }
-            if (!explained(line, consentPromptKeys(false))) {
+            if (!explained(line)) {
                 var answer = consentAnswer(line);
                 if (answer != null) {
                     return answer;
@@ -523,7 +542,7 @@ public final class ChoicePrompt {
             if (isQuit(line)) {
                 throw left();
             }
-            if (explained(line, consentPromptKeys(true))) {
+            if (explained(line)) {
                 continue;
             }
             var answer = rememberableConsentAnswer(line);
@@ -611,7 +630,7 @@ public final class ChoicePrompt {
             if (line.isEmpty()) {
                 return selected.stream().map(choices::get).toList();
             }
-            if (explained(line, multiKeys())) {
+            if (explained(line)) {
                 continue;
             }
             if (!toggleTokens(selected, line)) {
@@ -943,15 +962,13 @@ public final class ChoicePrompt {
     /**
      * Asks an onboarding or project state: the primary link as the question {@code
      * {action}? [Enter]}, the other links by their catalogue letter key or their number when they
-     * carry none, and {@code ?} for the one generic help of every state.
+     * carry none, and {@code ?} for the explanation of the state.
      *
-     * @param stateTitle   the title of the state, for the generic help
      * @param stateChoices the links the state offers
      * @param keepLabel    the keep line the caller declares, or {@code null}
      * @return the id of the chosen link
      */
-    public String askState(String stateTitle, List<StateChoice> stateChoices,
-                        @Nullable String keepLabel) {
+    public String askState(List<StateChoice> stateChoices, @Nullable String keepLabel) {
         if (noInput) {
             throw new StartPrompt.MissingInputException(stateId,
                                 stateChoices.stream().filter(StateChoice::preselected)
@@ -970,17 +987,20 @@ public final class ChoicePrompt {
             if (isQuit(line)) {
                 throw left();
             }
-            var chosen = chooseState(stateTitle, stateChoices, keepLabel, primary, line);
+            var chosen = chooseState(stateChoices, keepLabel, primary, line);
             if (chosen != null) {
                 return chosen;
             }
         }
     }
 
-    private @Nullable String chooseState(String stateTitle, List<StateChoice> stateChoices,
-                        @Nullable String keepLabel, @Nullable StateChoice primary, String line) {
+    private @Nullable String chooseState(List<StateChoice> stateChoices, @Nullable String keepLabel,
+                        @Nullable StateChoice primary, String line) {
         if ("?".equals(line)) {
-            explainState(stateTitle, stateKeys(primary, stateChoices, keepLabel).offered());
+            printExplanation();
+            return null;
+        }
+        if (explainedItem(line)) {
             return null;
         }
         if (line.isEmpty()) {
@@ -1002,18 +1022,32 @@ public final class ChoicePrompt {
      * Asks a consent state one by one: no Enter default, the keys {@code y}, {@code r} and
      * {@code n} (German {@code j}, {@code m}, {@code n}) and an Enter that re-prompts.
      *
-     * @param stateTitle   the title of the state, for the generic help
      * @param stateChoices the consent links ({@code yes}, {@code yes_remember} where offered,
      *                     {@code no})
      * @return the id of the chosen consent link
      */
-    public String askStateConsent(String stateTitle, List<StateChoice> stateChoices) {
+    public String askStateConsent(List<StateChoice> stateChoices) {
+        return askStateConsent(stateChoices, null);
+    }
+
+    /**
+     * Asks one consent of a state that asks several.
+     *
+     * @param stateChoices the answers of this consent
+     * @param question     what is asked, at the start of the prompt line, or {@code null} where the state
+     *                     asks one consent and its title says it
+     * @return the id of the chosen answer
+     */
+    String askStateConsent(List<StateChoice> stateChoices, @Nullable String question) {
         if (noInput) {
             throw new StartPrompt.MissingInputException(stateId, "consent", null);
         }
         prepare();
         var keys = consentKeys(stateChoices);
         var offered = stateConsentKeys(stateChoices, keys);
+        if (question != null) {
+            offered.lead(question);
+        }
         var rememberable = stateChoices.stream()
                             .anyMatch(c -> "yes_remember".equals(c.id()) || "remember".equals(c.id()));
         while (true) {
@@ -1023,7 +1057,7 @@ public final class ChoicePrompt {
                 throw left();
             }
             if ("?".equals(line)) {
-                explainState(stateTitle, offered.offered());
+                printExplanation();
             } else if (line.isEmpty()) {
                 printLine(rememberable ? "operator.dialogue.consent.type_ynr"
                                     : "operator.dialogue.consent.type_yn", Map.of());
@@ -1306,17 +1340,19 @@ public final class ChoicePrompt {
         return null;
     }
 
-    private void explainState(String stateTitle, String keysOffered) {
-        if (explanation != null) {
-            printParagraph(explanation);
+    /** @return whether the line asked for the explanation of an item that has one, which is then printed */
+    private boolean explainedItem(String line) {
+        if (itemExplainer == null || line.length() < 2 || line.charAt(0) != '?') {
+            return false;
         }
-        printStateHelp(stateTitle, keysOffered);
-    }
-
-    private void printStateHelp(String stateTitle, String keysOffered) {
-        out.println("  " + MessageCatalogue.format(locale, "operator.state.help",
-                            Map.of("title", stateTitle, "keys", keysOffered)));
+        var number = integerOf(line.substring(1).trim());
+        var text = number == null || number < 1 ? null : itemExplainer.apply(number);
+        if (text == null) {
+            return false;
+        }
+        printParagraph(text);
         out.flush();
+        return true;
     }
 
     private String nextLine(String prompt) {
@@ -1344,7 +1380,7 @@ public final class ChoicePrompt {
 
     private @Nullable String readLine(String prompt) {
         try {
-            return input.readLine(ascii(prompt));
+            return input.readLine(ascii(PromptWrap.weighted(prompt, style)));
         } catch (UserInterruptException _) {
             // Ctrl+C is not q: the exit-code table gives it 130. It says where it stopped, as q does.
             throw interrupted();
@@ -1425,9 +1461,9 @@ public final class ChoicePrompt {
         out.flush();
     }
 
-    private boolean explained(String line, PromptKeys keys) {
+    private boolean explained(String line) {
         if ("?".equals(line)) {
-            printExplanation(keys);
+            printExplanation();
             return true;
         }
         if (line.startsWith("?") && line.length() > 1) {
@@ -1437,11 +1473,10 @@ public final class ChoicePrompt {
         return false;
     }
 
-    private void printExplanation(PromptKeys keys) {
+    /** What explains the state; the keys stand in the prompt already and are never listed here. */
+    private void printExplanation() {
         if (explanation != null) {
             printParagraph(explanation);
-        } else if (title != null) {
-            printStateHelp(title, keys.offered());
         } else {
             printLine("operator.dialogue.no_explanation", Map.of());
         }

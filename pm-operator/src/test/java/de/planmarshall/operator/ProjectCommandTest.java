@@ -1273,7 +1273,7 @@ class ProjectCommandTest {
 
         var text = out.toString();
         assertAll(
-                            () -> assertTrue(selected.get().contains("\"link\":\"identity\""), selected.get()),
+                            () -> assertEquals("", selected.get(), "the setup stands at the step: nothing is sent"),
                             () -> assertTrue(text.contains("Record this choice? [Enter]"), text),
                             () -> assertFalse(text.contains("(step identity)"), text));
     }
@@ -1284,11 +1284,17 @@ class ProjectCommandTest {
         var selected = new AtomicReference<String>("");
         fixture.start((request, response) -> {
             if ("/api/v1/projects/cui-parent/setup".equals(request.target())) {
-                selected.set(request.bodyText());
-                response.json(200, """
+                var act = "POST".equals(request.method());
+                if (act) {
+                    selected.set(request.bodyText());
+                }
+                response.json(200, act ? """
                                     {"project_id":"cui-parent","state":"project.operator","step":4,
-                                     "total_steps":10,"id":"cui-parent","name":"cui-parent","pilot":false,
-                                     "links":{"set":{"href":"/api/v1/projects/cui-parent/setup"}}}
+                                     "total_steps":10,
+                                     "links":{"continue":{"href":"/api/v1/projects/cui-parent/setup"}}}
+                                    """ : """
+                                    {"project_id":"cui-parent","state":"project.completed","step":10,"total_steps":10,
+                                     "links":{"aspect:operator_values":{"href":"/api/v1/projects/cui-parent/setup"}}}
                                     """);
             } else {
                 response.send(404, null, "");
@@ -1299,9 +1305,10 @@ class ProjectCommandTest {
 
         var text = out.toString();
         assertAll(
-                            () -> assertTrue(selected.get().contains("\"link\":\"own\""), selected.get()),
-                            () -> assertTrue(text.contains("Record this choice? [Enter]"), text),
-                            () -> assertFalse(err.toString().contains("did not open step"), err.toString()));
+                            () -> assertTrue(selected.get().contains("\"link\":\"aspect:operator_values\""),
+                                                selected.get()),
+                            () -> assertTrue(text.contains("[4/10] Own settings"), text),
+                            () -> assertTrue(text.contains("Continue? [Enter]"), text));
     }
 
     @Test

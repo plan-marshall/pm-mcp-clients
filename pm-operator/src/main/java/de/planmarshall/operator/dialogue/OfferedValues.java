@@ -1,0 +1,179 @@
+/*
+ * Copyright © 2026-present Oliver Wolff
+ *
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ *
+ * All rights reserved. This file is part of plan-marshall-mcp, which is proprietary software.
+ * No right to use, copy, modify or distribute this file is granted; see the LICENSE.md file at
+ * the root of this repository.
+ */
+package de.planmarshall.operator.dialogue;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
+
+import org.jspecify.annotations.Nullable;
+
+import lombok.experimental.UtilityClass;
+
+import de.planmarshall.api.json.JsonTree;
+
+/**
+ * The values a state takes from the options of a verb. They are read from the state wherever it names
+ * them, so that a value no runtime offers is refused before it is sent
+ * ({@code 01-commands.adoc#direct-verbs}).
+ */
+@UtilityClass
+class OfferedValues {
+
+    /** The option that assigns roles, as {@code <role>=<harness>:<model>[:<effort>]}. */
+    static final String SET = "set";
+
+    private static final String HARNESS_ID = "harness_id";
+    private static final String HARNESSES = "harnesses";
+    private static final String MODELS = "models";
+    private static final String ROLES = "roles";
+    private static final String ROLE = "role";
+    private static final String ENUM = "enum[";
+    private static final Set<String> LANGUAGES = Set.of(Locale.getISOLanguages());
+    private static final List<String> EFFORTS = List.of("low", "medium", "high");
+    /** The harnesses whose profiles are shipped: one that was not found yet is added by its id too. */
+    private static final List<String> SHIPPED = List.of("claude", "opencode", "codex", "antigravity");
+
+    /**
+     * A value a state does not take.
+     *
+     * @param field   the fact the option answers
+     * @param value   the value that is refused
+     * @param allowed the values the state takes in its place
+     */
+    record Refused(String field, String value, List<String> allowed) {
+    }
+
+    /**
+     * @param frame a state
+     * @param facts the facts a verb answers states with
+     * @return the first value the state asks for and does not take; {@code null} where it takes them all
+     */
+    static @Nullable Refused firstRefused(StateDialogue.Frame frame, Map<String, String> facts) {
+        return facts.entrySet().stream().filter(entry -> frame.facts().containsKey(entry.getKey()))
+                            .map(entry -> refused(frame, facts, entry.getKey(), entry.getValue()))
+                            .filter(Objects::nonNull).findFirst().orElse(null);
+    }
+
+    /**
+     * @param facts the facts a verb answers states with
+     * @return the roles the verb assigns
+     */
+    static List<String> assignedRoles(Map<String, String> facts) {
+        return parts(facts.getOrDefault(SET, "")).map(part -> part.split("=", 2)[0]).toList();
+    }
+
+    private static @Nullable Refused refused(StateDialogue.Frame frame, Map<String, String> facts, String field,
+                        String value) {
+        return switch (field) {
+            case "model" -> LANGUAGES.contains(value.split("-", 2)[0]) || "same".equals(value) ? null
+                                : new Refused(field, value, List.of("same", "en", "de", "\u2026"));
+            case "add" -> unknown(field, value, Stream.concat(ids(frame, HARNESSES, HARNESS_ID, _ -> true).stream(),
+                                SHIPPED.stream()).distinct().toList());
+            case "remove" -> unknown(field, value, enrolled(frame));
+            case "default" -> unknown(field, value, Stream.concat(enrolled(frame).stream(),
+                                parts(facts.getOrDefault("add", ""))).distinct().toList());
+            case "allow" -> unknown(field, value, models(frame));
+            case "reset" -> unknown(field, value, ids(frame, ROLES, ROLE, _ -> true));
+            case "use", "without" -> unknown(field, value, ids(frame, "providers", "provider", _ -> true));
+            case SET -> parts(value).map(part -> refusedAssignment(frame, part)).filter(Objects::nonNull)
+                                .findFirst().orElse(null);
+            default -> unknown(field, value, closed(frame, field));
+        };
+    }
+
+    private static @Nullable Refused refusedAssignment(StateDialogue.Frame frame, String assignment) {
+        var role = assignment.split("=", 2);
+        var roles = ids(frame, ROLES, ROLE, _ -> true);
+        if (role.length < 2 || !roles.contains(role[0])) {
+            return new Refused(SET, role[0], roles);
+        }
+        // A model's id may hold a colon of its own, so the model that is offered is looked for in the text.
+        var offered = models(frame).stream()
+                            .filter(model -> role[1].equals(model) || role[1].startsWith(model + ":")).findFirst();
+        if (offered.isEmpty()) {
+            return new Refused(SET, role[1], models(frame));
+        }
+        var effort = role[1].substring(offered.get().length());
+        return effort.isEmpty() || EFFORTS.contains(effort.substring(1)) ? null
+                            : new Refused(SET, effort.substring(1), EFFORTS);
+    }
+
+    private static @Nullable Refused unknown(String field, String value, List<String> allowed) {
+        return allowed.isEmpty() ? null : parts(value).filter(part -> !allowed.contains(part)).findFirst()
+                            .map(part -> new Refused(field, part, allowed)).orElse(null);
+    }
+
+    private static Stream<String> parts(String value) {
+        return Stream.of(value.split(",")).map(String::strip).filter(part -> !part.isEmpty());
+    }
+
+    private static List<String> models(StateDialogue.Frame frame) {
+        return rows(frame, MODELS).stream().map(row -> row.get(HARNESS_ID) + ":" + row.get("model_id")).toList();
+    }
+
+    private static List<String> enrolled(StateDialogue.Frame frame) {
+        return ids(frame, HARNESSES, HARNESS_ID, row -> !Boolean.FALSE.equals(row.get("enrolled")));
+    }
+
+    private static List<String> ids(StateDialogue.Frame frame, String fact, String id,
+                        Predicate<Map<String, Object>> taken) {
+        return rows(frame, fact).stream().filter(taken).map(row -> String.valueOf(row.get(id))).toList();
+    }
+
+    private static List<Map<String, Object>> rows(StateDialogue.Frame frame, String fact) {
+        var rows = new ArrayList<Map<String, Object>>();
+        if (frame.facts().get(fact) instanceof List<?> items) {
+            for (var item : items) {
+                var row = JsonTree.asObject(item);
+                if (row != null) {
+                    rows.add(row);
+                }
+            }
+        }
+        return rows;
+    }
+
+    /**
+     * @param frame a state
+     * @param field a field whose type is a plain text
+     * @return the values the contract gives it, spelled as the state reports the present one; none where the
+     *         set is not closed
+     */
+    static List<String> of(StateDialogue.Frame frame, String field) {
+        var values = closed(frame, field);
+        var present = frame.facts().get(field) instanceof String text ? text : "";
+        var prefix = present.substring(0, present.lastIndexOf('.') + 1);
+        return values.stream().map(value -> prefix + value).toList();
+    }
+
+    /** The values of a field with a closed set: those of the link that sends it, and those of the contract. */
+    private static List<String> closed(StateDialogue.Frame frame, String field) {
+        var primary = frame.primary();
+        var type = primary == null ? null : primary.params().get(field);
+        if (type != null && type.startsWith(ENUM) && type.indexOf(']') > 0) {
+            return List.of(type.substring(ENUM.length(), type.indexOf(']')).split("\\|"));
+        }
+        return switch (field) {
+            case "interface" -> List.of("en", "de");
+            case "landing" -> List.of("pull-request", "main", "files");
+            case "method" -> List.of("test-first", "tests-after");
+            case "asking" -> List.of("every-phase", "key-points", "questions-only");
+            case "posture" -> List.of("minimal", "standard", "full", "unset");
+            case "store", "current" -> List.of("os", "file");
+            default -> List.of();
+        };
+    }
+}

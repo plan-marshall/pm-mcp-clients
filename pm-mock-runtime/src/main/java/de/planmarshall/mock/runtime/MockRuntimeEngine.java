@@ -1101,6 +1101,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     /** The interface and model language the machine recorded (UC-ONB-3); English until recorded. */
     private String machineLanguageInterface = LANGUAGE_CODE_ENGLISH;
     private String machineLanguageModel = LANGUAGE_CODE_ENGLISH;
+    private final RoleAnswers roleAnswers = new RoleAnswers();
     private Map<String, Object> machinePlanDefaults = new LinkedHashMap<>();
     private final List<Map<String, Object>> machineRememberedConsents = new ArrayList<>();
     /** The number the id of the next remembered consent is made of; never reused within a run. */
@@ -3981,7 +3982,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             }
             recordAspectAnswer(activeStateId, linkName, answerBody, channelOf(isWeb));
             transitionTo(onboardingTarget(activeStateId, linkName,
-                    pastTokenState(activeStateId, linkName, answerBody, target)));
+                    pastTokenState(activeStateId, linkName, answerBody, target),
+                    Boolean.parseBoolean(JsonTree.string(answerBody, KEY_VERIFY))));
             var entered = this.currentStateId.get();
             var next = currentScenario.get().state(entered);
             var declared = next != null ? next.representation() : Map.of();
@@ -11328,6 +11330,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             machineDocumentsMode = DocumentsMode.ASK.wireValue();
             machineLanguageInterface = LANGUAGE_CODE_ENGLISH;
             machineLanguageModel = LANGUAGE_CODE_ENGLISH;
+            roleAnswers.reset();
             machineCredentialStore = STORE_OS;
             storeMoveFrom = STORE_OS;
             storeMoveTo = STORE_OS;
@@ -11530,7 +11533,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             // The id the fixture names is the record's: the validation refused one named twice.
             consent.put(KEY_CONSENT_ID, declaredId);
         }
-        for (var member : List.of(KEY_PROJECT, KEY_SCRIPT_COUNT)) {
+        for (var member : List.of(KEY_PROJECT, KEY_SCRIPT_COUNT, "scripts")) {
             if (seeded.get(member) != null) {
                 consent.put(member, seeded.get(member));
             }
@@ -11604,6 +11607,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (state != null && state.representation() instanceof Map<?, ?> declared) {
             var rep = speechRegistry.represent(stateId, declared);
             proposeRecordedLanguage(stateId, rep);
+            roleAnswers.represent(stateId, rep);
             proposeRecordedProviders(stateId, rep);
             completeStoreFacts(stateId, rep);
             completeProviderCheck(stateId, rep);
@@ -11857,6 +11861,13 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return;
         }
         var chosen = chooseLink(state, linkName);
+        var roleRefusal = RoleAnswers.records(previousState, chosen.getKey())
+                ? RoleAnswers.refusal(stateFacts(previousState), body) : null;
+        if (roleRefusal != null) {
+            response.json(ApiErrorCode.INVALID_ARGUMENTS.status(), Map.of(KEY_ERROR,
+                    ApiErrorCode.INVALID_ARGUMENTS.wire(), KEY_MESSAGE, roleRefusal));
+            return;
+        }
         var link = chosen.getValue();
         if (link.status() >= 400) {
             response.json(link.status(), Map.of(KEY_ERROR,
@@ -11882,7 +11893,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             recordStepAnswer(previousState, linkName, body, channelOf(isWeb));
             transitionTo(onboardingTarget(previousState, linkName,
                     storeMoveTarget(previousState, linkName,
-                            pastTokenState(previousState, linkName, body, scenarioNext))));
+                            pastTokenState(previousState, linkName, body, scenarioNext)),
+                    Boolean.parseBoolean(JsonTree.string(body, KEY_VERIFY))));
             newState = currentStateId.get();
             served = mergeRepresentation(currentScenario.get().state(newState), newState);
         }
@@ -11910,13 +11922,19 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @param previousState the state the step left, may be {@code null}
      * @param linkName      the link the step took, may be {@code null}
      * @param scenarioNext  the state the scenario's link names
+     * @param verifyAsked   whether the step asked for a check of the providers
      * @return the state to enter
      */
     private String onboardingTarget(@Nullable String previousState, @Nullable String linkName,
-            String scenarioNext) {
+            String scenarioNext, boolean verifyAsked) {
         if ("auto.result".equals(previousState) && linkName != null && linkName.startsWith("change:")) {
             onboardingChangeFromResult = true;
             return scenarioNext;
+        }
+        if (STATE_PROVIDERS_LATER.equals(previousState) && LINK_SET.equals(linkName) && verifyAsked
+                && !onboardingChangeFromResult) {
+            // The check a later run asked for ends in its result, as the check of one credential does.
+            return STATE_PROVIDERS_VERIFIED;
         }
         if (!isLaterRunSubmit(previousState)
                 || SpeechRegistry.LINK_SPEECH.equals(linkName)) {
@@ -12114,6 +12132,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (state == null) {
             return;
         }
+        if (RoleAnswers.records(state, linkName)) {
+            roleAnswers.record(body);
+        }
         if (STATE_SETTINGS_CHOOSE.equals(state) && LINK_VERIFY_PROVIDERS.equals(linkName)) {
             verifiedCredential = JsonTree.string(body, "key");
         }
@@ -12140,6 +12161,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      */
     private void recordAspectAnswer(String state, @Nullable String linkName, Map<String, Object> body,
             String channel) {
+        // A state that asks several consents names the ones to remember by their kind.
+        if (body.get("remember") instanceof List<?> kinds) {
+            Arrays.stream(ConsentKind.values()).filter(kind -> kinds.contains(kind.wireValue()))
+                    .forEach(kind -> rememberConsent(kind, null, channel));
+        }
         if (state.startsWith(STATE_VERIFY_PROVIDERS)) {
             if ("yes".equals(linkName) || LINK_SET.equals(linkName) || linkName == null) {
                 machineProvidersVerified = providerCheckSucceeds(state);
@@ -12167,6 +12193,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             recordProviders(body, channel);
             var verify = Boolean.parseBoolean(JsonTree.string(body, KEY_VERIFY));
             machineProvidersVerified = verify && providerCheckSucceeds(state);
+            verifiedCredential = null;
         }
     }
 
@@ -12253,13 +12280,26 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @param representation the representation to serve, completed in place
      */
     private void completeProviderCheck(@Nullable String stateId, Map<Object, Object> representation) {
-        var key = verifiedCredential;
-        if (key == null || !(STATE_VERIFY_PROVIDERS.equals(stateId) || STATE_PROVIDERS_VERIFIED.equals(stateId))) {
+        if (!(STATE_VERIFY_PROVIDERS.equals(stateId) || STATE_PROVIDERS_VERIFIED.equals(stateId))) {
             return;
         }
-        completeFacts(representation, CONST_GITHUB.equals(key) ? Map.of("key", key)
-                : Map.of("key", key, KEY_PROVIDERS, List.of(Map.of(KEY_PROVIDER, key, KEY_READY, true)),
-                        "plans", ""));
+        var key = verifiedCredential;
+        var added = new LinkedHashMap<String, Object>();
+        if (key != null) {
+            added.put("key", key);
+        }
+        var rows = ProviderCheckAnswers.providers(
+                JsonTree.asObject(representation.get(OperatorStateResource.FIELD_FACTS)), key, machineCredentials);
+        if (!rows.isEmpty()) {
+            added.put(KEY_PROVIDERS, rows);
+        } else if (key != null) {
+            added.put(KEY_PROVIDERS, List.of(Map.of(KEY_PROVIDER, key, KEY_READY, true)));
+        }
+        if (key != null && !CONST_GITHUB.equals(key)) {
+            // The plan that waits in the scenario waits for the token of github.
+            added.put("plans", "");
+        }
+        completeFacts(representation, added);
     }
 
     private static void completeFacts(Map<Object, Object> representation, Map<String, Object> added) {
@@ -13722,7 +13762,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             var prjId = URLDecoder.decode(path.substring(PREFIX_PROJECTS.length(),
                     path.length() - SEGMENT_SETUP.length()), StandardCharsets.UTF_8);
             response.json(200, projectSetupState(prjId,
-                    projectSetupStates.getOrDefault(prjId, PROJECT_SETUP_IDENTITY)));
+                    currentProjectSetup(prjId)));
+            projectSetupStates.computeIfPresent(prjId, (_, state) -> ProjectSetupStates.afterRead(state));
             return true;
         }
         if (declaresProjects()
@@ -14222,7 +14263,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             String projectId) throws IOException {
         var body = readBodyMap(request);
         var linkName = JsonTree.string(body, "link");
-        var current = projectSetupStates.getOrDefault(projectId, PROJECT_SETUP_IDENTITY);
+        var current = currentProjectSetup(projectId);
         if ("set".equals(linkName) && PROJECT_SETUP_IDENTITY.equals(current)) {
             if (!takeProjectMark(response, projectId, body.get(IdentityMark.MEMBER))) {
                 return;
@@ -14255,9 +14296,40 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             }
             broadcastEvent(ProjectChangedEvent.EVENT_NAME, new ProjectChangedEvent(projectId, null,
                     ProjectReadiness.READY.value(), null).toMap());
+        } else if (linkName != null) {
+            if (PROJECT_SETUP_COMPLETED.equals(current) && "rename".equals(linkName)) {
+                renameProject(projectId, JsonTree.string(body, KEY_VALUE_NAME));
+            }
+            current = ProjectSetupStates.after(current, linkName);
         }
         projectSetupStates.put(projectId, current);
         response.json(200, projectSetupState(projectId, current));
+    }
+
+    /** A project that is ready stands at its resting state, every other one at its identity. */
+    private String currentProjectSetup(String projectId) {
+        var recorded = projectSetupStates.get(projectId);
+        if (recorded != null) {
+            return recorded;
+        }
+        synchronized (projectsLock) {
+            return enrolledProjects.stream().anyMatch(project -> project.projectId().equals(projectId)
+                    && project.readiness() == ProjectReadiness.READY) ? PROJECT_SETUP_COMPLETED : PROJECT_SETUP_IDENTITY;
+        }
+    }
+
+    private void renameProject(String projectId, @Nullable String name) {
+        if (name == null || name.isBlank()) {
+            return;
+        }
+        synchronized (projectsLock) {
+            enrolledProjects.replaceAll(p -> p.projectId().equals(projectId)
+                    ? new EnrolledProject(p.projectId(), name, p.remoteUrl(), p.readiness(), p.setupNeedsSummary(),
+                            p.needsOperatorCount(), p.activePlansCount(), p.activeEpicsCount(), p.lastActive(),
+                            p.isFavourite(), p.isReleased(), p.mark())
+                    : p);
+        }
+        broadcastProjectChanged(projectId);
     }
 
     private Map<String, Object> projectSetupState(String projectId, String stateId) {
@@ -14267,8 +14339,17 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         body.put(KEY_TOTAL_STEPS, 10);
         if (PROJECT_SETUP_COMPLETED.equals(stateId)) {
             body.put(KEY_STEP, 10);
-            body.put(FIXTURE_SUMMARY, projectId + PROJECT_SETUP_READY_SUFFIX);
-            body.put(KEY_LINKS, Map.of());
+            synchronized (projectsLock) {
+                body.put(FIXTURE_SUMMARY, enrolledProjects.stream().filter(p -> p.projectId().equals(projectId))
+                        .map(EnrolledProject::displayName).findFirst().orElse(projectId) + PROJECT_SETUP_READY_SUFFIX);
+            }
+            body.put(KEY_LINKS, ProjectSetupStates.links(stateId, PREFIX_PROJECTS + projectId + SEGMENT_SETUP));
+            return body;
+        }
+        if (!PROJECT_SETUP_IDENTITY.equals(stateId)) {
+            body.put(KEY_STEP, ProjectSetupStates.stepOf(stateId));
+            body.putAll(ProjectSetupStates.facts(stateId));
+            body.put(KEY_LINKS, ProjectSetupStates.links(stateId, PREFIX_PROJECTS + projectId + SEGMENT_SETUP));
             return body;
         }
         body.put(KEY_STEP, 2);

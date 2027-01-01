@@ -11,6 +11,7 @@ package de.planmarshall.api.onboarding;
 
 import java.io.IOException;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
@@ -37,6 +38,7 @@ import de.planmarshall.api.json.JsonTree;
  * @param consentId   the id the runtime names this one record by, which its withdrawal is addressed to
  *                    ({@code DELETE /api/v1/machine/consents/{consent_id}}), or {@code null} where the
  *                    runtime names none: such a record cannot be withdrawn by a client
+ * @param scripts     the scripts a {@code run_checkout_scripts} covers, where the runtime names them
  */
 public record ConsentRecord(
         String kind,
@@ -46,11 +48,31 @@ public record ConsentRecord(
         @Nullable String channel,
         @Nullable String project,
         @Nullable Integer scriptCount,
-        @Nullable String consentId
+        @Nullable String consentId,
+        List<ConsentScript> scripts
 ) {
     public ConsentRecord {
         Objects.requireNonNull(kind, "kind");
         Objects.requireNonNull(status, "status is required");
+        scripts = List.copyOf(scripts);
+    }
+
+    /**
+     * A consent by its wire name that names no scripts.
+     *
+     * @param kind        the wire name of the consent kind
+     * @param status      the outcome of the consent state
+     * @param remember    {@code true} when {@code yes, and don't ask again} was chosen
+     * @param grantedAt   when the consent was given, ISO-8601, or {@code null} where unknown
+     * @param channel     the channel that gave it
+     * @param project     the project of a kind that belongs to a project, or {@code null}
+     * @param scriptCount the number of scripts a {@code run_checkout_scripts} covers, or {@code null}
+     * @param consentId   the id the runtime names the record by, or {@code null}
+     */
+    public ConsentRecord(String kind, ConsentStatus status, boolean remember, @Nullable String grantedAt,
+                         @Nullable String channel, @Nullable String project, @Nullable Integer scriptCount,
+                         @Nullable String consentId) {
+        this(kind, status, remember, grantedAt, channel, project, scriptCount, consentId, List.of());
     }
 
     /**
@@ -129,6 +151,9 @@ public record ConsentRecord(
         if (consentId != null) {
             map.put("consent_id", consentId);
         }
+        if (!scripts.isEmpty()) {
+            map.put("scripts", scripts.stream().map(ConsentScript::toMap).toList());
+        }
         return map;
     }
 
@@ -164,7 +189,7 @@ public record ConsentRecord(
                 JsonTree.string(map, "channel"),
                 JsonTree.string(map, "project"),
                 JsonTree.integer(map, "script_count"),
-                JsonTree.string(map, "consent_id"));
+                JsonTree.string(map, "consent_id"), ConsentScript.listOf(map));
     }
 
     /**

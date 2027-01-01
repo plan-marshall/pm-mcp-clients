@@ -244,7 +244,7 @@ public final class ConfigCommand implements Callable<Integer> {
                                     return MessageCatalogue.format(locale, "operator.settings.explain_item",
                                                         Map.of(INDEX, number, ITEM_NAME, item.label(),
                                                                             VALUE, item.value(),
-                                                                            COMMAND, String.join(" ", item.command())));
+                                                                            COMMAND, item.typed()));
                                 });
             promptKeys[0] = keys;
             var label = "operator.dialogue.label.machine_settings";
@@ -273,6 +273,12 @@ public final class ConfigCommand implements Callable<Integer> {
      * @param command the verb with its arguments, without the program name
      */
     private record Item(@Nullable String group, String label, String value, List<String> command) {
+
+        /** The command as it is typed: a word the shell would split is quoted, which the run of it never is. */
+        String typed() {
+            return command.stream().map(de.planmarshall.operator.CredentialsCommand::shellQuote)
+                                .collect(Collectors.joining(" "));
+        }
     }
 
     /** The widest label column: a longer label is shortened, so the value column stays narrow. */
@@ -337,9 +343,7 @@ public final class ConfigCommand implements Callable<Integer> {
         for (var credential : settings.credentials()) {
             items.add(new Item("operator.settings.tokens.title", TerminalSanitizer.sanitizeLine(credential.key()),
                                 providerLine(locale, credential),
-                                List.of(CREDENTIALS, ROTATE,
-                                                    de.planmarshall.operator.CredentialsCommand.shellQuote(
-                                                                        credential.key()))));
+                                List.of(CREDENTIALS, ROTATE, credential.key())));
         }
         items.add(new Item(null,
                             MessageCatalogue.format(locale, "operator.settings.consents.title", Map.of()),
@@ -1137,6 +1141,11 @@ public final class ConfigCommand implements Callable<Integer> {
                 return value.revision();
             }
         }
+        if (!values.isEmpty()) {
+            // The runtime names every key it knows: a word that is none of them is refused before it is sent.
+            throw new OperatorRefusedException(MessageCatalogue.format(locale, "operator.config.show.unknown",
+                                Map.of("key", TerminalSanitizer.sanitizeLine(key))));
+        }
         return 0;
     }
 
@@ -1514,7 +1523,7 @@ public final class ConfigCommand implements Callable<Integer> {
                 return blankPlan(context, err);
             }
             var done = MessageCatalogue.format(locale, "operator.config.set_done",
-                                Map.of("key", key, VALUE, value));
+                                doneArguments(key, value, project, plan));
             var change = new Change(out, err, locale,
                                 OperatorUrlUtil.appendScope(CONFIG_PATH, project, plan),
                                 OperatorUrlUtil.appendScope(levelPath(), project, plan), key, done,
@@ -1525,6 +1534,14 @@ public final class ConfigCommand implements Callable<Integer> {
         private String levelPath() {
             return CONFIG_PATH + "/" + writeLevel(project, plan).wire() + "/" + OperatorUrlUtil.encodePathSegment(key);
         }
+    }
+
+    /** What the result of a write says: the key, its value and the level below the machine it was written at. */
+    private static Map<String, Object> doneArguments(String key, String value, @Nullable String project,
+                        @Nullable String plan) {
+        var name = plan != null ? plan : project;
+        return Map.of("key", key, VALUE, value, "level", writeLevel(project, plan).wire(), "name",
+                            name == null ? "" : TerminalSanitizer.sanitizeLine(name));
     }
 
     @Command(name = "unset", description = "Unsets a configuration key.")
@@ -1570,7 +1587,8 @@ public final class ConfigCommand implements Callable<Integer> {
             if (plan != null && plan.isBlank()) {
                 return blankPlan(context, err);
             }
-            var done = MessageCatalogue.format(locale, "operator.config.unset_done", Map.of("key", key));
+            var done = MessageCatalogue.format(locale, "operator.config.unset_done",
+                                doneArguments(key, "", project, plan));
             var change = new Change(out, err, locale,
                                 OperatorUrlUtil.appendScope(CONFIG_PATH, project, plan),
                                 OperatorUrlUtil.appendScope(levelPath(), project, plan), key, done,
@@ -2027,8 +2045,6 @@ public final class ConfigCommand implements Callable<Integer> {
                 return 0;
             }
             printConsents(out, locale, consents);
-            out.println();
-            out.println(MessageCatalogue.format(locale, "operator.consents.asked_again", Map.of()));
             if (withdraw != null) {
                 return withdrawByKind(out, locale, consents, withdraw.strip());
             }
@@ -2040,7 +2056,8 @@ public final class ConfigCommand implements Callable<Integer> {
         }
 
         private void printConsents(PrintWriter out, String locale, List<ConsentRecord> consents) {
-            out.println(MessageCatalogue.format(locale, "operator.consents.title", Map.of()));
+            out.println(OperatorStyle.of(context).paint(Style.Role.PLACE,
+                                MessageCatalogue.format(locale, "operator.consents.title", Map.of())));
             printRows(out, locale, consents);
         }
 
@@ -2053,7 +2070,9 @@ public final class ConfigCommand implements Callable<Integer> {
                 var title = AsciiOutput.pad(out, titles.get(idx++), titleWidth);
                 out.println(MessageCatalogue.format(locale, "operator.consents.row", Map.of(
                                     INDEX, idx, TITLE, title, "kind", TerminalSanitizer.sanitizeLine(consent.kind()))));
-                out.println(detailLine(locale, consent));
+                out.println(detailLine(locale, consent) + (consent.scripts().isEmpty() ? ""
+                                    : "   " + MessageCatalogue.format(locale, "operator.consents.lists_scripts",
+                                                        Map.of(INDEX, idx))));
             }
         }
 
@@ -2186,6 +2205,25 @@ public final class ConfigCommand implements Callable<Integer> {
             }
         }
 
+        /** {@code ?n}: the whole of one consent, with each script it covers, its arguments and its digest. */
+        private void explainEach(PromptKeys keys, String locale, List<ConsentRecord> consents) {
+            keys.explainingItems(number -> number > consents.size()
+                                ? MessageCatalogue.format(locale, "operator.dialogue.not_offered",
+                                                    Map.of("input", "?" + number, "offered", keys.offered()))
+                                : explained(locale, number, consents.get(number - 1)));
+        }
+
+        private String explained(String locale, int number, ConsentRecord consent) {
+            var lines = new ArrayList<String>();
+            lines.add(number + ") " + consentTitle(locale, consent));
+            lines.add(detailLine(locale, consent).stripLeading());
+            for (var script : consent.scripts()) {
+                lines.add(TerminalSanitizer.sanitizeLine(script.command()));
+                lines.add("  SHA-256 " + TerminalSanitizer.sanitizeLine(script.sha256()));
+            }
+            return String.join("\n", lines);
+        }
+
         private void printChoice(PrintWriter out, String locale, List<ConsentRecord> ofTheKind, String kind) {
             out.println();
             out.println(MessageCatalogue.format(locale, "operator.consents.which",
@@ -2218,9 +2256,9 @@ public final class ConfigCommand implements Callable<Integer> {
             var title = consentTitle(locale, consent);
             out.println(MessageCatalogue.format(locale, "operator.consents.withdraw_confirm", Map.of(TITLE, title)));
             var step = consentStep(locale, consent);
-            if (step != null) {
-                out.println(MessageCatalogue.format(locale, "operator.consents.withdraw_explain", Map.of("step", step)));
-            }
+            out.println(step != null
+                                ? MessageCatalogue.format(locale, "operator.consents.withdraw_explain", Map.of("step", step))
+                                : MessageCatalogue.format(locale, "operator.consents.asked_again", Map.of()));
             out.flush();
             if (!yes && noInput) {
                 // Nothing may be asked, and only --yes answers a confirmation (03-dialogues.adoc#no-input).
@@ -2327,8 +2365,6 @@ public final class ConfigCommand implements Callable<Integer> {
                 while (true) {
                     if (!first) {
                         printConsents(out, locale, current.consents());
-                        out.println();
-                        out.println(MessageCatalogue.format(locale, "operator.consents.asked_again", Map.of()));
                     }
                     first = false;
                     if (current.consents().isEmpty()) {
@@ -2339,6 +2375,7 @@ public final class ConfigCommand implements Callable<Integer> {
                     out.flush();
                     var keys = PromptKeys.of(locale).numbers(current.consents().size(),
                                         MessageCatalogue.format(locale, "operator.consents.withdraw_prompt", Map.of()));
+                    explainEach(keys, locale, current.consents());
                     var explanation = MessageCatalogue.format(locale, "operator.consents.explain_withdraw", Map.of());
                     var answer = withdrawn ? prompt.askAgain(keys, CONSENTS_LABEL, explanation)
                                         : prompt.askOnce(keys, CONSENTS_LABEL, explanation);
@@ -2400,7 +2437,9 @@ public final class ConfigCommand implements Callable<Integer> {
                 return refusal.exitCode();
             }
             var chosen = mode;
-            printChoice(out, locale, settings.documentsMode(), null);
+            if (chosen == null || chosen.isBlank()) {
+                printChoice(out, locale, settings.documentsMode(), null);
+            }
             if ((chosen == null || chosen.isBlank()) && noInput) {
                 // Nothing may be asked: the option that answers the choice is named (03-dialogues.adoc#no-input).
                 out.println(MessageCatalogue.format(locale, NEEDS_CHOICE,
@@ -2417,11 +2456,11 @@ public final class ConfigCommand implements Callable<Integer> {
                     return 0;
                 }
             }
+            printChoice(out, locale, settings.documentsMode(), chosen);
             if (!yes && noInput) {
                 // --mode answers the mode, not its confirmation: only --yes does (03-dialogues.adoc#no-input).
                 return needsYes(out, locale);
             }
-            printChoice(out, locale, settings.documentsMode(), chosen);
             if (!yes && context.isInteractiveTerminal() && !confirmApply(out, locale, chosen)) {
                 out.println(MessageCatalogue.format(locale, "operator.config.documents_unchanged", Map.of()));
                 out.flush();
@@ -2431,7 +2470,8 @@ public final class ConfigCommand implements Callable<Integer> {
         }
 
         private void printChoice(PrintWriter out, String locale, DocumentsMode current, @Nullable String chosen) {
-            out.println(MessageCatalogue.format(locale, "onboard.settings.documents.title", Map.of()));
+            out.println(OperatorStyle.of(context).paint(Style.Role.PLACE,
+                                MessageCatalogue.format(locale, "onboard.settings.documents.title", Map.of())));
             // The name, with the mark of the mode that applies, is a column as wide as its longest
             // cell, so every text starts at one position (08-transcripts-later.adoc).
             var names = new ArrayList<String>();

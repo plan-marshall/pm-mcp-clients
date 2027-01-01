@@ -227,6 +227,36 @@ class AspectRunSourceTest {
     }
 
     @Test
+    @DisplayName("CR2-027: --yes does not record the roles while one of them has no model")
+    void yesRecordsNoOpenRole() throws Exception {
+        var role = "role-" + Generators.letterStrings(4, 8).next();
+        fixture.start((request, response) -> {
+            if ("/api/v1/onboarding/state".equals(request.target())) {
+                response.json(200, settingsChoose());
+            } else if ("/api/v1/onboarding/step".equals(request.target())) {
+                bodies.add(request.bodyText());
+                response.json(200, """
+                                    {"state":{"state_id":"roles.review","kind":"operator_wait"},
+                                     "facts":{"roles":[{"role":"%s","origin":"unmet"}]},
+                                     "links":[{"id":"set","rel":"submit","preselected":true}]}
+                                    """.formatted(role));
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var context = context();
+        var source = new AspectRunSource(context.runtime(true), context.gate(),
+                            new AspectRunSource.Scope("reconfigure:roles", "en", null, Map.of("yes", "--yes", "set", "--set")),
+                            Map.of(), List.of(), new AspectRunSource.Flags(false, false, true, true));
+
+        var stop = assertThrows(StartPrompt.MissingInputException.class, source::fetch);
+
+        assertAll(
+                            () -> assertEquals("--set", stop.need()),
+                            () -> assertEquals(1, bodies.size(), bodies.toString()));
+    }
+
+    @Test
     @DisplayName("a typed value named link cannot overwrite the link id of the body")
     void linkValueCannotOverwriteLinkId() throws Exception {
         fixture.start((request, response) -> {

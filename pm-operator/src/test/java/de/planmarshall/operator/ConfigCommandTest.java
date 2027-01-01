@@ -482,6 +482,29 @@ class ConfigCommandTest {
                                                 requests.toString()));
     }
 
+    @ParameterizedTest(name = "{0} {1}")
+    @CsvSource({"--project, project", "--plan, plan"})
+    @DisplayName("CR2-037: the result of a write names the level below the machine")
+    void configSetNamesTheLevel(String option, String level) throws Exception {
+        var name = Generators.letterStrings(4, 12).next().toLowerCase(Locale.ROOT);
+        fixture.start((request, response) -> {
+            if ("GET".equals(request.method()) && request.target().startsWith("/api/v1/config")) {
+                response.json(200, "[" + valueOf("custom.timeout", "30", 4) + "]");
+            } else if ("PUT".equals(request.method())) {
+                response.json(200, "{\"key\":\"custom.timeout\",\"value\":\"60\",\"origin\":\"" + level + "\"}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = execute("config", "set", "custom.timeout", "60", option, name);
+
+        var text = TestText.plain(out.toString());
+        assertAll(
+                            () -> assertEquals(0, code, text + err),
+                            () -> assertTrue(text.contains("Config custom.timeout set to 60 \u00b7 " + level + " " + name), text));
+    }
+
     @Test
     @DisplayName("config set sends the revision the value was read with")
     void configSetSendsTheRevision() throws Exception {
@@ -905,7 +928,8 @@ class ConfigCommandTest {
                                                 steps.toString()),
                             () -> assertTrue(steps.get(2).contains("\"link\":\"set\""), steps.toString()),
                             () -> assertTrue(steps.get(2).contains("\"interface\":\"de\""), steps.toString()),
-                            () -> assertTrue(TestText.plain(text).contains("✓ language run again"), text));
+                            () -> assertTrue(TestText.plain(text).contains("Interface   de"), text),
+                            () -> assertTrue(TestText.plain(text).contains("✓ Languages recorded"), text));
     }
 
     @Test
@@ -978,7 +1002,7 @@ class ConfigCommandTest {
                             () -> assertTrue(steps.get(1).contains("\"link\":\"reconfigure:harnesses\""),
                                                 steps.toString()),
                             () -> assertTrue(steps.get(2).contains("\"link\":\"yes\""), steps.toString()),
-                            () -> assertTrue(TestText.plain(text).contains("✓ harnesses run again"), text));
+                            () -> assertTrue(TestText.plain(text).contains("✓ Harnesses recorded"), text));
     }
 
     @Test
