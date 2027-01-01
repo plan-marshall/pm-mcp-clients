@@ -332,6 +332,57 @@
           (!row.wait_reason || row.wait_reason === 'none' || row.wait_reason === 'scope'),
       )?.plan_id ?? '',
   );
+
+  /**
+   * @param row a row of the parent epic's workstream
+   * @returns what the row waits for, where it waits for anything
+   */
+  function rowWaitLabel(row: EpicWorkRow): string {
+    const other = row.wait_plan_id ?? '';
+    switch (row.wait_reason) {
+      case 'dependency':
+        return $t('epic.views.wait.dependency', { other });
+      case 'lock':
+        return $t('epic.views.wait.lock');
+      case 'scope':
+        return $t('epic.views.wait.scope');
+      case 'overlap':
+        return $t('epic.views.wait.overlap', { other });
+      case 'unreadable':
+        return $t('epic.views.wait.unreadable');
+      case 'held':
+        return $t('epic.views.wait.held');
+      case 'none':
+        return '';
+      default:
+        return row.wait_reason ? $t('epic.views.wait.other', { reason: row.wait_reason }) : '';
+    }
+  }
+
+  const ENDED_ROW_STATES = new Set([
+    'merged',
+    'no_change',
+    'handed_back',
+    'returned',
+    'cancelled',
+    'abandoned',
+    'released',
+    'aborted',
+    'shipped',
+    'completed',
+    'done',
+    'ended',
+  ]);
+
+  /** Why the compact head's Next plan cannot start when no candidate exists, as `EpicView` gives it. */
+  const epicNextBlockedReason = $derived.by(() => {
+    if (!epicResource || epicNextPlan) return '';
+    const parts = epicWorkstreams
+      .flatMap((stream) => stream.rows)
+      .filter((row) => !ENDED_ROW_STATES.has(rowStatusKey(row.status)))
+      .map((row) => `${row.plan_id} ${rowWaitLabel(row) || rowStatusLabel(row.status)}`);
+    return parts.length > 0 ? parts.join('; ') : $t('epic.plans.none');
+  });
   /** The opened plan pinned beside an epic whose workstreams do not name it. */
   const pinnedOutsideEpic = $derived.by<WorkRowItem | null>(() => {
     if (!epicResource || epicWorkstreams.length === 0 || !currentPlanId) return null;
@@ -497,6 +548,7 @@
             scope={epicResource.scope ?? 0}
             running={epicResource.running ?? null}
             nextPlan={epicNextPlan}
+            nextBlockedReason={epicNextBlockedReason}
             compact
             onChanged={() => void loadEpic(parentEpicId)}
           />

@@ -1595,8 +1595,9 @@
    */
   function syncStaleNode(nodes: ProcessNode[], nextNodeId: string | null, force = false): void {
     const named = [$runtimeStore.phaseNode ?? null, $runtimeStore.rememberedNode?.nodeId ?? null];
+    const hasNamed = named.some((nodePath) => nodePath !== null);
     const stale =
-      force ||
+      (force && hasNamed) ||
       named.some((nodePath) => nodePath !== null && nodeIdOfPath(nodes, nodePath) === null);
     if (!stale) return;
     selectPlanNode(nextNodeId, { keepTab: activeTab !== 'process' });

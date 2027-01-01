@@ -771,6 +771,8 @@
     payload: Record<string, unknown> = {},
   ): Promise<boolean> {
     const subject = subjectIdentity();
+    const runningAtStart = running;
+    const scopeAtStart = scope;
     setNotice('');
     setFailure('');
     if (action === 'settings') {
@@ -838,8 +840,11 @@
           overlapBaseline = undefined;
         }
       }
-      setNotice(noticeFor(action, wanted, previousAuto, response));
+      setNotice(
+        noticeFor(action, wanted, previousAuto, response, runningAtStart, scopeAtStart),
+      );
       await load();
+      if (!ownsSubject(subject)) return false;
       onChanged();
       return true;
     } catch (err: unknown) {
@@ -860,6 +865,8 @@
     payload: Record<string, unknown>,
     previousAuto: boolean | null | undefined,
     response: WorkActions,
+    runningAtStart: number | null,
+    scopeAtStart: number,
   ): string {
     if (action === 'auto') {
       const wanted = payload.enabled === true;
@@ -886,8 +893,8 @@
     if (action === 'next' && response.started_plan) {
       return $t('overview.epic.event.started', {
         plan: response.started_plan,
-        running: running === null ? '?' : running + 1,
-        scope,
+        running: runningAtStart === null ? '?' : runningAtStart + 1,
+        scope: scopeAtStart,
       });
     }
     return '';
