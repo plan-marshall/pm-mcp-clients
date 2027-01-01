@@ -646,13 +646,14 @@ class CredentialsCommandTest {
                         """)
     @DisplayName("the store is the one the contract's status names, in the list and in the status")
     void storeIsTheOneTheContractNames(@Nullable String store, String language, String words) throws Exception {
-        serveCredentials(Map.of("github", "{\"status\":\"present\"" + (store == null ? "" : ",\"store\":\"" + store + "\"") + "}"),
+        var key = Generators.letterStrings(4, 8).next();
+        serveCredentials(Map.of(key, "{\"status\":\"present\"" + (store == null ? "" : ",\"store\":\"" + store + "\"") + "}"),
                             null);
 
         var listed = run(context("", language), "credentials");
         var list = TestText.plain(out.toString());
         out.getBuffer().setLength(0);
-        var asked = run(context("", language), "credentials", "status", "github");
+        var asked = run(context("", language), "credentials", "status", key);
         var status = TestText.plain(out.toString());
 
         var label = "de".equals(language) ? "Speicher" : "Store";
@@ -667,9 +668,10 @@ class CredentialsCommandTest {
     @DisplayName("the status of an expired token names the plan it holds, as the list does")
     void statusNamesThePlanAnExpiredTokenHolds() throws Exception {
         var plan = Generators.letterStrings(4, 8).next();
-        serveCredentials(Map.of("github", "{\"status\":\"present\",\"store\":\"file\"}"), plan);
+        var key = Generators.letterStrings(4, 8).next();
+        serveCredentials(Map.of(key, "{\"status\":\"present\",\"store\":\"file\"}"), plan);
 
-        var code = run(context(""), "credentials", "status", "github");
+        var code = run(context(""), "credentials", "status", key);
 
         var text = TestText.plain(out.toString());
         assertAll(
@@ -711,9 +713,10 @@ class CredentialsCommandTest {
 
     /** The status of a token whose row in the settings calls it expired. */
     private String statusAfterAnExpiry(String answer) throws Exception {
-        serveCredentials(Map.of("github", "{\"store\":\"file\"," + answer + "}"), Generators.letterStrings(4, 8).next());
+        var key = Generators.letterStrings(4, 8).next();
+        serveCredentials(Map.of(key, "{\"store\":\"file\"," + answer + "}"), Generators.letterStrings(4, 8).next());
 
-        assertEquals(0, run(context(""), "credentials", "status", "github"), out + "" + err);
+        assertEquals(0, run(context(""), "credentials", "status", key), out + "" + err);
 
         return TestText.plain(out.toString());
     }
