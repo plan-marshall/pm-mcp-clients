@@ -149,11 +149,20 @@
   // A dictation belongs to what the field is about and ends with it, also when the field leaves.
   // It is compared by its value: the page passes it anew whenever it draws again.
   const about = $derived(subject);
+  let wordsSubject = about;
+  $effect(() => {
+    if (about !== wordsSubject) {
+      wordsSubject = about;
+      // A text kept for another thing must not land in the field of this one.
+      waiting = '';
+    }
+  });
   $effect(() => {
     void about;
     return () => {
       dictation.cancel();
-      waiting = '';
+      // The words heard while the form closes belong to the host, which keeps them for the next
+      // opening of the form and adds them once the field takes text again.
     };
   });
 

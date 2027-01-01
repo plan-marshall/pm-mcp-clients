@@ -596,8 +596,9 @@ function takePendingBrowserStep(): void {
  * A question whose form is saved while it stands goes on to the step, as on every other leave. No
  * question is asked for a form without changes, for a step to an entry the app did not write (no
  * position, so nothing can be taken back) or for a step out of the app (the browser's own prompt
- * has it). While a question stands, a second step is taken back and its destination kept, so the
- * one question ends at the entry the later step led to.
+ * has it). While a browser-step question stands, a second step is taken back and its destination
+ * kept, so the one question ends at the entry the later step led to; a step pressed during another
+ * question is taken back and dropped with that question's target.
  *
  * @param event the browser's popstate event, whose state is the entry the browser moved to
  * @param adopt takes the address the browser moved to into the app
@@ -605,15 +606,17 @@ function takePendingBrowserStep(): void {
  */
 export function passesBrowserStep(event: PopStateEvent, adopt: () => void): boolean {
   const target = positionOfState(event.state);
+  // A restore of a step taken back is never the step the operator confirmed, even when it arrives
+  // after the confirmation.
+  if (restoringTo !== null && target === restoringTo) {
+    restoringTo = null;
+    return false;
+  }
   if (takingStep) {
     takingStep = false;
     adoptHistoryPosition(target);
     adopt();
     return true;
-  }
-  if (restoringTo !== null && target === restoringTo) {
-    restoringTo = null;
-    return false;
   }
   const origin = currentHistoryPosition();
   if (origin === null || target === null || target === origin) {
@@ -632,7 +635,13 @@ export function passesBrowserStep(event: PopStateEvent, adopt: () => void): bool
     window.history.go(origin - target);
     return false;
   }
-  if (passesLeaveGuards(takePendingBrowserStep)) {
+  const repeatBrowserStep = (): void => {
+    // A form that closed its question because it became clean asks the other changed forms of the
+    // page first, as every leave does; the step goes on once none holds it back.
+    if (!passesLeaveGuards(repeatBrowserStep)) return;
+    takePendingBrowserStep();
+  };
+  if (passesLeaveGuards(repeatBrowserStep)) {
     adoptHistoryPosition(target);
     adopt();
     return true;

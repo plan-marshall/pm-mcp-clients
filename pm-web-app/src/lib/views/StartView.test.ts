@@ -2898,6 +2898,37 @@ describe('the answer to a creation', () => {
     });
   });
 
+  it('sends no id when the free id shown after a refusal is cleared before the start', async () => {
+    const act = arrange(
+      'plan',
+      refusedAnswer('plan'),
+      representation({
+        entry: entry({
+          state: 'start.committed',
+          title: 'Relay Hardening',
+          plan_id: 'relay-auth-2',
+        }),
+      }),
+    );
+    render(StartView, { projectId: PROJECT, kind: 'plan' });
+    await screen.findByTestId('ready-id');
+    await fireEvent.input(screen.getByTestId('ready-id'), {
+      target: { value: 'relay-auth' },
+    });
+    await fireEvent.click(screen.getByTestId('ready-start'));
+    await screen.findByTestId('start-create-refused');
+    expect(screen.getByTestId('ready-id')).toHaveValue('relay-auth-2');
+
+    await fireEvent.input(screen.getByTestId('ready-id'), { target: { value: '' } });
+    await fireEvent.click(screen.getByTestId('ready-start'));
+
+    expect(await screen.findByTestId('started-title')).toHaveTextContent('Relay Hardening');
+    // The screen shows no id, so the request names none and the runtime makes one from the title.
+    expect(act).toHaveBeenLastCalledWith('ent-3f9a2c41', 'create', {
+      title: 'Relay Hardening',
+    });
+  });
+
   it('says of the free id never that it is from the title once a later answer dropped the cause, and says it of another proposal', async () => {
     arrange('plan', refusedAnswer('plan'));
     let announce: (event: string, data: unknown) => void = () => {};

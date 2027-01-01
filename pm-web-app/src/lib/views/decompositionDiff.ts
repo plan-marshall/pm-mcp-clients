@@ -28,7 +28,7 @@ export function planOf(cut: EpicDecomposition, planId: string): StagedPlanRecord
 /**
  * @param old the plan before the instruction
  * @param next the plan after it
- * @returns whether the instruction touched the plan's own words
+ * @returns whether the instruction touched the plan's own words or title
  */
 function planMoved(old: StagedPlanRecord, next: StagedPlanRecord): boolean {
   return (
@@ -37,6 +37,25 @@ function planMoved(old: StagedPlanRecord, next: StagedPlanRecord): boolean {
     !elementsEqual(old.expected_surface, next.expected_surface) ||
     !elementsEqual(old.dependencies, next.dependencies)
   );
+}
+
+/**
+ * Reads the workstream a plan stands in.
+ *
+ * @param cut the decomposition to read
+ * @param planId the plan to find
+ * @returns the plan's workstream, or `null` when the cut does not hold the plan
+ */
+export function workstreamOfPlan(
+  cut: EpicDecomposition,
+  planId: string,
+): { id: string; name: string } | null {
+  for (const stream of cut.workstreams) {
+    if (stream.staged_plans.some((plan) => plan.plan_id === planId)) {
+      return { id: stream.id, name: stream.name };
+    }
+  }
+  return null;
 }
 
 /**
@@ -110,7 +129,7 @@ function elementsEqual(left: string[], right: string[]): boolean {
 /**
  * Names the plan an instruction changed, by walking both cuts: a plan of the old cut the new one
  * lacks is a removal, a plan of the new cut the old one lacks is an addition, and otherwise it is
- * the first plan whose objective, surface or dependencies changed.
+ * the first plan whose title, objective, surface, dependencies or workstream changed.
  *
  * @param before the cut the instruction started from
  * @param after the cut it answered with

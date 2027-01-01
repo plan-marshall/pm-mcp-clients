@@ -319,6 +319,23 @@ describe('the position of an entry', () => {
     expect(currentHistoryPosition()).toBeNull();
   });
 
+  it('follows an entry the framework made without a position and numbers the next push above the earlier ones', () => {
+    writeAddress(OVERVIEW, 'replace');
+    writeAddress(PLAN, 'push');
+    expect(positionOfState()).toBe(1);
+    // A plain link of the framework writes its own state without a position: no write follows,
+    // and the entry the app shows is that unnumbered one.
+    window.history.replaceState({ __sveltekit: { historyIndex: 9 } }, '', '/reports');
+    expect(writeAddress({ route: 'reports' }, 'replace')).toBe(false);
+    expect(currentHistoryPosition()).toBeNull();
+    expect(positionOfState()).toBeNull();
+
+    // A push from it starts above the entries behind it, never again at 0.
+    writeAddress({ route: 'decisions' }, 'push');
+    expect(positionOfState()).toBe(2);
+    expect(currentHistoryPosition()).toBe(2);
+  });
+
   it('keeps the position when the ended-work page is written into the entry', () => {
     writeAddress(OVERVIEW, 'push');
     const position = positionOfState();

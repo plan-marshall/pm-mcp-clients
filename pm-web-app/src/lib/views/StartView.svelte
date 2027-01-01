@@ -1582,7 +1582,14 @@
     // sent too while the field still shows it, so the work gets the id it read. Without either the
     // runtime makes the id from the title, so a changed title starts under no id of the title before.
     let idToSend = readyTypedId?.trim() ?? '';
-    if (!idToSend && ready?.id_editable && ready.plan_id && ready.plan_id === refusedFreeId) {
+    // The field still shows the runtime's free id only while the person has not typed into it: an
+    // emptied field sends no id, so the work never gets an id the screen does not show.
+    if (
+      readyTypedId === null &&
+      ready?.id_editable &&
+      ready.plan_id &&
+      ready.plan_id === refusedFreeId
+    ) {
       const showsProposal =
         !ready.id_from_title ||
         (readyTitle.trim() !== '' &&

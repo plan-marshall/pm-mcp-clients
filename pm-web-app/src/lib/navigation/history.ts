@@ -60,6 +60,13 @@ const initialPosition = typeof history !== 'undefined' ? positionOfState(history
 let trackedPosition: number | null = initialPosition;
 
 /**
+ * The highest position this load has given or seen: a new entry is numbered above it, so a plain
+ * entry of the framework that carries no position never makes the numbering start over and collide
+ * with entries behind it.
+ */
+let highWater = initialPosition ?? -1;
+
+/**
  * @returns the position of the entry the app currently shows, or `null` for one it did not write
  */
 export function currentHistoryPosition(): number | null {
@@ -74,6 +81,7 @@ export function currentHistoryPosition(): number | null {
  */
 export function adoptHistoryPosition(position: number | null): void {
   trackedPosition = position;
+  if (position !== null && position > highWater) highWater = position;
 }
 
 /**
@@ -81,6 +89,7 @@ export function adoptHistoryPosition(position: number | null): void {
  */
 export function resetHistoryPosition(): void {
   trackedPosition = positionOfState(window.history.state);
+  highWater = trackedPosition ?? -1;
 }
 
 /**
@@ -130,7 +139,10 @@ export function openedFromOutside(): boolean {
       },
       '',
     );
-    if (position !== null) trackedPosition = position;
+    if (position !== null) {
+      trackedPosition = position;
+      if (position > highWater) highWater = position;
+    }
   }
   return startMark ?? false;
 }
@@ -307,9 +319,16 @@ function showsPlaceWithin(path: string): boolean {
 export function writeAddress(address: Address, intent: WriteIntent): boolean {
   const path = formatAddress(address);
   if (!path) return false;
-  if (shows(path) || (intent === 'replace' && showsPlaceWithin(path))) return false;
+  if (shows(path) || (intent === 'replace' && showsPlaceWithin(path))) {
+    // No write: the entry keeps its own state, which may be one the framework made and which
+    // carries no position. The current entry's position follows that state, never an older one.
+    trackedPosition = positionOfState(window.history.state);
+    return false;
+  }
   const present = positionOfState(window.history.state);
-  const position = intent === 'push' ? (present ?? -1) + 1 : (present ?? 0);
+  const position =
+    intent === 'push' || present === null ? ++highWater : present;
+  if (present !== null && present > highWater) highWater = present;
   const state: MarkedState = { path, [APP_MARK]: true, [APP_POSITION]: position };
   if (intent === 'push') {
     window.history.pushState(state, '', path);

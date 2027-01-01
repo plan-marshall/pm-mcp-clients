@@ -43,7 +43,12 @@
     openLensList,
     setChatOpen,
   } from '../stores/runtime';
-  import { changedPlan, planOf, type ChangedPlan } from './decompositionDiff';
+  import {
+    changedPlan,
+    planOf,
+    workstreamOfPlan,
+    type ChangedPlan,
+  } from './decompositionDiff';
   import { uniqueId } from '../utils/uniqueId';
 
   let epicId = $derived($runtimeStore.selectedEpicId || '');
@@ -828,8 +833,12 @@
     if (!readBackPlan) return [];
     const before = readBackPlan.before;
     const after = readBackPlan.after;
+    const planId = readBackPlan.planId;
+    const beforeStream = readBack ? workstreamOfPlan(readBack.before, planId) : null;
+    const afterStream = readBack ? workstreamOfPlan(readBack.after, planId) : null;
     const rows: DiffRow[] = [];
     const pairs: Array<[string, string, string]> = [
+      [$t('decomposition.plan_title'), before?.title ?? '', after?.title ?? ''],
       [$t('decomposition.objective'), before?.objective ?? '', after?.objective ?? ''],
       [
         $t('decomposition.surface'),
@@ -840,6 +849,11 @@
         $t('decomposition.depends_on'),
         before ? before.dependencies.join(', ') : '',
         after ? after.dependencies.join(', ') : '',
+      ],
+      [
+        $t('decomposition.workstream_label'),
+        beforeStream?.name ?? '',
+        afterStream?.name ?? '',
       ],
     ];
     for (const [label, oldValue, newValue] of pairs) {
