@@ -256,13 +256,7 @@
 
   let showDecomposition = false;
   let decomposition: EpicDecomposition | null = null;
-  let decompositionReadBack: {
-    planId: string;
-    before: StagedPlanRecord | null;
-    after: StagedPlanRecord | null;
-    beforeCut?: EpicDecomposition | null;
-    afterCut?: EpicDecomposition | null;
-  } | null = null;
+  let decompositionReadBack: ChangedPlan | null = null;
   let decompositionCommitted = false;
   /** Whether an agreement met another draft than the one shown: nothing was committed then. */
   let decompositionAgreeChanged = false;

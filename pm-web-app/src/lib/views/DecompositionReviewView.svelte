@@ -15,15 +15,10 @@
   import { checkReason, failingChecks, unplacedChecks } from '../display/decompositionPlans';
   import { uniqueId } from '../utils/uniqueId';
   import UnsavedChangesGuard from '../forms/UnsavedChangesGuard.svelte';
+  import type { ChangedPlan } from './decompositionDiff';
 
   export let decomposition: EpicDecomposition | null = null;
-  export let readBack: {
-    planId: string;
-    before: StagedPlanRecord | null;
-    after: StagedPlanRecord | null;
-    beforeCut?: EpicDecomposition | null;
-    afterCut?: EpicDecomposition | null;
-  } | null = null;
+  export let readBack: ChangedPlan | null = null;
   export let busy = false;
   /** The project of the start, which a dictation names. */
   export let project: string | undefined = undefined;

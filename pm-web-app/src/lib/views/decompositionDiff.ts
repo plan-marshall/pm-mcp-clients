@@ -1,11 +1,13 @@
 import type { EpicDecomposition, StagedPlanRecord } from '../api/client';
 
 /** The plan an instruction changed, with its old and its new side: a removal has no new side and
- * an addition no old one. */
+ * an addition no old one. A cut-level read-back carries both cuts instead of one plan. */
 export interface ChangedPlan {
   planId: string;
   before: StagedPlanRecord | null;
   after: StagedPlanRecord | null;
+  beforeCut?: EpicDecomposition | null;
+  afterCut?: EpicDecomposition | null;
 }
 
 /**
