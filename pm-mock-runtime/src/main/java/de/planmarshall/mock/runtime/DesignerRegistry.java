@@ -1241,7 +1241,7 @@ final class DesignerRegistry {
                     throw new Refusal(number, column,
                             "the input_type range '%s' has its low bound above its high bound".formatted(text));
                 }
-                return new int[] {min, max};
+                return new int[]{min, max};
             }
             catch (NumberFormatException _) {
                 throw new Refusal(number, column, "the input_type range '%s' is out of range".formatted(text));
@@ -1327,7 +1327,7 @@ final class DesignerRegistry {
         }
 
         private record InputTypeSpec(InputKind kind, List<String> values,
-                        @Nullable Integer low, @Nullable Integer high) {
+        @Nullable Integer low, @Nullable Integer high) {
         }
 
         private void closeInput(int number) {

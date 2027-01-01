@@ -12,6 +12,7 @@ package de.planmarshall.api.message;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -127,7 +128,7 @@ class ControlCatalogueTest {
                         () -> assertTrue(MessageCatalogue.hasKey("de", key), key + " (de)"),
                         () -> assertFalse(en.isBlank(), key),
                         () -> assertFalse(de.isBlank(), key),
-                        () -> assertFalse(en.equals(kindEn), key + " should name its cause, not only its kind"));
+                        () -> assertNotEquals(en, kindEn, key + " should name its cause, not only its kind"));
             }
         }
     }

@@ -366,8 +366,8 @@ final class HoldDialogue {
             var clean = OutputSafety.stripControlSequences(url);
             var prNumber = number(clean);
             return prNumber.isEmpty()
-                            ? text("operator.actions.hold.awaits.checks_url", Map.of("url", clean))
-                            : text("operator.actions.hold.awaits.checks", Map.of("number", prNumber));
+                                ? text("operator.actions.hold.awaits.checks_url", Map.of("url", clean))
+                                : text("operator.actions.hold.awaits.checks", Map.of("number", prNumber));
         }
         var kindKey = "operator.actions.hold.awaits.kind." + awaited.kind();
         // A kind this version does not know is printed as the runtime sent it.
