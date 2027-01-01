@@ -500,6 +500,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String STATE_STORE_LATER = "store.choose" + LATER_RUN_MARK;
     private static final String STATE_STORE_CONFIRM_MOVE = "store.confirm-move" + LATER_RUN_MARK;
     private static final String STATE_STORE_MOVE = "store.move" + LATER_RUN_MARK;
+    private static final String STATE_STORE_RECORD = "store.record" + LATER_RUN_MARK;
     private static final String STATE_VERIFY_PROVIDERS = "settings.verify-providers";
     private static final String STATE_PROVIDERS_VERIFIED = "providers.verified";
     private static final String LINK_VERIFY_PROVIDERS = "verify_providers";
@@ -509,6 +510,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String REL_SUBMIT = "submit";
     private static final String KEY_VALUE_NAME = "name";
     private static final String STORE_NAME_KEYCHAIN = "macOS Keychain";
+    private static final String STORE_NAME_FILES = "Files in ~/.plan-marshall-mcp/credentials/";
     private static final String CONST_GITHUB_PM_PREFIX = "https://github.com/plan-marshall/";
     private static final String CONST_TIME_10_14 = "2026-10-14T10:00:00Z";
     private static final String CONST_PROJECTS = "projects";
@@ -12242,6 +12244,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     KEY_COUNT, machineCredentials.size()));
         } else if (STATE_STORE_MOVE.equals(stateId)) {
             completeFacts(representation, Map.of("from", storeMoveFrom, "to", storeMoveTo));
+        } else if (STATE_STORE_RECORD.equals(stateId)) {
+            completeFacts(representation, Map.of("recorded", Map.of("store",
+                    STORE_OS.equals(machineCredentialStore) ? STORE_NAME_KEYCHAIN : STORE_NAME_FILES)));
         }
     }
 
@@ -12259,7 +12264,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         completeFacts(representation, CONST_GITHUB.equals(key) ? Map.of("key", key)
                 : Map.of("key", key, KEY_PROVIDERS, List.of(Map.of(KEY_PROVIDER, key, KEY_READY, true)),
-                        "plans", ""));
+                        KEY_PLANS, ""));
     }
 
     private static void completeFacts(Map<Object, Object> representation, Map<String, Object> added) {
@@ -12274,7 +12279,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     /**
      * The state a later run of the store leads to: another store is recorded only after its move was
-     * confirmed and made, and the store the machine keeps already moves nothing.
+     * confirmed and made, and the store the machine keeps already is recorded again and moves nothing
+     * (State Catalogue, {@code store.check}).
      *
      * @param previousState the state the step left, may be {@code null}
      * @param linkName      the link the step took, may be {@code null}
@@ -12283,8 +12289,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      */
     private String storeMoveTarget(@Nullable String previousState, @Nullable String linkName,
             String scenarioNext) {
-        return STATE_STORE_LATER.equals(previousState) && LINK_SET.equals(linkName)
-                && storeMoveTo.equals(machineCredentialStore) ? STATE_SETTINGS_CHOOSE : scenarioNext;
+        if (!STATE_STORE_LATER.equals(previousState) || !LINK_SET.equals(linkName)
+                || !storeMoveTo.equals(machineCredentialStore)) {
+            return scenarioNext;
+        }
+        return onboardingChangeFromResult ? STATE_SETTINGS_CHOOSE : STATE_STORE_RECORD;
     }
 
     /**

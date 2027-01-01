@@ -275,6 +275,16 @@ public final class ChoicePrompt {
     }
 
     /**
+     * Never repeats a refused line: a secret stands beside this question, and the line may be that secret.
+     *
+     * @return this prompt
+     */
+    public ChoicePrompt besideASecret() {
+        afterSecret = true;
+        return this;
+    }
+
+    /**
      * Names the dialogue in the leave message; without it the state identifier is named. A caller
      * that shows the operator a screen passes a human label, never a state identifier.
      *

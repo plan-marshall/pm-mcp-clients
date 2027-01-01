@@ -93,7 +93,7 @@ public final class AspectRunSource implements StateDialogue.Source {
     private boolean returned;
     private Map<String, Object> lastFacts = Map.of();
     private String lastStateId = "";
-    private Map<String, Object> storeMove = Map.of();
+    private StoreMove.Run storeRun = StoreMove.Run.NONE;
     /**
      * The run's own state: the first state after the aspect's link that asks for no consent and whose
      * preselected link sends its values. The engine has no state of a later run's own, so the state's
@@ -240,8 +240,8 @@ public final class AspectRunSource implements StateDialogue.Source {
     /**
      * @return the facts of the last move of the tokens the run was asked to confirm; empty where none was
      */
-    public Map<String, Object> storeMove() {
-        return storeMove;
+    public StoreMove.Run storeRun() {
+        return storeRun;
     }
 
     @Override
@@ -286,9 +286,7 @@ public final class AspectRunSource implements StateDialogue.Source {
             }
             lastFacts = current.facts();
             lastStateId = current.stateId();
-            if (StoreMove.CONFIRM_STATE.equals(lastStateId)) {
-                storeMove = lastFacts;
-            }
+            storeRun = storeRun.at(lastStateId);
             noteOwnState(current);
             if (current.isFinal() || (WORKING.equals(current.kind()) && current.links().isEmpty())) {
                 // A working state asks nothing: the dialogue waits for what follows it, without input too.
@@ -639,6 +637,7 @@ public final class AspectRunSource implements StateDialogue.Source {
         if (response.status() != 200) {
             throw new OperatorRefusedException("the onboarding step", response);
         }
+        storeRun = storeRun.answered(lastStateId, lastFacts, body);
         return StateDialogue.fromJson(response.bodyText(), 1, false);
     }
 }

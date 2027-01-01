@@ -462,8 +462,8 @@ y) yes   n) not now   ? lists every action   › y
 [7/8] Providers    GitHub via gh 2.71              gh logged in
 
 [7/8] Providers · GitHub needs a token
-  Stored in the macOS Keychain; it is never shown again and never reaches a
-  model or a log.
+  Will be stored in the credential store of this machine (macOS Keychain); it
+  is never shown again and never reaches a model or a log.
 
 Token (not shown while you type): ›
 Store and check it? [Enter]   q) leave   ?   › ⏎

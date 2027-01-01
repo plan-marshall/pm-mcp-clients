@@ -94,7 +94,11 @@ class SetupAndSettingsWalkTest {
                                 Walk.of("the store the machine keeps already moves nothing, and says so", SETTINGS, 0,
                                                     "credentials", "migrate", "os")
                                                     .shows("The tokens are already kept in the operating system's store; nothing was moved.")
-                                                    .without("Tokens moved"));
+                                                    .without("Tokens moved"),
+                                Walk.of("a move that is taken back is not said to have been made, nor that the tokens were there", SETTINGS, 0,
+                                                    "credentials", "migrate", "file")
+                                                    .at("Move 2 tokens? [Enter]", "b").at("Where this machine keeps its tokens", "b")
+                                                    .shows("No setting changed.").without("Tokens moved", "already kept"));
         }
 
         @ParameterizedTest(name = "{0}")

@@ -492,12 +492,13 @@ class OnboardingScenarioTest {
 
                 step(client, auth, "reconfigure:credentials");
                 var kept = step(client, auth, "set");
+                runtime.goToState("settings.choose");
                 step(client, auth, "reconfigure:credentials");
                 var asked = stepBody(client, auth, Map.of("link", "set", "current", "file"));
                 var moving = step(client, auth, "move");
 
                 assertAll(
-                        () -> assertEquals("settings.choose", kept.get("state"), "the same store moves nothing"),
+                        () -> assertEquals("store.record", kept.get("state"), "the same store moves nothing"),
                         () -> assertEquals("store.confirm-move", asked.get("state")),
                         () -> assertEquals("os", asked.get("from")),
                         () -> assertEquals("file", asked.get("to")),

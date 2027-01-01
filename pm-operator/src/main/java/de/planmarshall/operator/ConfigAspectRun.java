@@ -347,8 +347,7 @@ final class ConfigAspectRun {
 
     /** Says what the run did; the credentials name their move, every other aspect its values. */
     private void reportResult(AspectRunSource source, String aspect) {
-        var moved = CREDENTIALS.equals(aspect) ? StoreMove.result(locale, source.lastStateId(), source.storeMove(),
-                            answers.facts().get(STORE_FACT)) : null;
+        var moved = CREDENTIALS.equals(aspect) ? StoreMove.result(locale, source.lastStateId(), source.storeRun()) : null;
         if (moved == null) {
             reportChanges(source, aspect);
             moved = MessageCatalogue.format(locale, "operator.config.aspect_done", Map.of(ASPECT, aspect));

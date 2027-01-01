@@ -5006,6 +5006,30 @@
       },
       "auto": {
         "after_ms": 250,
+        "next": "store.record@later"
+      }
+    },
+    "store.record@later": {
+      "representation": {
+        "scope": {
+          "kind": "machine"
+        },
+        "state": {
+          "state_id": "store.record",
+          "kind": "working",
+          "level": "machine"
+        },
+        "facts": {
+          "summary": "The store of the tokens is recorded",
+          "aspect": "store",
+          "recorded": {
+            "store": "macOS Keychain"
+          }
+        },
+        "links": []
+      },
+      "auto": {
+        "after_ms": 250,
         "next": "settings.choose"
       }
     },

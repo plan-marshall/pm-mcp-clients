@@ -1588,7 +1588,7 @@ describe('the machine settings panels of the one settings view', () => {
     const dialog = screen.getByTestId('rotate-modal');
     expect(dialog.textContent?.match(/Fine-grained/g)).toHaveLength(1);
     expect(dialog).toHaveTextContent(
-      'Stored in macOS Keychain; it is never shown again and never reaches a model or a log.',
+      'Will be stored in macOS Keychain; it is never shown again and never reaches a model or a log.',
     );
   });
 

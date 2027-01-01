@@ -289,8 +289,8 @@ Every token the machine keeps is listed with its provider, its kind, and its exp
     now         fine-grained, expires in 9 days
 
   Token   [ •••••••••••••••••••••••••••••• ]
-          Stored in the macOS Keychain; it is never shown again and never
-          reaches a model or a log.
+          Will be stored in the macOS Keychain; it is never shown again and
+          never reaches a model or a log.
 
   [ Back to the settings ]                         [ Store the new token ]
 ----

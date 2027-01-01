@@ -317,6 +317,21 @@ class CredentialsVerbsTest {
     }
 
     @Test
+    @DisplayName("a line refused at the question of the kind is not repeated: it may be the token")
+    void refusedKindIsNotRepeated() throws Exception {
+        present();
+        var token = Generators.letterStrings(20, 30).next();
+
+        int code = run(token + "\n1\ns3cret\n", "credentials", "set", "github", "--yes");
+
+        var text = out.toString();
+        assertAll(
+                            () -> assertEquals(0, code, text + err),
+                            () -> assertTrue(text.contains("That is not offered here:"), text),
+                            () -> assertFalse(text.contains(token), "the refused line is not repeated"));
+    }
+
+    @Test
     @DisplayName("credentials verify runs the provider check for the entry's key")
     void verifyRunsTheProviderCheck() throws Exception {
         verificationFixture();

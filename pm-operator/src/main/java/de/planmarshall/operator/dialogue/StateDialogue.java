@@ -795,8 +795,8 @@ public final class StateDialogue {
     private static @Nullable Link tokenLink(Frame frame) {
         var primary = frame.primary();
         return PROVIDERS_CREDENTIALS.equals(frame.stateId()) && primary != null
-                            && primary.params().keySet().equals(Set.of(TOKEN)) && parameterOfUnknownType(primary) == null
-                                                ? primary : null;
+                            && primary.params().keySet().equals(Set.of(TOKEN))
+                            && frame.links().stream().allMatch(link -> parameterOfUnknownType(link) == null) ? primary : null;
     }
 
     /**

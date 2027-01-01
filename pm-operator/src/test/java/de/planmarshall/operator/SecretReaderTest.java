@@ -22,6 +22,7 @@ import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.FilterInputStream;
+import java.io.IOError;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -30,6 +31,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import org.jline.reader.UserInterruptException;
@@ -318,6 +320,31 @@ class SecretReaderTest {
                                 () -> assertTrue(after.getLocalFlag(Attributes.LocalFlag.ECHO), "the echo is back")
             );
         }
+    }
+
+    @Test
+    @DisplayName("a terminal that is gone after the secret was typed leaves nothing of it in the buffer")
+    void failedRestoreClearsBuffer() throws Exception {
+        var buffer = new SecretReader.Buffer();
+        var typed = Generators.letterStrings(8, 20).next() + "\n";
+        var restores = new AtomicBoolean();
+        try (var terminal = new DumbTerminal(new ByteArrayInputStream(typed.getBytes(StandardCharsets.UTF_8)), rendered) {
+                 @Override
+                 public void setAttributes(Attributes attributes) {
+                     if (buffer.length() > 0) {
+                         restores.set(true);
+                         throw new IOError(new IOException("the terminal is gone"));
+                     }
+                     super.setAttributes(attributes);
+                 }
+             }) {
+            var out = new PrintWriter(rendered, true);
+
+            assertThrows(IOError.class, () -> SecretReader.readRaw("Token: ", terminal, out, buffer));
+        }
+
+        assertTrue(restores.get(), "the secret was read before the terminal failed");
+        assertArrayEquals(new char[buffer.data.length], buffer.data);
     }
 
     @Test
