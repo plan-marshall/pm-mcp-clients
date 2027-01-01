@@ -28,6 +28,7 @@ import de.planmarshall.operator.OperatorGate;
 import de.planmarshall.operator.OperatorRefusedException;
 import de.planmarshall.operator.OperatorUrlUtil;
 import de.planmarshall.operator.StartPrompt;
+import de.planmarshall.operator.TerminalSanitizer;
 
 /**
  * One aspect of the machine's onboarding as a later run ({@code onboard_run: reconfigure}) as a
@@ -56,6 +57,7 @@ public final class AspectRunSource implements StateDialogue.Source {
     private static final String NO = "no";
     private static final String YES = "yes";
     private static final String CONFIRM_MARKER = "confirm";
+    private static final String OPTION_PREFIX = "--";
     /** The relation of the link that sends a state's values. */
     private static final String SUBMIT_REL = "submit";
     private static final String YES_FLAG = "yes";
@@ -79,6 +81,7 @@ public final class AspectRunSource implements StateDialogue.Source {
     private final String locale;
     private final String scopePath;
     private final String stepScopePath;
+    private final @Nullable String project;
     private final Map<String, String> facts;
     private final Map<String, String> options;
     private final Set<String> consents;
@@ -157,8 +160,9 @@ public final class AspectRunSource implements StateDialogue.Source {
         Objects.requireNonNull(scope, "scope");
         this.linkId = Objects.requireNonNull(scope.linkId(), "linkId");
         this.locale = Objects.requireNonNull(scope.locale(), "locale");
-        this.scopePath = OperatorUrlUtil.appendScope(STATE_PATH, scope.project(), null);
-        this.stepScopePath = OperatorUrlUtil.appendScope(OnboardingSource.STEP_PATH, scope.project(), null);
+        this.project = scope.project();
+        this.scopePath = OperatorUrlUtil.appendScope(STATE_PATH, project, null);
+        this.stepScopePath = OperatorUrlUtil.appendScope(OnboardingSource.STEP_PATH, project, null);
         this.facts = Map.copyOf(Objects.requireNonNull(facts, "facts"));
         this.options = scope.options();
         this.consents = Set.copyOf(Objects.requireNonNull(consents, "consents"));
@@ -236,9 +240,15 @@ public final class AspectRunSource implements StateDialogue.Source {
     }
 
     @Override
+    public @Nullable String projectId() {
+        return project;
+    }
+
+    @Override
     public StateDialogue.Frame fetch() throws IOException {
         var frame = read();
         if (!started) {
+            validateDeclaredAnswers();
             frame = enter(frame);
         }
         return advance(frame);
@@ -411,7 +421,7 @@ public final class AspectRunSource implements StateDialogue.Source {
                             MessageCatalogue.format(locale, "operator.config.settings_not_reached", Map.of()));
     }
 
-    private @Nullable String answerFor(StateDialogue.Frame frame) {
+    private @Nullable String answerFor(StateDialogue.Frame frame) throws IOException {
         var kind = frame.facts().get(KIND);
         if (kind instanceof String consentKind) {
             return answerForConsent(consentKind);
@@ -424,6 +434,7 @@ public final class AspectRunSource implements StateDialogue.Source {
         if (ownState && ownStateAnswered) {
             return null;
         }
+        validateAnswers(frame);
         if (flags.confirm() && (ownState || frame.stateId().contains(CONFIRM_MARKER))) {
             usedAnswers.add(YES_FLAG);
             markAnsweredFacts(frame);
@@ -440,6 +451,46 @@ public final class AspectRunSource implements StateDialogue.Source {
         }
         ownStateAnswered |= ownState;
         return primary.id();
+    }
+
+    private void validateDeclaredAnswers() throws IOException {
+        for (var entry : facts.entrySet()) {
+            if (options.containsKey(entry.getKey()) && allowedValues(entry.getKey()) != null) {
+                validateAnswer(entry.getKey(), entry.getValue());
+            }
+        }
+    }
+
+    private void validateAnswers(StateDialogue.Frame frame) throws IOException {
+        for (var entry : facts.entrySet()) {
+            if (frame.facts().containsKey(entry.getKey()) && options.containsKey(entry.getKey())) {
+                validateAnswer(entry.getKey(), entry.getValue());
+            }
+        }
+    }
+
+    private void validateAnswer(String field, String value) throws IOException {
+        var allowed = allowedValues(field);
+        if (allowed != null && !allowed.contains(value)) {
+            var option = options.getOrDefault(field, OPTION_PREFIX + field.replace('_', '-'));
+            throw new OperatorRefusedException(MessageCatalogue.format(locale,
+                                "operator.config.value_not_offered",
+                                Map.of("option", option, "value", TerminalSanitizer.sanitizeLine(value),
+                                                    "allowed", String.join(", ", allowed))));
+        }
+    }
+
+    private static @Nullable List<String> allowedValues(String field) {
+        return switch (field) {
+            case "interface" -> List.of("en", "de");
+            case "model" -> List.of("same", "en", "de");
+            case "landing" -> List.of("pull-request", "main", "files");
+            case "method" -> List.of("test-first", "tests-after");
+            case "asking" -> List.of("every-phase", "key-points", "questions-only");
+            case "posture" -> List.of("minimal", "standard", "full", "unset");
+            case "store", "current" -> List.of("os", "file");
+            default -> null;
+        };
     }
 
     /**

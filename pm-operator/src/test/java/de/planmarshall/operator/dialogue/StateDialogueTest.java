@@ -209,11 +209,11 @@ class StateDialogueTest {
         var content = dialogue.content(frame);
 
         assertEquals(List.of("Looks for: claude, opencode", "Found harnesses",
-                            "  - Claude Code \u00b7 2.4.1 \u00b7 yes"), content);
+                            "1) Claude Code   Version 2.4.1   \u2605 Default"), content);
     }
 
     @ParameterizedTest
-    @CsvSource({"auto.consent, tokens, Tokens", "project.qualify.consent, runs, Runs", "project.enrich.consent, runs, Runs"})
+    @CsvSource({"auto.consent, tokens, Model tokens", "project.qualify.consent, runs, Runs", "project.enrich.consent, runs, Runs"})
     @DisplayName("a sentence with a parameter is no label: the fact keeps the common one")
     void sentenceWithAParameterIsNoLabel(String stateId, String fact, String label) {
         var value = Generators.letterStrings(8, 20).next();
@@ -533,8 +533,9 @@ class StateDialogueTest {
                                                                     MessageCatalogue.format("en", "onboard.state.waits", Map.of())),
                                                 text),
                             () -> assertTrue(text.contains("\u2839"), "the spinner glyph is drawn: " + text),
-                            () -> assertEquals(1, DialogueOutput.count(text, "\r"),
-                                                "one progress line rewritten in place: " + text));
+                            () -> assertTrue(text.contains("\u2713"), "the finished line carries its check: " + text),
+                            () -> assertEquals(2, DialogueOutput.count(text, "\r"),
+                                                "one progress line rewritten in place and its finished mark: " + text));
     }
 
     @Test
@@ -799,7 +800,7 @@ class StateDialogueTest {
                                                 sequential),
                             () -> assertTrue(sequential.contains("Networked consent"), sequential),
                             () -> assertTrue(sequential.contains("Local consent"), sequential),
-                            () -> assertTrue(sequential.contains("Look for CLI tools and stored tokens?    Keys: n, y"),
+                            () -> assertTrue(sequential.contains("Look for CLI tools and stored tokens?    Keys: y, n"),
                                                 sequential),
                             () -> assertTrue(sequential.contains("Type y or n."), sequential),
                             () -> assertTrue(DialogueOutput.count(sequential, "n) Not now") >= 3,

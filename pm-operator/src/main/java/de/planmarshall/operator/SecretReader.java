@@ -87,6 +87,8 @@ public final class SecretReader {
             // changes what the raw mode left.
             var raw = terminal.getAttributes();
             raw.setLocalFlag(Attributes.LocalFlag.ISIG, false);
+            // A dumb terminal keeps ECHO in raw mode; the secret must never stand on the screen.
+            raw.setLocalFlag(Attributes.LocalFlag.ECHO, false);
             terminal.setAttributes(raw);
             // Only now: what is typed or pasted as soon as the prompt stands must not be echoed.
             out.print(prompt);
