@@ -1530,6 +1530,7 @@ class OverviewFullScreenAppTest {
 
         // The fixture serves no plan's process: Enter stays on the project and names the refusal
         // (coverage-fix: drillDownWorkItem refused plan; it opened a made-up plan level before).
+        assertTrue(app.stack().select("pln-overview-resource"));
         assertTrue(handler.handle(TuiKeyAction.OPEN));
         assertEquals(TuiLevel.Kind.PROJECT_BY_PLAN, app.stack().level().kind());
         assertEquals("\u2717 pln-overview-resource cannot be opened.",

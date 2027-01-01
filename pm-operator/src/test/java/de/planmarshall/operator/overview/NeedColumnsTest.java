@@ -120,7 +120,7 @@ class NeedColumnsTest {
         }
     }
 
-    @ParameterizedTest(name = "{0}: {1}, {2}")
+    @ParameterizedTest(name = "{0}: {1}")
     @CsvSource({"CREDENTIAL, credentials", "CLEANUP_DUE, cleanup"})
     @DisplayName("a need of the machine fills its scope, its age and its command at 120 columns (CR2-067)")
     void machineRowFillsItsColumns(NeedsOperatorKind kind, String command) {
@@ -134,7 +134,7 @@ class NeedColumnsTest {
         var layout = Objects.requireNonNull(row.layout(), "a laid-out row");
         assertAll(
                             () -> assertEquals("machine", cellText(layout, RowLayout.Kind.SCOPE).strip()),
-                            () -> assertEquals("1 d 8 h", cellText(layout, RowLayout.Kind.AGE).strip()),
+                            () -> assertEquals("32 h", cellText(layout, RowLayout.Kind.AGE).strip()),
                             () -> assertEquals(command, cellText(layout, RowLayout.Kind.COMMAND).strip()),
                             () -> assertEquals("", cellText(layout, RowLayout.Kind.ID_FIELD).strip()));
     }
