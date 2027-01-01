@@ -4373,7 +4373,8 @@ public final class OverviewFullScreenApp {
             var kind = lvl.kind();
             if (kind == TuiLevel.Kind.PROJECTS) {
                 var project = selectedExplorerProject();
-                if (project != null && isReleased(project)) {
+                if (project != null) {
+                    // E opens the selected project's ended work, released or not (CR2-203).
                     openEndedFor(project.projectId());
                 }
                 return;

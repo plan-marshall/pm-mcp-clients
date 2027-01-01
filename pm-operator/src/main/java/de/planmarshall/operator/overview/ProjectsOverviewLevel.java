@@ -752,7 +752,7 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
         if (!duration.isBlank()) {
             facts.add(duration);
         }
-        if (columns >= 120 && plan.offTrackSignal() != null && !plan.offTrackSignal().isBlank()) {
+        if (plan.offTrackSignal() != null && !plan.offTrackSignal().isBlank()) {
             facts.add(MessageCatalogue.format(locale, "overview.plan.off_track",
                                 Map.of("signal", PlanViewFormatting.signal(locale, plan.offTrackSignal()))));
         }

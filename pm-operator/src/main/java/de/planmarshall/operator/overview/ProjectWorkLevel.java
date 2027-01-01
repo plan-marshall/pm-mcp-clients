@@ -264,11 +264,13 @@ public final class ProjectWorkLevel {
     private static List<String> buildPlanDetailParts(ActivePlanSummary plan, String locale, Clock clock,
                         boolean helpVisible, boolean insideEpic) {
         var detailParts = new ArrayList<String>();
-        appendTimeDetails(detailParts, plan, locale, clock);
         if (plan.tasksTotal() > 0 || "refine".equalsIgnoreCase(plan.currentPhase())) {
             detailParts.add(MessageCatalogue.format(locale, "overview.progress.tasks",
                                 Map.of("done", plan.tasksDone(), "total", plan.tasksTotal())));
         }
+        // The pull request stands before the times so a narrow details line keeps it (CR2-338).
+        appendPrDetails(detailParts, plan, locale, helpVisible);
+        appendTimeDetails(detailParts, plan, locale, clock);
         if (!insideEpic && plan.epicTitle() != null && !plan.epicTitle().isBlank()) {
             detailParts.add(MessageCatalogue.format(locale, "overview.plan.belongs_to",
                                 Map.of("epic", OverviewFormatting.marked(plan.epicMark(),
@@ -283,7 +285,6 @@ public final class ProjectWorkLevel {
         if (queuedRevision != null) {
             detailParts.add(ChatRevisionText.line(locale, queuedRevision, plan.planId()));
         }
-        appendPrDetails(detailParts, plan, locale, helpVisible);
         return detailParts;
     }
 

@@ -766,17 +766,18 @@ public final class PlanViewLevel {
     }
 
     private static String taskFacts(String locale, LeafTask task) {
-        var parts = new ArrayList<String>(3);
+        var parts = new ArrayList<String>(4);
+        // The off-track signal leads the facts so a narrow row cuts it last (CR2-074).
+        if (task.offTrack() != null) {
+            parts.add(MessageCatalogue.format(locale, "operator.plan.tree.off_track",
+                                Map.of("signal", PlanViewFormatting.signal(locale, task.offTrack().signal()))));
+        }
         if (task.durationSeconds() > 0) {
             parts.add(Display.duration(locale, task.durationSeconds()));
         }
         if (task.outcome() != null && !task.outcome().isBlank()
                             && !outcomeImpliedByState(task.status(), task.outcome())) {
             parts.add(PlanViewFormatting.taskOutcome(locale, task.outcome()));
-        }
-        if (task.offTrack() != null) {
-            parts.add(MessageCatalogue.format(locale, "operator.plan.tree.off_track",
-                                Map.of("signal", PlanViewFormatting.signal(locale, task.offTrack().signal()))));
         }
         return String.join(PlanViewFormatting.DOT_SEPARATOR, parts);
     }

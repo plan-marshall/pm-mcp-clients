@@ -455,7 +455,7 @@ final class StatusCommand implements Callable<Integer>, ChecksItsLine {
     private void renderEndedOverview(PrintWriter out, ProjectOverviewResponse overview, String locale)
                         throws IOException {
         if (overview.projects().isEmpty()) {
-            out.println(MessageCatalogue.format(locale, "overview.ended.empty", Map.of(PROJECT_PARAM, "all")));
+            out.println(MessageCatalogue.format(locale, "overview.ended.empty_all", Map.of()));
             return;
         }
         for (var p : overview.projects()) {
