@@ -23,6 +23,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
@@ -32,6 +33,7 @@ import de.planmarshall.api.time.PlanResource;
 import de.planmarshall.api.time.TimeGroup;
 import de.planmarshall.operator.planview.PlanViewLevel.EndedInfo;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.TuiHead;
 import de.planmarshall.operator.tui.TuiRow;
 import de.planmarshall.operator.tui.TuiSegment;
 
@@ -353,7 +355,7 @@ class PlanViewLevelTest {
 
         @Test
         @DisplayName("without a path from the runtime the step that waits is where the plan is, on the route and in all steps")
-        void positionWithoutAPath() throws Exception {
+        void positionWithoutAPath() {
             var tree = withSteps("waiting_for_operator", "").replace("\"attempt\": 2, \"status\": \"running\"",
                                 "\"attempt\": 2, \"status\": \"done\"");
 
@@ -442,7 +444,7 @@ class PlanViewLevelTest {
 
         @Test
         @DisplayName("without a path the running phase is where the plan is, and with nothing running the first line")
-        void placeWithoutAPath() throws Exception {
+        void placeWithoutAPath() {
             var pathless = TREE.replace(POSITION, "\"current_position_path\": []");
             var idle = pathless.replace("\"state\": \"running\"", "\"state\": \"done\"");
 
@@ -584,7 +586,7 @@ class PlanViewLevelTest {
         @Test
         @DisplayName("has the pull request's number as a link to its address (CR2-043)")
         void pullRequestIsALink() throws Exception {
-            var links = view().head("en", 80).lines().stream().map(line -> line.link()).filter(link -> link != null).toList();
+            var links = view().head("en", 80).lines().stream().map(TuiHead.Line::link).filter(Objects::nonNull).toList();
 
             assertAll(
                                 () -> assertEquals(1, links.size()),
@@ -616,7 +618,7 @@ class PlanViewLevelTest {
 
         @Test
         @DisplayName("an item that needs the operator gives a plan at work no time of its own")
-        void timeOfAnotherItem() throws Exception {
+        void timeOfAnotherItem() {
             var asked = new PlanFacts.Asked(PlanFacts.Asked.What.OTHER, "a build", "", Instant.parse("2026-10-20T11:13:00Z"));
             var facts = new PlanFacts(null, CLOCK.instant(), asked, null);
             var held = TREE.replace("\"phase_state\": \"running\"", "\"phase_state\": \"held\"");

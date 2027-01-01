@@ -133,13 +133,10 @@ public final class PlanCommand implements Callable<Integer> {
     private static final String KEY_INPUT = "input";
     private static final String KEY_OUTPUT = "output";
     private static final String KEY_COUNT = "count";
-    private static final String KEY_RUN = "run";
     private static final String KEY_SIGNAL = "signal";
     private static final String KEY_STATE_ROW = "state";
     private static final String KEY_ASPECT = "aspect";
     private static final String PHASE = "phase";
-    /** The cells of the title column of the printed tree; a longer title moves only its own row. */
-    private static final int TITLE_COLUMN = 30;
     private static final String SETTINGS_SUFFIX = "/settings";
 
     private final OperatorContext context;

@@ -560,8 +560,8 @@ Alternation alternation, boolean cursorVisible, List<List<CellStyle>> cellStyles
             var savedColour = colour.clone();
             var savedBackground = background.clone();
             var savedContinuation = continuation.clone();
-            var savedRow = row;
-            var savedColumn = column;
+            var mainRow = row;
+            var mainColumn = column;
             return () -> {
                 System.arraycopy(savedCells, 0, cells, 0, cells.length);
                 System.arraycopy(savedInverse, 0, inverse, 0, inverse.length);
@@ -570,8 +570,8 @@ Alternation alternation, boolean cursorVisible, List<List<CellStyle>> cellStyles
                 System.arraycopy(savedColour, 0, colour, 0, colour.length);
                 System.arraycopy(savedBackground, 0, background, 0, background.length);
                 System.arraycopy(savedContinuation, 0, continuation, 0, continuation.length);
-                row = savedRow;
-                column = savedColumn;
+                row = mainRow;
+                column = mainColumn;
             };
         }
 

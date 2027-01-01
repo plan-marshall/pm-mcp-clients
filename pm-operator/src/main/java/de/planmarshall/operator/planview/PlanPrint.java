@@ -89,8 +89,9 @@ public record PlanPrint(OperatorContext context, ProcessTree tree, PlanFacts fac
                             ? MessageCatalogue.format(locale, "operator.plan.tree.context", Map.of("project", project))
                             : MessageCatalogue.format(locale, "operator.plan.tree.context_epic",
                             Map.of("project", project, "epic", PlanViewFormatting.clean(tree.epic().title())))));
-        if (tree.queuedRevision() != null) {
-            out.println(below + ChatRevisionText.line(locale, tree.queuedRevision(), tree.planId()));
+        var revision = tree.queuedRevision();
+        if (revision != null) {
+            out.println(below + ChatRevisionText.line(locale, revision, tree.planId()));
         }
         if (!head.command().isEmpty()) {
             out.println(below + head.command());
@@ -170,11 +171,13 @@ public record PlanPrint(OperatorContext context, ProcessTree tree, PlanFacts fac
     }
 
     private String painted(RouteSign sign) {
-        return sign.role() == null ? sign.glyph() : OperatorStyle.of(context).paint(sign.role(), sign.glyph());
+        var role = sign.role();
+        return role == null ? sign.glyph() : OperatorStyle.of(context).paint(role, sign.glyph());
     }
 
     private static String word(RouteSign sign, String locale) {
-        return sign.wordKey() == null || sign.wordKey().isEmpty() ? "" : text(locale, sign.wordKey());
+        var key = sign.wordKey();
+        return key == null || key.isEmpty() ? "" : text(locale, key);
     }
 
     private static String text(String locale, String key) {

@@ -437,6 +437,18 @@ public final class ChangesLevel {
             return file.unplanned() ? COLUMN_GAP + notInPlan : "";
         }
 
+        private static String mark(PlanChangedFile file) {
+            if (file.binary()) {
+                return MARK_BINARY;
+            }
+            return switch (file.status()) {
+                case ADDED -> MARK_ADDED;
+                case MODIFIED -> MARK_MODIFIED;
+                case DELETED -> MARK_DELETED;
+                case RENAMED -> MARK_RENAMED;
+            };
+        }
+
         /** The row of the full-screen list: the path first, the figures at one place behind it. */
         String line(PlanChangedFile file) {
             return mark(file) + COLUMN_GAP + TuiLayout.pad(fittedPath(file), path) + COLUMN_GAP + figures(file)
@@ -447,18 +459,6 @@ public final class ChangesLevel {
         String printed(PlanChangedFile file) {
             return mark(file) + COLUMN_GAP + figures(file) + COLUMN_GAP + pathOf(file) + unplannedMark(file);
         }
-    }
-
-    private static String mark(PlanChangedFile file) {
-        if (file.binary()) {
-            return MARK_BINARY;
-        }
-        return switch (file.status()) {
-            case ADDED -> MARK_ADDED;
-            case MODIFIED -> MARK_MODIFIED;
-            case DELETED -> MARK_DELETED;
-            case RENAMED -> MARK_RENAMED;
-        };
     }
 
     private void appendHunkRows(List<TuiRow> rows, PlanChangeFile file, String locale) {

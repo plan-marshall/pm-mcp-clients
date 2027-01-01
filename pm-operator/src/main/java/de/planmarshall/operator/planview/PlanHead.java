@@ -111,12 +111,15 @@ record PlanHead(RouteSign sign, String state, String time, String command, List<
         }
 
         private RouteSign signOf(TimeGroup group) {
-            var role = switch (group) {
+            return new RouteSign(ascii ? group.plainSign() : group.sign(), roleOf(group), null);
+        }
+
+        private static Style.@Nullable Role roleOf(TimeGroup group) {
+            return switch (group) {
                 case OPERATOR, PAUSED -> Style.Role.ATTENTION;
                 case MODELS, BUILD, RUNTIME -> Style.Role.RUNNING;
                 case EXTERNAL, OTHER_WORK, ASLEEP -> null;
             };
-            return new RouteSign(ascii ? group.plainSign() : group.sign(), role, null);
         }
 
         /** The part of the time the present second counts for. */
@@ -187,13 +190,19 @@ record PlanHead(RouteSign sign, String state, String time, String command, List<
 
         /** What the operator is asked tells a time of its own only while the plan waits for them. */
         private @Nullable Instant since(StateSentence sentence, List<OpenWait> waits, TimeGroup group) {
-            var asked = facts.asked() == null || group != TimeGroup.OPERATOR ? null : facts.asked().since();
-            var served = switch (sentence.timeFrom()) {
+            var served = served(sentence, waits);
+            if (served != null) {
+                return served;
+            }
+            return facts.asked() == null || group != TimeGroup.OPERATOR ? null : facts.asked().since();
+        }
+
+        private @Nullable Instant served(StateSentence sentence, List<OpenWait> waits) {
+            return switch (sentence.timeFrom()) {
                 case WAIT -> waits.stream().map(OpenWait::since).min(Comparator.naturalOrder()).orElse(null);
                 case HOLD -> null;
                 case STATE -> facts.time() == null || facts.time().now() == null ? null : facts.time().now().enteredAt();
             };
-            return served == null ? asked : served;
         }
 
         private List<String> told(StateSentence sentence, @Nullable OpenWait first, TimeGroup group) {

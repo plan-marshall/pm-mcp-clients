@@ -1360,8 +1360,10 @@ class PlanCommandTest {
 
                 assertAll(
                                     () -> assertEquals(0, code, err.toString()),
-                                    () -> assertTrue(text.startsWith("pm-mcp-clients \u203a Relay Hardening \u203a Fix Relay Transport"
-                                                        + " \u203a changes\n  at 9f3c2ab \u00b7 16 files \u00b7 +340 \u221227 \u00b7 2 unplanned\n"), text),
+                                    () -> assertTrue(text.startsWith("""
+                                                        pm-mcp-clients \u203a Relay Hardening \u203a Fix Relay Transport \u203a changes
+                                                          at 9f3c2ab \u00b7 16 files \u00b7 +340 \u221227 \u00b7 2 unplanned
+                                                        """), text),
                                     () -> assertTrue(text.contains("A  +54      pm-api/src/main/java/de/planmarshall/api/changes"
                                                         + "/PlanChangeFile.java"), text),
                                     () -> assertTrue(text.contains("+54"), text),
@@ -1616,7 +1618,7 @@ class PlanCommandTest {
                                 .filter(line -> line.contains(name))
                                 .findFirst()
                                 .map(line -> {
-                                    var path = line.replaceFirst("^\\S +(?:\\+\\d+)?(?: *\u2212\\d+)? {2,}", "");
+                                    var path = line.replaceFirst("^\\S++ ++(?:\\+\\d++ ++)?(?:\u2212\\d++ ++)?", "");
                                     var mark = path.indexOf("  ");
                                     return mark > 0 ? path.substring(0, mark) : path;
                                 })

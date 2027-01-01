@@ -71,6 +71,7 @@ public record ProcessTree(
         @Nullable ProcessEnded ended
 ) {
     private static final String QUEUED_REVISION = "queued_revision";
+    private static final String OWNER = "ProcessTree";
     private static final String ORIGIN_KEY = "origin";
     private static final String PROJECT_KEY = "project";
     private static final String DEFAULT_PROJECT_ID = "project";
@@ -241,11 +242,11 @@ public record ProcessTree(
         long durationSeconds = durNum != null ? durNum.longValue() : 0L;
 
         var change = ChangeSize.fromMap(JsonTree.asObject(map.get("change")));
-        var queuedRevisionMap = JsonTree.optionalObject(map, QUEUED_REVISION, "ProcessTree");
+        var queuedRevisionMap = JsonTree.optionalObject(map, QUEUED_REVISION, OWNER);
         var queuedRevision = queuedRevisionMap.isPresent() ? QueuedRevision.fromMap(queuedRevisionMap.get()) : null;
-        var originMap = JsonTree.optionalObject(map, ORIGIN_KEY, "ProcessTree");
+        var originMap = JsonTree.optionalObject(map, ORIGIN_KEY, OWNER);
         var origin = originMap.isPresent() ? ChatOrigin.fromMap(originMap.get()) : null;
-        var endedMap = JsonTree.optionalObject(map, ProcessEnded.MEMBER, "ProcessTree");
+        var endedMap = JsonTree.optionalObject(map, ProcessEnded.MEMBER, OWNER);
         var ended = endedMap.isPresent() ? ProcessEnded.fromMap(endedMap.get()) : null;
 
         return new ProcessTree(

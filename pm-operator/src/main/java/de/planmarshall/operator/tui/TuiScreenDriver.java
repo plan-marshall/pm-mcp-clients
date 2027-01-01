@@ -610,7 +610,7 @@ public final class TuiScreenDriver {
         terminal.puts(InfoCmp.Capability.exit_attribute_mode);
         for (int index = 0; index < lines.size(); index++) {
             var line = lines.get(index);
-            if (line.length() > 0 && AttributedStyle.DEFAULT.inverse().equals(line.styleAt(line.length() - 1))) {
+            if (!line.isEmpty() && AttributedStyle.DEFAULT.inverse().equals(line.styleAt(line.length() - 1))) {
                 terminal.puts(InfoCmp.Capability.cursor_address, index, columns - 1);
                 terminal.puts(InfoCmp.Capability.clr_eol);
             }

@@ -421,7 +421,8 @@ final class PlanRoute {
         }
         var step = step(node, parts, true);
         // A step that failed while the plan goes on beside it is no place of the plan, and is folded as one that is over.
-        return here ? step : step.elsewhere(node.state() == NodeState.FAILED ? FOLDS.opens(Line.STEP_OVER) : step.open());
+        var opens = node.state() == NodeState.FAILED ? FOLDS.opens(Line.STEP_OVER) : step.open();
+        return here ? step : step.elsewhere(opens);
     }
 
     private Part step(RouteNode node, List<Part> parts, boolean active) {
@@ -572,8 +573,9 @@ final class PlanRoute {
                     told.add(text("common.time.expected", Map.of("duration",
                                         Display.duration(locale, wait.expected().toSeconds()))));
                 }
-                if (wait.lastChange() != null) {
-                    told.add(text("common.time.last_change", Map.of("time", ago(facts.since(wait.lastChange(), now)))));
+                var changed = wait.lastChange();
+                if (changed != null) {
+                    told.add(text("common.time.last_change", Map.of("time", ago(facts.since(changed, now)))));
                 }
                 parts.add(new Part("wait:" + parts.size(), Kind.WAIT, RouteSign.waits(group, ascii),
                                     PlanWaits.name(locale, wait, facts), joined(told),
@@ -701,7 +703,8 @@ final class PlanRoute {
     }
 
     private String word(RouteSign sign) {
-        return sign.wordKey() == null || sign.wordKey().isEmpty() ? "" : text(sign.wordKey(), Map.of());
+        var key = sign.wordKey();
+        return key == null || key.isEmpty() ? "" : text(key, Map.of());
     }
 
     private String text(String key, Map<String, Object> values) {

@@ -93,7 +93,7 @@ class PlanFactsReaderTest {
 
     @Test
     @DisplayName("without the acts the plan's own answer still says that it is pausing")
-    void pausingWithoutTheActs() throws Exception {
+    void pausingWithoutTheActs() {
         assertAll(
                             () -> assertEquals("", read("pausing", null).pausingPoint()),
                             () -> assertNull(read("running", null).pausingPoint()),
@@ -116,7 +116,7 @@ class PlanFactsReaderTest {
 
     @Test
     @DisplayName("a plan that waits for a decision names it from the list of needs, and only its own")
-    void decisionOfTheNeeds() throws Exception {
+    void decisionOfTheNeeds() {
         var question = Generators.letterStrings(8, 16).next();
         var other = need(planId + "-2", "Q-1", question);
 

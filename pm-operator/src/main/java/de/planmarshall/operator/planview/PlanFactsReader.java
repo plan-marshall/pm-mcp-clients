@@ -123,16 +123,21 @@ public class PlanFactsReader {
     private static @Nullable Asked asked(String planId, List<NeedsOperatorItem> needs, String locale) {
         for (var item : needs) {
             if (item.plan() != null && planId.equals(item.plan().id())) {
-                var decision = item.kind() == NeedsOperatorKind.DECISION;
-                var id = PlanViewFormatting.clean(OverviewFormatting.printedId(item));
-                var what = item.title() == null || item.title().isBlank()
-                                    ? OverviewFormatting.formatNeedsItemKind(item.kind(), locale)
-                                    : PlanViewFormatting.clean(item.title());
-                return new Asked(decision ? Asked.What.DECISION : Asked.What.OTHER, id.isEmpty() ? what : id + " " + what,
-                                    id.isEmpty() ? "" : PlanViewFormatting.clean(OverviewFormatting.formatNeedsItemCommand(item)), item.since());
+                return askedIn(item, locale);
             }
         }
         return null;
+    }
+
+    private static Asked askedIn(NeedsOperatorItem item, String locale) {
+        var kind = item.kind() == NeedsOperatorKind.DECISION ? Asked.What.DECISION : Asked.What.OTHER;
+        var what = item.title() == null || item.title().isBlank()
+                            ? OverviewFormatting.formatNeedsItemKind(item.kind(), locale)
+                            : PlanViewFormatting.clean(item.title());
+        var id = PlanViewFormatting.clean(OverviewFormatting.printedId(item));
+        return id.isEmpty() ? new Asked(kind, what, "", item.since())
+                            : new Asked(kind, id + " " + what,
+                            PlanViewFormatting.clean(OverviewFormatting.formatNeedsItemCommand(item)), item.since());
     }
 
     /** The question the plan's own wait names, where the list of what needs the operator does not have it. */

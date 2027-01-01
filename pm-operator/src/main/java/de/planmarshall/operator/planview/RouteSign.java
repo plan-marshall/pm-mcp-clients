@@ -14,7 +14,7 @@ import org.jspecify.annotations.Nullable;
 import de.planmarshall.api.process.NodeState;
 import de.planmarshall.api.time.TimeGroup;
 import de.planmarshall.operator.tui.Glyphs;
-import de.planmarshall.operator.tui.Style;
+import de.planmarshall.operator.tui.Style.Role;
 
 /**
  * The sign of a line of a plan's route and the word a printed line has beside it, where a screen
@@ -24,7 +24,7 @@ import de.planmarshall.operator.tui.Style;
  * @param role    the role it is drawn with, or {@code null}
  * @param wordKey the catalogue key of its word, or {@code null} for a line that has no state
  */
-record RouteSign(String glyph, Style.@Nullable Role role, @Nullable String wordKey) {
+record RouteSign(String glyph, @Nullable Role role, @Nullable String wordKey) {
 
     private static final String HERE = "plan.route.word.here";
     private static final String WAITS = "plan.route.word.waits";
@@ -55,7 +55,7 @@ record RouteSign(String glyph, Style.@Nullable Role role, @Nullable String wordK
     /** What waits itself. */
     static RouteSign waits(TimeGroup group, boolean ascii) {
         return new RouteSign(ascii ? group.plainSign() : group.sign(), group == TimeGroup.OPERATOR
-                            ? Style.Role.ATTENTION : null, WAITS);
+                            ? Role.ATTENTION : null, WAITS);
     }
 
     static RouteSign toDo(boolean ascii) {
@@ -70,12 +70,12 @@ record RouteSign(String glyph, Style.@Nullable Role role, @Nullable String wordK
         return new RouteSign(glyph, role, key);
     }
 
-    private static Style.@Nullable Role role(NodeState state) {
+    private static @Nullable Role role(NodeState state) {
         return switch (state) {
-            case DONE -> Style.Role.DONE;
-            case FAILED -> Style.Role.DANGER;
-            case RUNNING -> Style.Role.RUNNING;
-            case WAITING_FOR_OPERATOR -> Style.Role.ATTENTION;
+            case DONE -> Role.DONE;
+            case FAILED -> Role.DANGER;
+            case RUNNING -> Role.RUNNING;
+            case WAITING_FOR_OPERATOR -> Role.ATTENTION;
             case PLANNED, NOT_TAKEN, NOT_IN_PLAN -> null;
         };
     }

@@ -63,15 +63,22 @@ final class PlanEnd {
     @Nullable
     ProcessEnded of(ProcessTree tree, @Nullable EndedInfo info) {
         var served = tree.ended();
-        if (info != null) {
-            return served == null ? new ProcessEnded(info.outcome(), info.reason(), info.endedAt())
-                                : new ProcessEnded(ProcessEnded.UNNAMED.equals(served.outcome()) ? info.outcome() : served.outcome(),
-                                served.reason() == null ? info.reason() : served.reason(),
-                                served.endedAt() == null ? info.endedAt() : served.endedAt());
-        }
         if (served != null) {
-            return served;
+            return info == null ? served : completed(served, info);
+        }
+        if (info != null) {
+            return new ProcessEnded(info.outcome(), info.reason(), info.endedAt());
         }
         return "ended".equalsIgnoreCase(tree.phaseState()) ? new ProcessEnded(ProcessEnded.UNNAMED, null, null) : null;
+    }
+
+    /** What the process does not say of its end, the list says. */
+    private static ProcessEnded completed(ProcessEnded served, EndedInfo info) {
+        var outcome = ProcessEnded.UNNAMED.equals(served.outcome()) ? info.outcome() : served.outcome();
+        return new ProcessEnded(outcome, first(served.reason(), info.reason()), first(served.endedAt(), info.endedAt()));
+    }
+
+    private static <T> @Nullable T first(@Nullable T served, @Nullable T listed) {
+        return served == null ? listed : served;
     }
 }
