@@ -358,6 +358,7 @@
    * grouping or a changed open row does.
    */
   const rowSignature = $derived.by(() => {
+    if (!detail) return '';
     if (epicResource && epicWorkstreams.length > 0) {
       const pinned = pinnedOutsideEpic ? `!${pinnedOutsideEpic.id}` : '';
       const groups = epicWorkstreams
