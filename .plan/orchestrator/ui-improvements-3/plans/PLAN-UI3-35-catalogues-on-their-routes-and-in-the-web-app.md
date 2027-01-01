@@ -41,12 +41,22 @@ Each catalogue file has its own revision and its records their own routes, a ref
    - Persona: plan-marshall:persona-implementer
    - Done when: `--port` is refused as an unknown option, no client sends a port or calls `/api/v1/web`, `config` sets both ports, and the help and the transcripts name no `--port` (evidence order: `test-first`).
 
+5. **The setup's states as the engine serves them** (core's answer of 2026-12-31 to our request, points 6 to 8)
+   - What:
+     - **A later run is told by a member:** the representation of a state carries `onboard_run` (`first_run`, `auto`, `reconfigure`, or `null`). Both clients read it for their words and the way back, and what stands in for it goes: the comparison of an aspect with a machine that is set up (`machineSteps.ts:191`, `stores/runtime.ts:137`, `AspectRunSource`). The mock serves it; `machine-settings.adoc:108` follows.
+     - **Two consents in one state:** `catalogue.consent` has one link for each kind and answer: `yes:model_advice`, `yes_remember:model_advice`, `no:model_advice`, and the same for `probe_harness_models`. A state with one consent keeps `yes`, `yes_remember` and `no`. The same form holds where the choice of the voice asks for several methods at once (core #1386, `4a82cc25e`): `yes_remember:transcribe_browser` and `no:transcribe_browser`, likewise for `transcribe_provider`, and for `scan_speech_model` with `yes:` too; a client offers only the links the state has. Mock, `ConsentScreen.svelte`, the terminal's state dialogue and the design take them.
+     - **The steward's task:** its role and its start are served, so the time at work counts from the served start, also after a reload. The task cannot be left, on purpose: no client offers an act that ends or skips it, and the design's sentences on leaving it go. `q` in the terminal and closing the page stay: they end the client, not the task (`03-dialogues.adoc:274`).
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-frontend:javascript
+   - Persona: plan-marshall:persona-implementer
+   - Done when: against the mock, in both clients: each of the four values gives its words and its way back, also after a reload; one of the two consents is remembered and the other declined, and each request carries its own link; the time of a steward's task is right after a reload, and no act is offered on it but the client's own end (evidence order: `test-first`).
+
 ### Settle first
 
+- Deliverable 5: core writes the three points into its documents with PLAN-CL-128 (not found in core on 2026-12-31). Read `state-catalogue/14-machine-onboarding.adoc` and `19-onboarding-aspects-models-providers.adoc` again and follow them where they differ from the names here.
 - **Deliverable 3 has a place in the design, but no picture and no words:** `machine-settings.adoc#catalogues` is one paragraph. Draw the tab and a project's part in the design documents first, with the texts in both languages, and ask the operator before it is built. Ask there too where the web app shows the check of a checkout's configuration before it lands (`config check`): UC-PRJ-1 has it in a project's settings, no design of the web app names it.
 - The catalogues' records are in `08-catalogue-records.adoc` of core since core #1363; levels, merge, validation and the operator's acts stay in `07-catalogues.adoc`.
 - From the document review handed over by `ui-improvements-2` on 2026-12-29:
-  - Deliverable 1, `unset` of a record: at the project level, unsetting a member that decides about a host sends `expected_overrides`, and `409 conflict` shows the new value and asks again (`02-operator-channel.adoc:174`, #1036); contract, mock and terminal together.
+  - Deliverable 1, `unset` of a record: at the project level, unsetting a member that decides about a host sends `expected_overrides`, and `409 conflict` shows the new value and asks again (`02-operator-channel.adoc:174`, #1036); contract, mock and terminal together. The engine has it since core #1380 (ADR `core-catalogue/008`, read at `1716a14e9`): the conflict names the members and never a value, so the client reads the catalogue again and shows the value from there; an entry that is missing, or one for a member the change does not unset, is refused `invalid_arguments`; a level whose file or sidecar path holds something other than a file reads `refused` with a finding, never `absent`, and is not `rewritable`. The mock answers in the same way, and deliverable 3 follows it in the web app.
 - The words for a refused catalogue file, its rewrite with the loss of the other records, and the dropped members stand in no design document: propose them in `01-commands.adoc` and ask the operator before the texts are built.
 
 ## Standing Constraints
@@ -54,7 +64,7 @@ Each catalogue file has its own revision and its records their own routes, a ref
 - **Runner (the operator, 2026-12-30):** the runbook lane, `/plan-marshall-runbook-lane`; its contract governs setup, builds, gates, reviews, merge and landing. It does not say two things, so they stand here:
   - **More than one pull request.** Where this spec names several, or the count passes the limit below, each part is a pull request of its own that builds alone and passes every gate before it merges. The next one is a new branch from the `origin/main` that holds the one before, in the same worktree. The landing message is filed once, after the last part, and names every pull request. How to cut: `.claude/skills/land-spec/SKILL.md`, _Setup_, the passage on the limit of files.
   - **The browser suite.** Where `pm-web-app` or `pm-web-e2e` changed, `verify -Pe2e -pl pm-web-e2e -am` is a gate too, with the ports of this spec as goals (`-Dpm.mock.webPort=… -Dpm.web.port=…`): the build server drops environment variables.
-- **At most 90 changed files** in a pull request; the estimate is 60, one pull request. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 80, one pull request. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -71,7 +81,7 @@ Each catalogue file has its own revision and its records their own routes, a ref
 
 - OBSERVED: each finding was seen on a screen by the review of 2026-12-26 — read in `findings.md` of the review (deliverables 1 and 2)
 - HYPOTHESIS: the cause and the files of each finding — read by sub-agents at `a279b859f`, not run; confirm at the lines in `located/` (verify-at-outline)
-- HYPOTHESIS: the pull request stays at about 60 files — confirm by counting at the setup (verify-at-outline)
+- HYPOTHESIS: the pull request stays at about 80 files — confirm by counting at the setup (verify-at-outline)
 
 ## Expected Surface
 
@@ -116,10 +126,26 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `doc/design/terminal-client/08-transcripts-later.adoc`
 - HYPOTHESIS: `doc/design/web-app/machine-settings.adoc`
 - HYPOTHESIS: `doc/design/shared/project-onboarding.adoc`
+- HYPOTHESIS: `pm-api/src/main/java/de/planmarshall/api/onboarding/MachineOnboardingState.java`
+- HYPOTHESIS: `pm-mock-runtime/src/main/resources/scenarios/onboarding.json`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/dialogue/AspectRunSource.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/dialogue/StateDialogue.java`
+- HYPOTHESIS: `pm-operator/src/test/java/de/planmarshall/operator/AspectRunSourceTest.java`
+- HYPOTHESIS: `pm-web-app/src/lib/machineSteps.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/machineSteps.test.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/stores/runtime.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/stores/runtime.test.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/views/onboarding/ConsentScreen.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/OnboardingView.svelte`
+- HYPOTHESIS: `pm-web-app/src/lib/views/OnboardingView.consents.test.ts`
+- HYPOTHESIS: `doc/design/web-app/onboarding.adoc`
+- HYPOTHESIS: `doc/design/web-app/onboarding-steps-4-7.adoc`
+- HYPOTHESIS: `doc/design/terminal-client/03-dialogues.adoc`
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-UI3-10, PLAN-UI3-21, PLAN-UI3-27
+- Depends on: PLAN-UI3-10, PLAN-UI3-21, PLAN-UI3-27, PLAN-UI3-31
+- PLAN-UI3-31 gives both clients the way out of a later run (`step_out`) before deliverable 5 changes how they know one.
 - PLAN-UI3-21 renames in the same commands and scenarios first. PLAN-UI3-27 changes the settings of the web app and runs now.
 
 ## Hand-Off Command

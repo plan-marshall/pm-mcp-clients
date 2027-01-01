@@ -176,7 +176,7 @@ The unit test beside each named part belongs to it. New files are named in the d
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-UI3-18, PLAN-UI3-34
+- Depends on: PLAN-UI3-18, PLAN-UI3-34, PLAN-UI3-38
 
 ## Hand-Off Command
 

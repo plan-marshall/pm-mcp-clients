@@ -408,7 +408,7 @@ class AsciiOutputTest {
             var combined = out.toString() + termOut.toString(StandardCharsets.UTF_8);
             assertAll(
                                 () -> assertFalse(hasHighByte(combined), combined),
-                                () -> assertTrue(combined.contains("[2/10] Identity - The project's name"),
+                                () -> assertTrue(combined.contains("[2/10] Identity - project cui-parent - The project's name"),
                                                     combined),
                                 () -> assertTrue(combined.contains("Record this choice? [Enter]"), combined),
                                 () -> assertTrue(combined.contains("  > "), combined));

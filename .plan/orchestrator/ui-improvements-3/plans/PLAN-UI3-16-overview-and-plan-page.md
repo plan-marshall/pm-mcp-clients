@@ -100,6 +100,14 @@ Plan D of the design review joined with the findings on the overview: the head o
    - Persona: plan-marshall:persona-implementer
    - Done when: each finding above has a test that fails before its repair and passes after it, or one line in the landing that says why none can or that the finding is not true; the documents of the design say what the client shows (evidence order: `test-first`).
 
+### Where the first run stopped (2027-01-01)
+
+The run stopped on the operator's word with three commits pushed (`348f5d209`, `8b738cdbf`, `f2958bee3`; 42 files) and no pull request. Its progress file is in `.plan/temp/rb-ui3-16-overview-and-plan-page/`; the next run goes on there, in the same worktree and branch.
+
+- **Two pull requests.** The first is what stands in the branch: deliverables 1 to 3, and of 4 and 5 CR2-072, CR2-074, CR2-338, CR2-203 and CR2-339. The second is the rest of 4 and 5, and 6.
+- Before the first: bring the branch onto `origin/main`, give CR2-004 and CR2-008 a test that fails without the repair, and list the evidence of deliverable 2 finding by finding.
+- Still to build: CR2-055, 057, 001, 002, 108, 351, 112, 077, 088 and the link of CR2-043 (deliverable 4); CR2-009, 109, 051, 052, 054 (5); CR2-110, 113, 106, 349 (6).
+
 ### Settle first
 
 - Since PLAN-UI3-14 every prompt goes through `ChoicePrompt` and `StartPrompt`, with one end for every dialogue: `q` or the end of the input 3, Ctrl+C 130. Build no second form.

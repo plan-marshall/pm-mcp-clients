@@ -2197,7 +2197,11 @@ public final class PlanCommand implements Callable<Integer> {
                                     + AsciiOutput.pad(out, row.get(1), valueWidth) + " " + row.get(2));
             }
             for (var command : changeCommands(settings)) {
-                out.println(MessageCatalogue.format(locale, "operator.plan.settings.change", Map.of("command", command)));
+                var group = command.startsWith(VERB_SETTINGS) ? PlanSettingsDialogue.GROUP_INTEGRATIONS
+                                    : command.substring("config ".length(), command.indexOf(" --plan"));
+                var label = MessageCatalogue.format(locale, "operator.actions.settings.aspect." + group, Map.of());
+                out.println(MessageCatalogue.format(locale, "operator.plan.settings.change_group",
+                                    Map.of("group", label, "command", command)));
             }
             out.flush();
         }
