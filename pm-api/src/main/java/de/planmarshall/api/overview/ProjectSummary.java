@@ -70,10 +70,10 @@ public record ProjectSummary(
      * @param mark                 the project's identity mark, or {@code null}
      */
     public ProjectSummary(String projectId, String displayName, int activePlansCount, int activeEpicsCount,
-                        int needsOperatorCount, @Nullable String needsOperatorSummary, boolean setupNeedsOperator,
-                        @Nullable Instant lastActivityAt, @Nullable IdentityMark mark) {
+                          int needsOperatorCount, @Nullable String needsOperatorSummary, boolean setupNeedsOperator,
+                          @Nullable Instant lastActivityAt, @Nullable IdentityMark mark) {
         this(projectId, displayName, activePlansCount, activeEpicsCount, needsOperatorCount, needsOperatorSummary,
-                            setupNeedsOperator, lastActivityAt, mark, false);
+                setupNeedsOperator, lastActivityAt, mark, false);
     }
 
     public ProjectSummary {
@@ -163,7 +163,7 @@ public record ProjectSummary(
         var lastActivityStr = JsonTree.string(map, FIELD_LAST_ACTIVITY_AT);
         Instant lastActivity = NeedsOperatorItem.instantOf(lastActivityStr);
         var released = Boolean.TRUE.equals(map.get(FIELD_RELEASED))
-                            || "released".equalsIgnoreCase(JsonTree.string(map, "readiness"));
+                || "released".equalsIgnoreCase(JsonTree.string(map, "readiness"));
 
         return new ProjectSummary(
                 projectId,
