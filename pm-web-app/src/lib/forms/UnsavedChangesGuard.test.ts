@@ -786,6 +786,22 @@ describe('a step of the browser over a changed form', () => {
     expect(adopt).toHaveBeenCalledOnce();
   });
 
+  it('adopts an entry without position or index when a restore cannot reach its origin', () => {
+    writeAddress({ route: 'overview' }, 'replace');
+    writeAddress({ route: 'start' }, 'push');
+    const go = vi.spyOn(window.history, 'go').mockImplementation(() => {});
+    const adopt = vi.fn();
+    render(UnsavedChangesGuard, { props: { dirty: true } });
+
+    expect(passesBrowserStep(popTo(0), adopt)).toBe(false);
+    expect(passesBrowserStep(popTo(null), adopt)).toBe(true);
+    expect(adopt).toHaveBeenCalledOnce();
+    // The restored question is dropped: no later Leave waits for a restore that cannot arrive.
+    expect(passesBrowserStep(popTo(0), adopt)).toBe(true);
+    expect(adopt).toHaveBeenCalledTimes(2);
+    expect(go).toHaveBeenCalledTimes(1);
+  });
+
   it('leaves an unchanged form without a question', () => {
     writeAddress({ route: 'overview' }, 'replace');
     writeAddress({ route: 'start' }, 'push');

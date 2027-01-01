@@ -649,11 +649,14 @@ export function passesBrowserStep(event: PopStateEvent, adopt: () => void): bool
     }
     const back = originIndex !== null && targetIndex !== null ? originIndex - targetIndex : null;
     if (back === null) {
-      // The restore cannot compute a way back from this entry: drop it so no leave waits forever.
+      // The restore cannot compute a way back from this entry: adopt the entry the browser shows
+      // instead, so nothing waits for a restore that cannot arrive.
       restoringTo = null;
       pendingStepTarget = null;
       replayAfterRestore = false;
-      return false;
+      adoptHistoryPosition(target);
+      adopt();
+      return true;
     }
     if (back !== 0) window.history.go(back);
     return false;
