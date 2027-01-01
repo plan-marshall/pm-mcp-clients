@@ -529,6 +529,23 @@ class OnboardingScenarioTest {
         }
 
         @Test
+        @DisplayName("a run that starts at the move holds the stores its state declares")
+        void shouldStartAtTheMoveWithTheDeclaredStores() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+                runtime.goToState("store.confirm-move@later");
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = Map.of("Authorization", "Bearer " + runtime.token());
+
+                var moving = facts(client, auth, "store/move", Map.of());
+
+                assertAll(
+                        () -> assertEquals("os", moving.get("from")),
+                        () -> assertEquals("file", moving.get("to")),
+                        () -> assertEquals("file", storeOf(client, auth)));
+            }
+        }
+
+        @Test
         @DisplayName("the store in use, chosen at the link's own address, is recorded and moves nothing")
         void shouldKeepTheStoreThroughItsOwnLink() throws Exception {
             try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {

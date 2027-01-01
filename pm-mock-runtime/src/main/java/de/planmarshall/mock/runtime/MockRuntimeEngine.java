@@ -11398,6 +11398,17 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         response.json(200, body);
     }
 
+    /** A run that starts at the move of the tokens holds the stores its state declares; any other has none to move. */
+    private void seedStoreMove() {
+        var stateId = fixtureStateId.get();
+        var moving = STATE_STORE_CONFIRM_MOVE.equals(stateId) || STATE_STORE_MOVE.equals(stateId);
+        var declared = moving ? stateFacts(stateId) : null;
+        var from = declared == null ? null : JsonTree.string(declared, "from");
+        var to = declared == null ? null : JsonTree.string(declared, "to");
+        storeMoveFrom = from == null ? STORE_OS : from;
+        storeMoveTo = to == null ? STORE_OS : to;
+    }
+
     private void initDefaultOnboarding() {
         synchronized (onboardingLock) {
             machineSettingsRevision = 4;
@@ -11406,8 +11417,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             machineLanguageModel = LANGUAGE_CODE_ENGLISH;
             roleAnswers.reset();
             machineCredentialStore = STORE_OS;
-            storeMoveFrom = STORE_OS;
-            storeMoveTo = STORE_OS;
+            seedStoreMove();
             verifiedCredential = null;
             machineProvidersVerified = false;
             machineProviders = List.of(new ProviderChoice(CONST_GITHUB, "gh"));
