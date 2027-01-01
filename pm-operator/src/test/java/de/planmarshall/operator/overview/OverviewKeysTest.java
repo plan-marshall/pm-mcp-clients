@@ -783,6 +783,23 @@ class OverviewKeysTest {
                             () -> assertTrue(shown.toString().contains("The runtime refused the request"), shown.toString()));
     }
 
+    @Test
+    @DisplayName("all steps open without the filter that found their row on the route")
+    void allStepsStartWithoutAFilter() throws Exception {
+        bodyOf.put("/api/v1/plans/" + PLAN + "/process", process(PLAN).replace("\"nodes\":[]",
+                            "\"nodes\":[{\"node_id\":\"execute\",\"title\":\"phase execute\",\"kind\":\"phase\",\"state\":\"running\"}]"));
+        open(100, 30, "en_US.UTF-8", OverviewFullScreenApp.InitialSelection.plan(PLAN));
+        keys.filter("all");
+        app.stack().select(PlanViewLevel.ALL_STEPS_ROW_ID);
+
+        keys.handle(TuiKeyAction.OPEN);
+
+        assertAll(
+                            () -> assertEquals("", app.stack().filter()),
+                            () -> assertTrue(rowIds().contains("node:execute"), rowIds().toString()),
+                            () -> assertEquals("node:execute", app.stack().selected().id()));
+    }
+
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
     @DisplayName("Esc on all steps closes the help or the filter first, then goes back to the route, and only then leaves the plan")

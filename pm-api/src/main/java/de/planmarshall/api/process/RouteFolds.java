@@ -23,12 +23,12 @@ import de.planmarshall.api.json.JsonTree;
 
 /**
  * What of a plan's route is open and what is folded ({@code doc/design/shared/plan-route.adoc#open}). The
- * table is the resource {@code /route/route-folds.json}, which both clients read, so that neither has
- * rules of its own.
+ * table is the resource {@code /route/route-folds.json}, a plain file, so that a client in another language
+ * reads the same rules and has none of its own.
  *
  * @param planningPhases  the phases that become one line together once they are over
- * @param oneLineFrom     from how many on lines of one state are one line together
- * @param shortStepSeconds a step that is over has a line of its own only above this time
+ * @param oneLineFrom     from how many on planning phases, done steps, done tasks or further tasks are one line
+ * @param shortStepSeconds up to which time a done step stays in the count of the line or the phase it belongs to
  * @param endsWhenMovedIn whether a fold the operator made is given up when the plan moves into that node
  * @param openAtFirst     for each line whether it is open before the operator did anything
  */
@@ -37,7 +37,7 @@ public record RouteFolds(List<String> planningPhases, int oneLineFrom, long shor
 
     private static final String RESOURCE = "/route/route-folds.json";
 
-    /** The table both clients follow. */
+    /** The table the clients follow. */
     public static final RouteFolds TABLE = load();
 
     /** A line of the route that can be open or folded. */
@@ -71,8 +71,8 @@ public record RouteFolds(List<String> planningPhases, int oneLineFrom, long shor
 
     /**
      * @param planningPhases  the phases that become one line together once they are over
-     * @param oneLineFrom     from how many on lines of one state are one line together
-     * @param shortStepSeconds a step that is over has a line of its own only above this time
+     * @param oneLineFrom     from how many on planning phases, done steps, done tasks or further tasks are one line
+     * @param shortStepSeconds up to which time a done step stays in the count of the line or the phase it belongs to
      * @param endsWhenMovedIn whether a fold the operator made is given up when the plan moves into that node
      * @param openAtFirst     for each line whether it is open before the operator did anything
      */

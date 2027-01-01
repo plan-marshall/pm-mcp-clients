@@ -125,8 +125,9 @@ record PlanHead(RouteSign sign, String state, String time, String command, List<
                 return wait.knownGroup();
             }
             return switch (sentence.key()) {
-                case "common.time.state.held", "common.time.state.decision", "common.time.now.operator" -> TimeGroup.OPERATOR;
-                case "common.time.now.paused" -> TimeGroup.PAUSED;
+                case "common.time.state.held", "common.time.state.decision", "common.time.now.operator",
+                    "state.plan.waiting_for_you" -> TimeGroup.OPERATOR;
+                case "common.time.now.paused", "state.plan.paused" -> TimeGroup.PAUSED;
                 default -> facts.time() == null && route.runningTask() != null ? TimeGroup.MODELS : TimeGroup.RUNTIME;
             };
         }
@@ -152,7 +153,11 @@ record PlanHead(RouteSign sign, String state, String time, String command, List<
                 return PlanViewFormatting.phaseState(locale, "pausing".equals(tree.phaseState()) ? "running"
                                     : tree.phaseState());
             }
-            // The state of a plan whose wait has no known group may be one without a text of its own.
+            return stateWords(sentence, wait);
+        }
+
+        /** The state of a plan whose wait has no known group may be one without a text of its own. */
+        private String stateWords(StateSentence sentence, @Nullable OpenWait wait) {
             // That it is pausing stands before these words already.
             if (sentence.pausing() && wait != null && wait.knownGroup() == null) {
                 return PlanViewFormatting.phaseState(locale, "running");

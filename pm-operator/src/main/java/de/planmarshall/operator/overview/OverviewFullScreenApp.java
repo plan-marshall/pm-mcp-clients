@@ -1625,8 +1625,9 @@ public final class OverviewFullScreenApp {
 
     /** An ended plan offers the acts of an ended one on every level of its view (CR2-109). */
     private void openActionsOfPlan(String planId, String selectedId) throws IOException {
-        var view = currentPlanView.get();
-        if (view != null && view.isEnded() && planId.equals(view.planId())) {
+        // The plan below this level, not the one opened last: that can be another one by now.
+        var view = planViews.get(planId);
+        if (view != null && view.isEnded()) {
             menuKind = "plan";
             menuDecision = null;
             actionsMenu = ActionMenus.ended(locale, planId, view.planTitle(), selectedId);
@@ -1656,9 +1657,8 @@ public final class OverviewFullScreenApp {
         }
         menuKind = "plan";
         menuDecision = null;
-        var plan = currentPlanView.get();
-        actionsMenu = ActionMenus.ended(locale, completion.planId(),
-                            plan != null && completion.planId().equals(plan.planId()) ? plan.planTitle() : completion.planId(),
+        var plan = planViews.get(completion.planId());
+        actionsMenu = ActionMenus.ended(locale, completion.planId(), plan != null ? plan.planTitle() : completion.planId(),
                             selectedId);
     }
 
@@ -2702,14 +2702,14 @@ public final class OverviewFullScreenApp {
             return;
         }
         try {
-            var list = read(runtime, HttpRequest.get(PlanChangesRoutes.plan(changes.planId()).list()));
-            if (list.status() != 200) {
-                return;
-            }
             // The plan can end while its changes are open, and its actions then follow (CR2-109).
             var planView = planViews.get(changes.planId());
             if (planView != null) {
                 refreshPlanBelow(runtime, planView, changes.planId());
+            }
+            var list = read(runtime, HttpRequest.get(PlanChangesRoutes.plan(changes.planId()).list()));
+            if (list.status() != 200) {
+                return;
             }
             var fresh = PlanChangesAnswer.fromJson(list.bodyText());
             var figures = PlanChangeSizes.probe(request -> read(runtime, request), changes.planId());
@@ -4057,6 +4057,8 @@ public final class OverviewFullScreenApp {
             }
             if (PlanViewLevel.ALL_STEPS_ROW_ID.equals(selectedId)) {
                 var row = view.openAllSteps();
+                // A filter of the route finds nothing meant here: all steps start without one, as a level does.
+                stack.filter("");
                 refreshPlanRows();
                 stack.select(row);
                 return;

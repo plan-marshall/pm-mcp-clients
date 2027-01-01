@@ -29,6 +29,7 @@ import org.jspecify.annotations.Nullable;
 import de.planmarshall.api.process.NodeState;
 import de.planmarshall.api.process.ProcessTree;
 import de.planmarshall.api.time.PlanResource;
+import de.planmarshall.api.time.TimeGroup;
 import de.planmarshall.operator.planview.PlanViewLevel.EndedInfo;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.TuiRow;
@@ -328,6 +329,39 @@ class PlanViewLevelTest {
     @DisplayName("what is open and where the plan is")
     class OpenAndFold {
 
+        private static String withSteps(String workState, String path) {
+            return TREE.replace("{\"node_id\": \"remediation\"", """
+                                {"node_id": "execute.check", "title": "Check", "kind": "state", "state": "failed",
+                                 "run_count": 1, "current_run": 1, "duration_seconds": 30, "sub_nodes": [
+                                   {"node_id": "execute.check.log", "title": "Log", "kind": "state", "state": "planned"}]},
+                                {"node_id": "execute.work", "title": "Work", "kind": "state", "state": "%s",
+                                 "run_count": 1, "current_run": 1, "duration_seconds": 60},
+                                {"node_id": "remediation\"""".formatted(workState))
+                                .replace("\"execute\", \"execute.envelope\", \"TASK-004\"", path);
+        }
+
+        @Test
+        @DisplayName("the plan is on its path: a step that failed before it is folded and not where the plan is")
+        void failedStepIsNoPosition() throws Exception {
+            var view = view(withSteps("running", "\"execute\", \"execute.work\""));
+
+            assertAll(
+                                () -> assertEquals("node:execute.work", view.initialRowId()),
+                                () -> assertTrue(ids(view).contains("node:execute.check"), ids(view).toString()),
+                                () -> assertFalse(ids(view).contains("open:execute.check"), ids(view).toString()));
+        }
+
+        @Test
+        @DisplayName("without a path from the runtime the step that waits is where the plan is, on the route and in all steps")
+        void positionWithoutAPath() throws Exception {
+            var tree = withSteps("waiting_for_operator", "").replace("\"attempt\": 2, \"status\": \"running\"",
+                                "\"attempt\": 2, \"status\": \"done\"");
+
+            assertAll(
+                                () -> assertEquals("node:execute.work", view(tree).initialRowId()),
+                                () -> assertEquals("node:execute.work", view(tree).openAllSteps()));
+        }
+
         @Test
         @DisplayName("the view opens on the task the plan is at")
         void opensAtThePlace() throws Exception {
@@ -617,6 +651,21 @@ class PlanViewLevelTest {
                                 () -> assertTrue(known.contains("Running  30 min"), known),
                                 () -> assertTrue(unknown.toLowerCase(Locale.ROOT).contains(state.toLowerCase(Locale.ROOT) + "  30 min"), unknown),
                                 () -> assertFalse(unknown.contains("\u001b") || unknown.contains("state.plan"), unknown));
+        }
+
+        @ParameterizedTest
+        @CsvSource({"paused, PAUSED", "waiting_for_you, OPERATOR"})
+        @DisplayName("a plan at rest keeps the sign of its rest while it waits in a group this client does not know")
+        void restInAnUnknownGroup(String state, TimeGroup group) throws Exception {
+            var wait = "{\"group\": \"" + Generators.letterStrings(10, 12).next() + "\", \"reason\": \"x\", \"since\": \"2026-10-20T11:30:00Z\"}";
+            var view = view(TREE.replace("\"phase_state\": \"running\"", "\"phase_state\": \"" + state + "\""), null,
+                                facts("execute", wait, null));
+
+            var line = head(view, "en", 80).getFirst();
+
+            assertAll(
+                                () -> assertTrue(line.startsWith(group.sign()), line),
+                                () -> assertTrue(line.endsWith("  30 min"), line));
         }
 
         @Test

@@ -42,8 +42,8 @@ import de.planmarshall.operator.tui.Style;
 /**
  * The route of a plan: what happened, in its order, with the present at its end, and the template one
  * step away ({@code doc/design/shared/plan-route.adoc}). The full-screen view and {@code plan --print}
- * draw the same lines from here; what is open at first is the table {@link RouteFolds},
- * which the web app reads too, and who draws the lines decides what the person opened or folded since.
+ * draw the same lines from here; what is open at first is the table {@link RouteFolds}, a file any
+ * client can read, and who draws the lines decides what the person opened or folded since.
  *
  * <p>The rounds of a plan are in no answer of the runtime yet, so each phase stands once, with the number
  * of its runs, and neither a round nor a cause is derived.
@@ -57,7 +57,7 @@ final class PlanRoute {
     /** The id of the planning phases that are over, one line together. */
     static final String PLANNING_ID = "route:planning";
 
-    /** What is open and what is folded at first, in the table both clients read. */
+    /** What is open and what is folded at first. */
     private static final RouteFolds FOLDS = RouteFolds.TABLE;
     private static final String LANDING = "finalize";
     private static final String COUNT = "count";
@@ -108,6 +108,10 @@ final class PlanRoute {
          */
         Part {
             parts = List.copyOf(parts);
+        }
+
+        private Part elsewhere(boolean opens) {
+            return new Part(id, kind, sign, name, facts, time, parts, opens, false);
         }
 
         /** @return whether it is at work, waits, or failed */
@@ -388,7 +392,8 @@ final class PlanRoute {
         }
         var tasks = withTasks ? node.tasks() : List.<LeafTask>of();
         addTasksDone(parts, node, tasks);
-        active.forEach(step -> parts.add(activeStep(step)));
+        var at = at(active);
+        active.forEach(step -> parts.add(activeStep(step, at.contains(step))));
         // A question the engine asks a model is a step, and stands on a line while it is asked.
         node.leaves().stream().filter(leaf -> !RouteNode.isTask(leaf) && isActive(leaf)).forEach(leaf -> parts.add(task(leaf)));
         node.jobs().stream().filter(job -> job.waitsSlot() || isActive(stateOf(job.status()))).forEach(job -> parts.add(job(node, job)));
@@ -399,12 +404,24 @@ final class PlanRoute {
         return parts;
     }
 
-    private Part activeStep(RouteNode node) {
+    /** Where among the steps at work the plan is: on its path, else what goes on, else what failed. */
+    private List<RouteNode> at(List<RouteNode> active) {
+        var onPath = active.stream().filter(this::isOnThePath).toList();
+        if (!onPath.isEmpty()) {
+            return onPath;
+        }
+        var going = active.stream().filter(step -> step.state() != NodeState.FAILED).toList();
+        return going.isEmpty() ? active : going;
+    }
+
+    private Part activeStep(RouteNode node, boolean here) {
         var parts = new ArrayList<>(inside(node, false));
         if (waitsStandAt(node)) {
             parts.addAll(waits());
         }
-        return step(node, parts, true);
+        var step = step(node, parts, true);
+        // A step that failed while the plan goes on beside it is no place of the plan, and is folded as one that is over.
+        return here ? step : step.elsewhere(node.state() == NodeState.FAILED ? FOLDS.opens(Line.STEP_OVER) : step.open());
     }
 
     private Part step(RouteNode node, List<Part> parts, boolean active) {
@@ -628,7 +645,10 @@ final class PlanRoute {
         if (!node.begun()) {
             return notRun(node, parts);
         }
-        var active = node == present || isOnThePath(node);
+        // Where the runtime names no path, a step that goes on is where the plan is, as on the route.
+        var going = tree.currentPositionPath().isEmpty() && !node.phase() && !node.onlyTasks()
+                            && node.active() && node.state() != NodeState.FAILED;
+        var active = node == present || isOnThePath(node) || going;
         var step = step(node, parts, active);
         return node == present ? new Part(step.id(), step.kind(), step.sign(), step.name(), step.facts(),
                             duration(secondsOf(node)), step.parts(), step.open(), true) : step;

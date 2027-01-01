@@ -258,6 +258,32 @@ class OverviewActionsMenuTest {
             assertEquals(List.of("chat"), openMenu().entries().stream().map(TuiMenuEntry::action).toList());
         }
 
+        @Test
+        @DisplayName("the changes of an ended plan offer the chat alone after another plan was opened above them (CR2-109)")
+        void afterAnotherPlan() throws Exception {
+            var other = plan + "-2";
+            bodyOf.put("/api/v1/plans/" + plan + "/process", process(plan, "ended").replace("\"nodes\":",
+                                "\"ended\":{\"outcome\":\"merged\"},\"nodes\":"));
+            bodyOf.put("/api/v1/plans/" + plan + "/changes", changes(plan, "9f3c2ab41d7e", 2, 1));
+            bodyOf.put("/api/v1/plans/" + other + "/process", process(other, "merged"));
+            bodyOf.put("/api/v1/projects/" + project + "/ended?page=1", endedPage(project, other, "plan"));
+            open(OverviewFullScreenApp.InitialSelection.plan(plan));
+            keys.handle(TuiKeyAction.CHANGES);
+            app.openEnded(context.runtime(false), project);
+            app.stack().select(other);
+            keys.handle(TuiKeyAction.OPEN);
+            assertEquals(other, app.stack().level().id());
+            keys.handle(TuiKeyAction.BACK);
+            keys.handle(TuiKeyAction.BACK);
+            assertEquals(TuiLevel.Kind.PLAN_CHANGES, app.stack().level().kind());
+
+            var menu = openMenu();
+
+            assertAll(
+                                () -> assertEquals(List.of("chat"), menu.entries().stream().map(TuiMenuEntry::action).toList()),
+                                () -> assertEquals(List.of(), callsContaining("/actions")));
+        }
+
         @ParameterizedTest
         @EnumSource(value = TuiLevel.Kind.class, names = {"PLAN_ACTIVITY", "PLAN_CHANGES"})
         @DisplayName("the levels below an ended plan offer the chat alone too (CR2-109)")
