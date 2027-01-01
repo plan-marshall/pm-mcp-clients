@@ -109,11 +109,11 @@ final class MarkedChoices {
      * @param dialogue the dialogue that shows the state
      * @param frame    a state
      * @return the choices the state's primary link asks for, or {@code null} where it asks for none whose
-     *         values the client knows
+     *         values the client knows; the methods of the speech role are always asked for
      */
     static @Nullable MarkedChoices of(StateDialogue dialogue, StateDialogue.Frame frame) {
         var primary = frame.primary();
-        if (primary == null || primary.params().isEmpty() || RolesReview.of(dialogue, frame) != null
+        if (primary == null || primary.params().isEmpty() && !SpeechDialogue.isChoice(frame) || RolesReview.of(dialogue, frame) != null
                             || primary.params().values().stream().anyMatch(type -> StateDialogue.ParamType.parse(type) == null)) {
             return null;
         }

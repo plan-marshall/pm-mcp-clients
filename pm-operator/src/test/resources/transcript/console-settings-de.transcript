@@ -24,6 +24,7 @@ Verlassen: Die Einrichtung der Maschine. Es wurde nichts gesendet. Enter setzt
 die Einrichtung fort.
 pm-mcpd unbekannt läuft · Web gekoppelt · 7 ungelesene Berichte
 ! 0 brauchen dich   ▶ 0 laufen   ‖ 0 pausiert
+Offen: Einrichtung 1/8. Enter setzt sie fort.
 pm › config
 Einstellungen · Wie diese Maschine eingerichtet ist
   Bereiche
@@ -62,9 +63,6 @@ Die Zustimmungen, die du dir gemerkt hast
          12. Okt., 09:00 · terminal
     2) prüfen, ob ein Harness angemeldet ist    probe_harness_login
          12. Okt., 09:12 · Firefox
-
-Eine zurückgenommene Zustimmung wird beim nächsten Lauf ihrer Aktion wieder
-erfragt.
 1-2) nimm zurück   v) verlassen   ?   › q
 Verlassen: Die Zustimmungen. Es wurde nichts gesendet.
 pm › exit

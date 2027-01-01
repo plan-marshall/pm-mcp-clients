@@ -2213,7 +2213,7 @@ public final class StateDialogue {
     private static String shortDigest(String digest) {
         var clean = TerminalSanitizer.sanitizeLine(digest);
         return clean.length() <= 2 * DIGEST_END ? clean
-                            : clean.substring(0, DIGEST_END) + "\u2026" + clean.substring(clean.length() - DIGEST_END);
+                            : clean.substring(0, DIGEST_END) + Glyphs.ELLIPSIS + clean.substring(clean.length() - DIGEST_END);
     }
 
     private static String firstText(Map<?, ?> map, String... fields) {

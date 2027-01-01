@@ -22,6 +22,7 @@ import lombok.experimental.UtilityClass;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.operator.tui.Glyphs;
 
 /**
  * The values a state takes from the options of a verb. They are read from the state wherever it names
@@ -94,7 +95,7 @@ class OfferedValues {
                         String value) {
         return switch (field) {
             case "model" -> isLanguage(value) || "same".equals(value) ? null
-                                : new Refused(field, value, List.of("same", "en", "de", "\u2026"));
+                                : new Refused(field, value, List.of("same", "en", "de", Glyphs.ELLIPSIS));
             case ADD -> unknownOfList(field, value, Stream.concat(ids(frame, HARNESSES, HARNESS_ID, _ -> true).stream(),
                                 SHIPPED.stream()).distinct().toList());
             case REMOVE -> unknownOfList(field, value, enrolled(frame));

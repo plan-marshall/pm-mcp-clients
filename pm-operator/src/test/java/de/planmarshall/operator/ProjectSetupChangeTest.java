@@ -49,6 +49,7 @@ class ProjectSetupChangeTest {
     /** A project that is set up, and one whose setup has not been finished. */
     private static final String READY = "pm-mcp-core";
     private static final String OPEN = "cui-parent";
+    private static final String RELEASED = "legacy-portal";
 
     private static StartTestSupport.Outcome setup(String locale, String typed, String... args) throws Exception {
         var line = new String[args.length + 2];
@@ -101,6 +102,17 @@ class ProjectSetupChangeTest {
                             () -> assertEquals(0, outcome.code(), text),
                             () -> assertTrue(text.contains("✓ " + READY + " is now called " + name), text),
                             () -> assertFalse(text.contains(READY + " is ready"), text));
+    }
+
+    @Test
+    @DisplayName("a released project is enrolled again from its identity")
+    void releasedProjectStartsAtItsIdentity() throws Exception {
+        var outcome = setup(EN, "q\n", RELEASED, "identity");
+
+        var text = plain(outcome);
+        assertAll(
+                            () -> assertEquals(3, outcome.code(), text),
+                            () -> assertTrue(text.contains("[2/10] Identity \u00b7 project " + RELEASED), text));
     }
 
     @Test

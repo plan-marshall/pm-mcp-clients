@@ -21,6 +21,7 @@ h) here, in the terminal   q) leave   ?   › q
 Left the machine setup. Nothing was sent. Enter continues the setup.
 pm-mcpd unknown running · web paired · 7 unread reports
 ! 0 need you   ▶ 0 run   ‖ 0 paused
+Open: setup 1/8. Enter continues it.
 pm › config
 Settings · How this machine is set up
   Aspects
@@ -58,8 +59,6 @@ The consents you said not to ask again
          Mon 09:00 · terminal
     2) check whether a harness is logged in    probe_harness_login
          Mon 09:12 · Firefox
-
-A withdrawn consent is asked again the next time its action runs.
 1-2) withdraw   q) leave   ?   › q
 Left the consents. Nothing was sent.
 pm › exit

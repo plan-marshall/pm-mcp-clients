@@ -403,11 +403,11 @@ class OverviewExplorerKeysTest {
         }
 
         @Test
-        @DisplayName("n on a released project enrols it again")
+        @DisplayName("n on a released project runs its setup again from the identity")
         void enrolAgain() {
             runEntry(ProjectsExplorerLevel.GROUP_ALL, released, "n");
 
-            assertFalse(sent(released).isEmpty(), calls.toString());
+            assertTrue(calls.contains("GET " + PROJECTS_PATH + "/" + released + "/setup"), calls.toString());
         }
 
         @Test

@@ -22,12 +22,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
+import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.mock.StandardScenarios;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -41,7 +43,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 class SettingsAnswersTest {
 
     private static final String EN = "en_US.UTF-8";
-    private static final String DE = "de_DE.UTF-8";
 
     private static StartTestSupport.Outcome run(String locale, String typed, String... args) throws Exception {
         return StartTestSupport.runIn(locale, StandardScenarios.FULLY_ONBOARDED, typed, args);
@@ -138,15 +139,24 @@ class SettingsAnswersTest {
                             () -> assertTrue(text.contains("✓ 1 consent withdrawn."), text));
     }
 
-    @Test
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', textBlock = """
+                        auto_run             | dem automatischen Lauf
+                        check_updates        | der Suche nach Aktualisierungen
+                        update_kit_skill     | der Aktualisierung der Skills des Kits
+                        update_kit_server    | der Aktualisierung der MCP-Server des Kits
+                        update_project_skill | der Aktualisierung der Projekt-Skills des Kits
+                        check_kit_updates    | der Suche nach Kit-Aktualisierungen
+                        install_release      | der Aktualisierung von PM-MCP
+                        project              | der Projekteinrichtung
+                        """)
     @DisplayName("in German the step of a withdrawn consent stands in the dative")
-    void germanStepStandsInTheDative() throws Exception {
-        var text = plain(run(DE, "4\nb\nv\n", "config", "consents"));
+    void germanStepStandsInTheDative(String step, String words) {
+        var name = MessageCatalogue.format("de", "operator.consents.step." + step, Map.of());
 
-        assertAll(
-                            () -> assertTrue(text.contains("Wird in der Einrichtung") || text.contains("Wird in der Projekteinrichtung"),
-                                                text),
-                            () -> assertFalse(text.contains("Wird in die "), text));
+        assertEquals("Wird in " + words + " beim n\u00e4chsten Lauf ihrer Aktion wieder erfragt."
+                            + " Nichts mit ihr Aufgezeichnetes \u00e4ndert sich.",
+                            MessageCatalogue.format("de", "operator.consents.withdraw_explain", Map.of("step", name)));
     }
 
     @Test

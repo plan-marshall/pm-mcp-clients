@@ -138,8 +138,8 @@ final class ProjectSetupChange {
         out.println(text(key, Map.of(PROJECT, OutputSafety.stripControlSequences(projectId), "title",
                             dialogue.title(frame), STEP, OutputSafety.stripControlSequences(step))));
         if (!COMPLETED.equals(frame.stateId())) {
-            out.println("  " + text("project.setup.continue_here", Map.of("command",
-                                "pm-operator project setup " + OutputSafety.stripControlSequences(projectId))));
+            out.println("  " + text("project.setup.continue_here",
+                                Map.of(PROJECT, OutputSafety.stripControlSequences(projectId))));
         }
         out.flush();
         return new Opened(null, StartPrompt.EXIT_NOT_FINISHED);
