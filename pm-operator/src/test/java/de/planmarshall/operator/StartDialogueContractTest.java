@@ -193,8 +193,9 @@ class StartDialogueContractTest {
                                                 "the ready step is shown again: " + rendered),
                             () -> assertFalse(rendered.contains(edited + " " + started), rendered),
                             () -> assertTrue(rendered.contains(edited + "-2 " + started), rendered),
-                            () -> assertEquals(List.of(Map.of("plan_slug", edited), Map.of()), creations,
-                                                "the refused id is not sent again"),
+                            () -> assertEquals(List.of(Map.of("plan_slug", edited),
+                                                                    Map.of("plan_slug", edited + "-2")), creations,
+                                                "the free id shown after the refusal is sent as the id"),
                             () -> assertEquals(0, outcome.code(), rendered));
     }
 

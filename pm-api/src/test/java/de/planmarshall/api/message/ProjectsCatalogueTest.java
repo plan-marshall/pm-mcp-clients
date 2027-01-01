@@ -220,6 +220,12 @@ class ProjectsCatalogueTest {
             "project.explorer.move_down",
             "project.act.release",
             "project.act.setup",
+            "project.act.release.title",
+            "project.act.setup.title",
+            "project.act.start_plan",
+            "project.act.start_plan.title",
+            "project.act.start_epic",
+            "project.act.start_epic.title",
             "project.page.load_failed"
     })
     @DisplayName("carries in neither pack a key that no client reads")

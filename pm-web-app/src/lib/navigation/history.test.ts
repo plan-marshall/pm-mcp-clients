@@ -3,15 +3,24 @@ import type { Address } from '../routes';
 import { formatAddress, parseAddress } from '../routes';
 import {
   APP_MARK,
+  APP_POSITION,
   addressOf,
+  adoptHistoryPosition,
+  applyDeferredAddressWrite,
   carriesAppMark,
   currentAddress,
+  currentHistoryPosition,
+  discardDeferredAddressWrite,
   intentFor,
   levelOf,
   lensOf,
   parentOf,
+  positionOfState,
+  resetHistoryPosition,
+  setAddressWriteGuard,
   switchTab,
   writeAddress,
+  writeEndedPage,
 } from './history';
 
 /** The plan of a project, the object every case of the plan's own column starts from. */
@@ -287,5 +296,160 @@ describe('the mark of a load', () => {
     window.history.replaceState(null, '', '/system#code=abc-123');
     expect(writeAddress({ route: 'system' }, 'replace')).toBe(true);
     expect(window.location.hash).toBe('');
+  });
+});
+
+describe('the position of an entry', () => {
+  beforeEach(() => {
+    window.history.replaceState(null, '', '/');
+    resetHistoryPosition();
+  });
+
+  it('numbers every pushed entry and keeps the number on a replace', () => {
+    writeAddress(OVERVIEW, 'replace');
+    expect(positionOfState()).toBe(0);
+    writeAddress(PLAN, 'push');
+    expect(positionOfState()).toBe(1);
+    writeAddress({ ...PLAN, tab: 'intent' }, 'replace');
+    expect(positionOfState()).toBe(1);
+    writeAddress({ route: 'task', planId: 'fix-relay', taskId: 'TASK-4' }, 'push');
+    expect(positionOfState()).toBe(2);
+    expect(currentHistoryPosition()).toBe(2);
+  });
+
+  it('reads no position from an entry the app did not write', () => {
+    window.history.replaceState({ from: 'outside' }, '', '/');
+    expect(positionOfState()).toBeNull();
+    expect(currentHistoryPosition()).toBeNull();
+  });
+
+  it('follows a framework entry without a position and keeps the distance to the entries behind it', () => {
+    writeAddress(OVERVIEW, 'replace');
+    writeAddress(PLAN, 'push');
+    expect(positionOfState()).toBe(1);
+    // A plain link of the framework pushes its own state without a position: no write follows,
+    // and the entry the app shows is that unnumbered one at index 2.
+    window.history.pushState({ __sveltekit: { historyIndex: 9 } }, '', '/reports');
+    expect(writeAddress({ route: 'reports' }, 'replace')).toBe(false);
+    expect(currentHistoryPosition()).toBeNull();
+    expect(positionOfState()).toBeNull();
+
+    // A push after it lies two indices after the plan of position 1, so it gets position 3.
+    writeAddress({ route: 'decisions' }, 'push');
+    expect(positionOfState()).toBe(3);
+    expect(currentHistoryPosition()).toBe(3);
+  });
+
+  it('numbers a replace on a framework entry by its index after the entries behind it', () => {
+    writeAddress(OVERVIEW, 'replace');
+    writeAddress(PLAN, 'push');
+    window.history.pushState({ __sveltekit: { historyIndex: 9 } }, '', '/reports');
+    expect(writeAddress({ route: 'reports' }, 'replace')).toBe(false);
+
+    // The framework entry sits at index 2: replacing it with a sibling entry keeps that index.
+    expect(writeAddress({ route: 'decisions' }, 'replace')).toBe(true);
+    expect(positionOfState()).toBe(2);
+    expect(currentHistoryPosition()).toBe(2);
+  });
+
+  it('keeps the true distance after a Back to a framework entry and a new push', () => {
+    writeAddress(OVERVIEW, 'replace');
+    window.history.pushState({ __sveltekit: { historyIndex: 9 } }, '', '/reports');
+    expect(writeAddress({ route: 'reports' }, 'replace')).toBe(false);
+    writeAddress({ route: 'decisions' }, 'push');
+    expect(positionOfState()).toBe(2);
+
+    // Back adopts the framework entry (position null) that holds index 1, then a push lies at index 2.
+    window.history.replaceState(
+      { __sveltekit: { historyIndex: 9 }, pmIndex: 1 },
+      '',
+      '/reports',
+    );
+    adoptHistoryPosition(null);
+    writeAddress({ route: 'start' }, 'push');
+
+    expect(positionOfState()).toBe(2);
+    expect(currentHistoryPosition()).toBe(2);
+  });
+
+  it('numbers a push after a step back right after the entry it leaves, keeping positions adjacent', () => {
+    writeAddress(OVERVIEW, 'replace');
+    writeAddress(PLAN, 'push');
+    writeAddress({ route: 'task', planId: 'fix-relay', taskId: 'TASK-4' }, 'push');
+    expect(positionOfState()).toBe(2);
+
+    // The browser stepped back to the plan: the task entry and its position went away on the push.
+    window.history.replaceState({ path: '/plans/fix-relay', [APP_MARK]: true, [APP_POSITION]: 1 }, '', '/plans/fix-relay');
+    adoptHistoryPosition(1);
+    writeAddress({ route: 'decisions' }, 'push');
+
+    expect(positionOfState()).toBe(2);
+    expect(currentHistoryPosition()).toBe(2);
+  });
+
+  it('holds writes and same-address tracking during a guarded step and applies them to their own entry', () => {
+    let held = false;
+    setAddressWriteGuard(() => held);
+    try {
+      writeAddress(OVERVIEW, 'replace');
+      writeAddress(PLAN, 'push');
+      held = true;
+      // The browser transiently shows the entry at 0 while the app tracks the entry it left at 1.
+      window.history.replaceState(
+        { path: formatAddress(OVERVIEW), [APP_MARK]: true, [APP_POSITION]: 0 },
+        '',
+        formatAddress(OVERVIEW),
+      );
+      expect(writeAddress(OVERVIEW, 'replace')).toBe(false);
+      expect(currentHistoryPosition()).toBe(1);
+
+      // The restore returns to the origin entry at 1; a write held for it lands there.
+      window.history.replaceState(
+        { path: formatAddress(PLAN), [APP_MARK]: true, [APP_POSITION]: 1 },
+        '',
+        formatAddress(PLAN),
+      );
+      expect(writeAddress({ route: 'settings' }, 'replace')).toBe(false);
+      applyDeferredAddressWrite(1);
+      expect(currentHistoryPosition()).toBe(1);
+      expect(window.history.state).toMatchObject({ path: '/settings', [APP_POSITION]: 1 });
+
+      // A write held for one entry is dropped when another entry is shown.
+      held = true;
+      expect(writeAddress(PLAN, 'replace')).toBe(false);
+      applyDeferredAddressWrite(0);
+      expect(window.history.state).toMatchObject({ path: '/settings', [APP_POSITION]: 1 });
+
+      // Discarding a held write leaves the address untouched.
+      expect(writeAddress(PLAN, 'replace')).toBe(false);
+      discardDeferredAddressWrite();
+      applyDeferredAddressWrite(1);
+      expect(window.history.state).toMatchObject({ path: '/settings', [APP_POSITION]: 1 });
+    } finally {
+      setAddressWriteGuard(() => false);
+    }
+  });
+
+  it('keeps the position when the ended-work page is written into the entry', () => {
+    writeAddress(OVERVIEW, 'push');
+    const position = positionOfState();
+    writeEndedPage(2);
+    expect(positionOfState()).toBe(position);
+    expect(window.history.state).toMatchObject({ endedPage: 2, [APP_MARK]: true });
+  });
+
+  it('keeps the position when the framework drops the state on a reload and it is marked again', async () => {
+    vi.resetModules();
+    window.history.replaceState({ path: '/overview', [APP_POSITION]: 4, [APP_MARK]: true }, '', '/overview');
+    vi.spyOn(performance, 'getEntriesByType').mockReturnValue([
+      { type: 'reload' } as unknown as PerformanceNavigationTiming,
+    ]);
+    const { openedFromOutside, positionOfState: positionOf } = await import('./history');
+    expect(positionOf()).toBe(4);
+
+    window.history.replaceState({ from: 'sveltekit' }, '', '/overview');
+    expect(openedFromOutside()).toBe(false);
+    expect(positionOf()).toBe(4);
+    expect(window.history.state).toMatchObject({ from: 'sveltekit', [APP_POSITION]: 4 });
   });
 });

@@ -31,6 +31,7 @@ import org.jspecify.annotations.Nullable;
 import de.planmarshall.api.display.Display;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.source.git.LocalChangesPreview;
+import de.planmarshall.api.start.CommitRefusal;
 import de.planmarshall.api.start.EntryKind;
 import de.planmarshall.api.start.EntryOpenRequest;
 import de.planmarshall.api.start.EntryResource;
@@ -137,6 +138,12 @@ final class StartDialogue {
     private @Nullable String adoptedEpic;
     private @Nullable String titleOverride;
     private @Nullable String idOverride;
+    /**
+     * The free id the runtime proposed after refusing a taken one, with the title it was refused
+     * under: it is sent as the id while the ready step still shows it under that title.
+     */
+    private @Nullable String freeIdProposed;
+    private @Nullable String freeIdTitle;
     /** Whether the last creation was refused and its ready step is still to be shown. */
     private boolean creationRefused;
     private @Nullable StartStateResource state;
@@ -835,7 +842,7 @@ final class StartDialogue {
     private OptionalInt create() throws IOException {
         var body = new LinkedHashMap<String, Object>();
         var title = typedTitle();
-        var id = typedId();
+        var id = sentId(typedId(), title);
         if (title != null) {
             body.put(KEY_TITLE, title);
         }
@@ -845,6 +852,8 @@ final class StartDialogue {
         var answer = api.act(entry().entryId(), "create", body);
         var refusal = answer.commitRefused();
         if (refusal == null) {
+            freeIdProposed = null;
+            freeIdTitle = null;
             return OptionalInt.of(committed(answer));
         }
         if (!prompt.asks()) {
@@ -854,12 +863,46 @@ final class StartDialogue {
         }
         renderer.commitRefused(refusal);
         creationRefused = true;
+        rememberRefusal(answer, refusal);
+        state = answer;
+        return OptionalInt.empty();
+    }
+
+    /**
+     * @param id    the typed id, or {@code null}
+     * @param title the title the creation carries, or {@code null}
+     * @return the id to send: the typed one, or the free id the ready step still shows under the
+     *         title it was refused for
+     */
+    private @Nullable String sentId(@Nullable String id, @Nullable String title) {
+        if (id != null) {
+            return id;
+        }
+        if (freeIdProposed == null || !Objects.equals(freeIdTitle, title)) {
+            return null;
+        }
+        var shown = state != null ? state.ready() : null;
+        return shown != null && freeIdProposed.equals(shown.planId()) ? freeIdProposed : null;
+    }
+
+    /**
+     * Remembers what a refused creation proposes: a taken id gives way to the free id the runtime
+     * answered with while the ready step still shows it; any other refusal drops an older free id.
+     *
+     * @param answer  the answer that refused the creation
+     * @param refusal the refusal of the answer
+     */
+    private void rememberRefusal(StartStateResource answer, CommitRefusal refusal) {
+        var ready = answer.ready();
         if (refusal.reason().refusesId()) {
             idOverride = null;
             answers.id = null;
+            freeIdProposed = ready != null ? ready.planId() : null;
+            freeIdTitle = typedTitle();
+        } else if (ready == null || freeIdProposed == null || !freeIdProposed.equals(ready.planId())) {
+            freeIdProposed = null;
+            freeIdTitle = null;
         }
-        state = answer;
-        return OptionalInt.empty();
     }
 
     /** @return the exit code of a start that is committed: an adopted epic is followed, any other is reported */

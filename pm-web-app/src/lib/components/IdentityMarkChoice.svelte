@@ -46,6 +46,11 @@
     /** The mark the subject holds, where it holds one. */
     current?: IdentityMarkRecord | null;
     /**
+     * A mark the person changed that a host kept while its step was left, with whether it was
+     * changed: the fields open on it instead of the proposal, and follow it as their own.
+     */
+    restored?: { mark: IdentityMarkRecord; touched: boolean } | null;
+    /**
      * The marks of the other active projects, where the host has read them already; left out, the
      * fields read them. An epic's others always come with its project.
      */
@@ -73,6 +78,7 @@
     title = '',
     epicId = null,
     current = null,
+    restored = null,
     others,
     refusal = null,
     showErrors = false,
@@ -85,9 +91,9 @@
   let proposal = $state<IdentityMarkProposal | null>(null);
   let proposalFailed = $state(false);
   /** The mark the fields hold; `null` until the held mark or the proposal is known. */
-  let draft = $state<IdentityMarkRecord | null>(heldMark());
+  let draft = $state<IdentityMarkRecord | null>(restored ? { ...restored.mark } : heldMark());
   /** Whether the person changed a field: from then on a new proposal no longer replaces the mark. */
-  let touched = $state(false);
+  let touched = $state(restored?.touched ?? false);
   let projectMark = $state<IdentityMarkRecord | null>(null);
   /** For an epic: whether the record of its project was read, so a missing mark is known. */
   let projectMarkKnown = $state(false);
@@ -148,6 +154,16 @@
     touched = true;
     draft = next;
     report(next);
+  }
+
+  /**
+   * Keeps the mark the fields hold, with whether the person changed it, so a host that leaves and
+   * returns to its step shows it again.
+   *
+   * @returns the mark and whether it was changed, or `null` while no field holds one
+   */
+  export function park(): { mark: IdentityMarkRecord; touched: boolean } | null {
+    return draft ? { mark: { ...draft }, touched } : null;
   }
 
   /**

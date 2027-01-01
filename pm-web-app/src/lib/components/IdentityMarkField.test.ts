@@ -228,6 +228,27 @@ describe('IdentityMarkField', () => {
       expect(lettersField()).toHaveValue('CN');
     });
 
+    it('reports Letters and Glyph as a change of the person, as typed letters are', async () => {
+      const view = render(IdentityMarkField, {
+        subject: 'project',
+        value: { letters: 'CR', colour: 'ocean', glyph: 'anchor' },
+        proposal: PROPOSAL,
+      });
+      const changed = vi.fn();
+      view.container.addEventListener('change', changed);
+
+      await fireEvent.click(screen.getByRole('radio', { name: 'Letters' }));
+
+      expect(changed).toHaveBeenCalledTimes(1);
+      expect(changed.mock.calls[0][0].target).toBe(lettersField());
+      expect(lettersField()).toHaveValue('CR');
+
+      await fireEvent.click(screen.getByRole('radio', { name: 'Glyph' }));
+
+      expect(changed).toHaveBeenCalledTimes(2);
+      expect(changed.mock.calls[1][0].target).toBe(lettersField());
+    });
+
     it('disables Letters and Glyph while the form is disabled', () => {
       const onchange = vi.fn();
       render(IdentityMarkField, {

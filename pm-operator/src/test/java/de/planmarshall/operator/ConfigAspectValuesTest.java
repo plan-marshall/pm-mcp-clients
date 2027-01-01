@@ -340,7 +340,7 @@ class ConfigAspectValuesTest {
                             () -> assertTrue(err.toString().contains("en, de"), err.toString()),
                             () -> assertFalse(text.contains("language.interface"), text),
                             () -> assertTrue(server.requests().stream()
-                                                .noneMatch(request -> "/api/v1/onboarding/step".equals(request.target())),
+                                                                    .noneMatch(request -> "/api/v1/onboarding/step".equals(request.target())),
                                                 server.requests().toString()));
     }
 

@@ -621,5 +621,106 @@ describe('the decomposition review', () => {
         within(screen.getByTestId('decomposition-instruction')).getByRole('textbox'),
       ).toHaveValue('');
     });
+
+    it('keeps a dictation heard while the instruction was sent when the instruction is taken', async () => {
+      const { stopIn } = allowDictation();
+      const { act, answer } = heldAnswer();
+      render(DecompositionReviewView, { props: { decomposition: cut(), onInstruct: act } });
+      await fireEvent.click(screen.getByTestId('plan-edit-relay-auth-v2'));
+      const field = within(screen.getByTestId('decomposition-instruction')).getByRole('textbox');
+      await fireEvent.input(field, { target: { value: 'split the token work' } });
+      const { answer: transcribe } = await stopIn(field);
+      await fireEvent.keyDown(field, { key: 'Enter' });
+      await vi.waitFor(() => expect(field).toHaveAttribute('readonly'));
+
+      transcribe();
+      await actSettled(vi.mocked(apiClient.transcribe).mock.results.at(-1)?.value);
+      answer(true);
+      await vi.waitFor(() => expect(screen.queryByTestId('decomposition-instruction')).toBeNull());
+
+      await fireEvent.click(screen.getByTestId('plan-edit-relay-auth-v2'));
+      expect(
+        within(screen.getByTestId('decomposition-instruction')).getByRole('textbox'),
+      ).toHaveValue('Add a retry.');
+    });
+  });
+
+  it('keeps one form open at a time, each with its own text, and asks before words are lost', async () => {
+    render(DecompositionReviewView, { props: { decomposition: cut() } });
+
+    await fireEvent.click(screen.getByTestId('plan-edit-relay-auth-v2'));
+    let field = within(screen.getByTestId('decomposition-instruction')).getByRole('textbox');
+    await fireEvent.input(field, { target: { value: 'split the token work' } });
+
+    // Changing to another form asks; Stay keeps the form and its words.
+    await fireEvent.click(screen.getByTestId('decomposition-add'));
+    let question = await screen.findByTestId('unsaved-changes-dialog');
+    expect(question).toHaveTextContent('Close without saving?');
+    await fireEvent.click(screen.getByTestId('confirm-dialog-cancel'));
+    await vi.waitFor(() => expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull());
+    expect(
+      within(screen.getByTestId('decomposition-instruction')).getByRole('textbox'),
+    ).toHaveValue('split the token work');
+
+    // Leave goes on to the new form, which starts with its own empty text.
+    await fireEvent.click(screen.getByTestId('decomposition-add'));
+    question = await screen.findByTestId('unsaved-changes-dialog');
+    await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+    await vi.waitFor(() => expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull());
+    field = within(screen.getByTestId('decomposition-instruction')).getByRole('textbox');
+    expect(field).toHaveValue('');
+    expect(screen.queryByTestId('draft-again-panel')).toBeNull();
+
+    // A second form does not stand open beside it.
+    await fireEvent.input(field, { target: { value: 'a plan for the token rotation' } });
+    await fireEvent.click(screen.getByTestId('decomposition-draft-again'));
+    await screen.findByTestId('unsaved-changes-dialog');
+    await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+    await vi.waitFor(() => expect(screen.getByTestId('draft-again-panel')).toBeInTheDocument());
+    expect(screen.queryByTestId('decomposition-instruction')).toBeNull();
+
+    // Closing a form with words asks too.
+    const draftField = within(screen.getByTestId('draft-again-panel')).getByRole('textbox');
+    await fireEvent.input(draftField, { target: { value: 'cut it by module' } });
+    await fireEvent.click(screen.getByTestId('draft-cancel'));
+    await screen.findByTestId('unsaved-changes-dialog');
+    await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+    await vi.waitFor(() => expect(screen.queryByTestId('draft-again-panel')).toBeNull());
+  });
+
+  it('opens the words form of Instruct again with the words sent last and sends nothing', async () => {
+    const instruct = vi.fn(() => true);
+    const onInstructAgain = vi.fn();
+    const { rerender } = render(DecompositionReviewView, {
+      props: { decomposition: cut(), onInstruct: instruct, onInstructAgain },
+    });
+    await fireEvent.click(screen.getByTestId('plan-edit-relay-auth-v2'));
+    const field = within(screen.getByTestId('decomposition-instruction')).getByRole('textbox');
+    await fireEvent.input(field, { target: { value: 'split the token work' } });
+    await fireEvent.keyDown(field, { key: 'Enter' });
+    await vi.waitFor(() => expect(instruct).toHaveBeenCalledTimes(1));
+
+    await rerender({
+      decomposition: cut({ findings: [] }),
+      readBack: {
+        planId: 'relay-auth-v2',
+        before: cut().workstreams[1]!.staged_plans[0]!,
+        after: { ...cut().workstreams[1]!.staged_plans[0]!, objective: 'the exchange belongs into pm-relay' },
+      },
+      onInstructAgain,
+    });
+    await fireEvent.click(screen.getByTestId('read-back-instruct'));
+    expect(onInstructAgain).toHaveBeenCalledTimes(1);
+
+    // The parent clears the read-back; the words stand in the form, and nothing was sent again.
+    await rerender({
+      decomposition: cut({ findings: [] }),
+      readBack: null,
+      onInstructAgain,
+    });
+    expect(
+      within(await screen.findByTestId('decomposition-instruction')).getByRole('textbox'),
+    ).toHaveValue('split the token work');
+    expect(instruct).toHaveBeenCalledTimes(1);
   });
 });
