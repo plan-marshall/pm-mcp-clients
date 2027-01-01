@@ -45,6 +45,8 @@
      * (`navigation.adoc#levels`).
      */
     parentEpicId?: string | null;
+    /** Bumped by the hosting view when a runtime event refreshes its epic data. */
+    epicRefreshToken?: number;
   }
 
   let {
@@ -52,6 +54,7 @@
     currentPlanId = null,
     currentEpicId = null,
     parentEpicId = null,
+    epicRefreshToken = 0,
   }: Props = $props();
 
   let detail = $state<ProjectDetailResponse | null>(null);
@@ -125,6 +128,19 @@
     untrack(() => {
       void loadEpic(id);
     });
+  });
+
+  let lastEpicRefreshToken = epicRefreshToken;
+  $effect(() => {
+    const token = epicRefreshToken;
+    if (token === lastEpicRefreshToken) return;
+    lastEpicRefreshToken = token;
+    const id = parentEpicId;
+    if (id && epicLoadedFor === id) {
+      untrack(() => {
+        void loadEpic(id);
+      });
+    }
   });
 
   // The rows of the epics carry their marks, and only the read carries a mark: a changed mark of
@@ -221,6 +237,7 @@
    */
   function toEpicRowItem(row: EpicWorkRow): WorkRowItem {
     const key = rowStatusKey(row.status);
+    const detailItem = items.find((item) => item.id === row.plan_id);
     return {
       id: row.plan_id,
       kind: 'plan',
@@ -229,6 +246,8 @@
       isCurrent: currentPlanId === row.plan_id,
       statusLabel: rowStatusLabel(row.status),
       statusTone: stateTone(key),
+      tasksDone: detailItem?.tasksDone,
+      tasksTotal: detailItem?.tasksTotal,
     };
   }
 

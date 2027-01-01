@@ -134,6 +134,8 @@
   let failure = $state('');
   let alive = true;
   let holdRequest = 0;
+  let holdDialog = 0;
+  let lastSubjectKey = '';
   onDestroy(() => {
     alive = false;
   });
@@ -547,7 +549,7 @@
    */
   function subjectIdentity(): string {
     try {
-      return `${subjectKind}:${subjectId}:${ended}`;
+      return `${subjectKind}:${subjectId}`;
     } catch {
       return '';
     }
@@ -647,23 +649,30 @@
     if (accepted) await closeDialog();
   }
 
-  // A new subject starts from nothing; the panel is reused when Overview switches rows.
+  // A new subject starts from nothing; the panel is reused when Overview switches rows. An ended
+  // transition of the same subject keeps the notice an act just set.
   $effect(() => {
     const key = `${subjectKind}:${subjectId}:${ended}`;
     if (key === loadedSubject) return;
     loadedSubject = key;
+    const subjectKey = subjectIdentity();
+    const sameSubject = subjectKey === lastSubjectKey;
+    lastSubjectKey = subjectKey;
     actions = null;
     archiveCheck = null;
     archiveCheckFailed = false;
     holds = [];
     holdOpen = false;
+    holdDialog += 1;
     activeHold = null;
     holdOutcome = null;
     autoValue = null;
     autoBaseline = undefined;
     overlapValue = null;
     overlapBaseline = undefined;
-    setNotice('');
+    if (!sameSubject) {
+      setNotice('');
+    }
     setFailure('');
     settingsOpen = false;
     settingsConflict = null;
@@ -1022,6 +1031,7 @@
     const hold = activeHold ?? holds[0];
     if (!hold) return;
     const subject = subjectIdentity();
+    const opening = holdDialog;
     busy = true;
     try {
       const result = await apiClient.resolveHold(
@@ -1031,18 +1041,23 @@
         payload.reason,
       );
       if (!ownsSubject(subject)) return;
-      holdOutcome = result;
       holds = await apiClient.getPlanHolds(subjectId).catch(() => []);
       if (!ownsSubject(subject)) return;
+      const sameOpening = opening === holdDialog;
+      if (sameOpening) {
+        holdOutcome = result;
+      }
       if (result.released) {
-        holdOpen = false;
-        activeHold = null;
+        if (sameOpening) {
+          holdOpen = false;
+          activeHold = null;
+        }
         setNotice(
           $t('control.hold.released', {
             subject: result.subject || subjectId,
           }),
         );
-      } else {
+      } else if (sameOpening) {
         activeHold = holds.find((entry) => entry.hold_id === hold.hold_id) ?? hold;
       }
       onChanged();
@@ -1059,6 +1074,7 @@
 
   function closeHold(): void {
     holdOpen = false;
+    holdDialog += 1;
     holdOutcome = null;
   }
 
@@ -1094,6 +1110,7 @@
       return;
     }
     activeHold = selected;
+    holdDialog += 1;
     holdOpen = true;
   }
 </script>

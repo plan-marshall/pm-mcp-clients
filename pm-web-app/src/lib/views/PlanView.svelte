@@ -68,6 +68,7 @@
     setChatOpen,
   } from '../stores/runtime';
   import { changesIdentityMark, refreshesPlanProcess } from '../stores/refreshEvents';
+  import { refreshesEpicView } from './epicEvents';
   import { PLAN_EVENTS, isPlanDecisionEvent } from './planEvents';
   import { refreshesIntentView, changedRevision } from '../components/intentEvents';
   import {
@@ -1049,6 +1050,8 @@
 
   let unsubscribeEvents: (() => void) | null = null;
   let unsubscribeActivity: (() => void) | null = null;
+  /** Bumped on epic-moving events, so the work column reloads the compact epic head and rows. */
+  let epicListRefresh = $state(0);
   let clockTimer: ReturnType<typeof setInterval> | null = null;
   /**
    * The activity load that owns the panel.
@@ -1093,6 +1096,9 @@
         if (decisionReadFailed && waiting) {
           void loadOpenDecision();
         }
+      }
+      if (refreshesEpicView(event)) {
+        epicListRefresh += 1;
       }
       if (event === PLAN_EVENTS.REVISION_QUEUED) {
         applyQueuedRevision(data);
@@ -1231,7 +1237,15 @@
       const first = initialReadPending;
       initialReadPending = false;
       const previousPlanId = plan?.plan_id ?? null;
+      const previousSelectedId = selectedNodeId;
+      const previousSelectedState =
+        previousSelectedId === null
+          ? null
+          : (findNode(plan?.nodes ?? [], previousSelectedId)?.state ?? null);
       plan = res;
+      const refreshedSelected = findNode(res.nodes ?? [], previousSelectedId);
+      const becameOmitted =
+        refreshedSelected?.state === 'not_in_plan' && previousSelectedState !== 'not_in_plan';
       // The work list column follows the project of the plan it loaded; holding it here is what keeps
       // the column mounted while a switch inside the project loads.
       if (res.project?.project_id) {
@@ -1286,7 +1300,7 @@
       } else if (
         taskLevelTaskId === null &&
         res.nodes &&
-        !isNodeShown(res.nodes, namedNodeIn(res.nodes))
+        (becameOmitted || !isNodeShown(res.nodes, namedNodeIn(res.nodes)))
       ) {
         // Keep the inspected part while it still exists; otherwise fall back deliberately, so a
         // refresh never leaves the narrative on an item the tree no longer shows. At the task level
@@ -1294,7 +1308,7 @@
         // part this refresh held only in the view (`plan-view-interaction.adoc#defaults`).
         const next = defaultNodeSelection(res.nodes);
         fallbackNodeId = next;
-        syncStaleNode(res.nodes, next);
+        syncStaleNode(res.nodes, next, becameOmitted);
       }
     } catch (err: unknown) {
       if (gen !== processLoadGeneration) return;
@@ -1577,12 +1591,13 @@
    *
    * @param nodes the process tree
    * @param nextNodeId the node the fallback chose, or `null`
+   * @param force whether the selected node became omitted though its path still resolves
    */
-  function syncStaleNode(nodes: ProcessNode[], nextNodeId: string | null): void {
+  function syncStaleNode(nodes: ProcessNode[], nextNodeId: string | null, force = false): void {
     const named = [$runtimeStore.phaseNode ?? null, $runtimeStore.rememberedNode?.nodeId ?? null];
-    const stale = named.some(
-      (nodePath) => nodePath !== null && nodeIdOfPath(nodes, nodePath) === null,
-    );
+    const stale =
+      force ||
+      named.some((nodePath) => nodePath !== null && nodeIdOfPath(nodes, nodePath) === null);
     if (!stale) return;
     selectPlanNode(nextNodeId, { keepTab: activeTab !== 'process' });
   }
@@ -2926,6 +2941,7 @@
       projectId={listProjectId}
       currentPlanId={planId}
       parentEpicId={plan?.plan_id === planId ? (plan?.epic?.epic_id ?? null) : listEpicId}
+      epicRefreshToken={epicListRefresh}
     />
   {:else if plan}
     {@render planListColumn(plan)}

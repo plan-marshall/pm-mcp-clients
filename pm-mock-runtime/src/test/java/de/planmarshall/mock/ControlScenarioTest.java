@@ -540,14 +540,15 @@ class ControlScenarioTest {
                 var auth = "Bearer " + runtime.token();
                 try (var stream = client.open(HttpRequest.get("/api/v1/plans/relay-cursor-order/events")
                              .withHeader(AUTH_HEADER, auth))) {
-                    // A pause before the epic ends leaves an override that the end must win over.
-                    var paused = post(runtime, "/api/v1/plans/relay-docs/actions/pause",
+                    // A pause before the epic ends leaves an override that the end must win over,
+                    // also on fix-relay's static process route.
+                    var paused = post(runtime, "/api/v1/plans/fix-relay/actions/pause",
                             JsonTree.write(Map.of("point", "task")));
                     assertEquals(200, paused.status());
                     var cancelled = post(runtime, "/api/v1/epics/relay-hardening/actions/cancel",
                             JsonTree.write(Map.of("reason", reason, "with_plans", true)));
                     var endedProcess = JsonTree.asObject(
-                            JsonTree.parse(get(runtime, "/api/v1/plans/relay-docs/process").body()));
+                            JsonTree.parse(get(runtime, "/api/v1/plans/fix-relay/process").body()));
 
                     var event = stream.events().next();
                     assertNotNull(event, "the stream ended");

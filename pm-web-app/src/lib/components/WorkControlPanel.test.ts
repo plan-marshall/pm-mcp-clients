@@ -482,6 +482,40 @@ describe('WorkControlPanel component', () => {
     });
   });
 
+  it('keeps an epic cancel notice when the epic ends after the successful act (WR2-266)', async () => {
+    const epicActions = {
+      subject_id: 'relay-hardening',
+      subject_kind: 'epic' as const,
+      state: 'running',
+      actions: [{ action: 'cancel', available: true }],
+    };
+    vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue(epicActions);
+    vi.spyOn(apiClient, 'applyEpicAction').mockResolvedValue({
+      ...epicActions,
+      state: 'ended',
+      actions: [],
+    });
+    vi.spyOn(apiClient, 'getEpicArchiveCheck').mockRejectedValue(new Error('none'));
+    const { rerender } = render(WorkControlPanel, {
+      props: { subjectId: 'relay-hardening', subjectKind: 'epic' },
+    });
+    await openOverflow();
+    await fireEvent.click(screen.getByTestId('action-cancel'));
+    await screen.findByTestId('confirm-dialog');
+    await fireEvent.input(screen.getByTestId('epic-cancel-reason'), {
+      target: { value: 'replaced' },
+    });
+    await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+    await waitFor(() => expect(screen.getByTestId('control-notice')).toBeInTheDocument());
+
+    await rerender({
+      subjectId: 'relay-hardening',
+      subjectKind: 'epic',
+      ended: true,
+    });
+    expect(screen.getByTestId('control-notice')).toBeInTheDocument();
+  });
+
   it('keeps the epic cancel dialogue open when the runtime refuses it, and clears it with the subject', async () => {
     vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
       subject_id: 'relay-hardening',

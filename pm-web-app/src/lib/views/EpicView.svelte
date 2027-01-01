@@ -227,17 +227,24 @@
   /** The status line an act of the epic leaves, shown in the page's notice region above the view. */
   let controlNotice = $state('');
 
-  /** The closed row statuses of plans that already ended, in the vocabulary of `epic.views.row.*`. */
+  /**
+   * The closed row statuses of plans that already ended: the `PlanOutcome` wire values
+   * (`merged`, `no_change`, `handed_back`, `returned`, `cancelled`, `abandoned`, `released`,
+   * `aborted`) plus the row aliases of the catalogue (`shipped`, `completed`, `done`, `ended`).
+   */
   const ENDED_ROW_STATES = new Set([
-    'shipped',
+    'merged',
+    'no_change',
+    'handed_back',
+    'returned',
     'cancelled',
     'abandoned',
-    'returned',
-    'merged',
+    'released',
+    'aborted',
+    'shipped',
     'completed',
     'done',
     'ended',
-    'handed_back',
   ]);
 
   /** Whether the tokens line shows its plan-by-plan disclosure. */
