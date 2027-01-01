@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator;
 
+import java.io.Console;
+import java.io.IOError;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.Arrays;
@@ -16,6 +18,7 @@ import java.util.Map;
 import org.jline.reader.UserInterruptException;
 import org.jline.terminal.Attributes;
 import org.jline.terminal.Terminal;
+import org.jline.terminal.impl.DumbTerminal;
 import org.jline.utils.NonBlockingReader;
 import org.jspecify.annotations.Nullable;
 
@@ -27,6 +30,10 @@ import de.planmarshall.api.message.MessageCatalogue;
  * {@code LineReader.readLine}, whose result is a {@code String} that cannot be cleared and whose
  * history must never see a secret; nothing of what is typed is echoed, no mask and no length is
  * shown, and the buffer is filled with {@code '\0'} when the secret is discarded.
+ *
+ * <p>JLine's dumb terminal ({@code TERM=dumb}) cannot switch the echo off: its attributes are values of the
+ * object and never reach the terminal. There the system's console reads the secret, and where it cannot
+ * either, the secret is refused before its prompt is written.
  *
  * <p>The clearing covers what this class holds. The request body is JSON text, so each caller converts
  * the array at one place, where it builds the value to send
@@ -62,7 +69,8 @@ public final class SecretReader {
      * @throws UserInterruptException if the operator presses {@code Ctrl+C} while typing
      */
     public static char @Nullable [] read(Terminal terminal, PrintWriter out, String locale) throws IOException {
-        return readAt(MessageCatalogue.format(locale, "operator.credentials.secret_prompt", Map.of()), terminal, out);
+        return readAt(MessageCatalogue.format(locale, "operator.credentials.secret_prompt", Map.of()), terminal, out,
+                            locale);
     }
 
     /**
@@ -71,12 +79,79 @@ public final class SecretReader {
      * @param prompt   the prompt, written as it stands
      * @param terminal the terminal the secret is read from
      * @param out      the writer the prompt is written to
+     * @param locale   the interface locale, for the reason of a refusal
      * @return the secret as {@link #read(Terminal, PrintWriter, String)} returns it, or {@code null}
      *         when the input ended before a newline
-     * @throws IOException            if the terminal cannot be read
+     * @throws IOException            if the terminal cannot be read, or if nothing can switch its echo off
      * @throws UserInterruptException if the operator presses {@code Ctrl+C} while typing
      */
-    public static char @Nullable [] readAt(String prompt, Terminal terminal, PrintWriter out) throws IOException {
+    public static char @Nullable [] readAt(String prompt, Terminal terminal, PrintWriter out, String locale)
+                        throws IOException {
+        return readAt(prompt, terminal, out, locale, SecretReader::systemPassword);
+    }
+
+    /**
+     * Reads a line without echo from the system itself, for a terminal that cannot switch its echo off.
+     */
+    @FunctionalInterface
+    interface PasswordSource {
+
+        /**
+         * @param prompt the prompt, written once the echo is off
+         * @return the typed line, or {@code null} at the end of the input
+         * @throws EchoStaysOnException if nothing can switch the echo off
+         * @throws IOException          if the line cannot be read
+         */
+        char @Nullable [] readPassword(String prompt) throws IOException;
+    }
+
+    /** Nothing can switch the echo of the terminal off, so the secret is not asked for. */
+    static final class EchoStaysOnException extends IOException {
+        private static final long serialVersionUID = 1L;
+    }
+
+    /**
+     * Tells whether the terminal is the process's own one behind JLine's dumb terminal, which stays in
+     * line mode with its echo on whatever its attributes say. A dumb terminal over given streams, as a
+     * test scripts one, is none: nothing behind it echoes.
+     *
+     * @param terminal the terminal
+     * @return whether its attributes do not reach the terminal
+     */
+    public static boolean staysInLineMode(Terminal terminal) {
+        return terminal instanceof DumbTerminal dumb && dumb.getSystemStream() != null;
+    }
+
+    static char @Nullable [] readAt(String prompt, Terminal terminal, PrintWriter out, String locale,
+                        PasswordSource password) throws IOException {
+        if (!staysInLineMode(terminal)) {
+            return readRaw(prompt, terminal, out);
+        }
+        out.flush();
+        try {
+            return password.readPassword(AsciiOutput.written(out, prompt));
+        } catch (EchoStaysOnException e) {
+            throw new IOException(MessageCatalogue.format(locale, "operator.credentials.echo_stays_on", Map.of()), e);
+        }
+    }
+
+    private static char @Nullable [] systemPassword(String prompt) throws IOException {
+        return password(System.console(), prompt);
+    }
+
+    static char @Nullable [] password(@Nullable Console console, String prompt) throws IOException {
+        if (console == null || !console.isTerminal()) {
+            throw new EchoStaysOnException();
+        }
+        try {
+            // The console switches the echo off before it writes the prompt.
+            return console.readPassword("%s", prompt);
+        } catch (IOError e) {
+            throw new IOException(e.getMessage(), e);
+        }
+    }
+
+    private static char @Nullable [] readRaw(String prompt, Terminal terminal, PrintWriter out) throws IOException {
         var buffer = new Buffer();
         var originalAttributes = terminal.enterRawMode();
         boolean completed;
@@ -87,7 +162,7 @@ public final class SecretReader {
             // changes what the raw mode left.
             var raw = terminal.getAttributes();
             raw.setLocalFlag(Attributes.LocalFlag.ISIG, false);
-            // A dumb terminal keeps ECHO in raw mode; the secret must never stand on the screen.
+            // Raw mode leaves ECHO as it was; the secret must never stand on the screen.
             raw.setLocalFlag(Attributes.LocalFlag.ECHO, false);
             terminal.setAttributes(raw);
             // Only now: what is typed or pasted as soon as the prompt stands must not be echoed.
@@ -103,7 +178,8 @@ public final class SecretReader {
     }
 
     /**
-     * Fills the buffer from the reader and clears the buffer when the read fails or is interrupted.
+     * Fills the buffer from the reader and clears the buffer on every failure, an interrupt and an
+     * unchecked one among them.
      *
      * @param reader the reader
      * @param buffer the buffer to fill
@@ -112,11 +188,15 @@ public final class SecretReader {
      * @throws UserInterruptException if the operator presses {@code Ctrl+C} while typing
      */
     static boolean readInto(NonBlockingReader reader, Buffer buffer) throws IOException {
+        var read = false;
         try {
-            return fill(reader, buffer);
-        } catch (UserInterruptException | IOException e) {
-            buffer.clear();
-            throw e;
+            var completed = fill(reader, buffer);
+            read = true;
+            return completed;
+        } finally {
+            if (!read) {
+                buffer.clear();
+            }
         }
     }
 

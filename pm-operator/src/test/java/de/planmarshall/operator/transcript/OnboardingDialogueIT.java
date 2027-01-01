@@ -148,6 +148,25 @@ class OnboardingDialogueIT {
     }
 
     @Test
+    @DisplayName("the token of a provider is not drawn on a dumb terminal either")
+    void tokenIsNotDrawnOnADumbTerminal() throws Exception {
+        var token = Generators.letterStrings(12, 24).next();
+        try (var harness = DialogueHarness.start(StandardScenarios.ONBOARDING).goTo("providers.credentials");
+             var session = harness.openDumb()) {
+            assertTrue(session.awaitText("Where do you want to go on?", DialogueHarness.TIMEOUT), session.rawOutput());
+            DialogueHarness.type(session, "h\n");
+            assertTrue(session.awaitText("SonarCloud needs a token", DialogueHarness.TIMEOUT), session.rawOutput());
+            DialogueHarness.type(session, "\n");
+            assertTrue(session.awaitText("not shown while you type", DialogueHarness.TIMEOUT), session.rawOutput());
+            DialogueHarness.type(session, token + "\n");
+
+            assertTrue(session.awaitText("Check the providers with their tokens?", DialogueHarness.TIMEOUT),
+                                session.rawOutput().replace(token, "<token>"));
+            assertFalse(session.rawOutput().contains(token), "the token was drawn");
+        }
+    }
+
+    @Test
     @DisplayName("onboard is no verb: the binary reports it as unknown with exit 2")
     void onboardIsUnknown() throws Exception {
         try (var harness = DialogueHarness.start(StandardScenarios.ONBOARDING);

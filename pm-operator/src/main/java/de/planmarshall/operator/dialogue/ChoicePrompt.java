@@ -1100,7 +1100,7 @@ public final class ChoicePrompt {
             throw new StartPrompt.MissingInputException(stateId, label, null);
         }
         try {
-            var secret = SecretReader.readAt(label + ": " + Glyphs.CHEVRON + " ", terminal, out);
+            var secret = SecretReader.readAt(label + ": " + Glyphs.CHEVRON + " ", terminal, out, locale);
             try {
                 if (secret == null) {
                     throw left();
@@ -1156,7 +1156,11 @@ public final class ChoicePrompt {
                 return bufferedCancelState();
             }
             var terminal = terminal();
-            return terminal != null ? terminalCancelState(terminal) : CancelState.NONE;
+            // A poll that runs out leaves JLine a read that waits on and takes the first key of whatever
+            // is typed next, which a secret read past JLine would lose. In line mode no key arrives
+            // before its Enter anyway, and Ctrl+C is a signal.
+            return terminal == null || SecretReader.staysInLineMode(terminal) ? CancelState.NONE
+                                : terminalCancelState(terminal);
         } catch (IOException | IllegalStateException _) {
             return CancelState.NONE;
         }
