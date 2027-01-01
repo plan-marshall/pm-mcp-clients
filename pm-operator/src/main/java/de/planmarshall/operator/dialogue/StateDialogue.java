@@ -131,6 +131,8 @@ public final class StateDialogue {
     private static final String STEP_OUT = "step_out";
     /** The catalogue key of the fixed reason a step out carries, because the link requires one. */
     private static final String STEP_OUT_REASON_KEY = "onboard.step_out.reason";
+    /** The member of a step out body that carries the client's fixed reason. */
+    private static final String FIELD_REASON = "reason";
     private static final String PROJECT_COMPLETED = "project.completed";
     private static final String TOTAL_PARAM = "total";
 
@@ -782,7 +784,7 @@ public final class StateDialogue {
                                     ? new LinkedHashMap<>(SpeechDialogue.consentBody(frame))
                                     : new LinkedHashMap<>(readValues(prompt, link, frame));
                 if (stepOut) {
-                    body.put("reason", MessageCatalogue.format(locale, STEP_OUT_REASON_KEY, Map.of()));
+                    body.put(FIELD_REASON, MessageCatalogue.format(locale, STEP_OUT_REASON_KEY, Map.of()));
                 }
                 return new Chosen(link, body);
             }
@@ -799,7 +801,7 @@ public final class StateDialogue {
         if (STEP_OUT.equals(link.id())) {
             // The implicit link requires a reason; the client sends its own fixed text and never
             // asks the person for one.
-            return Map.of("reason", MessageCatalogue.format(locale, STEP_OUT_REASON_KEY, Map.of()));
+            return Map.of(FIELD_REASON, MessageCatalogue.format(locale, STEP_OUT_REASON_KEY, Map.of()));
         }
         return SpeechDialogue.isChoice(frame) && SpeechDialogue.LINK_ALLOW.equals(link.id())
                             ? readSpeechChoice(prompt, frame)
@@ -957,8 +959,12 @@ public final class StateDialogue {
             candidates.add(link.rel());
         }
         for (var candidate : candidates) {
-            var relation = "step_out".equals(candidate) ? "back"
-                                : "retry".equals(candidate) || "check_again".equals(candidate) ? "recheck" : candidate;
+            var relation = candidate;
+            if (STEP_OUT.equals(candidate)) {
+                relation = "back";
+            } else if ("retry".equals(candidate) || "check_again".equals(candidate)) {
+                relation = "recheck";
+            }
             var key = "operator.key." + relation;
             if (MessageCatalogue.hasKey(locale, key)) {
                 var text = MessageCatalogue.format(locale, key, Map.of());

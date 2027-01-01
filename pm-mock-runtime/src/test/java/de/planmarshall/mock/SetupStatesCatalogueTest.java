@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -197,7 +198,7 @@ class SetupStatesCatalogueTest {
                     var links = JsonTree.asArray(representation == null ? null : representation.get("links"));
                     return links != null && links.stream()
                             .map(JsonTree::asObject)
-                            .filter(link -> link != null)
+                            .filter(Objects::nonNull)
                             .anyMatch(link -> "step_out".equals(JsonTree.string(link, "id")));
                 })
                 .map(Map.Entry::getKey)

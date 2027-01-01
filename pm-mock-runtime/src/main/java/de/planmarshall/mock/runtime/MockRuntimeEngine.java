@@ -694,6 +694,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String INTERNAL_KEY = CatalogueEvents.INTERNAL_KEY;
     /** The body member a harness step names its chosen harnesses with. */
     private static final String KEY_CHOSEN_HARNESSES = "harnesses";
+    private static final String KEY_VARIANT = "variant";
     /** The fact and body member that names the default harness. */
     private static final String KEY_DEFAULT_HARNESS = "default";
     private static final String FIXTURE_DECISIONS = "decisions";
@@ -11660,32 +11661,52 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             recorded = List.copyOf(machineHarnesses);
             defaultId = machineHarnessDefault;
         }
-        var facts = new LinkedHashMap<String, Object>();
-        var declared = JsonTree.asObject(representation.get(OperatorStateResource.FIELD_FACTS));
-        if (declared != null) {
-            facts.putAll(declared);
-        }
-        if (facts.get("harnesses") instanceof List<?> rows) {
-            var updated = new ArrayList<Map<String, Object>>();
-            for (var entry : rows) {
-                if (!(entry instanceof Map<?, ?> row)) {
-                    continue;
-                }
-                var copy = new LinkedHashMap<String, Object>();
-                row.forEach((key, value) -> copy.put(String.valueOf(key), value));
-                var id = JsonTree.string(copy, "harness_id");
-                copy.put("enrolled", id != null && recorded.contains(id));
-                if (defaultId != null && !defaultId.isBlank()) {
-                    copy.put(KEY_DEFAULT_HARNESS, defaultId.equals(id));
-                }
-                updated.add(copy);
-            }
-            facts.put("harnesses", updated);
+        var facts = factsWithDeclared(representation);
+        if (facts.get(KEY_CHOSEN_HARNESSES) instanceof List<?> rows) {
+            facts.put(KEY_CHOSEN_HARNESSES, tickRecordedHarnesses(rows, recorded, defaultId));
         }
         if (defaultId != null && !defaultId.isBlank()) {
             facts.put(KEY_DEFAULT_HARNESS, defaultId);
         }
         representation.put(OperatorStateResource.FIELD_FACTS, facts);
+    }
+
+    /**
+     * @param representation the representation to serve
+     * @return its facts with any declared ones kept
+     */
+    private static Map<String, Object> factsWithDeclared(Map<Object, Object> representation) {
+        var facts = new LinkedHashMap<String, Object>();
+        var declared = JsonTree.asObject(representation.get(OperatorStateResource.FIELD_FACTS));
+        if (declared != null) {
+            facts.putAll(declared);
+        }
+        return facts;
+    }
+
+    /**
+     * @param rows      the offered harness rows
+     * @param recorded  the harnesses the machine recorded
+     * @param defaultId the recorded default harness, or {@code null}
+     * @return the rows with the recorded harnesses and default marked
+     */
+    private static List<Map<String, Object>> tickRecordedHarnesses(List<?> rows, List<String> recorded,
+            @Nullable String defaultId) {
+        var updated = new ArrayList<Map<String, Object>>();
+        for (var entry : rows) {
+            if (!(entry instanceof Map<?, ?> row)) {
+                continue;
+            }
+            var copy = new LinkedHashMap<String, Object>();
+            row.forEach((key, value) -> copy.put(String.valueOf(key), value));
+            var id = JsonTree.string(copy, "harness_id");
+            copy.put("enrolled", id != null && recorded.contains(id));
+            if (defaultId != null && !defaultId.isBlank()) {
+                copy.put(KEY_DEFAULT_HARNESS, defaultId.equals(id));
+            }
+            updated.add(copy);
+        }
+        return updated;
     }
 
     /**
@@ -12283,7 +12304,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         for (var entry : chosen) {
             // An entry is the provider's id, or its row with the variant chosen for it, as in the first run.
             var named = entry instanceof Map<?, ?> row ? row.get(KEY_PROVIDER) : entry;
-            var declared = entry instanceof Map<?, ?> row && row.get("variant") instanceof String variant
+            var declared = entry instanceof Map<?, ?> row && row.get(KEY_VARIANT) instanceof String variant
                     ? variant : null;
             if (named instanceof String id && !id.isBlank()
                     && recorded.stream().noneMatch(choice -> choice.provider().equals(id))) {
@@ -12317,18 +12338,28 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (declared != null && !declared.isBlank()) {
             return declared.strip();
         }
-        if (rows instanceof List<?> list) {
-            for (var entry : list) {
-                if (entry instanceof Map<?, ?> row && id.equals(row.get(KEY_PROVIDER))) {
-                    if (row.get("variant") instanceof String proposed && !proposed.isBlank()) {
-                        return proposed.strip();
-                    }
-                    if (row.get("variants") instanceof List<?> variants && variants.size() == 1
-                            && variants.getFirst() instanceof String only && !only.isBlank()) {
-                        return only.strip();
-                    }
-                }
+        if (!(rows instanceof List<?> list)) {
+            return null;
+        }
+        for (var entry : list) {
+            if (entry instanceof Map<?, ?> row && id.equals(row.get(KEY_PROVIDER))) {
+                return offeredProviderVariant(row);
             }
+        }
+        return null;
+    }
+
+    /**
+     * @param row a provider row of the state
+     * @return the row's proposed variant or its only one, or {@code null} where it names none
+     */
+    private static @Nullable String offeredProviderVariant(Map<?, ?> row) {
+        if (row.get(KEY_VARIANT) instanceof String proposed && !proposed.isBlank()) {
+            return proposed.strip();
+        }
+        if (row.get("variants") instanceof List<?> variants && variants.size() == 1
+                && variants.getFirst() instanceof String only && !only.isBlank()) {
+            return only.strip();
         }
         return null;
     }
@@ -12371,7 +12402,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                             .filter(choice -> choice.provider().equals(id))
                             .findFirst();
                     if (recorded.isPresent() && recorded.get().variant() != null) {
-                        copy.put("variant", recorded.get().variant());
+                        copy.put(KEY_VARIANT, recorded.get().variant());
                     }
                     updated.add(copy);
                 }
@@ -12769,7 +12800,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         map.put(KEY_PROVIDER, provider);
         map.put(KEY_VALUE_NAME, name);
         if (variant != null) {
-            map.put("variant", variant);
+            map.put(KEY_VARIANT, variant);
         }
         map.put("available", available);
         return map;
