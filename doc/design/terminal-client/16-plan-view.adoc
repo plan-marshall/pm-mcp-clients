@@ -56,9 +56,10 @@ What the lines say, what is open at first and how a round is shown is link:../sh
 * The route is a tree: a line that holds more opens in place; `→` (`l`) and `Enter` open the selected node one level and never toggle it; `Space` is the fold toggle, folding and unfolding the selected node; `←` (`h`) and `Esc` are one level back and never close or fold a node.
 * It opens with the place where the plan is open and selected; `.` jumps there again from anywhere. Where the route is longer than the screen, its first and its last row say how many lines are above and below.
 * The header starts with the product name and then the path from the plan's project and its epic to the plan and on to the selected node (`plan-marshall  pm-mcp-clients › Relay Hardening › Fix Relay Transport › execute`; a plan of no epic `plan-marshall  pm-mcp-clients › Docs typo › execute`; link:../shared/plan-view.adoc#way-out[Plan View, Its Project and Its Epic]), and below it the plan's line: what the plan does or waits for with the time this state has lasted and, where the operator is asked, the question and the command that answers it; then its phase, its start, its whole duration, and its own pull request by its number (a terminal hyperlink, OSC 8, where the terminal shows one). These lines stand fixed above the tree (link:../shared/time.adoc#sentence[The Time of a Plan, The State in One Sentence]). A plan is shown by its title; its id is added in brackets only where two entries in the same view share a title.
+* *A fold stays* until the person opens it again or the plan's position moves into another node; then the place the plan moved to is open, also where it was folded. `.` opens the position again at any time.
 * `p` opens the plan's project in the overview, its plans and epics (xref:15-overview.adoc#full-screen-project[A Project]); `e` opens its epic's view (xref:19-actions.adoc#epic-view[An Epic's View]), and for a plan opened there goes back to it. A plan of no epic has no `e`: the key line leaves it out. Both are one step from wherever the plan view was opened (the overview, an epic's view, ended work), and `Esc` still goes back to that place; an ended plan leads the same way.
 * *The state* is the first of these lines, with its sign and its time (`▶ A model works  4 min`, `! Waits for your decision  2 h 32 min`, `‖ Paused by you  18 min`). A held plan says how long it has been held and, in the line below, what holds it (`references.json changed outside plan-marshall`; where the runtime names only the kind, `holds: a condition`), and `a` offers its acts (xref:19-actions.adoc#holds[What Holds a Plan]).
-* *Tokens so far*: from 100 columns the last line of the header, with the change so far behind it; on a narrower terminal `t` and `d` show the two (link:../shared/plan-view.adoc#tokens[Plan View, Tokens So Far]): the total with its split, a floor with `≥` and the count of tasks not measured where there are any, `none yet` before the first model call; never money or a limit. `t` shows below the header the same figure by phase and by role, each line with its raw components as the harnesses reported them; `t` again hides it.
+* *Tokens so far*: from 100 columns the last line of the header, with the change so far behind it (where the line has no room for both, the tokens leave their split to `t`); on a narrower terminal `t` and `d` show the two (link:../shared/plan-view.adoc#tokens[Plan View, Tokens So Far]): the total with its split, a floor with `≥` and the count of tasks not measured where there are any, `none yet` before the first model call; never money or a limit. `t` shows below the header the same figure by phase and by role, each line with its raw components as the harnesses reported them; `t` again hides it.
 * `a` opens the plan's actions below the header (xref:19-actions.adoc#full-screen[Actions]).
 * `Enter` on a task of a leaf opens what its worker does (<<activity>>); on a node that waits for the operator it opens what waits: the hold with its cause and its acts where one holds the plan, else the decision, as `answer` does; the view comes back behind it (xref:15-overview.adoc#full-screen-dialogue[Handing Off to a Dialogue]).
 
@@ -94,7 +95,7 @@ plan-marshall  … › Bookings survive a lost connection             !1 24 min 
 
 * The last line of the route opens the template as a level of the view (`G`, then `Enter`): every phase once, the present one open, each step with its state, how often it ran and its time (link:../shared/plan-route.adoc#steps[The Route of a Plan, All Steps]). `Esc` goes back to the route.
 * A step that calls a unit has `▸` and opens like a phase, through every level of nesting.
-* A step that did not run says `not reached` or `not needed`, as the runtime serves it, and opens to show what it would have run. The parts that are not in this plan stand at the end, counted by their reason.
+* A step that did not run says `not reached` or `not needed`, as the runtime serves it, and opens to show what it would have run. The parts that are not in this plan stand at the end as one line with their number; it opens to one line for each reason with its number, and that to their names.
 
 [#full-screen-leaf]
 === A Task
@@ -113,13 +114,15 @@ plan-marshall  … › Bookings survive a lost connection             !1 24 min 
 
 `Space` on a task shows its role, its worker, its attempt and its tokens in a line below it; `Enter` opens what its worker does (<<activity>>).
 
+The path in the header ends with the phase, and with the task on the task's own page: `… › execute › TASK-026`. A step that holds nothing but the tasks is not named in it, because the route has no line for it. The changes and the completion report go on from the path of the plan: `… › Bookings survive a lost connection › changes`.
+
 [#activity]
 === A Worker at Work
 
 `Enter` on a task of a leaf opens what its worker does as a level of the view, live while it is shown; `plan <plan_id> --activity <task_id>` prints the same into the scrollback, and with `--watch` follows it until `q` (link:../shared/plan-view.adoc#worker[Plan View, A Worker at Work]; link:../../../../pm-mcp-core/doc/specification/harness-profiles/01-profile-schema.adoc#worker-activity[What a Worker Does]):
 
 ----
-  fix-relay › execute › execute.envelope · TASK-003
+  pm-mcp-clients › Relay Hardening › Fix Relay Transport › execute › TASK-003
   implement · claude sonnet · attempt 1 · running 6 min · 48 k tokens
   ⚠ off track  repeating (5 of 5): shown
   14:02:11  wrote     Reading the relay's transport before changing it.
@@ -141,13 +144,27 @@ plan-marshall  … › Bookings survive a lost connection             !1 24 min 
 * A link prints what the link does and the id of its target (`submits TASK-003`); a relation outside the six of the shared design prints as it came. The off-track banner of the task stands below the head in the full-screen level and below the entries in the scrollback.
 * Every text, tool target, path, destination and id is printed after the control sequences are removed (xref:04-console.adoc#output-safety[Output Safety]).
 * *Off track*: the banner names the signal (`repeating`, `no_progress`, `failing_again`, `edit_churn`, `agent_started`), its value and threshold, and what the server did (`show`, `nudge`, `yield`, `restart`), and a `signal` entry names the signal and what the server did; it needs no act and is never a badge of what needs the operator. In the row of the task the signal stands first behind the title, before the time and the outcome, so a narrow row cuts it last. A `yield` or a `restart` is also the report `task.off_track` (xref:24-reports.adoc[Reports]).
-* `Enter` on an entry opens it: its full text is drawn wrapped below the row, never cut before its command, so a long text or command is readable in full; the footer offers `Enter open` only while an entry is selected. The stream is opened only while the level is shown and closed when it is left.
+* `Enter` on an entry its row cuts opens it: its full text is drawn wrapped below the row, under where the row says it, and the time and the kind are not said again, so a long text or command is readable in full. An entry its row shows whole opens nothing, and the footer offers `Enter open` only where the selected entry opens. The stream is opened only while the level is shown and closed when it is left.
 * *Live*: the level opens the stream of the task (`…/activity/events`) when it is shown and draws an entry as it arrives, without a key. The selection and the opened entry stay where they are, on their entry and not on its place in the list, also when entries above them give way; where the selected entry itself gave way, the selection moves to the nearest one left. The selection follows the newest entry only while it stands on the last row. An entry already shown is dropped. The level reads the activity again, once, and replaces its rows when the stream says it lost entries (the event `reset`), when the `seq` of an entry is more than one above the highest shown, and whenever a connection of the stream opens, the first one too, because the terminal asks for no position and so cannot know what was journaled before the connection. An entry that arrived while such a read was under way is kept. Where the read after a jump fails, the entry that showed the jump is left out, so that the next entry shows the jump again and the read is tried again. A runtime that answers the stream with anything but an event stream ends it for as long as the level is shown: no key asks for it again, and the level stays what its reads make it. The printed form `plan <plan_id> --activity <task_id>` is one read and opens no stream.
 
 [#changes]
 === The Changes
 
-`d` opens the plan's changes as a level of the view, in the form of link:../shared/plan-view.adoc#changes[Plan View, The Changes]; `Enter` on a file opens its hunks below it, `Esc` closes them. `plan <plan_id> --changes` prints the list into the scrollback with each file's path full and unpadded in its own field, so that the path it prints is the one `--changes --file <path>` accepts; a path that carries a control character is the one that does not round-trip, its control sequences removed. `--changes --file <path>` prints one file's hunks below the breadcrumb and the file's own row, each hunk after its header, each line with its own text — tabs kept, control sequences removed — and one ASCII mark (`-`, `+` or a space), and no `---`/`+++` file header of its own, so the output is the diff's own text. The full-screen row keeps its abbreviated path, and no line of the full-screen view carries a colour or a style of its own: a removed line is marked `−` and an added one `+` there, while the scrollback's marks are the ASCII `-` and `+`.
+`d` opens the plan's changes as a level of the view, in the form of link:../shared/plan-view.adoc#changes[Plan View, The Changes]; `Enter` on a file opens its hunks below it, `Esc` closes them. Below the path of the level one line names the state the list was read at and the figures of the whole change, and the rows stand in columns:
+
+----
+plan-marshall  pm-mcp-clients › Relay Hardening › Fix Relay Transport › changes
+───────────────────────────────────────────────────────────────────────────────
+  at 9f3c2ab · 16 files · +340 −27 · 2 unplanned
+───────────────────────────────────────────────────────────────────────────────
+› M  pm-api/src/main/java/de/planmarshall/…/EventName.java       +7  −1
+  M  pm-mock-runtime/src/main/resources/…/running-work.json      +2      unplanned
+  B  doc/design/shared/plan-changes.svg                           binary
+----
+
+The path has the room the figures and the marks leave, and gives way in its folders, never in the name of the file; the figures of all rows end at one place, and neither they nor `unplanned` are ever cut.
+
+`plan <plan_id> --changes` prints the list into the scrollback with the figures before the path, so that each file's path stands full and unpadded in its own field and is the one `--changes --file <path>` accepts; a path that carries a control character is the one that does not round-trip, its control sequences removed. `--changes --file <path>` prints one file's hunks below the path, the line of the list and the file's own row, each hunk after its header, each line with its own text — tabs kept, control sequences removed — and one ASCII mark (`-`, `+` or a space), and no `---`/`+++` file header of its own, so the output is the diff's own text. The full-screen row keeps its abbreviated path, and no line of the full-screen view carries a colour or a style of its own: a removed line is marked `−` and an added one `+` there, while the scrollback's marks are the ASCII `-` and `+`.
 
 [#full-screen-keys]
 === Keys
@@ -286,21 +303,9 @@ The texts of the nodes are those of link:../shared/plan-view.adoc#texts[Plan Vie
 |in {project} · epic {epic}
 |in {project} · Epic {epic}
 
-|`operator.plan.header.holds`
-|holds: {kind}
-|hält: {kind}
-
-|`operator.plan.header.ended`
-|{outcome} {when} · {reason}
-|{outcome} {when} · {reason}
-
-|`operator.plan.more_above`
-|{count} more above
-|{count} weitere oben
-
-|`operator.plan.more_below`
-|{count} more below
-|{count} weitere unten
+|`operator.plan.changes.head`
+|at {head}
+|bei {head}
 
 |`operator.plan.print.all`
 |every step of the process
