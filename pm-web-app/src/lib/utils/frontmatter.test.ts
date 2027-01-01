@@ -332,7 +332,7 @@ describe('frontmatter', () => {
 
     const crossed = unit.replace(
       'entry_description: The execute phase ended.',
-      'exit_description: Misplaced.',
+      'exit_description: Misplaced.\nentry_description: Still not adjacent.',
     );
     expect(frontmatterLines(crossed)?.fields).not.toHaveProperty('entry:start-description');
   });

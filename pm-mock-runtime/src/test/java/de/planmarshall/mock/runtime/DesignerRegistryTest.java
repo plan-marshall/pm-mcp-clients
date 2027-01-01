@@ -285,15 +285,64 @@ class DesignerRegistryTest {
         }
 
         @Test
+        @DisplayName("reads every input type, optional input, slot and config stem core admits")
+        void readsEveryInputTypeAndSlot() {
+            var block = String.join("\n",
+                    "reads_config: local-config.foo",
+                    "input: mode",
+                    "input_type: enum[a|b]",
+                    "input_default: a",
+                    "input: count",
+                    "input_type: int[0..5]",
+                    "input_default: 0",
+                    "input: many",
+                    "input_type: list<enum[a|b]>",
+                    "input_default: [a, b]",
+                    "input: maybe",
+                    "input_type: int?",
+                    "input: note",
+                    "input_type: text[1..2000]",
+                    "input: msg",
+                    "input_type: commit_message[1..2000]",
+                    "input: p",
+                    "input_type: path",
+                    "input: ps",
+                    "input_type: list<path>[1..500]",
+                    "slot: s",
+                    "slot_type: enum[x|y]",
+                    "slot_description: A slot.");
+            var text = unit(lowerLetters()).replace("icon: workflow.default",
+                    "icon: workflow.default\n" + block);
+            var result = validate(text, null);
+            assertTrue(result.valid(), () -> String.valueOf(result.findings()));
+        }
+
+        @Test
         @DisplayName("refuses defaults outside the input type, reserved names and reserved config words")
         void refusesInputDefaultsAndReservedNames() {
             var lines = List.of(
                     "input: n\ninput_type: int\ninput_default: [a, b]",
+                    "input: n\ninput_type: int[1..5]\ninput_default: 6",
                     "input: n\ninput_type: enum[a|b]\ninput_default: c",
+                    "input: n\ninput_type: enum[a|b]\ninput_default: [a]",
+                    "input: n\ninput_type: enum[a|a]",
                     "input: n\ninput_type: list<enum[a|b]>\ninput_default: [a, a]",
+                    "input: n\ninput_type: list<enum[a|b]>\ninput_default: [c]",
+                    "input: n\ninput_type: list<enum[a|b]>\ninput_default: a",
                     "input: n\ninput_type: text[1..10]\ninput_default: a",
+                    "input: n\ninput_type: text",
+                    "input: n\ninput_type: commit_message",
+                    "input: n\ninput_type: text[1..2001]",
+                    "input: n\ninput_type: commit_message[1..2001]",
+                    "input: n\ninput_type: list<path>",
+                    "input: n\ninput_type: list<path>[1..501]",
+                    "input: n\ninput_type: int[5..1]",
+                    "input: n\ninput_type: int[01..5]",
+                    "input: n\ninput_type: bool",
+                    "input: n\ninput_type: int?\ninput_fallback: project.foo",
                     "input: state\ninput_type: int",
                     "slot: state\nslot_type: path",
+                    "reads_config: state.foo",
                     "reads_config: workflow.state");
             for (var block : lines) {
                 var text = unit(lowerLetters()).replace("icon: workflow.default",

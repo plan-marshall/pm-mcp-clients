@@ -66,6 +66,9 @@ public final class HoldActs {
     public static final String CANCEL_RUN = "cancel_run";
 
     private static final String KEY_PREFIX = "operator.actions.key.";
+    private static final String LABEL_CANCEL_EPIC = "control.hold.act.cancel_epic";
+    private static final String LABEL_ABORT_PLAN = "control.hold.act.abort_plan";
+    private static final String LABEL_END_PLAN = "control.hold.act.end_plan";
 
     private static final Set<String> WITHOUT_CONSENT = Set.of("retry", "recycle", RETRY_NOW, RECYCLE_WORKER,
                         OBSERVE_NOW, SHOW_PR, "refuse_paths", "stage_again");
@@ -115,20 +118,20 @@ public final class HoldActs {
 
     private static String cancelLabelKey(@Nullable HoldRecord hold) {
         if (hold != null && "epic".equals(hold.subjectKind())) {
-            return "control.hold.act.cancel_epic";
+            return LABEL_CANCEL_EPIC;
         }
         if (hold != null && "integrity_hold".equals(hold.kind())) {
-            return "control.hold.act.abort_plan";
+            return LABEL_ABORT_PLAN;
         }
-        return "control.hold.act.end_plan";
+        return LABEL_END_PLAN;
     }
 
     private static String labelKey(String act) {
         return switch (act) {
             case ACCEPT, ACCEPT_EDIT -> "control.hold.act.accept_change";
-            case ABORT -> "control.hold.act.abort_plan";
-            case END_PLAN, CANCEL -> "control.hold.act.end_plan";
-            case CANCEL_EPIC -> "control.hold.act.cancel_epic";
+            case ABORT -> LABEL_ABORT_PLAN;
+            case END_PLAN, CANCEL -> LABEL_END_PLAN;
+            case CANCEL_EPIC -> LABEL_CANCEL_EPIC;
             case SHOW_PR -> "operator.actions.hold.act.show_pr";
             case GIVE_UP_REMOVAL -> "control.hold.act.give_up_removal";
             case OBSERVE_NOW -> "control.hold.act.observe_now";

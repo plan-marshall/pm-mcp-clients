@@ -854,6 +854,8 @@ export function frontmatterLines(text: string): FrontmatterLines | null {
         const key = `${currentRow}-description`;
         if (fields[key] === undefined) fields[key] = index + 1;
       }
+      currentRow = null;
+      currentRowKind = null;
       continue;
     }
     currentRow = null;

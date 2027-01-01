@@ -497,7 +497,12 @@ final class HoldDialogue {
             return false;
         }
         var clean = OutputSafety.stripControlSequences(url);
-        prompt.line("operator.actions.pr_open", Map.of("number", number(clean), "url", clean));
+        var prNumber = number(clean);
+        if (prNumber.isEmpty()) {
+            prompt.line("operator.actions.pr_url", Map.of("url", clean));
+        } else {
+            prompt.line("operator.actions.pr_open", Map.of("number", prNumber, "url", clean));
+        }
         return true;
     }
 
