@@ -446,7 +446,8 @@ public final class CredentialsCommand implements Callable<Integer> {
     }
 
     private static String storeText(@Nullable Map<String, Object> status, String locale) {
-        return MessageCatalogue.format(locale, Objects.requireNonNullElse(storeKey(status), UNKNOWN_STATE), Map.of());
+        var key = storeKey(status);
+        return MessageCatalogue.format(locale, key != null ? key : UNKNOWN_STATE, Map.of());
     }
 
     private int store(PrintWriter out, PrintWriter err, String key, String mode, boolean yes)

@@ -51,6 +51,8 @@ public final class SecretReader {
      * Long enough for a slow remote connection: a sequence taken apart would end up in the secret.
      */
     private static final long SEQUENCE_MILLIS = 250;
+    /** How long one read waits before it is asked again; the secret itself has no time limit. */
+    private static final long READ_MILLIS = 1000;
 
     private SecretReader() {
         // Utility class
@@ -212,7 +214,7 @@ public final class SecretReader {
     private static boolean fill(NonBlockingReader reader, Buffer buffer)
                         throws IOException {
         while (true) {
-            int c = reader.read();
+            int c = next(reader);
             if (c < 0) {
                 // The end of input before a newline is a cancel: a half-typed secret is not submitted.
                 buffer.clear();
@@ -230,6 +232,24 @@ public final class SecretReader {
                 buffer.add((char) c);
             }
         }
+    }
+
+    /**
+     * Waits for the next character, always with a time limit. A read without one reads the terminal on
+     * this thread, while the thread JLine reads in the background can still be polling after a read that
+     * timed out, as the unanswered query does with which JLine opens a terminal. Both then take
+     * characters, and the secret is stored in another order than it was typed.
+     *
+     * @param reader the reader
+     * @return the character, or a negative value at the end of the input
+     * @throws IOException on transport failure
+     */
+    private static int next(NonBlockingReader reader) throws IOException {
+        int c;
+        do {
+            c = reader.read(READ_MILLIS);
+        } while (c == NonBlockingReader.READ_EXPIRED);
+        return c;
     }
 
     /**
@@ -267,11 +287,11 @@ public final class SecretReader {
         if (next < ' ' || next == DELETE) {
             return -1;
         }
-        var read = reader.read();
+        var read = next(reader);
         if (read > 0 && Character.isHighSurrogate((char) read)) {
             var second = reader.peek(SEQUENCE_MILLIS);
             if (second > 0 && Character.isLowSurrogate((char) second)) {
-                return reader.read();
+                return next(reader);
             }
         }
         return read;

@@ -31,6 +31,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CopyOnWriteArraySet;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
@@ -39,6 +42,8 @@ import org.jline.terminal.Attributes;
 import org.jline.terminal.Terminal;
 import org.jline.terminal.impl.DumbTerminal;
 import org.jline.terminal.spi.SystemStream;
+import org.jline.utils.NonBlocking;
+import org.jline.utils.NonBlockingInputStreamImpl;
 import org.jline.utils.NonBlockingReader;
 
 import org.junit.jupiter.api.DisplayName;
@@ -157,6 +162,44 @@ class SecretReaderTest {
         assertTrue(SecretReader.readInto(new SlowReader("\u001B[1;5C" + typed + "\n", 200), buffer));
 
         assertEquals(typed, String.valueOf(buffer.take()));
+    }
+
+    @Test
+    @DisplayName("after a read that timed out, only JLine's own thread reads the terminal, so the order stays")
+    void oneThreadReadsTheTerminal() throws Exception {
+        var typed = Generators.letterStrings(8, 20).next();
+        var typing = new CountDownLatch(1);
+        var readers = new CopyOnWriteArraySet<Thread>();
+        var keys = new FilterInputStream(new ByteArrayInputStream((typed + "\n").getBytes(StandardCharsets.UTF_8))) {
+            @Override
+            public int read() throws IOException {
+                readers.add(Thread.currentThread());
+                return super.read();
+            }
+        };
+        var input = NonBlocking.nonBlocking("secret", keys);
+        ((NonBlockingInputStreamImpl) input).setPollFunction(millis -> hasKeys(typing, millis) ? 1 : 0);
+        var buffer = new SecretReader.Buffer();
+        try (var reader = NonBlocking.nonBlocking("secret", input, StandardCharsets.UTF_8)) {
+            assertEquals(NonBlockingReader.READ_EXPIRED, reader.peek(1));
+            typing.countDown();
+
+            assertTrue(SecretReader.readInto(reader, buffer));
+        }
+
+        assertAll(
+                            () -> assertEquals(typed, String.valueOf(buffer.take())),
+                            () -> assertEquals(1, readers.size(), readers.toString()),
+                            () -> assertFalse(readers.contains(Thread.currentThread()), readers.toString()));
+    }
+
+    private static boolean hasKeys(CountDownLatch typing, int millis) {
+        try {
+            return typing.await(millis, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException _) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
     }
 
     /** A connection on which each character arrives a fixed time after the one before it. */
