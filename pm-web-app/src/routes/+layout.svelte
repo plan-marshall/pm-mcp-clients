@@ -628,6 +628,9 @@
     flex: 1;
     display: flex;
     flex-direction: column;
+    /* The scrollbar's gutter is always reserved, so a scrollbar appearing never changes the width
+       of the measured content under it. */
+    scrollbar-gutter: stable;
   }
 
   /* The wrapper adds no box of its own; while hidden it draws nothing. */

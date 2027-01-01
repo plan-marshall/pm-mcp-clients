@@ -79,7 +79,6 @@
   import { t } from '../i18n';
   import WorkflowIcon from './WorkflowIcon.svelte';
   import Icon from './Icon.svelte';
-  import CountBadge from './CountBadge.svelte';
 
   interface Props {
     /** The nodes of the rail, in the flow's order. */
@@ -397,7 +396,7 @@
 
           {#if node.tasks !== undefined && node.tasks > 0}
             <div class="flow-rail__tasks" data-testid="node-tasks-{node.id}">
-              <CountBadge count={node.tasks} label={$t('plan.node.child_tasks')} />
+              {$t('plan.node.tasks_count', { count: node.tasks })}
             </div>
           {/if}
 
@@ -456,7 +455,7 @@
     background: none;
     padding: var(--space-1) var(--space-2);
     min-block-size: 24px;
-    color: var(--color-brand);
+    color: var(--color-text-secondary);
     font: inherit;
     cursor: pointer;
   }
@@ -524,7 +523,7 @@
     border: 1.5px solid var(--color-border-strong);
     border-block-end: 1px solid var(--color-border);
     border-inline-start-width: 3px;
-    border-inline-start-color: transparent;
+    border-inline-start-color: var(--color-border-strong);
     border-radius: var(--radius-md);
   }
 
@@ -651,7 +650,7 @@
     background: none;
     padding: var(--space-1) var(--space-2);
     min-block-size: 24px;
-    color: var(--color-brand);
+    color: var(--color-text-secondary);
     font: inherit;
     cursor: pointer;
   }

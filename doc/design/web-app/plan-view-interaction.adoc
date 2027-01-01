@@ -88,7 +88,7 @@ There are four acts in the process, and none of them stands in for another:
 * *Catalogue words only*: the parts that are not in this plan name each reason through `plan.prune.*` (`displayPruneReason`), and a task's status reads as its `state.task.*` word in the list and the details (`displayState('task', …)`); a raw reason or status never reaches the screen, and one the catalogue has no word for reads as the unknown word. The catalogue is the only list of the prune reasons the client holds; the `PlanViewCatalogueTest` of `pm-api` keeps it complete against `PruneReason`.
 * The rows are `treeitem`s with `aria-level`, `aria-expanded` where a row opens, `aria-selected` on the selected row and `aria-current="step"` on the row where the plan is; the accessible name of a row is the word of its state, its name, its second line, its time and, where the row has a thin bar, the largest part of that time, in that order.
 * *The details and the keyboard*: beside the route the details are a region of their own, named after the selected part, and `Tab` goes from the list into them. In a narrow column they stand inside the selected row's `treeitem`, after its line and not a part of its name; `Tab` goes from the row into them, and `Escape` leads back to the row. The keys of the tree act on its rows only, never on what stands in the details.
-* Only the open task's level subscribes to `subscribeTaskActivity`. Selecting a part in the route of the plan's list column closes the task (a push, the plan the object column again, with the part's `node=` and without `follow=on`, which the selection ends: link:navigation.adoc#url[Navigation, Addresses]) and unsubscribes, so a hidden stream cannot keep appending to a column nobody sees.
+* Only the open task's level subscribes to `subscribeTaskActivity`. Selecting a part in the route of the plan's list column closes the task (a push, the plan the object column again, with the part's `node=` and without `follow=on`, which the selection ends: link:navigation.adoc#url[Navigation, Addresses]) and unsubscribes, so a hidden stream cannot keep appending to a column nobody sees. While the task is open, the route of the plan's list column marks the part that holds the task as its selection.
 * Ordinary selection does not scroll. Only the jump control opens the path to the place where the plan is, selects what a load would select (<<defaults>>), and scrolls the question, the running task or the step into view once the opened path is drawn. It opens no level, so the route stays on the screen.
 * *Jump to now* is an `IconButton` of the toolbar with the icon `nav.running`, named by `plan.path.jump` and explained by `plan.path.jump.title`; it scrolls the row it opened into view. It stands where the route stands, so a one-column window that shows the task's column alone carries none, and neither does an ended plan.
 
@@ -97,12 +97,12 @@ There are four acts in the process, and none of them stands in for another:
 
 * On a load without `node=`, without `round=` and without a task in the path, the route opens at the place where the plan is and selects it: the question or the hold that waits for the operator, else the phase whose task runs, with that task marked and in view, else the step that runs; an ended plan selects the last row of its route (link:../shared/plan-view.adoc#position[Plan View, Where It Is]), and where a running plan neither runs nor waits for anything the last row of the route is selected. In a narrow column nothing is selected; the row where the plan is carries its sign and is in view. Where the details stand beside the route they never open at “select something” while the route has a row. A task opens as a level only when the operator selects it — by its row or by a task's row in the details — and selecting it ends the follow mode (`follow=on`, link:navigation.adoc#url[Navigation, Addresses and History]).
 * A refresh (`activity.changed`, `phase.changed`, `task.off_track`, `project.work_ended`) keeps the inspected subject when the refreshed process still shows it — matched by task id, by node id and by the number of its round, never by list position. What the operator opened or folded stays; when a new round begins, the one before it folds to its line, unless they had opened it. When the subject disappeared, or became `not_in_plan`, the same fallback order applies deliberately, and the address is replaced.
-* Nodes omitted from the process (`not_in_plan`) stand at the end of all steps, counted by their reason, and are not selectable.
+* Nodes omitted from the process (`not_in_plan`) stand at the end of all steps, counted by their reason, and can be selected to show their reason.
 
 [#node-narrative]
 == What the Details Contain
 
-The details of a selected part say only what the process resource and its tasks contain:
+The details of a selected part say only what the process resource, the plan resource's `time.now.waits[]` and its tasks contain:
 
 * *The head*: the path of the part (`Round 1 › finalize`), its name, and since when it runs, or how often it ran, for how long and from when to when (`7 runs, 30 min, from Mon 16:55 to Tue 14:48`). A part that is not in this plan has its reason, through its catalogue word.
 * *What it waits for*, while it waits: a table with one row for each wait: what (`CI of #214`, a reviewer by name, another plan by its title), how long it has been open, how long it may take, and its last change. Waits beside each other are never added up. The wait that speaks for the plan stands first (link:../shared/time.adoc#sentence[The Time of a Plan, The State in One Sentence]): a pause has the first row (_Paused by you_), a question or a hold stands above the table. Every other wait that is open beside it (CI, a reviewer, another plan) follows on a row of its own; a build or a pause beside a question or a hold stands in the section _Now_. A question has its text, since when it waits, what it blocks and the task that asked it; a hold what it is about, since when and for how long. Their acts stand in the section _Now_ and are not offered a second time.
@@ -131,6 +131,10 @@ The details of a selected part say only what the process resource and its tasks 
 |An open task has no activity entries
 |No activity entries yet.
 |`plan.activity.empty`
+
+|An ended task has no activity entries
+|No activity recorded.
+|`plan.activity.empty_ended`
 |===
 
 The three states are distinct on purpose: “nothing selected” is not a property of a part, and a
@@ -152,7 +156,7 @@ The size line of the head is a link to this tab (link:../shared/plan-view.adoc#c
 The plan's tab is `tab={id}` (`process`, `intent`, `changes`; link:navigation.adoc#url[Navigation, Addresses and History]); an address without it opens _Process_.
 
 * *A key per tab*: `node={path}` belongs to _Process_ and `file={path}` to _Changes_ (`/plans/fix-relay?tab=changes&file=pm-relay/pom.xml`), and each is written only while its tab is shown.
-* *Selecting a node* in the route, in all steps or in the details writes `node=` by a replace (`selectPlanNode`); selecting a task writes no `node=` and drops the one a node selected earlier left in the address, together with the node the view remembers for the open plan, so the address never names a node the view no longer shows. A load with `node=` naming a node the process shows opens on that node, ahead of the default order (<<defaults>>); one naming no shown node falls back to it. The node of a load stays the plan's selection whatever read delivers it: when a process event supersedes the initial read, the first read that is accepted applies the address, and a load that names another tab with `tab=intent&node=…` records the node without leaving that tab.
+* *Selecting a node* in the route, in all steps or in the details writes `node=` by a replace (`selectPlanNode`); selecting a task writes no `node=` and drops the one a node selected earlier left in the address, together with the node the view remembers for the open plan, so the address never names a node the view no longer shows. A node id that already carries its path (the engine's `phases.execute/execute.envelope`) is written as that id and resolved both ways, so every step can be selected and reached by _Jump to now_. A load with `node=` naming a node the process shows opens on that node, ahead of the default order (<<defaults>>); one naming no shown node falls back to it. The node of a load stays the plan's selection whatever read delivers it: when a process event supersedes the initial read, the first read that is accepted applies the address, and a load that names another tab with `tab=intent&node=…` records the node without leaving that tab.
 * *A round* is `round={n}`, written beside `node=` when the selected part belongs to a round, and alone for the round itself (`/plans/fix-relay?round=3`, `/plans/fix-relay?round=3&node=finalize`). A load with `round=` opens on that round, or on its part `node=` names, ahead of the default order. An address without it means the latest run of its node, so an address written before the rounds were served still opens. A number the plan has not reached falls back to the default order.
 * *Switching the tab* replaces the address and drops the other tab's key; the view keeps the other tab's selection in memory while the plan stays open, so going back to that tab shows it again — the Changes tab writes the remembered `file=` back into the address it shows, and the Process tab the remembered `node=` and `round=`, or `round=` alone for a round itself. What is remembered belongs to the tab return alone: a fresh open of a plan — its own or another — drops it, so the plan opens on the part the process is at then.
 * *An object in place* is `open={kind}:{id}` on the plan's own address: `decision` with the decision's id, and `completion-report` with the plan's id (link:navigation.adoc#url[Navigation, Addresses and History]).
@@ -243,6 +247,10 @@ Keys of the area `plan_view`; English and German carry every key. The label of t
 |`plan.node.waits_for`
 |Waits for
 |Wartet auf
+
+|`plan.node.tasks_count`
+|{count, plural, one {# task} other {# tasks}}
+|{count, plural, one {# Aufgabe} other {# Aufgaben}}
 
 |`plan.node.open_for`
 |Open for

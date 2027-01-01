@@ -85,6 +85,11 @@ describe('getNodeStateIcon', () => {
     expect(getNodeStateIcon('waiting_for_operator')).toBe('state.alert');
     expect(getNodeStateIcon('waiting_for_you')).toBe('state.alert');
   });
+
+  it('marks a branch not taken with the dash glyph, apart from a planned step’s circle', () => {
+    expect(getNodeStateIcon('not_taken')).toBe('state.dash');
+    expect(getNodeStateIcon('planned')).toBe('state.dot');
+  });
 });
 
 describe('getNodeKindIcon', () => {

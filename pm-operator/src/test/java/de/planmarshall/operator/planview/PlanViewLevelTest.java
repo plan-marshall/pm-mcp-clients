@@ -613,7 +613,8 @@ class PlanViewLevelTest {
         assertAll(
                             () -> assertTrue(text.contains("cancelled"), text),
                             () -> assertTrue(text.contains("2 d ago"), text),
-                            () -> assertTrue(text.contains("replaced"), text)
+                            () -> assertTrue(text.contains("replaced"), text),
+                            () -> assertFalse(text.contains("tokens so far"), text)
         );
     }
 
