@@ -69,6 +69,7 @@ describe('WorkControlPanel component', () => {
         note: '2',
         action: 'review-findings',
       },
+      { label: 'control.archive.carried', passed: true, note: '3 kept findings · 5 watches' },
     ],
     carried_findings: 3,
     carried_watches: 5,
@@ -1138,6 +1139,8 @@ describe('WorkControlPanel component', () => {
         ?.getAttribute('aria-label'),
     ).toBe('passed');
     expect(screen.getByTestId('archive-carried')).toHaveTextContent('3 kept findings');
+    expect(screen.queryByTestId('archive-line-control.archive.carried')).not.toBeInTheDocument();
+    expect(screen.getByTestId('control-dialog-archive')).not.toHaveTextContent('{findings');
     expect(screen.getByTestId('archive-confirm')).toHaveAttribute('aria-disabled', 'true');
     expect(
       document.getElementById(
@@ -1373,7 +1376,23 @@ describe('WorkControlPanel component', () => {
           id: 'CI #214',
           since: '2026-12-30T09:00:00Z',
           duration: 900,
-          last_change: '2026-12-30T10:00:00Z',
+          last_change: '2026-12-30T09:15:00Z',
+        },
+      },
+      {
+        hold_id: 'H-0003',
+        subject_id: 'fix-relay',
+        subject_kind: 'plan',
+        kind: 'condition',
+        cause: 'the build job waits',
+        since: '2026-12-30T10:00:00Z',
+        attempts: 0,
+        acts: ['retry'],
+        awaited: {
+          kind: 'job',
+          id: 'build-17',
+          since: '2026-12-30T09:00:00Z',
+          duration: 600,
         },
       },
       {
@@ -1396,7 +1415,10 @@ describe('WorkControlPanel component', () => {
       'the checks of #214 wait too long',
     );
     expect(screen.getByTestId('hold-awaited-H-0001')).toHaveTextContent(
-      'Awaits: the checks of #214 · no change for 0 s · expected 15 min',
+      'Awaits: the checks of #214 · no change for 45 min · expected 15 min',
+    );
+    expect(screen.getByTestId('hold-awaited-H-0003')).toHaveTextContent(
+      /Awaits: job build-17 · since .* · expected 10 min/,
     );
     expect(screen.getByTestId('open-hold-H-0001')).toHaveTextContent('Unblock');
     expect(screen.queryByTestId('hold-modal')).not.toBeInTheDocument();

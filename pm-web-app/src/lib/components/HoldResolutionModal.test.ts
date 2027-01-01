@@ -108,12 +108,13 @@ describe('HoldResolutionModal component', () => {
     expect(screen.getByTestId('hold-act-end_plan')).toHaveTextContent('End the plan…');
   });
 
-  it('puts Close last in the hold dialogue and wraps a long German act (WR2-378, WR2-321)', () => {
+  it('puts Close first in the footer of the hold dialogue and wraps a long German act (WR2-378, WR2-321)', () => {
     render(HoldResolutionModal, { props: { hold: conditionHold, open: true } });
 
     const modal = screen.getByTestId('hold-modal');
     const buttons = within(modal).getAllByRole('button');
-    expect(buttons.at(-1)).toHaveTextContent('Close');
+    expect(buttons[0]).toHaveTextContent('Close');
+    expect(modal.querySelector('.dialog__footer')).toContainElement(buttons[0] as HTMLElement);
     const sheet = stylesheetOf(path.resolve(__dirname, 'HoldResolutionModal.svelte'));
     expect(sheet).toMatch(/\.hold-modal__acts :global\(button\)\s*\{[^}]*max-inline-size:\s*100%;/);
     expect(sheet).toMatch(/\.hold-modal__acts :global\(button\)\s*\{[^}]*overflow-wrap:\s*anywhere;/);

@@ -352,13 +352,21 @@
   }
 
   /**
-   * The rows the scroll keys on: their ids and which one is open. A live refresh that redraws a
-   * row's text or status leaves this unchanged, so it never pulls a reader back to a row they
-   * scrolled away from; a changed row list or a changed open row does.
+   * The rows the scroll keys on: the ids of the rows the column draws, grouped or flat, and which
+   * one is open. A live refresh that redraws a row's text or status leaves this unchanged, so it
+   * never pulls a reader back to a row they scrolled away from; a changed row list, a changed
+   * grouping or a changed open row does.
    */
-  const rowSignature = $derived(
-    items.map((item) => `${item.id}${item.isCurrent ? '*' : ''}`).join(','),
-  );
+  const rowSignature = $derived.by(() => {
+    if (epicResource && epicWorkstreams.length > 0) {
+      const pinned = pinnedOutsideEpic ? `!${pinnedOutsideEpic.id}` : '';
+      const groups = epicWorkstreams
+        .map((stream) => `${stream.id}:${stream.rows.map((row) => row.plan_id).join(',')}`)
+        .join('|');
+      return `${pinned}/${groups}`;
+    }
+    return items.map((item) => `${item.id}${item.isCurrent ? '*' : ''}`).join(',');
+  });
 
   // The row-list/open-row pair the effect placed last. A re-run of the effect that still sees the
   // same rows and the same open row places nothing again, so the reader's place stands. A parent

@@ -131,6 +131,10 @@ The details of a selected part say only what the process resource, the plan reso
 |An open task has no activity entries
 |No activity entries yet.
 |`plan.activity.empty`
+
+|An ended task has no activity entries
+|No activity recorded.
+|`plan.activity.empty_ended`
 |===
 
 The three states are distinct on purpose: “nothing selected” is not a property of a part, and a
@@ -243,6 +247,10 @@ Keys of the area `plan_view`; English and German carry every key. The label of t
 |`plan.node.waits_for`
 |Waits for
 |Wartet auf
+
+|`plan.node.tasks_count`
+|{count, plural, one {# task} other {# tasks}}
+|{count, plural, one {# Aufgabe} other {# Aufgaben}}
 
 |`plan.node.open_for`
 |Open for

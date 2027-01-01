@@ -726,7 +726,9 @@ describe('EpicView component', () => {
       screen.queryByTestId('epic-plan-tokens-relay-reconnect-backoff'),
     ).not.toBeInTheDocument();
 
-    await fireEvent.click(screen.getByTestId('epic-tokens-disclosure'));
+    const disclosure = screen.getByTestId('epic-tokens-disclosure');
+    expect(disclosure.className).toContain('btn--secondary');
+    await fireEvent.click(disclosure);
 
     expect(screen.getByTestId('epic-own-tokens')).toHaveTextContent('120 k');
     expect(screen.getByTestId('epic-plan-tokens-relay-reconnect-backoff')).toHaveTextContent(
@@ -1681,7 +1683,7 @@ describe('EpicView component', () => {
     expect(next).toHaveAttribute('aria-disabled', 'true');
     expect(next).toHaveAttribute(
       'title',
-      'No plan can start: relay-auth-v2 running; relay-paused paused; relay-docs waits: overlap with relay-auth-v2; relay-wait waiting',
+      'No plan can start: relay-auth-v2 running; relay-paused paused; relay-docs waits: overlap with relay-auth-v2; relay-wait waiting for you',
     );
 
     await fireEvent.click(screen.getByTestId('action-bar-overflow'));
@@ -1689,6 +1691,24 @@ describe('EpicView component', () => {
     expect(await screen.findByTestId('epic-cancel-plans')).toHaveTextContent(
       '1 running · 1 paused · 1 staged · 1 waiting for you',
     );
+  });
+
+  it('disables Next plan with no row to name when the epic has no plans (WR2-134)', async () => {
+    vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue({
+      ...mockResource,
+      workstreams: [],
+    });
+    vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+      subject_id: 'relay-hardening',
+      subject_kind: 'epic',
+      state: 'running',
+      actions: [{ action: 'next', available: true }],
+    });
+    vi.spyOn(apiClient, 'getEpicArchiveCheck').mockRejectedValue(new Error('none'));
+    render(EpicView);
+    const next = await screen.findByTestId('action-next');
+    expect(next).toHaveAttribute('aria-disabled', 'true');
+    expect(next).toHaveAttribute('title', 'No plan can start: no plans');
   });
 
   it('names every tab panel after its own tab', async () => {

@@ -318,6 +318,7 @@ describe('PlanView component', () => {
     expect(ruleOf(stylesheetOf(path.resolve(__dirname, 'PlanView.svelte')), '.plan-tokens')).toMatch(
       /align-items:\s*baseline;/,
     );
+    expect(screen.getByTestId('tokens-toggle').className).toContain('btn--secondary');
   });
 
   it('draws tool names in the text colour with their weight kept (WR2-304)', async () => {

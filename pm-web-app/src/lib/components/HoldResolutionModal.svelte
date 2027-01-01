@@ -2,6 +2,7 @@
   import { hasMessage, t, currentLocale } from '../i18n';
   import { formatTime } from '../display/format';
   import { awaitedText } from '../utils/holdAwaits';
+  import { stripControlSequences } from '../utils/outputSafety';
   import type { HoldRecord, HoldResolutionResult } from '../api/client';
   import Dialog from './Dialog.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
@@ -157,7 +158,7 @@
   $: title =
     hold === null
       ? ''
-      : hold.cause ||
+      : stripControlSequences(hold.cause) ||
         $t('control.hold.title', {
           kind: hold.kind,
           name: hold.subject_id,
@@ -238,21 +239,23 @@
 
     <KeyValueList items={facts} />
 
-    <div class="hold-modal__acts">
-      {#each hold.acts as act (act)}
-        <Button
-          variant="secondary"
-          data-testid={`hold-act-${act}`}
-          disabled={busy}
-          on:click={() => startAct(act)}
-        >
-          {actLabel(act)}
+    <svelte:fragment slot="footer">
+      <div class="hold-modal__acts">
+        <Button variant="ghost" data-testid="hold-close-button" on:click={close}>
+          {$t('common.action.close')}
         </Button>
-      {/each}
-      <Button variant="ghost" data-testid="hold-close-button" on:click={close}>
-        {$t('common.action.close')}
-      </Button>
-    </div>
+        {#each hold.acts as act (act)}
+          <Button
+            variant="secondary"
+            data-testid={`hold-act-${act}`}
+            disabled={busy}
+            on:click={() => startAct(act)}
+          >
+            {actLabel(act)}
+          </Button>
+        {/each}
+      </div>
+    </svelte:fragment>
   </Dialog>
 {/if}
 

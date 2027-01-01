@@ -846,7 +846,7 @@
     ].join(' · '),
   );
 
-  /** The address of the plan's process designer, a head link (`navigation.adoc#levels`). */
+  /** The address of the plan's process designer, the last of the plan's acts (`plan-view.adoc:59`). */
   const designerHref = $derived(
     plan ? `/designer?project=${encodeURIComponent(plan.project.project_id)}` : '',
   );
@@ -972,14 +972,16 @@
     $runtimeStore.currentRoute === 'task' ? ($runtimeStore.selectedTaskId ?? null) : null,
   );
 
+  /** A refused act of the plan's control panel, drawn below the head so the acts do not jump. */
+  let controlFailure = $state('');
+  /** The status line an act of the plan leaves, shown in the page's notice region above the view. */
+  let controlNotice = $state('');
+
   /**
    * The part the rail and the outline inspect. `phaseNode` is the path the address names; a plain
    * load names none, and the fallback stands in so the narrative never opens at "select something"
    * while the rail or the outline shows an item (`plan-view-interaction.adoc#defaults`).
    */
-  /** A refused act of the plan's control panel, drawn below the head so the acts do not jump. */
-  let controlFailure = $state('');
-
   let fallbackNodeId = $state<string | null>(null);
   const selectedNodeId = $derived(
     nodeIdOfPath(plan?.nodes ?? [], $runtimeStore.phaseNode ?? null) ?? fallbackNodeId,
@@ -2964,9 +2966,22 @@
            column where the window has room (`plan-view-interaction.adoc#layout`). -->
         {@render taskColumn(taskLevelTaskId)}
       {:else}
-        <ObjectPage inColumn notice={controlFailure !== ''}>
-          <div slot="notice" class="plan-control-failure" data-testid="plan-control-failure" role="alert">
-            {controlFailure}
+        <ObjectPage inColumn notice={controlFailure !== '' || controlNotice !== ''}>
+          <div slot="notice">
+            {#if controlFailure !== ''}
+              <div
+                class="plan-control-failure"
+                data-testid="plan-control-failure"
+                role="alert"
+              >
+                {controlFailure}
+              </div>
+            {/if}
+            {#if controlNotice !== ''}
+              <p class="plan-control-notice" data-testid="control-notice" role="status">
+                {controlNotice}
+              </p>
+            {/if}
           </div>
           <span slot="kind" data-testid="plan-kind" bind:this={objectMark}><KindMark kind="plan" /></span>
           <span slot="title" data-testid="plan-title">{stripControlSequences(plan.title)}</span>
@@ -3011,6 +3026,7 @@
               chatCount={chatHiddenReplies}
               showInlineFailure={false}
               onFailureChange={(message) => (controlFailure = message)}
+              onNoticeChange={(message) => (controlNotice = message)}
               onChanged={() => void loadPlanProcess(false)}
             />
             <Link
@@ -3062,7 +3078,7 @@
                       planId,
                       taskId: planOffTrack.taskId,
                     }) ?? '#'}
-                    label={planOffTrack.taskId}
+                    label={stripControlSequences(planOffTrack.taskId)}
                     advisory={$t('plan.view.select_task.title')}
                     testid="plan-off-track-task"
                     onactivate={() => selectTask(planOffTrack.taskId)}
@@ -3143,7 +3159,7 @@
                 >
                 {#if !plan.tokens_so_far.none_yet}
                   <Button
-                    variant="ghost"
+                    variant="secondary"
                     size="sm"
                     aria-expanded={showTokenBreakdown}
                     aria-controls="plan-token-breakdown"
@@ -3809,6 +3825,13 @@
     border-radius: var(--radius-sm);
     background-color: var(--color-danger-subtle);
     color: var(--color-danger);
+    font-size: var(--text-sm);
+  }
+
+  .plan-control-notice {
+    margin: 0;
+    padding: 0;
+    color: var(--color-text-secondary);
     font-size: var(--text-sm);
   }
 

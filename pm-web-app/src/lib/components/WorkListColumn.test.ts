@@ -909,6 +909,154 @@ describe('WorkListColumn component', () => {
     expect(screen.getByTestId('workstream-WS-2')).toHaveTextContent('Relay Docs');
   });
 
+  it('brings the open row into view again when the epic’s workstreams arrive and move it (D6)', async () => {
+    const detail: ProjectDetailResponse = {
+      project_id: 'pm-mcp-clients',
+      display_name: 'pm-mcp-clients',
+      plans: [],
+      epics: [
+        {
+          epic_id: 'relay-hardening',
+          title: 'Relay Hardening',
+          running_plans_count: 1,
+          staged_plans_count: 1,
+          plans: [
+            {
+              plan_id: 'staged-plan',
+              title: 'Staged Plan',
+              current_phase: 'init',
+              phase_state: 'staged',
+              tasks_done: 0,
+              tasks_total: 2,
+            },
+            {
+              plan_id: 'fix-relay',
+              title: 'Fix Relay Transport',
+              current_phase: 'execute',
+              phase_state: 'running',
+              tasks_done: 2,
+              tasks_total: 3,
+            },
+          ],
+        },
+      ],
+      alongside_landings: [],
+    };
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(detail);
+    let resolveEpic!: (value: never) => void;
+    vi.spyOn(apiClient, 'getEpicResource').mockReturnValue(
+      new Promise((resolve) => {
+        resolveEpic = resolve as (value: never) => void;
+      }) as never,
+    );
+    vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+      subject_id: 'relay-hardening',
+      subject_kind: 'epic',
+      state: 'running',
+      actions: [],
+    } as never);
+    vi.spyOn(apiClient, 'getEpicArchiveCheck').mockRejectedValue(new Error('none'));
+    runtime.openPlanView('fix-relay');
+    runtime.runtimeStore.update((s) => ({
+      ...s,
+      currentProcessTree: {
+        plan_id: 'fix-relay',
+        title: 'Fix Relay Transport',
+        project: { project_id: 'pm-mcp-clients', display_name: 'pm-mcp-clients', link: '' },
+        epic: { epic_id: 'relay-hardening', title: 'Relay Hardening', link: '' },
+      } as unknown as ProcessTree,
+    }));
+
+    const tops: Record<string, number> = {
+      'work-item-staged-plan': 0,
+      'work-item-fix-relay': 80,
+    };
+    const originalOffsetTop = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetTop');
+    const originalOffsetHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
+    Object.defineProperty(HTMLElement.prototype, 'offsetTop', {
+      configurable: true,
+      get(this: HTMLElement) {
+        return tops[this.getAttribute('data-testid') ?? ''] ?? 0;
+      },
+    });
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+      configurable: true,
+      get(this: HTMLElement) {
+        return (this.getAttribute('data-testid') ?? '').startsWith('work-item-') ? 40 : 0;
+      },
+    });
+    onTestFinished(() => {
+      if (originalOffsetTop) {
+        Object.defineProperty(HTMLElement.prototype, 'offsetTop', originalOffsetTop);
+      } else {
+        delete (HTMLElement.prototype as { offsetTop?: number }).offsetTop;
+      }
+      if (originalOffsetHeight) {
+        Object.defineProperty(HTMLElement.prototype, 'offsetHeight', originalOffsetHeight);
+      } else {
+        delete (HTMLElement.prototype as { offsetHeight?: number }).offsetHeight;
+      }
+    });
+
+    const { rerender } = render(WorkListColumn, {
+      projectId: 'pm-mcp-clients',
+      currentPlanId: 'staged-plan',
+      parentEpicId: 'relay-hardening',
+    });
+    await screen.findByTestId('work-item-fix-relay');
+    const column = await screen.findByTestId('work-list-column');
+    giveColumnHeight(column, 100);
+    column.scrollTop = 0;
+    await rerender({
+      projectId: 'pm-mcp-clients',
+      currentPlanId: 'fix-relay',
+      parentEpicId: 'relay-hardening',
+    });
+    await waitFor(() => expect(column.scrollTop).toBe(20));
+
+    // The workstreams arrive after the flat sibling list: the heading moves the row down, and the
+    // column follows the row the view opened instead of keeping the flat list's place.
+    tops['work-item-fix-relay'] = 140;
+    resolveEpic({
+      epic_id: 'relay-hardening',
+      project_id: 'pm-mcp-clients',
+      display_name: 'pm-mcp-clients',
+      state: 'running',
+      auto_start: true,
+      overlap_max_files: 0,
+      scope: 3,
+      running: 1,
+      workstreams: [
+        {
+          id: 'WS-1',
+          name: 'Transport',
+          open: true,
+          rows: [
+            { plan_id: 'staged-plan', title: 'Staged Plan', status: 'staged' },
+            { plan_id: 'fix-relay', title: 'Fix Relay Transport', status: 'running' },
+          ],
+        },
+      ],
+      sources: [],
+      landings: 0,
+      findings: { new: 0, open: 0, kept: 0 },
+      watches: { new: 0, open: 0, kept: 0 },
+      tokens: {
+        total: 0,
+        input: 0,
+        output: 0,
+        measured: true,
+        floor: false,
+        measured_tasks: 0,
+        not_measured_tasks: 0,
+      },
+      events: [],
+    } as never);
+
+    await screen.findByTestId('workstream-WS-1');
+    await waitFor(() => expect(column.scrollTop).toBe(80));
+  });
+
   it('leads Up from the plans list to the epic while a task of a plan is open (D1)', async () => {
     vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(mockDetail);
     runtime.runtimeStore.update((s) => ({

@@ -959,6 +959,11 @@ class MockRuntimeEngineTest {
         assertEquals("pausing", paused.json().get("state"));
         assertEquals("now", paused.json().get("pausing_point"));
 
+        // The plan's process reads the state the act gave it, so the head no longer says running (WR2-008).
+        var pausingProcess = send("GET", "/api/v1/plans/fix-relay/process", auth, new byte[0], false);
+        assertEquals(200, pausingProcess.status());
+        assertEquals("pausing", pausingProcess.json().get("phase_state"));
+
         var started = send("POST", "/api/v1/plans/fix-relay/start", auth, new byte[0], false);
         assertEquals(200, started.status());
         assertEquals("running", started.json().get("state"));

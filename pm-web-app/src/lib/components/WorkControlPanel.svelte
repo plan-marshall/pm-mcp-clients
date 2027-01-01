@@ -3,6 +3,7 @@
   import { currentLocale, t } from '../i18n';
   import { formatTime } from '../display/format';
   import { awaitedText } from '../utils/holdAwaits';
+  import { stripControlSequences } from '../utils/outputSafety';
   import ActionBar from './ActionBar.svelte';
   import Button from './Button.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
@@ -59,6 +60,8 @@
     showInlineFailure?: boolean;
     /** Receives the failure message, cleared to `''` when it goes, when the panel does not draw it inline. */
     onFailureChange?: ((message: string) => void) | null;
+    /** Receives the status line the panel would draw, cleared to `''` when it goes, so a view shows it above itself. */
+    onNoticeChange?: ((message: string) => void) | null;
     nextPlan?: string;
     pullRequestNumber?: number | null;
     /** Whether an epic starts its plans by itself, as the epic resource reports it. */
@@ -100,6 +103,7 @@
     nextBlockedReason = '',
     showInlineFailure = true,
     onFailureChange = null,
+    onNoticeChange = null,
     nextPlan = '',
     pullRequestNumber = null,
     autoStart = null,
@@ -129,10 +133,19 @@
   let notice = $state('');
   let failure = $state('');
 
+  /** The label of the archive check's carried line: the counts print below the checks, never raw. */
+  const ARCHIVE_CARRIED = 'control.archive.carried';
+
   /** @param message the failure to show, or `''` to clear it */
   function setFailure(message: string): void {
     failure = message;
     onFailureChange?.(message);
+  }
+
+  /** @param message the notice to show, or `''` to clear it */
+  function setNotice(message: string): void {
+    notice = message;
+    onNoticeChange?.(message);
   }
 
   /** The process tree of this plan, when the store holds it; the end dialogue counts what ends from it. */
@@ -636,7 +649,7 @@
     autoBaseline = undefined;
     overlapValue = null;
     overlapBaseline = undefined;
-    notice = '';
+    setNotice('');
     setFailure('');
     settingsOpen = false;
     settingsConflict = null;
@@ -734,7 +747,7 @@
     action: string,
     payload: Record<string, unknown> = {},
   ): Promise<boolean> {
-    notice = '';
+    setNotice('');
     setFailure('');
     if (action === 'settings') {
       if (subjectKind === 'epic') {
@@ -800,7 +813,7 @@
           overlapBaseline = undefined;
         }
       }
-      notice = noticeFor(action, wanted, previousAuto, response);
+      setNotice(noticeFor(action, wanted, previousAuto, response));
       await load();
       onChanged();
       return true;
@@ -1001,9 +1014,11 @@
       if (result.released) {
         holdOpen = false;
         activeHold = null;
-        notice = $t('control.hold.released', {
-          subject: result.subject || subjectId,
-        });
+        setNotice(
+          $t('control.hold.released', {
+            subject: result.subject || subjectId,
+          }),
+        );
       } else {
         activeHold = holds.find((entry) => entry.hold_id === hold.hold_id) ?? hold;
       }
@@ -1053,7 +1068,7 @@
   data-testid="work-control"
   aria-label={hideBar ? undefined : $t('control.actions.title', { subject: subjectId })}
 >
-  {#if notice}
+  {#if notice && !onNoticeChange}
     <p class="work-control__notice" data-testid="control-notice" role="status">{notice}</p>
   {/if}
   {#if failure && showInlineFailure}
@@ -1065,7 +1080,7 @@
       {#each holds as hold (hold.hold_id)}
         <li class="control-hold" data-testid={`control-hold-${hold.hold_id}`}>
           <div class="control-hold__text">
-            <span class="control-hold__cause">{hold.cause}</span>
+            <span class="control-hold__cause">{stripControlSequences(hold.cause)}</span>
             {#if hold.since}
               <span class="control-hold__since text-muted"
                 >{$t('control.hold.since', {
@@ -1295,31 +1310,33 @@
       {:else}
         <ul class="control-body__checks list-rows">
           {#each archiveCheck.lines as line (line.label)}
-            <li class="control-body__check list-row" data-testid={`archive-line-${line.label}`}>
-              <span class="control-body__check-glyph"
-                ><Icon
-                  name={line.passed ? 'state.check' : 'state.error'}
-                  size={16}
-                  label={$t(
-                    line.passed ? 'control.archive.check.passed' : 'control.archive.check.failed',
-                  )}
-                /></span
-              >
-              <span>{$t(line.label)}</span>
-              {#if line.note}
-                <span class="control-body__check-note">{line.note}</span>
-              {/if}
-              {#if line.action === 'review-findings'}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  data-testid="archive-review-findings"
-                  on:click={() => onReview('findings')}
+            {#if line.label !== ARCHIVE_CARRIED}
+              <li class="control-body__check list-row" data-testid={`archive-line-${line.label}`}>
+                <span class="control-body__check-glyph"
+                  ><Icon
+                    name={line.passed ? 'state.check' : 'state.error'}
+                    size={16}
+                    label={$t(
+                      line.passed ? 'control.archive.check.passed' : 'control.archive.check.failed',
+                    )}
+                  /></span
                 >
-                  {$t('control.archive.review_findings')}
-                </Button>
-              {/if}
-            </li>
+                <span>{$t(line.label)}</span>
+                {#if line.note}
+                  <span class="control-body__check-note">{line.note}</span>
+                {/if}
+                {#if line.action === 'review-findings'}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    data-testid="archive-review-findings"
+                    on:click={() => onReview('findings')}
+                  >
+                    {$t('control.archive.review_findings')}
+                  </Button>
+                {/if}
+              </li>
+            {/if}
           {/each}
         </ul>
         <p class="control-body__line" data-testid="archive-carried">

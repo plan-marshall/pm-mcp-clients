@@ -1,5 +1,6 @@
 import type { HoldRecord } from '../api/client';
 import { formatDuration, formatTime } from '../display/format';
+import { stripControlSequences } from './outputSafety';
 import type { Locale } from '../i18n';
 
 /** The translate function of the catalogue, with its ICU parameters. */
@@ -18,8 +19,9 @@ function awaitedNumber(hold: HoldRecord): number | null {
 
 /**
  * The line under `Awaits` of a hold (`work-actions.adoc#holds`, `work-actions-review-texts.adoc`):
- * the design's `awaits.ci` for an awaited wait with a number and the hold's since, the served
- * figures otherwise.
+ * the design's `awaits.ci` for an awaited wait with a number, whose spans are derived from the
+ * hold's `since`, and the served figures otherwise. The record carries no separate `as_of`, so the
+ * hold's `since` is the reference instant.
  *
  * @param hold the hold whose awaited object is shown
  * @param translate the catalogue's translate function
@@ -48,8 +50,8 @@ export function awaitedText(hold: HoldRecord, translate: Translate, locale: Loca
     return translate('control.hold.awaits.ci', { cause, number, elapsed, quiet, expected });
   }
   return translate('control.hold.awaits.value', {
-    kind: awaited.kind,
-    id: awaited.id,
+    kind: stripControlSequences(awaited.kind),
+    id: stripControlSequences(awaited.id),
     since: formatTime(awaited.since, 'short', locale),
     duration:
       typeof awaited.duration === 'number' ? formatDuration(awaited.duration * 1000, locale) : '',

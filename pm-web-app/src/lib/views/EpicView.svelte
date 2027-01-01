@@ -224,6 +224,9 @@
   );
 
 
+  /** The status line an act of the epic leaves, shown in the page's notice region above the view. */
+  let controlNotice = $state('');
+
   /** Whether the tokens line shows its plan-by-plan disclosure. */
   let tokensOpen = $state(false);
 
@@ -714,15 +717,24 @@
    */
   function nextBlockedReasons(): string {
     if (!resource) return '';
+    const endedStates = new Set([
+      'shipped',
+      'cancelled',
+      'abandoned',
+      'returned',
+      'merged',
+      'completed',
+      'done',
+    ]);
     const parts: string[] = [];
     for (const workstream of resource.workstreams) {
       for (const row of workstream.rows) {
-        const status = rowStatusKey(row.status);
+        if (endedStates.has(rowStatusKey(row.status))) continue;
         const wait = waitLabel(row);
-        parts.push(`${row.plan_id} ${wait || status}`);
+        parts.push(`${row.plan_id} ${wait || rowStatus(row.status)}`);
       }
     }
-    return parts.join('; ');
+    return parts.length > 0 ? parts.join('; ') : $t('epic.plans.none');
   }
 
   /**
@@ -1106,7 +1118,7 @@
     <ObjectPage
       compact={listColumn}
       inColumn={!listColumn}
-      notice={resourceErrorCode !== null}
+      notice={resourceErrorCode !== null || controlNotice !== ''}
     >
       <!-- The head names the epic: its mark replaces the kind icon, hidden beside the title
            below it, and the kind's word stays as it stood. -->
@@ -1183,6 +1195,7 @@
           onDecompose={decompose}
           onChat={listColumn ? null : openEpicChat}
           chatCount={listColumn ? 0 : chatHiddenReplies}
+          onNoticeChange={(message) => (controlNotice = message)}
           onChanged={() => void loadEpic(false)}
         />
       </div>
@@ -1198,9 +1211,8 @@
               </span>
             {/if}
             {#if resource.tokens.plans.length > 0 || resource.tokens.own.measured}
-              <span class="tokens-sep" aria-hidden="true">·</span>
               <Button
-                variant="ghost"
+                variant="secondary"
                 size="sm"
                 aria-expanded={tokensOpen}
                 data-testid="epic-tokens-disclosure"
@@ -1385,6 +1397,9 @@
       {/if}
 
       <svelte:fragment slot="notice">
+        {#if controlNotice !== ''}
+          <p class="epic-view__notice" data-testid="control-notice" role="status">{controlNotice}</p>
+        {/if}
         {#if resourceErrorCode !== null && resource !== null}
           <p class="epic-view__stale" data-testid="epic-resource-stale" role="status">
             <span>{$t('epic.views.read_failed')}</span>
@@ -1612,6 +1627,13 @@
     gap: var(--space-4);
   }
 
+  .epic-view__notice {
+    margin: 0;
+    padding: 0;
+    color: var(--color-text-secondary);
+    font-size: var(--text-sm);
+  }
+
   .epic-view__stale {
     display: flex;
     flex-wrap: wrap;
@@ -1801,10 +1823,6 @@
   }
 
   .workstream__sep {
-    color: var(--color-text-muted);
-  }
-
-  .tokens-sep {
     color: var(--color-text-muted);
   }
 

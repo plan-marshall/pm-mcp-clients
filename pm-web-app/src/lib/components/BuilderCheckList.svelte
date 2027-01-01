@@ -14,10 +14,10 @@
    *
    * The check adds evidence and never holds a plan: a `not_run` check says so with the plan's own
    * reason, as evidence and never as a pass or a hold. The operator's questions come first, because
-   * those are the ones that need a person. The contract marks a question with a recommendation as a
-   * boolean only — the recommended answer itself is not on the wire — so no bare `recommended`
-   * check mark is drawn; once the answer is served it shows as `recommended: <answer>`. Nothing is
-   * preselected: the record carries no answer until the operator gives one.
+   * those are the ones that need a person. The contract carries a recommendation as a boolean
+   * only — the recommended answer itself is not on the wire — so no bare `recommended` check mark
+   * is drawn; a served answer would be named once the contract carries it. Nothing is preselected:
+   * the record carries no answer until the operator gives one.
    */
   interface Props {
     /** The check the plan's intent carries. The caller draws the list only where there is one. */
@@ -38,8 +38,9 @@
   }
 
   /**
-   * @returns the sorts that carry at least one question: the design's order first, then any sort of
-   *   the contract the design does not name, so an added sort is shown rather than dropped
+   * @returns the sorts that carry at least one question: the panel's order first (operator,
+   *   answered, minor), then any sort of the contract the design does not name, so an added sort
+   *   is shown rather than dropped
    */
   function sorts(): string[] {
     const ordered = [...SORT_ORDER, ...BUILDER_SORTS.filter((sort) => !SORT_ORDER.includes(sort))];
