@@ -675,6 +675,26 @@ class LaterRunRecordsScenarioTest {
         }
     }
 
+    @Test
+    @DisplayName("an assignment that names no effort keeps the one recorded for the same model")
+    void shouldKeepTheRecordedEffortOfTheSameModel() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            runtime.goToState("settings.choose");
+            open(client, auth, "roles");
+            step(client, auth, Map.of("link", "set", "set", "outline=opencode:qwen-coder-32b:low"));
+            open(client, auth, "roles");
+
+            step(client, auth, Map.of("link", "set", "set", "outline=opencode:qwen-coder-32b"));
+
+            var row = firstRow(open(client, auth, "roles"), "roles");
+            assertAll(
+                    () -> assertEquals("qwen-coder-32b", row.get("model_id")),
+                    () -> assertEquals("low", row.get("effort")));
+        }
+    }
+
     @ParameterizedTest(name = "recorded as {0}")
     @ValueSource(strings = {
             "{\"roles\":[{\"role\":\"outline\",\"harness_id\":\"opencode\",\"model_id\":\"qwen-coder-32b\",\"effort\":\"low\"}]}",

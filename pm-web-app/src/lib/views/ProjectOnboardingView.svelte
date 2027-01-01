@@ -238,8 +238,6 @@
   let identityDraft = $state.raw<Partial<IdentityDraft> | null>(null);
   /** The run that was read last: a failed read or a run that is gone leaves it as it was. */
   let lastRun = $state.raw<ProjectOnboardingState | null>(null);
-  /** Whether that run was complete. */
-  let wasComplete = false;
   /** The project the mark was read for. */
   let markProject: string | null = null;
   /** Whether the identity on screen is being recorded by this page. */
@@ -361,19 +359,19 @@
    * @returns whether both are the same run; its enrolment gives it a project and keeps its checkout
    */
   function isSameRun(before: ProjectOnboardingState, after: ProjectOnboardingState): boolean {
-    for (const member of ['onboarding_id', 'checkout_path'] as const) {
-      if (before[member] && after[member]) return before[member] === after[member];
-    }
+    // The enrolled run may carry an id of its own, so either of the two names the run.
+    const members = (['onboarding_id', 'checkout_path'] as const).filter(
+      (member) => before[member] && after[member],
+    );
+    if (members.length > 0) return members.some((member) => before[member] === after[member]);
     return (before.project_id ?? null) === (after.project_id ?? null);
   }
 
   // Another run starts without what was typed for the one before. A step another client took, a
-  // read that failed and the run's own enrolment keep it: only the person gives it up. A completed
-  // run proposes the recorded identity, never a draft left on the way there. A run that reaches the
-  // identity step under the open page has its mark read then.
+  // read that failed and the run's own enrolment keep it: only the person gives it up. A run that
+  // reaches the identity step under the open page has its mark read then.
   $effect(() => {
     const shown = run;
-    const complete = isComplete;
     const atIdentity = currentStep === 2;
     const project = activeProjectId;
     untrack(() => {
@@ -382,10 +380,9 @@
         if (heldMarkReading) markProject = null;
         return;
       }
-      const isKept = lastRun !== null && complete === wasComplete && isSameRun(lastRun, shown);
+      const isKept = lastRun !== null && isSameRun(lastRun, shown);
       const isMarkRead = isKept && atIdentity === wasAtIdentity && project === markProject;
       lastRun = shown;
-      wasComplete = complete;
       wasAtIdentity = atIdentity;
       markProject = project;
       if (!isKept) {
@@ -418,6 +415,7 @@
     runningAct = null;
     isChatting = false;
     awaitingMark = false;
+    recordingIdentity = false;
     isStarting = false;
     isAbandoning = false;
     isRefreshing = false;
@@ -792,11 +790,12 @@
   /** Records the identity; until the act answered, what was typed is not overtaken but on its way. */
   async function recordIdentity(): Promise<void> {
     if (recordingIdentity) return;
+    const isShown = pressedForThisRun();
     recordingIdentity = true;
     try {
       await saveIdentity();
     } finally {
-      recordingIdentity = false;
+      if (isShown()) recordingIdentity = false;
     }
   }
 
@@ -997,6 +996,8 @@
    */
   function takeAnswer(answered: ProjectOnboardingState): void {
     loadSequence += 1;
+    // A read beside the act may have missed the run already: the act's answer has it.
+    goneRun = null;
     run = answered;
     isLoading = false;
     loadError = null;

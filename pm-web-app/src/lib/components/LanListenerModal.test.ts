@@ -274,6 +274,26 @@ describe('LanListenerModal', () => {
     expect(notice).not.toHaveTextContent('The network listener is off');
   });
 
+  it('drops the word that the listener is off also where the read right after the act failed (PLAN-UI3-40)', async () => {
+    vi.spyOn(apiClient, 'getConnectionStatus')
+      .mockResolvedValueOnce(openStatus)
+      .mockRejectedValueOnce(new ClientError('timeout'))
+      .mockResolvedValue(openStatus);
+    vi.spyOn(apiClient, 'turnOffLanListener').mockResolvedValue(undefined);
+    render(LanListenerModal, { props: { onClose: () => {}, onChanged: () => {} } });
+    await fireEvent.click(await screen.findByTestId('lan-turn-off-button'));
+    await screen.findByTestId('lan-read-failed');
+    const notice = screen.getByTestId('lan-listener-notice');
+    expect(notice).toHaveTextContent('The network listener is off');
+
+    deliver('listener.changed', { listener: 'lan', state: 'open', port: 7421 });
+
+    await waitFor(() =>
+      expect(screen.getByTestId('lan-listener-state')).toHaveTextContent('Network listener: on'),
+    );
+    expect(notice).not.toHaveTextContent('The network listener is off');
+  });
+
   it('drops the word that turning off failed once the listener is off elsewhere (PLAN-UI3-40)', async () => {
     vi.spyOn(apiClient, 'getConnectionStatus')
       .mockResolvedValueOnce(openStatus)

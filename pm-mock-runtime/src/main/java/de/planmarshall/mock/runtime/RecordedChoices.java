@@ -163,9 +163,12 @@ final class RecordedChoices {
     }
 
     private void assign(@Nullable String role, @Nullable Assignment assignment) {
-        if (role != null && assignment != null) {
-            roles.put(role, assignment);
+        if (role == null || assignment == null) {
+            return;
         }
+        var before = roles.get(role);
+        // The same model named without an effort keeps the effort that was recorded for it.
+        roles.put(role, before != null && assignment.matches(before) ? before : assignment);
     }
 
     /**

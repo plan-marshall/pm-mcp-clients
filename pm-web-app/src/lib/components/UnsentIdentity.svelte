@@ -15,9 +15,9 @@
   import Button from './Button.svelte';
 
   /**
-   * The identity a person typed at ② while another client recorded one and moved the run on
-   * or that ended under the page (project-onboarding.adoc): each field that differs with what was recorded, to take over or to
-   * drop, so the words are never only the reason of a question.
+   * The identity a person typed at ② while another client recorded one and moved the run on, or
+   * that ended under the page (project-onboarding.adoc): each field that differs with what was
+   * recorded, to take over or to drop, so the words are never only the reason of a question.
    */
   interface Props {
     /** The fields that differ from what was recorded. */
