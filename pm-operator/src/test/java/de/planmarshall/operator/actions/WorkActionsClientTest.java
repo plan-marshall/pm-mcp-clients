@@ -12,7 +12,6 @@ package de.planmarshall.operator.actions;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -28,7 +27,6 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import de.planmarshall.api.chat.ChatResource;
 import de.planmarshall.api.chat.ChatRoutes;
-import de.planmarshall.api.runtime.RuntimeUnavailableException;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.OperatorContext;
 
@@ -63,15 +61,6 @@ class WorkActionsClientTest {
     @AfterEach
     void tearDown() throws IOException {
         fixture.close();
-    }
-
-    @Test
-    @DisplayName("reads an epic without starting the runtime on demand")
-    void epicDoesNotStartTheRuntime() {
-        var failure = assertThrows(RuntimeUnavailableException.class, () -> client.epic("e"));
-
-        assertFalse(Files.exists(fixture.paths().runtimeStartLock()),
-                            "no runtime start was attempted: " + failure.getMessage());
     }
 
     @Test

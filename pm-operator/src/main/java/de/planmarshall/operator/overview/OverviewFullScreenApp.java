@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.Serial;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashSet;
@@ -26,6 +27,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import org.jline.terminal.Terminal;
@@ -129,6 +131,8 @@ public final class OverviewFullScreenApp {
     private static final String PROCESS_PATH = "/process";
     /** From this status on the runtime failed to answer; a lower one is its answer. */
     private static final int SERVER_ERROR = 500;
+    /** How long a reading the view repeats waits for an answer before it is given up and made again. */
+    private static final Duration ANSWER_LIMIT = Duration.ofSeconds(10);
     private static final String ENDED_FIRST_PAGE = "/ended?page=1";
     private static final String SETUP_PREFIX = "setup:";
     private static final String PROJECT_VERB = "project";
@@ -252,6 +256,7 @@ public final class OverviewFullScreenApp {
     private final String locale;
     private final boolean ascii;
     private final Style style;
+    private Duration answerLimit = ANSWER_LIMIT;
     private final Clock clock;
     private final OverviewStateStore stateStore;
     private final ConsoleNoticeBuffer noticeBuffer;
@@ -1359,7 +1364,7 @@ public final class OverviewFullScreenApp {
     }
 
     private void runDialogue(DialogueTask task) {
-        Runnable guarded = () -> {
+        BooleanSupplier guarded = () -> {
             try {
                 if (task.run() == StartPrompt.EXIT_INTERRUPTED) {
                     interrupted.set(true);
@@ -1368,15 +1373,17 @@ public final class OverviewFullScreenApp {
                         runningDriver.stop();
                     }
                 }
+                return true;
             } catch (IOException refused) {
                 statusMessage = OutputSafety.stripControlSequences(OperatorRefusedException.screenText(refused, locale));
+                return false;
             }
         };
         var driver = activeDriver;
         if (driver != null) {
             driver.suspendFor(guarded);
         } else {
-            guarded.run();
+            guarded.getAsBoolean();
         }
     }
 
@@ -1848,10 +1855,27 @@ public final class OverviewFullScreenApp {
         return unansweredReads.get() == unanswered;
     }
 
+    /**
+     * @return the client of what the view reads again by itself: it never starts a runtime the operator
+     *         stopped, and gives up a read the runtime leaves unanswered, so that the next one is made
+     */
+    private RuntimeClient readingRuntime() throws IOException {
+        return context.runtime(false).answeringWithin(answerLimit);
+    }
+
+    /**
+     * Sets how long a repeated reading waits for its answer.
+     *
+     * @param limit the limit
+     */
+    void answerLimit(Duration limit) {
+        this.answerLimit = Objects.requireNonNull(limit, "limit");
+    }
+
     /** Reads what the header counts, on a level whose own reading does not. */
     private void readHeaderAgain() {
         try {
-            var runtime = context.runtime(false);
+            var runtime = readingRuntime();
             fetchProjects(runtime);
             fetchNeedsOperator(runtime);
             fetchOverviewExtras(runtime);
@@ -2116,7 +2140,7 @@ public final class OverviewFullScreenApp {
         }
 
         try {
-            var runtime = context.runtime(false);
+            var runtime = readingRuntime();
             if (targetKind == TuiLevel.Kind.PLAN) {
                 refreshPlan(runtime);
                 return;
@@ -2187,7 +2211,7 @@ public final class OverviewFullScreenApp {
 
     private void applyRefreshedOverview(TuiLevel.Kind targetKind, @Nullable String targetProjectId) {
         try {
-            var runtime = context.runtime(false);
+            var runtime = readingRuntime();
             fetchNeedsOperator(runtime);
             fetchOverviewExtras(runtime);
         } catch (IOException _) {
@@ -2246,7 +2270,7 @@ public final class OverviewFullScreenApp {
 
     private void refreshExplorer() {
         try {
-            var runtime = context.runtime(false);
+            var runtime = readingRuntime();
             fetchProjects(runtime);
             fetchOverviewExtras(runtime);
             fetchNeedsOperator(runtime);
@@ -2320,7 +2344,7 @@ public final class OverviewFullScreenApp {
             return;
         }
         try {
-            var resource = new WorkActionsClient(context).epic(view.epicId());
+            var resource = new WorkActionsClient(context).epic(readingRuntime(), view.epicId());
             synchronized (this) {
                 view.update(resource);
                 // A level the operator opened meanwhile keeps its own rows.
@@ -2472,7 +2496,7 @@ public final class OverviewFullScreenApp {
             return false;
         }
         try {
-            return refreshActivity(context.runtime(false));
+            return refreshActivity(readingRuntime());
         } catch (IOException _) {
             // A runtime that cannot be read now leaves the rows the level had.
             return false;
@@ -2704,7 +2728,7 @@ public final class OverviewFullScreenApp {
     @Nullable
     RuntimeStatus fetchStatus() {
         try {
-            var response = read(context.runtime(false), HttpRequest.get("/api/v1/status"));
+            var response = read(readingRuntime(), HttpRequest.get("/api/v1/status"));
             if (response.status() == 200) {
                 return RuntimeStatus.fromJson(response.bodyText());
             }
@@ -2720,7 +2744,7 @@ public final class OverviewFullScreenApp {
     void refreshReports() {
         ReportsPage page;
         try {
-            page = fetchReportsPage(context.runtime(false));
+            page = fetchReportsPage(readingRuntime());
         } catch (IOException _) {
             return;
         }
@@ -2761,7 +2785,7 @@ public final class OverviewFullScreenApp {
         }
         SystemSnapshot snapshot;
         try {
-            snapshot = fetchSystemSnapshot(context.runtime(false), level.window(), level.projectId());
+            snapshot = fetchSystemSnapshot(readingRuntime(), level.window(), level.projectId());
         } catch (IOException _) {
             snapshot = null;
         }
@@ -3906,7 +3930,7 @@ public final class OverviewFullScreenApp {
             }
             var waitingPlan = view.waitingPlanOf(selectedId);
             if (waitingPlan != null) {
-                // A step that waits opens what waits: its hold first, else its decision (CR2-008).
+                // A step that waits opens what waits: its hold first, else its decision.
                 openPlanWaitAct(waitingPlan);
                 return true;
             }
@@ -4380,7 +4404,9 @@ public final class OverviewFullScreenApp {
                 return;
             }
             var targetProjectId = scopeProjectIdOf(lvl, kind);
-            if (targetProjectId != null && !targetProjectId.startsWith("__")) {
+            if (targetProjectId == null || targetProjectId.startsWith("__")) {
+                statusMessage = MessageCatalogue.format(locale, "operator.overview.ended_needs_project", Map.of());
+            } else {
                 try {
                     openEnded(context.runtime(true), targetProjectId);
                 } catch (IOException _) {
@@ -5274,7 +5300,7 @@ public final class OverviewFullScreenApp {
                     var nextPage = ended.currentPage() + 1;
                     var path = PROJECTS_API_PREFIX + OperatorUrlUtil.encodePathSegment(ended.projectId())
                                         + "/ended?page=" + nextPage;
-                    var response = context.runtime(false).send(HttpRequest.get(path));
+                    var response = readingRuntime().send(HttpRequest.get(path));
                     if (response.status() == 200) {
                         var olderPage = EndedWorkPage.fromJson(response.bodyText());
                         ended.appendOlderPage(olderPage);

@@ -26,6 +26,7 @@ import java.io.StringWriter;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -671,6 +672,43 @@ class OverviewFullScreenAppTest {
         failingPath = null;
         await("the connection", () -> app.buildScreen().connected());
         leave(virtual, view);
+    }
+
+    @Test
+    @DisplayName("a read the runtime accepts and never answers is given up and made again (PLAN-27 L3-3)")
+    void silentReadIsMadeAgain() throws Exception {
+        var path = "/api/v1/projects/pm-mcp-clients";
+        var virtual = VirtualScreenTerminal.create(120, 30);
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
+        app.answerLimit(Duration.ofMillis(200));
+        var view = show(app);
+        await("a second try", () -> requestsOf("/api/v1/events") >= 2);
+        heldPath = path;
+        var reads = requestsOf(path);
+
+        eventsServed = true;
+
+        await("the silent read made again", () -> requestsOf(path) >= reads + 2);
+        heldPath = null;
+        await("the connection", () -> app.buildScreen().connected());
+        heldRead.countDown();
+        leave(virtual, view);
+    }
+
+    @Test
+    @DisplayName("the reading the view repeats never starts a runtime, not on an epic either (PLAN-27 L3-1)")
+    void readingAnEpicStartsNoRuntime() throws Exception {
+        var virtual = VirtualScreenTerminal.create(120, 30);
+        var app = createApp(virtual, OverviewFullScreenApp.InitialSelection.DEFAULT);
+        var runtime = createContext(virtual).runtime(false);
+        app.loadInitialData(runtime);
+        assertTrue(app.openEpicView(epicId));
+        fixture.stop();
+        Files.deleteIfExists(fixture.paths().socket());
+
+        app.refreshActiveLevels();
+
+        assertFalse(Files.exists(fixture.paths().runtimeStartLock()), "a start takes this lock first");
     }
 
     @Test
@@ -1396,9 +1434,9 @@ class OverviewFullScreenAppTest {
         assertSelected(app, handler, TuiKeyAction.FIRST, "Waiver plan");
         assertSelected(app, handler, TuiKeyAction.MOVE_DOWN, "Landing of the relay");
         assertSelected(app, handler, TuiKeyAction.MOVE_UP, "Waiver plan");
-        assertSelected(app, handler, TuiKeyAction.PAGE_DOWN, "Overview resource of the runtime");
+        assertSelected(app, handler, TuiKeyAction.PAGE_DOWN, "Console history of answers");
         assertSelected(app, handler, TuiKeyAction.PAGE_UP, "Waiver plan");
-        assertSelected(app, handler, TuiKeyAction.LAST, "Overview resource of the runtime");
+        assertSelected(app, handler, TuiKeyAction.LAST, "Console history of answers");
 
         // Help toggle on overview
         assertTrue(handler.handle(TuiKeyAction.HELP));
@@ -1813,12 +1851,15 @@ class OverviewFullScreenAppTest {
         @DisplayName("an entry of the stream leaves the selection where the operator put it")
         void keepsTheSelection() throws Exception {
             var keys = openTheActivity();
+            send("activity", text(2, second));
+            await("the second entry", () -> entryTexts().equals(List.of(first, second)));
             assertTrue(keys.handle(TuiKeyAction.FIRST));
             var chosen = app.stack().selected().id();
+            var third = Generators.letterStrings(6, 12).next();
 
-            send("activity", text(2, second));
+            send("activity", text(3, third));
 
-            await("the entry of the stream", () -> entryTexts().equals(List.of(first, second)));
+            await("the entry of the stream", () -> entryTexts().size() == 3);
             assertEquals(chosen, app.stack().selected().id());
         }
 

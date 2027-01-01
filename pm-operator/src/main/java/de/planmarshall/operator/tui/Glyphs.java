@@ -109,6 +109,8 @@ public class Glyphs {
     public static final String EDITABLE = "\u270e";
     /** A minus sign ({@code −}). */
     public static final String MINUS = "\u2212";
+    /** The cursor at the end of a field that takes text ({@code ▏}). */
+    public static final String TEXT_CURSOR = "\u258f";
     /** The progress spinner ({@code ⠹}). */
     public static final String SPINNER = "\u2839";
     /** The horizontal rule ({@code ─}). */

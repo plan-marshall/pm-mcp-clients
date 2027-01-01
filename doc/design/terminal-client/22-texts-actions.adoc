@@ -232,7 +232,7 @@ the area `operator`:
 
 |`operator.actions.result.ended`
 |{plan} {outcome, select, cancelled {cancelled} abandoned {abandoned} other {aborted}} and archived
-|{plan} {outcome, select, cancelled {abgebrochen} abandoned {aufgegeben} other {wegen der Integritätssperre abgebrochen}} und archiviert
+|{plan} {outcome, select, cancelled {abgebrochen} abandoned {aufgegeben} other {wegen der Integritätssperre gestoppt}} und archiviert
 
 |`operator.actions.result.pr_closed`
 |#{number} closed

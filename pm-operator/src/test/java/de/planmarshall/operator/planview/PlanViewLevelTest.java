@@ -34,6 +34,7 @@ import de.planmarshall.operator.tui.TuiKeyAction;
 import de.planmarshall.operator.tui.TuiKeyRegistry;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
+import de.planmarshall.operator.tui.TuiSegment;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -376,6 +377,19 @@ class PlanViewLevelTest {
                             () -> assertTrue(en.line().contains("off track: repeating"), en.line()),
                             () -> assertTrue(de.line().contains("vom Weg ab: wiederholend"), de.line())
         );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({"en, off track: repeating", "de, vom Weg ab: wiederholend"})
+    @DisplayName("the signal of a task off track stands whole in its row at 80 columns (CR2-074)")
+    void offTrackIsWholeAt80Columns(String locale, String signal) throws Exception {
+        var tree = TREE.replace("\"tokens_so_far\": 48000",
+                            "\"tokens_so_far\": 48000, \"duration_seconds\": 360, \"off_track\": {\"signal\": \"repeating\"}");
+
+        var row = row(new PlanViewLevel(ProcessTree.fromJson(tree)).rows(locale), "task:TASK-003");
+
+        var drawn = row.layout().compose(78, false).stream().map(TuiSegment::text).collect(Collectors.joining());
+        assertTrue(drawn.contains(signal), drawn);
     }
 
     @ParameterizedTest(name = "a task {0} carries {1}")

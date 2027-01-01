@@ -371,7 +371,7 @@ public final class WorkerActivityLevel {
      */
     public List<TuiRow> rows(String locale, int columns) {
         var rows = new ArrayList<TuiRow>();
-        rows.add(TuiRow.heading(SUBHEADER_ROW_ID, List.of(de.planmarshall.operator.tui.TuiSegment.plain(head(locale))),
+        rows.add(TuiRow.heading(SUBHEADER_ROW_ID, List.of(TuiSegment.plain(head(locale))),
                             false, true));
         var offTrack = activity.offTrack();
         if (offTrack != null) {

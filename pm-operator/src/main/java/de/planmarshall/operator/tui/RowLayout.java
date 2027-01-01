@@ -132,16 +132,26 @@ public final class RowLayout {
      *
      * @param kind     the cell's kind
      * @param segments the cell's visible text with its role
+     * @param columns  the width of the cell in the grid, 0 for a cell of no fixed width
      */
-    public record Cell(Kind kind, List<TuiSegment> segments) {
+    public record Cell(Kind kind, List<TuiSegment> segments, int columns) {
 
         /**
          * @param kind     the cell's kind
          * @param segments the cell's visible text with its role
+         * @param columns  the width of the cell in the grid, 0 for a cell of no fixed width
          */
         public Cell {
             Objects.requireNonNull(kind, "kind");
             segments = List.copyOf(Objects.requireNonNull(segments, "segments"));
+        }
+
+        /**
+         * @param kind     the cell's kind, which declares its width
+         * @param segments the cell's visible text with its role
+         */
+        public Cell(Kind kind, List<TuiSegment> segments) {
+            this(kind, segments, kind.width());
         }
 
         /**
@@ -156,7 +166,7 @@ public final class RowLayout {
         }
 
         private int declaredWidth() {
-            return kind.width();
+            return columns;
         }
     }
 
@@ -1087,6 +1097,17 @@ public final class RowLayout {
          */
         public Builder state(@Nullable String text, Style.@Nullable Role role) {
             return cell(Kind.STATE, text, role);
+        }
+
+        /**
+         * @param text    the word of the state
+         * @param role    the role the state is drawn with, or {@code null}
+         * @param columns the width of the state column, that of the longest word of the list
+         * @return this builder
+         */
+        public Builder state(String text, Style.@Nullable Role role, int columns) {
+            cells.add(new Cell(Kind.STATE, List.of(segment(text, role)), columns));
+            return this;
         }
 
         /**

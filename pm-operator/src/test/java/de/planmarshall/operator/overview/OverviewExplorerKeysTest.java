@@ -574,11 +574,13 @@ class OverviewExplorerKeysTest {
         }
 
         @Test
-        @DisplayName("E opens a released project's ended work and does nothing on a ready one")
-        void endedOnlyWhenReleased() {
+        @DisplayName("E opens the ended work of the selected project, a ready one as a released one (CR2-203)")
+        void endedOfTheSelectedProject() {
             select(ProjectsExplorerLevel.GROUP_ALL, ready);
             keys.handle(TuiKeyAction.ENDED);
-            assertEquals(TuiLevel.Kind.PROJECTS, app.stack().level().kind());
+            assertEquals(TuiLevel.Kind.ENDED, app.stack().level().kind());
+            assertEquals(ready, app.stack().level().id());
+            keys.handle(TuiKeyAction.BACK);
 
             select(ProjectsExplorerLevel.GROUP_ALL, released);
             keys.handle(TuiKeyAction.ENDED);

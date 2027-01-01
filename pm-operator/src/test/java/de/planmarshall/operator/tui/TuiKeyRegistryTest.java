@@ -314,7 +314,7 @@ class TuiKeyRegistryTest {
     private static final Map<TuiLevel.Kind, List<String>> EIGHTY_COLUMN_OMISSIONS = Map.of(
                         TuiLevel.Kind.REPORTS, List.of("m read", "M read all shown"),
                         TuiLevel.Kind.SYSTEM, List.of("p per project"),
-                        TuiLevel.Kind.EPIC, List.of("! what waits"),
+                        TuiLevel.Kind.EPIC, List.of("! what needs you"),
                         TuiLevel.Kind.PROJECTS, List.of("/ filter"),
                         TuiLevel.Kind.ENDED, List.of());
 

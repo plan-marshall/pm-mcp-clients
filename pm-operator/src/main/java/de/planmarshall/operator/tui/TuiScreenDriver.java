@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 import org.jline.keymap.BindingReader;
 import org.jline.keymap.KeyMap;
 import org.jline.terminal.Attributes;
@@ -54,6 +55,8 @@ public final class TuiScreenDriver {
     /** How long an {@code Esc} waits for the rest of a terminal sequence before it acts. */
     static final long AMBIGUOUS_TIMEOUT_MILLIS = 100L;
 
+    private static final int INTERRUPT_KEY = 3;
+    private static final int ESCAPE_KEY = 27;
     private static final String ESCAPE = "\u001b";
     private static final String MENU_CLOSE = "\u0000close";
     private static final String MENU_UP = "\u0000up";
@@ -709,21 +712,25 @@ public final class TuiScreenDriver {
      * <p>The handler calls this from inside {@link KeyHandler#handle(TuiKeyAction)} or
      * {@link KeyHandler#menu(String)}. Outside a running view the task simply runs.
      *
-     * @param task the dialogue
+     * <p>What the dialogue left on the screen stays until a key is pressed; one that printed nothing
+     * returns to the view at once.
+     *
+     * @param task the dialogue; it answers whether it printed something the person has to read
      */
-    public void suspendFor(Runnable task) {
+    public void suspendFor(BooleanSupplier task) {
         Objects.requireNonNull(task, "task");
         var display = activeDisplay;
         if (display == null) {
-            task.run();
+            task.getAsBoolean();
             return;
         }
         suspend(display);
+        var printed = false;
         try {
-            task.run();
+            printed = task.getAsBoolean();
         } finally {
             suspended.set(true);
-            if (!stopping.get()) {
+            if (printed && !stopping.get()) {
                 waitForKey();
             }
             if (!stopping.get()) {
@@ -733,15 +740,25 @@ public final class TuiScreenDriver {
     }
 
     /**
-     * Keeps what a suspended act printed on the scrollback until a key is pressed, so the view
-     * does not cover it at once ({@code CR2-004}).
+     * Keeps what a suspended act printed on the screen until a key is pressed, because the view covers it
+     * when it returns, and says so. The rest of a key that sends several characters is taken with it, so
+     * that none of them reaches the view.
      */
     private void waitForKey() {
+        terminal.writer().println(MessageCatalogue.format(locale, "operator.tui.press_key", Map.of()));
+        terminal.flush();
         try {
-            int key = terminal.reader().read();
-            if (key == 3) {
+            var reader = terminal.reader();
+            int key = reader.read();
+            if (key == INTERRUPT_KEY) {
                 interruptRequested.set(true);
                 stopping.set(true);
+                return;
+            }
+            if (key == ESCAPE_KEY) {
+                while (reader.read(AMBIGUOUS_TIMEOUT_MILLIS) >= 0) {
+                    // the rest of an arrow or function key
+                }
             }
         } catch (IOException _) {
             // The terminal ended: there is nothing left to hold for.

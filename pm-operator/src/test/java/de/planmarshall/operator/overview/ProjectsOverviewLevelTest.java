@@ -49,6 +49,8 @@ import de.planmarshall.operator.tui.TuiSegment;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 @EnableGeneratorController
 @DisplayName("ProjectsOverviewLevel")
@@ -849,6 +851,23 @@ class ProjectsOverviewLevelTest {
     private static RowLayout assertNotNullAndGet(RowLayout layout) {
         assertNotNull(layout, "a need row carries a layout");
         return layout;
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({"en, off track: repeating", "de, vom Weg ab: wiederholend"})
+    @DisplayName("a plan off track says so whole at 80 columns, before its phase and its time (CR2-072)")
+    void offTrackIsWholeAt80Columns(String locale, String signal) {
+        var title = Generators.letterStrings(60, 80).next();
+        var plan = new ActivePlanSummary("plan-run", title, "execute", "running", null, null,
+                            baseInstant.minusSeconds(90_000), 2, 3, null, null, null, null, "repeating",
+                            null, null, null, null, null, null, null, false);
+        var rows = level(needsPage(), List.of(detail("proj-a", List.of(plan))), List.of())
+                            .rows(locale, clock, 80, 24, Set.of());
+
+        var row = rows.stream().filter(candidate -> "plan-run".equals(candidate.id())).findFirst().orElseThrow();
+
+        var drawn = row.layout().compose(78, false).stream().map(TuiSegment::text).collect(Collectors.joining());
+        assertTrue(drawn.contains(signal), drawn);
     }
 
     private NeedsOperatorItem decisionItem(String id, String planTitle, long secondsAgo) {

@@ -233,6 +233,19 @@ class OverviewSystemKeysTest {
     }
 
     @Test
+    @DisplayName("E on the system view of the whole machine says that no project is selected (CR2-203)")
+    void endedNeedsAProject() throws Exception {
+        open();
+        keys.handle(TuiKeyAction.SYSTEM);
+
+        keys.handle(TuiKeyAction.ENDED);
+
+        assertEquals(TuiLevel.Kind.SYSTEM, app.stack().level().kind());
+        assertEquals("No project is selected here. projects lists them, and E opens the ended work of one.",
+                            app.buildScreen().status());
+    }
+
+    @Test
     @DisplayName("the work figure opens the overview's running-work band where the system sits above a project")
     void workOpensOverviewAboveProject() throws Exception {
         open();

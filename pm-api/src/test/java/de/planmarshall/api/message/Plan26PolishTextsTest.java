@@ -19,6 +19,8 @@ import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -152,9 +154,20 @@ class Plan26PolishTextsTest {
                         format("de", "overview.ended.short.merged", Map.of())),
                 () -> assertEquals("abgebrochen",
                         format("de", "overview.ended.short.cancelled", Map.of())),
-                () -> assertEquals("abgebrochen",
-                        format("de", "overview.ended.short.aborted", Map.of()))
+                () -> assertEquals("gestoppt",
+                        format("de", "overview.ended.short.aborted", Map.of())),
+                () -> assertEquals("wegen einer Integrit\u00e4tssperre gestoppt",
+                        format("de", "overview.ended.outcome", Map.of("outcome", "aborted")))
         );
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"completed", "merged", "no_change", "handed_back", "returned", "cancelled", "abandoned",
+            "released"})
+    @DisplayName("an outcome has one German word in the list and in the printed tree (CR2-053)")
+    void germanOutcomeHasOneWord(String outcome) {
+        assertEquals(format("de", "overview.ended.outcome", Map.of("outcome", outcome)),
+                format("de", "overview.ended.short." + outcome, Map.of()));
     }
 
     @Test

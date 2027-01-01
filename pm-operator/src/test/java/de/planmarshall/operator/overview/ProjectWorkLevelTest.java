@@ -45,6 +45,20 @@ class ProjectWorkLevelTest {
     private final Clock clock = Clock.fixed(baseInstant, ZoneOffset.UTC);
 
     @Test
+    @DisplayName("the pull request stands in the details before the times, so a long German line keeps it (CR2-338)")
+    void pullRequestBeforeTheTimes() {
+        int number = Generators.integers(100, 999).next();
+        var plan = new ActivePlanSummary("pln-1", "Plan One", "execute", "running", null,
+                            baseInstant.minusSeconds(6_200_000), baseInstant.minusSeconds(6_300_000), 2, 3, "epic-1",
+                            "Relay Hardening", number, null, "repeating", null, null, null, null, null, null, null, false);
+        var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(plan), List.of(), List.of(), null);
+
+        var details = new ProjectWorkLevel(detail, false).rows("de", clock, false).getFirst().details();
+
+        assertTrue(details.startsWith("2 von 3 Aufgaben \u00b7 #" + number), details);
+    }
+
+    @Test
     @DisplayName("a landing row names its kind only once at 80 columns (CR2-076)")
     void landingRowNamesKindOnce() {
         var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(), List.of(),

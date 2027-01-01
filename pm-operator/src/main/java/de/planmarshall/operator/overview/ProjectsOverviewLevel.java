@@ -41,6 +41,7 @@ import de.planmarshall.operator.planview.PlanViewFormatting;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.RowLayout;
 import de.planmarshall.operator.tui.Style;
+import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
 import de.planmarshall.operator.tui.TuiSegment;
@@ -741,6 +742,13 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
     private static TuiRow runningPlanRow(ActivePlanSummary plan, @Nullable IdentityMark projectMark, String locale,
                         Clock clock, int columns) {
         var facts = new ArrayList<String>();
+        var offTrack = "";
+        if (plan.offTrackSignal() != null && !plan.offTrackSignal().isBlank()) {
+            // It is the fact that asks for a look: it stands first and is never cut.
+            offTrack = MessageCatalogue.format(locale, "overview.plan.off_track",
+                                Map.of("signal", PlanViewFormatting.signal(locale, plan.offTrackSignal())));
+            facts.add(offTrack);
+        }
         var progress = OverviewFormatting.clean(plan.currentPhase());
         if (plan.tasksTotal() > 0) {
             progress += " " + plan.tasksDone() + "/" + plan.tasksTotal();
@@ -752,15 +760,12 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
         if (!duration.isBlank()) {
             facts.add(duration);
         }
-        if (plan.offTrackSignal() != null && !plan.offTrackSignal().isBlank()) {
-            facts.add(MessageCatalogue.format(locale, "overview.plan.off_track",
-                                Map.of("signal", PlanViewFormatting.signal(locale, plan.offTrackSignal()))));
-        }
         return TuiRow.laidOut(plan.planId(),
                             RowLayout.builder()
                                                 .title(OverviewFormatting.marked(projectMark,
                                                                     OverviewFormatting.clean(plan.title())))
                                                 .facts(String.join(Glyphs.SEP, facts))
+                                                .factsReserve(TuiLayout.displayWidth(offTrack))
                                                 .build(),
                             null, false, true);
     }

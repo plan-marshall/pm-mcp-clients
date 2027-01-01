@@ -221,7 +221,7 @@ class EndedWorkLevelTest {
         var rows = level.rows("de", clock, false);
 
         assertEquals(2, rows.size());
-        assertTrue(rows.get(0).line().contains("gleich"));
+        assertTrue(rows.get(0).line().contains("ohne \u00c4nderung"));
         assertTrue(rows.get(1).line().contains("abgebrochen"));
         for (var row : rows) {
             var state = row.layout().compose(100, true).getFirst().text();

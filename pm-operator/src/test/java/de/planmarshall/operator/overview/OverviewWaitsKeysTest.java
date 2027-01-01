@@ -9,6 +9,7 @@
  */
 package de.planmarshall.operator.overview;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -387,6 +388,30 @@ class OverviewWaitsKeysTest {
             keys.handle(TuiKeyAction.WAITS);
 
             assertFalse(readsContaining("/api/v1/plans/" + plan + "/holds").isEmpty(), reads.toString());
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @CsvSource(delimiter = '|', value = {"held|[{\"hold_id\":\"H-4\",\"plan_id\":\"PLAN\",\"kind\":\"condition\"}]|true",
+                            "asked|[]|false"})
+        @DisplayName("Enter on the step that waits opens the hold, and only without one the decision (CR2-008)")
+        void enterOnTheWaitingStep(String name, String holds, boolean held) throws Exception {
+            process();
+            bodyOf.computeIfPresent("/api/v1/plans/" + plan + "/process", (_, body) -> body
+                                .replace("\"kind\":\"phase\",\"state\":\"running\"",
+                                                    "\"kind\":\"phase\",\"state\":\"waiting_for_you\""));
+            bodyOf.put("/api/v1/plans/" + plan + "/holds", holds.replace("PLAN", plan));
+            bodyOf.put("/api/v1/plans/" + plan + "/decisions", "[{\"id\":\"Q-31\"}]");
+            open(OverviewFullScreenApp.InitialSelection.plan(plan));
+            app.stack().select(rowNaming("phase execute"));
+            reads.clear();
+
+            var open = keys.handle(TuiKeyAction.OPEN);
+
+            assertAll(name + ": " + reads,
+                                () -> assertTrue(open, "the view stays open"),
+                                () -> assertEquals(TuiLevel.Kind.PLAN, app.stack().level().kind()),
+                                () -> assertFalse(readsContaining("/api/v1/plans/" + plan + "/holds").isEmpty()),
+                                () -> assertEquals(held, readsContaining("/decisions").isEmpty()));
         }
 
         @Test

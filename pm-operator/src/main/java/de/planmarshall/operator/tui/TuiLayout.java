@@ -12,9 +12,9 @@ package de.planmarshall.operator.tui;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.regex.Pattern;
 import org.jline.utils.AttributedString;
 import org.jline.utils.AttributedStringBuilder;
@@ -521,9 +521,6 @@ public final class TuiLayout {
         return lines;
     }
 
-    /** The cursor at the end of the filter field while the operator types (CR2-059). */
-    private static final String FILTER_CURSOR = "\u258f";
-
     /** The keys that still work on a level that shows a message alone (CR2-352). */
     private static final Set<TuiKeyAction> MESSAGE_VIEW_KEPT = Set.of(TuiKeyAction.BACK, TuiKeyAction.LEAVE,
                         TuiKeyAction.HELP, TuiKeyAction.ENDED, TuiKeyAction.SYSTEM, TuiKeyAction.REPORTS,
@@ -532,7 +529,7 @@ public final class TuiLayout {
     private List<BodyLine> pinnedLines(TuiScreen screen, int width) {
         var lines = new ArrayList<BodyLine>();
         if (screen.filterEditing() || !screen.filter().isEmpty()) {
-            var field = "/ " + sanitizeCell(screen.filter()) + (screen.filterEditing() ? FILTER_CURSOR : "");
+            var field = "/ " + sanitizeCell(screen.filter()) + (screen.filterEditing() ? Glyphs.TEXT_CURSOR : "");
             lines.add(new BodyLine(new AttributedString(padLine(text(field), width)), -1));
             if (!screen.filter().isEmpty() && screen.rows().isEmpty()) {
                 var filter = sanitizeCell(screen.filter());

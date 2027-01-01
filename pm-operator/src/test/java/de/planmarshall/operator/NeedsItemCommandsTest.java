@@ -100,7 +100,7 @@ class NeedsItemCommandsTest {
                             new Case(NeedsOperatorKind.CONDITION, Place.EPIC, false, "epic {epic}"),
                             new Case(NeedsOperatorKind.INTEGRITY_HOLD, Place.PLAN, false, "plan {plan}"),
                             new Case(NeedsOperatorKind.HELD, Place.EPIC, false, "epic {epic}"),
-                            new Case(NeedsOperatorKind.HELD, Place.PLAN_AND_EPIC, false, "epic {epic}"),
+                            new Case(NeedsOperatorKind.HELD, Place.PLAN_AND_EPIC, false, "plan {plan}"),
                             new Case(NeedsOperatorKind.HELD, Place.PLAN, false, "plan {plan}"),
                             new Case(NeedsOperatorKind.LANDING_FAILED, Place.EPIC, false, "epic {epic}"),
                             new Case(NeedsOperatorKind.LANDING_FAILED, Place.PLAN, false, "plan {plan}"),

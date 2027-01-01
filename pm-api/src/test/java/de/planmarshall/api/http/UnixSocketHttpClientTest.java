@@ -12,21 +12,23 @@ package de.planmarshall.api.http;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -42,6 +44,10 @@ import de.planmarshall.api.testsupport.FakeRuntimeServer;
 @DisplayName("UnixSocketHttpClient")
 @EnableGeneratorController
 class UnixSocketHttpClientTest {
+
+    /** The answer limit of a test: what it bounds never answers, so its length proves nothing. */
+    private static final Duration SHORT_LIMIT = Duration.ofMillis(200);
+    private static final Duration SILENCE = Duration.ofSeconds(15);
 
     private Path directory;
     private Path socket;
@@ -60,6 +66,14 @@ class UnixSocketHttpClientTest {
         }
         Files.deleteIfExists(socket);
         Files.deleteIfExists(directory);
+    }
+
+    private static void awaitQuietly(CountDownLatch latch) {
+        try {
+            latch.await(SILENCE.toSeconds(), TimeUnit.SECONDS);
+        } catch (InterruptedException _) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private UnixSocketHttpClient serve(FakeRuntimeServer.Handler handler) throws IOException {
@@ -197,29 +211,65 @@ class UnixSocketHttpClientTest {
         }
 
         @Test
-        @DisplayName("gives up a read the runtime never answers")
+        @DisplayName("a client with an answer limit gives up a request the runtime never answers")
         void givesUpASilentRead() throws Exception {
-            var client = serve((request, response) -> {
-                try {
-                    Thread.sleep(Duration.ofSeconds(30));
-                } catch (InterruptedException _) {
-                    Thread.currentThread().interrupt();
-                }
-            });
-            var answered = new CountDownLatch(1);
-            var failure = new AtomicReference<Throwable>();
-            Thread.ofVirtual().start(() -> {
-                try {
-                    client.send(HttpRequest.get("/silent"));
-                } catch (IOException refused) {
-                    failure.set(refused);
-                } finally {
-                    answered.countDown();
-                }
-            });
+            var leave = new CountDownLatch(1);
+            var limited = new UnixSocketHttpClient(serve((_, _) -> awaitQuietly(leave)).socket(), SHORT_LIMIT);
 
-            assertTrue(answered.await(15, TimeUnit.SECONDS), "a read the runtime never answers is given up");
-            assertInstanceOf(IOException.class, failure.get());
+            try {
+                assertTimeoutPreemptively(SILENCE, () -> assertThrows(IOException.class,
+                        () -> limited.send(HttpRequest.get("/silent"))));
+            } finally {
+                leave.countDown();
+            }
+        }
+
+        @Test
+        @DisplayName("a client with an answer limit gives up an answer that stops in its body")
+        void givesUpAStalledBody() throws Exception {
+            var leave = new CountDownLatch(1);
+            var limited = new UnixSocketHttpClient(serve((_, response) -> {
+                response.raw("HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\nabc");
+                awaitQuietly(leave);
+            }).socket(), SHORT_LIMIT);
+
+            try {
+                assertTimeoutPreemptively(SILENCE, () -> assertThrows(IOException.class,
+                        () -> limited.send(HttpRequest.get("/stalled"))));
+            } finally {
+                leave.countDown();
+            }
+        }
+
+        @Test
+        @DisplayName("a client without an answer limit waits for an answer that comes late")
+        void waitsWithoutALimit() throws Exception {
+            var limited = new CountDownLatch(1);
+            var silent = new AtomicInteger();
+            var client = serve((request, response) -> {
+                if ("/silent".equals(request.target())) {
+                    silent.incrementAndGet();
+                    awaitQuietly(limited);
+                    return;
+                }
+                awaitQuietly(limited);
+                response.json(200, "{}");
+            });
+            var late = CompletableFuture.supplyAsync(() -> {
+                try {
+                    return client.send(HttpRequest.get("/late")).status();
+                } catch (IOException failure) {
+                    throw new UncheckedIOException(failure);
+                }
+            });
+            assertThrows(IOException.class,
+                    () -> new UnixSocketHttpClient(client.socket(), SHORT_LIMIT).send(HttpRequest.get("/silent")));
+
+            assertFalse(late.isDone(), "the limit of one client is none of another");
+            limited.countDown();
+
+            assertEquals(200, late.get(SILENCE.toSeconds(), TimeUnit.SECONDS));
+            assertEquals(1, silent.get());
         }
 
         @Test

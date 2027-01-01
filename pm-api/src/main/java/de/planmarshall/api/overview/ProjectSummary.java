@@ -21,6 +21,7 @@ import org.jspecify.annotations.Nullable;
 import de.planmarshall.api.identity.IdentityMark;
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.project.EnrolledProject;
 
 /**
  * Summary representation of an enrolled project in the Running Work overview (UC-PLN-4).
@@ -56,7 +57,7 @@ public record ProjectSummary(
     private static final String FIELD_NEEDS_OPERATOR_SUMMARY = "needs_operator_summary";
     private static final String FIELD_SETUP_NEEDS_OPERATOR = "setup_needs_operator";
     private static final String FIELD_LAST_ACTIVITY_AT = "last_activity_at";
-    private static final String FIELD_RELEASED = "is_released";
+    private static final String FIELD_RELEASED = EnrolledProject.FIELD_IS_RELEASED;
 
     /**
      * @param projectId            unique identifier of the project

@@ -14,7 +14,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.SocketTimeoutException;
 import java.net.StandardProtocolFamily;
 import java.net.UnixDomainSocketAddress;
 import java.nio.channels.Channels;
@@ -28,7 +27,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.concurrent.atomic.AtomicBoolean;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Minimal HTTP/1.1 client over a JDK {@link SocketChannel} on a {@link UnixDomainSocketAddress}
@@ -36,20 +35,29 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * connection ({@code Connection: close}); bodies are framed by {@code Content-Length},
  * {@code chunked}, or the end of the connection.
  *
- * @param socket the path of the runtime's socket
+ * @param socket      the path of the runtime's socket
+ * @param answerLimit the time a whole answer may take, or {@code null} for none
  */
-public record UnixSocketHttpClient(Path socket) {
+public record UnixSocketHttpClient(Path socket, @Nullable Duration answerLimit) {
 
     private static final int BUFFER_SIZE = 8192;
 
-    /** How long the client waits for a response head; a runtime that never answers is given up. */
-    static final Duration RESPONSE_HEAD_TIMEOUT = Duration.ofSeconds(5);
-
     /**
-     * @param socket the path of the runtime's socket
+     * @param socket      the path of the runtime's socket
+     * @param answerLimit the time a whole answer may take, or {@code null} for none
      */
     public UnixSocketHttpClient {
         Objects.requireNonNull(socket, "socket");
+    }
+
+    /**
+     * A client that waits as long as the runtime takes: an act, a tool call and an event stream have no
+     * time limit here.
+     *
+     * @param socket the path of the runtime's socket
+     */
+    public UnixSocketHttpClient(Path socket) {
+        this(socket, null);
     }
 
     /**
@@ -72,58 +80,42 @@ public record UnixSocketHttpClient(Path socket) {
             }
             throw new RuntimeUnreachableException(socket, e);
         }
+        var connection = answerLimit != null ? closeAfter(channel, answerLimit) : channel;
         try {
             var out = Channels.newOutputStream(channel);
             out.write(encode(request));
             out.flush();
             var in = new BufferedInputStream(Channels.newInputStream(channel), BUFFER_SIZE);
-            return readHeadWithin(channel, request, in);
+            return readResponse(connection, request, in);
         } catch (IOException e) {
-            channel.close();
+            connection.close();
             throw e;
         }
     }
 
     /**
-     * Reads the response head, closing the connection when the runtime stays silent past
-     * {@link #RESPONSE_HEAD_TIMEOUT}: a read that never answers is given up instead of blocking the caller.
+     * Closes the connection when the answer has not been taken in time, which ends the read that waits
+     * for it: a blocking read of a socket channel has no time limit of its own.
      *
-     * @param channel the open connection
-     * @param request the request
-     * @param in      the stream of the connection
-     * @return the exchange after its head
-     * @throws IOException on a read failure or when the runtime did not answer in time
+     * @param connection the open connection
+     * @param limit      the time the whole answer may take
+     * @return the connection, whose closing ends the watch
      */
-    private static HttpExchange readHeadWithin(SocketChannel channel, HttpRequest request, InputStream in)
-            throws IOException {
-        var expired = new AtomicBoolean();
-        var headRead = new AtomicBoolean();
-        var watchdog = Thread.ofVirtual().unstarted(() -> {
+    private static Closeable closeAfter(Closeable connection, Duration limit) {
+        var guard = Thread.ofVirtual().name("pm-answer-limit").start(() -> {
             try {
-                Thread.sleep(RESPONSE_HEAD_TIMEOUT);
-                if (headRead.compareAndSet(false, true)) {
-                    expired.set(true);
-                    channel.close();
-                }
+                Thread.sleep(limit);
+                connection.close();
             } catch (InterruptedException _) {
-                // the head arrived in time
+                // the exchange was closed in time
             } catch (IOException _) {
-                // the read reports the closed connection
+                // the read reports the broken connection
             }
         });
-        watchdog.start();
-        try {
-            return readResponse(channel, request, in);
-        } catch (IOException failure) {
-            if (expired.get()) {
-                throw new SocketTimeoutException(
-                        "The runtime did not answer within " + RESPONSE_HEAD_TIMEOUT.toMillis() + " ms");
-            }
-            throw failure;
-        } finally {
-            headRead.set(true);
-            watchdog.interrupt();
-        }
+        return () -> {
+            guard.interrupt();
+            connection.close();
+        };
     }
 
     /**

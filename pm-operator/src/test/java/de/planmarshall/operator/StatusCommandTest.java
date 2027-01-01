@@ -28,6 +28,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -47,6 +48,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
@@ -552,6 +554,21 @@ class StatusCommandTest {
                             () -> assertFalse(text.contains("running"), text),
                             () -> assertFalse(text.contains("pid"), text),
                             () -> assertFalse(text.contains("started"), text));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {"en|Nothing has ended yet.", "de|Noch ist nichts beendet."})
+    @DisplayName("status --ended without a project and without ended work names no project (CR2-339)")
+    void nothingEndedNamesNoProject(String locale, String expected) throws Exception {
+        fixture.start((_, response) -> response.json(200, "{\"projects\":[]}"));
+        var env = new HashMap<>(fixture.environment());
+        env.put("LANG", locale + "_" + locale.toUpperCase(Locale.ROOT) + ".UTF-8");
+        var context = new OperatorContext(env, tempDir, false, ClientEnvironment.capture(env),
+                            () -> new DumbTerminal(new ByteArrayInputStream(new byte[0]), new ByteArrayOutputStream()), null);
+
+        PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), "status", "--ended");
+
+        assertTrue(out.toString().contains(expected), out + err.toString());
     }
 
     @Test
