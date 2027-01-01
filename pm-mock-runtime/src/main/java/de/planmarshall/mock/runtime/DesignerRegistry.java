@@ -98,6 +98,23 @@ final class DesignerRegistry {
     private static final Pattern ICON_ID = Pattern.compile("[a-z][a-z0-9._-]{0,63}");
     private static final Pattern RELEASE_VERSION = Pattern.compile("\\d+\\.\\d+\\.\\d+(-[A-Za-z0-9.-]+)?");
     private static final Pattern DATE = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
+    private static final Pattern ENUM_VALUE = Pattern.compile("[A-Za-z][A-Za-z0-9_-]*");
+    private static final Pattern INTEGER = Pattern.compile("0|[1-9]\\d*");
+    private static final Pattern RANGE_LOW = Pattern.compile("0|[1-9]\\d*");
+    private static final Pattern RANGE_HIGH = Pattern.compile("[1-9]\\d*");
+    private static final int TEXT_CAP = 2000;
+    private static final int COMMIT_MESSAGE_CAP = 2000;
+    private static final int PATH_LIST_CAP = 500;
+    private static final String MESSAGE_DEFAULT_OUTSIDE_TYPE =
+            "the input_default '%s' is outside the type of the input '%s'";
+    private static final Set<String> RESERVED_KEYWORDS = Set.of("workflow", "version", "format", "derived_from",
+            "scope", "param", "result", "declare", "start", "migrate", "state", "terminal",
+            "skill", "facts", "auto", "job", "composite_job", "call", "question",
+            "link", "guard", "depends_on_config", "do", "llm", "role", "each", "consult",
+            "completes", "as", "and", "or", "not", "in_worktree", "has_open_findings", "all_tasks_completed",
+            "predicate", "text", "int", "enum", "schema", "list",
+            "slot", "fills", "from");
+    private static final Set<String> CONFIG_KEY_STEMS = Set.of("project", "workflow", "local-config");
     private static final Set<String> UNIT_TYPES =
             Set.of("workflow", "recipe", "subworkflow", "system", "task", "instance");
     private static final Set<String> KEYS = Set.of(
@@ -782,6 +799,7 @@ final class DesignerRegistry {
         private boolean inputTypeSeen;
         private String inputName = "";
         private boolean inputOptional;
+        private @Nullable InputTypeSpec inputType;
         private boolean slotOpen;
         private boolean slotTypeSeen;
         private String lastElement = "";
@@ -997,11 +1015,17 @@ final class DesignerRegistry {
         }
 
         private void checkConfigKey(String value, int number, int column) {
-            for (var segment : value.split("\\.", -1)) {
+            var segments = value.split("\\.", -1);
+            for (var index = 0; index < segments.length; index++) {
+                var segment = segments[index];
                 if (!IDENTIFIER.matcher(segment).matches()) {
                     throw new Refusal(number, column,
                             "the configuration key '%s' is no dotted key of identifier segments"
                                     .formatted(value));
+                }
+                if ((index > 0 || !CONFIG_KEY_STEMS.contains(segment)) && RESERVED_KEYWORDS.contains(segment)) {
+                    throw new Refusal(number, column,
+                            "the configuration key '%s' names the reserved keyword '%s'".formatted(value, segment));
                 }
             }
         }
@@ -1041,6 +1065,9 @@ final class DesignerRegistry {
                         "the input '%s' is no name of lowercase letters, digits and underscores, at most 32"
                                 .formatted(value));
             }
+            if (RESERVED_KEYWORDS.contains(value)) {
+                throw new Refusal(number, column, "the input '%s' is a reserved keyword".formatted(value));
+            }
             if (slotNames.contains(value)) {
                 throw new Refusal(number, column,
                         "the input '%s' is the name of a slot of this unit".formatted(value));
@@ -1052,6 +1079,7 @@ final class DesignerRegistry {
             inputTypeSeen = false;
             inputName = value;
             inputOptional = false;
+            inputType = null;
         }
 
         private void refuseBesideOptional(String key, int number, int column) {
@@ -1072,11 +1100,8 @@ final class DesignerRegistry {
                         throw new Refusal(number, 1,
                                 "the input_type stands out of the order of its input; it follows 'input'");
                     }
-                    if (!INPUT_TYPE.matcher(value).matches()) {
-                        throw new Refusal(number, column,
-                                "the input_type '%s' is no input type".formatted(value));
-                    }
                     inputOptional = value.endsWith("?");
+                    inputType = parseInputType(value, number, column);
                     inputTypeSeen = true;
                 }
                 case "input_default" -> {
@@ -1088,6 +1113,7 @@ final class DesignerRegistry {
                     if (value.isEmpty()) {
                         throw new Refusal(number, column, "the input_default is empty");
                     }
+                    validateInputDefault(value, number, column);
                 }
                 case "input_fallback" -> {
                     if (!"input_type".equals(previousKey) && !"input_default".equals(previousKey)) {
@@ -1106,6 +1132,177 @@ final class DesignerRegistry {
                     checkLength(key, value, 1, 500, number, column);
                 }
             }
+        }
+
+        private InputTypeSpec parseInputType(String value, int number, int column) {
+            var text = value.endsWith("?") ? value.substring(0, value.length() - 1) : value;
+            if (text.startsWith("enum[") && text.endsWith("]")) {
+                return new InputTypeSpec(InputKind.ENUM, enumValues(
+                        text.substring("enum[".length(), text.length() - 1), number, column), null, null);
+            }
+            if ("int".equals(text)) {
+                return new InputTypeSpec(InputKind.INT, List.of(), null, null);
+            }
+            if (text.startsWith("int[") && text.endsWith("]")) {
+                var bounds = range(text.substring("int[".length(), text.length() - 1), number, column);
+                return new InputTypeSpec(InputKind.INT, List.of(), bounds[0], bounds[1]);
+            }
+            if (text.startsWith("list<enum[") && text.endsWith("]>")) {
+                return new InputTypeSpec(InputKind.ENUM_LIST, enumValues(
+                        text.substring("list<enum[".length(), text.length() - 2), number, column), null, null);
+            }
+            if ("text".equals(text) || "commit_message".equals(text)) {
+                throw new Refusal(number, column,
+                        "the input_type '%s' lacks its range; write %s[<low>..<high>]".formatted(text, text));
+            }
+            if (text.startsWith("text[") && text.endsWith("]")) {
+                withinCap(range(text.substring("text[".length(), text.length() - 1), number, column)[1],
+                        TEXT_CAP, text, number, column);
+                return new InputTypeSpec(InputKind.OTHER, List.of(), null, null);
+            }
+            if (text.startsWith("commit_message[") && text.endsWith("]")) {
+                withinCap(range(text.substring("commit_message[".length(), text.length() - 1), number, column)[1],
+                        COMMIT_MESSAGE_CAP, text, number, column);
+                return new InputTypeSpec(InputKind.OTHER, List.of(), null, null);
+            }
+            if ("path".equals(text)) {
+                return new InputTypeSpec(InputKind.OTHER, List.of(), null, null);
+            }
+            if (text.startsWith("list<path")) {
+                var inner = text.substring("list<path".length()).trim();
+                if (">".equals(inner)) {
+                    throw new Refusal(number, column,
+                            "the input_type 'list<path>' lacks its range; write list<path>[<low>..<high>]");
+                }
+                if (inner.startsWith(">[") && inner.endsWith("]")) {
+                    withinCap(range(inner.substring(2, inner.length() - 1), number, column)[1],
+                            PATH_LIST_CAP, text, number, column);
+                    return new InputTypeSpec(InputKind.OTHER, List.of(), null, null);
+                }
+                throw new Refusal(number, column,
+                        "the input_type '%s' is no list<path> or list<path>[<low>..<high>]".formatted(value));
+            }
+            throw new Refusal(number, column,
+                    "the input_type '%s' is none of enum[...], int, text[...], commit_message[...], path and list<...>"
+                            .formatted(value));
+        }
+
+        private static List<String> enumValues(String text, int number, int column) {
+            var values = new ArrayList<String>();
+            for (var value : text.split("\\|", -1)) {
+                if (!ENUM_VALUE.matcher(value).matches()) {
+                    throw new Refusal(number, column,
+                            "the enum value '%s' is no value of letters, digits, '-' and '_'".formatted(value));
+                }
+                if (values.contains(value)) {
+                    throw new Refusal(number, column, "the enum value '%s' occurs twice".formatted(value));
+                }
+                values.add(value);
+            }
+            return values;
+        }
+
+        private static int[] range(String text, int number, int column) {
+            var separator = text.indexOf("..");
+            if (separator < 0) {
+                throw new Refusal(number, column,
+                        "the input_type range '%s' is no '[<low>..<high>]'".formatted(text));
+            }
+            var low = text.substring(0, separator);
+            var high = text.substring(separator + 2);
+            if (!RANGE_LOW.matcher(low).matches() || !RANGE_HIGH.matcher(high).matches()) {
+                throw new Refusal(number, column,
+                        "the input_type range '%s' is no '[<low>..<high>]'".formatted(text));
+            }
+            try {
+                var min = Integer.parseInt(low);
+                var max = Integer.parseInt(high);
+                if (min > max) {
+                    throw new Refusal(number, column,
+                            "the input_type range '%s' has its low bound above its high bound".formatted(text));
+                }
+                return new int[] {min, max};
+            }
+            catch (NumberFormatException _) {
+                throw new Refusal(number, column, "the input_type range '%s' is out of range".formatted(text));
+            }
+        }
+
+        private static void withinCap(int high, int cap, String source, int number, int column) {
+            if (high > cap) {
+                throw new Refusal(number, column,
+                        "the input_type '%s' widens beyond the compiled cap %d".formatted(source, cap));
+            }
+        }
+
+        private void validateInputDefault(String value, int number, int column) {
+            if (inputType == null) {
+                throw new Refusal(number, column, "the input_default stands beside no input_type");
+            }
+            switch (inputType.kind()) {
+                case ENUM -> {
+                    if (!ENUM_VALUE.matcher(value).matches() || !inputType.values().contains(value)) {
+                        throw new Refusal(number, column,
+                                MESSAGE_DEFAULT_OUTSIDE_TYPE.formatted(value, inputName));
+                    }
+                }
+                case INT -> {
+                    if (!INTEGER.matcher(value).matches()) {
+                        throw new Refusal(number, column,
+                                "the input_default '%s' is no integer".formatted(value));
+                    }
+                    try {
+                        var parsed = Integer.parseInt(value);
+                        if ((inputType.low() != null && parsed < inputType.low())
+                                || (inputType.high() != null && parsed > inputType.high())) {
+                            throw new Refusal(number, column,
+                                    MESSAGE_DEFAULT_OUTSIDE_TYPE.formatted(value, inputName));
+                        }
+                    }
+                    catch (NumberFormatException _) {
+                        throw new Refusal(number, column,
+                                "the input_default '%s' is out of the range of an integer".formatted(value));
+                    }
+                }
+                case ENUM_LIST -> {
+                    if (!value.startsWith("[") || !value.endsWith("]")) {
+                        throw new Refusal(number, column,
+                                "the input_default '%s' is no list of enum values".formatted(value));
+                    }
+                    var inner = value.substring(1, value.length() - 1);
+                    var items = inner.isEmpty() ? List.<String>of() : enumListDefault(inner, value, number, column);
+                    if (!inputType.values().containsAll(items)) {
+                        throw new Refusal(number, column,
+                                MESSAGE_DEFAULT_OUTSIDE_TYPE.formatted(value, inputName));
+                    }
+                }
+                case OTHER -> throw new Refusal(number, column,
+                        MESSAGE_DEFAULT_OUTSIDE_TYPE.formatted(value, inputName));
+            }
+        }
+
+        private static List<String> enumListDefault(String inner, String value, int number, int column) {
+            var values = new ArrayList<String>();
+            for (var element : inner.split(",", -1)) {
+                var trimmed = element.trim();
+                if (!ENUM_VALUE.matcher(trimmed).matches()) {
+                    throw new Refusal(number, column,
+                            "the input_default '%s' is no list of enum values".formatted(value));
+                }
+                if (values.contains(trimmed)) {
+                    throw new Refusal(number, column,
+                            "the input_default '%s' repeats the value '%s'".formatted(value, trimmed));
+                }
+                values.add(trimmed);
+            }
+            return values;
+        }
+
+        private enum InputKind {
+            ENUM, INT, ENUM_LIST, OTHER
+        }
+
+        private record InputTypeSpec(InputKind kind, List<String> values, Integer low, Integer high) {
         }
 
         private void closeInput(int number) {
@@ -1129,6 +1326,9 @@ final class DesignerRegistry {
                         "the slot '%s' is no name of lowercase letters, digits and underscores, at most 32"
                                 .formatted(value));
             }
+            if (RESERVED_KEYWORDS.contains(value)) {
+                throw new Refusal(number, column, "the slot '%s' is a reserved keyword".formatted(value));
+            }
             if (inputNames.contains(value)) {
                 throw new Refusal(number, column,
                         "the slot '%s' is the name of an input of this unit".formatted(value));
@@ -1149,8 +1349,9 @@ final class DesignerRegistry {
                     throw new Refusal(number, 1,
                             "the slot_type stands out of the order of its slot; it follows 'slot'");
                 }
-                if (!INPUT_TYPE.matcher(value).matches() || value.endsWith("?")) {
-                    throw new Refusal(number, column, "the slot_type '%s' is no input type".formatted(value));
+                parseInputType(value, number, column);
+                if (value.endsWith("?")) {
+                    throw new Refusal(number, column, "a slot_type must not be optional");
                 }
                 slotTypeSeen = true;
             } else {
@@ -1260,7 +1461,4 @@ final class DesignerRegistry {
         }
     }
 
-    private static final Pattern INPUT_TYPE = Pattern.compile(
-            "(enum\\[[^\\]]*\\]|int(\\[\\d+\\.\\.\\d+\\])?|list<enum\\[[^\\]]*\\]>|text\\[\\d+\\.\\.\\d+\\]|"
-                    + "commit_message\\[\\d+\\.\\.\\d+\\]|path|list<path(\\[\\d+\\.\\.\\d+\\])?>)\\??");
 }

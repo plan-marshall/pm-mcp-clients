@@ -25,6 +25,8 @@ final class HoldCauseText {
     /** The wire shape of a cause code of a closed list. */
     private static final Pattern CODE = Pattern.compile("[a-z][a-z0-9_]*");
 
+    private static final String CAUSE_PREFIX = "control.hold.cause.";
+
     private HoldCauseText() {
     }
 
@@ -38,13 +40,13 @@ final class HoldCauseText {
         var k = kind == null ? "" : kind;
         var c = cause == null ? "" : cause;
         if (!k.isEmpty() && !c.isEmpty()) {
-            var key = "control.hold.cause." + k + "." + c;
+            var key = CAUSE_PREFIX + k + "." + c;
             if (MessageCatalogue.hasKey(locale, key)) {
                 return MessageCatalogue.format(locale, key, Map.of());
             }
         }
         if (!k.isEmpty() && (c.isEmpty() || CODE.matcher(c).matches())) {
-            var kindKey = "control.hold.cause." + k;
+            var kindKey = CAUSE_PREFIX + k;
             if (MessageCatalogue.hasKey(locale, kindKey)) {
                 return MessageCatalogue.format(locale, kindKey, Map.of());
             }

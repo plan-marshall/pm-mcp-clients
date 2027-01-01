@@ -445,8 +445,27 @@
     return list;
   });
 
+  /**
+   * @param item one item of the job
+   * @returns its project's id, or empty for an item of the machine
+   */
+  function projectIdOfItem(item: CleanupItemEntry): string {
+    for (const project of job?.projects ?? []) {
+      if (project.items.includes(item)) return project.project_id;
+    }
+    return '';
+  }
+
+  /**
+   * @param item one item of the job
+   * @returns the key of its check: kind, project and id, so equal bare ids in other scopes stay distinct
+   */
+  function jobItemKey(item: CleanupItemEntry): string {
+    return `${item.kind}\u0000${projectIdOfItem(item)}\u0000${item.id}`;
+  }
+
   /** The items of the job that are listed and not checked. */
-  let uncheckedItems = $derived(allItems.filter((item) => uncheckedIds[item.id]));
+  let uncheckedItems = $derived(allItems.filter((item) => uncheckedIds[jobItemKey(item)]));
 
   /**
    * Whether nothing that is listed is checked, which is when _Delete_ refuses. The route takes the
@@ -1115,7 +1134,7 @@
   function uncheckAllItems(): void {
     const copy: Record<string, boolean> = {};
     for (const item of allItems) {
-      copy[item.id] = true;
+      copy[jobItemKey(item)] = true;
     }
     uncheckedIds = copy;
     persistSelection();
@@ -1126,7 +1145,7 @@
    * @returns whether _Delete_ would send it
    */
   function isItemChecked(item: CleanupItemEntry): boolean {
-    return !uncheckedIds[item.id];
+    return !uncheckedIds[jobItemKey(item)];
   }
 
   /**
@@ -1136,10 +1155,11 @@
   function setItemChecked(item: CleanupItemEntry, checked: boolean): void {
     if (checked === isItemChecked(item)) return;
     const copy = { ...uncheckedIds };
+    const key = jobItemKey(item);
     if (checked) {
-      delete copy[item.id];
+      delete copy[key];
     } else {
-      copy[item.id] = true;
+      copy[key] = true;
     }
     uncheckedIds = copy;
     persistSelection();

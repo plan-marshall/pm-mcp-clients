@@ -68,7 +68,7 @@ public final class HoldActs {
     private static final String KEY_PREFIX = "operator.actions.key.";
 
     private static final Set<String> WITHOUT_CONSENT = Set.of("retry", "recycle", RETRY_NOW, RECYCLE_WORKER,
-                        OBSERVE_NOW, SHOW_PR, "grant", "add_credential", "raise_budget");
+                        OBSERVE_NOW, SHOW_PR, "refuse_paths", "stage_again");
 
     private HoldActs() {
     }
@@ -108,12 +108,19 @@ public final class HoldActs {
      */
     public static String label(String locale, @Nullable HoldRecord hold, String act) {
         if (CANCEL.equals(act)) {
-            var key = hold != null && "epic".equals(hold.subjectKind()) ? "control.hold.act.cancel_epic"
-                                : hold != null && "integrity_hold".equals(hold.kind()) ? "control.hold.act.abort_plan"
-                                : "control.hold.act.end_plan";
-            return MessageCatalogue.format(locale, key, Map.of());
+            return MessageCatalogue.format(locale, cancelLabelKey(hold), Map.of());
         }
         return label(locale, act);
+    }
+
+    private static String cancelLabelKey(@Nullable HoldRecord hold) {
+        if (hold != null && "epic".equals(hold.subjectKind())) {
+            return "control.hold.act.cancel_epic";
+        }
+        if (hold != null && "integrity_hold".equals(hold.kind())) {
+            return "control.hold.act.abort_plan";
+        }
+        return "control.hold.act.end_plan";
     }
 
     private static String labelKey(String act) {

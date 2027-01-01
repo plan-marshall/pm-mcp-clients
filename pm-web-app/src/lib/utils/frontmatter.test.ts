@@ -329,6 +329,12 @@ describe('frontmatter', () => {
       },
     });
     expect(frontmatterLines('workflow x version 1 format 1')).toBeNull();
+
+    const crossed = unit.replace(
+      'entry_description: The execute phase ended.',
+      'exit_description: Misplaced.',
+    );
+    expect(frontmatterLines(crossed)?.fields).not.toHaveProperty('entry:start-description');
   });
 
   describe('the stamp of a first change', () => {

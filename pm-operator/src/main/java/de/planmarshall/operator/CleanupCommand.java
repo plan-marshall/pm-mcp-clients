@@ -724,13 +724,16 @@ public final class CleanupCommand implements Callable<Integer>, ChecksItsLine {
                             : CLEANUP_API;
         var state = cleanupState(context.runtime(true), path, "cleanup");
         durations = durationsOf(state);
-        if (isNothingDue(state)) {
+        var jobState = JsonTree.string(state, "state");
+        var readOnlyJob = ("postponed".equals(jobState) || "deleting".equals(jobState))
+                            && (JsonTree.string(state, "job_id") != null || JsonTree.string(state, "id") != null);
+        if (!readOnlyJob && isNothingDue(state)) {
             printNothingDue(out, state);
             return 0;
         }
 
         var job = CleanupJob.fromMap(state);
-        if (!context.isConsoleActive() || noInput) {
+        if (!job.isOpen() || !context.isConsoleActive() || noInput) {
             printJob(out, job, Set.of());
             return 0;
         }

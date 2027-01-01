@@ -837,6 +837,7 @@ export function frontmatterLines(text: string): FrontmatterLines | null {
     signature: 'signature',
   };
   let currentRow: string | null = null;
+  let currentRowKind: string | null = null;
   for (let index = 1; index < close; index++) {
     const line = parsed.rawBlock[index];
     const iface = /^(entry|exit):\s*(\S+)/.exec(line);
@@ -844,17 +845,19 @@ export function frontmatterLines(text: string): FrontmatterLines | null {
       const key = `${iface[1]}:${iface[2]}`;
       if (fields[key] === undefined) fields[key] = index + 1;
       currentRow = key;
+      currentRowKind = iface[1];
       continue;
     }
     const description = /^(entry|exit)_description:/.exec(line);
     if (description) {
-      if (currentRow !== null) {
+      if (currentRow !== null && description[1] === currentRowKind) {
         const key = `${currentRow}-description`;
         if (fields[key] === undefined) fields[key] = index + 1;
       }
       continue;
     }
     currentRow = null;
+    currentRowKind = null;
     const scalar = /^([A-Za-z][A-Za-z0-9_-]*):/.exec(line);
     if (scalar && keys[scalar[1]] && fields[keys[scalar[1]]] === undefined) {
       fields[keys[scalar[1]]] = index + 1;

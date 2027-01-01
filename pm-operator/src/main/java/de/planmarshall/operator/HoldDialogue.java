@@ -519,11 +519,7 @@ final class HoldDialogue {
 
     private static String number(String url) {
         var match = Pattern.compile("/(?:pull|merge_requests)/(\\d+)(?:$|[/?#])").matcher(url);
-        if (match.find()) {
-            return match.group(1);
-        }
-        var slash = url.lastIndexOf('/');
-        return slash >= 0 && slash + 1 < url.length() ? url.substring(slash + 1) : "";
+        return match.find() ? match.group(1) : "";
     }
 
     private String timeOrEmpty(@Nullable Instant instant) {

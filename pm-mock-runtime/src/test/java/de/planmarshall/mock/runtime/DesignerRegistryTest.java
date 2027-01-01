@@ -285,6 +285,26 @@ class DesignerRegistryTest {
         }
 
         @Test
+        @DisplayName("refuses defaults outside the input type, reserved names and reserved config words")
+        void refusesInputDefaultsAndReservedNames() {
+            var lines = List.of(
+                    "input: n\ninput_type: int\ninput_default: [a, b]",
+                    "input: n\ninput_type: enum[a|b]\ninput_default: c",
+                    "input: n\ninput_type: list<enum[a|b]>\ninput_default: [a, a]",
+                    "input: n\ninput_type: text[1..10]\ninput_default: a",
+                    "input: state\ninput_type: int",
+                    "slot: state\nslot_type: path",
+                    "reads_config: workflow.state");
+            for (var block : lines) {
+                var text = unit(lowerLetters()).replace("icon: workflow.default",
+                        "icon: workflow.default\n" + block);
+                var result = validate(text, null);
+                assertFalse(result.valid(), block);
+                assertEquals("FRONTMATTER", result.findings().getFirst().rule(), block);
+            }
+        }
+
+        @Test
         @DisplayName("reads entries and exits with their descriptions from the closed keys")
         void readsEntriesAndExitsWithDescriptions() {
             var text = unit(lowerLetters(), "state a")

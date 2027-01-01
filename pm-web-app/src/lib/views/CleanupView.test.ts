@@ -786,7 +786,9 @@ describe('CleanupView component', () => {
 
     const after = jobBoxes();
     expect(after[0]).not.toBeChecked();
-    expect(get(runtimeStore).cleanupUncheckedIds).toEqual({ 'plan-1': true });
+    expect(get(runtimeStore).cleanupUncheckedIds).toEqual({
+      'plan\u0000pm-mcp-clients\u0000plan-1': true,
+    });
   });
 
   it('highlights the item a report opened the job at', async () => {
