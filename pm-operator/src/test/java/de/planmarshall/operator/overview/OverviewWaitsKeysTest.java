@@ -206,11 +206,10 @@ class OverviewWaitsKeysTest {
                             + "\",\"title\":\"Waiting plan\"}"));
         open();
         var waiting = rowNaming("Waiting");
-        var other = app.stack().visibleRows().stream().map(TuiRow::id)
-                            .filter(id -> !id.equals(waiting) && !app.stack().visibleRows().stream()
-                                                .filter(row -> row.id().equals(id)).findFirst().orElseThrow().needsOperator())
-                            .findFirst().orElseThrow();
-        app.stack().select(other);
+        var other = app.stack().visibleRows().stream()
+                            .filter(row -> row.selectable() && !row.needsOperator() && !row.id().equals(waiting))
+                            .map(TuiRow::id).findFirst().orElseThrow();
+        assertTrue(app.stack().select(other));
 
         keys.handle(TuiKeyAction.WAITS);
 

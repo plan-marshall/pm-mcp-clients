@@ -573,8 +573,9 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
         }
         var named = rows.stream().filter(row -> !row.id().startsWith(NEEDS_ITEM_PREFIX)).toList();
         if (named.size() >= limit) {
-            // The needs give way before the groups, so that an unfolded group hides no other.
-            return named.subList(0, limit);
+            // Group rows stand for their needs, so an unfolded group hides no other. Below the subheadings of a
+            // wide view nothing would stand for the needs: there the first rows stay as they are.
+            return (rows.getFirst().id().startsWith(GROUP_PREFIX) ? named : rows).subList(0, limit);
         }
         int keepNeeds = limit - named.size();
         int needIndex = 0;
