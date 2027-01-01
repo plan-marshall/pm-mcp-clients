@@ -12264,7 +12264,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         completeFacts(representation, CONST_GITHUB.equals(key) ? Map.of("key", key)
                 : Map.of("key", key, KEY_PROVIDERS, List.of(Map.of(KEY_PROVIDER, key, KEY_READY, true)),
-                        KEY_PLANS, ""));
+                KEY_PLANS, ""));
     }
 
     private static void completeFacts(Map<Object, Object> representation, Map<String, Object> added) {
