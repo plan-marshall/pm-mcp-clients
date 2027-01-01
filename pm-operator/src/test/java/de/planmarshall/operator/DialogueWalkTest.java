@@ -70,7 +70,7 @@ class DialogueWalkTest {
     private static final Duration WORKER_END = Duration.ofSeconds(10);
 
     /** One walk: the state, the command, the keys and what must and must not stand on the screen. */
-    private record Walk(String name, @Nullable String state, List<String> command, List<Step> steps, int code,
+    record Walk(String name, @Nullable String state, List<String> command, List<Step> steps, int code,
     List<String> shown, List<String> absent) {
 
         static Walk of(String name, @Nullable String state, int code, String... command) {
@@ -111,11 +111,11 @@ class DialogueWalkTest {
      * An act that goes on for as long as the dialogue asks ends once {@code ended} says that the command is over.
      */
     @FunctionalInterface
-    private interface Act {
+    interface Act {
         void on(MockRuntime runtime, VirtualScreenTerminal screen, BooleanSupplier ended);
     }
 
-    private record Step(String awaited, Act act) {
+    record Step(String awaited, Act act) {
     }
 
     /**
@@ -123,7 +123,7 @@ class DialogueWalkTest {
      * @param text      what was printed, without control sequences
      * @param requests  what the mock was sent
      */
-    private record Outcome(int code, String text, List<MockHttpRequest> requests) {
+    record Outcome(int code, String text, List<MockHttpRequest> requests) {
     }
 
     static Stream<Walk> decisions() {
@@ -236,8 +236,11 @@ class DialogueWalkTest {
     @MethodSource({"decisions", "chats", "reviews", "acts"})
     @DisplayName("the walk shows its texts and ends with its code")
     void walks(Walk walk) throws Exception {
-        var outcome = run(StandardScenarios.RUNNING_WORK, walk);
+        assertWalk(walk, run(StandardScenarios.RUNNING_WORK, walk));
+    }
 
+    /** Asserts the code a walk ended with, the texts it shows and those it must not show. */
+    static void assertWalk(Walk walk, Outcome outcome) {
         var checks = new ArrayList<Executable>();
         checks.add(() -> assertEquals(walk.code(), outcome.code(), outcome.text()));
         walk.shown().forEach(text -> checks.add(() -> assertTrue(folded(outcome.text()).contains(folded(text)),
@@ -349,11 +352,36 @@ class DialogueWalkTest {
     }
 
     /** The text with every run of white space as one blank, so that a wrapped line reads as it was written. */
-    private static String folded(String text) {
+    static String folded(String text) {
         return text.replaceAll("\\s+", " ");
     }
 
+    /** What is run over the walk's terminal: a command, or a dialogue no command opens alone. */
+    @FunctionalInterface
+    interface Launch {
+        int run(OperatorContext context, PrintWriter out) throws Exception;
+    }
+
     private static Outcome run(String scenario, Walk walk) throws Exception {
+        return run(scenario, "en", walk);
+    }
+
+    /** Runs a walk's command in one language, {@code en} or {@code de}. */
+    static Outcome run(String scenario, String language, Walk walk) throws Exception {
+        return run(scenario, language, walk, (context, out) -> PmOperator.execute(context, out, out,
+                            walk.command().toArray(String[]::new)));
+    }
+
+    /**
+     * Runs one walk against a mock of its own.
+     *
+     * @param scenario the mock's scenario
+     * @param language the interface language, {@code en} or {@code de}
+     * @param walk     the walk
+     * @param launch   what the walk's keys are typed to
+     * @return what it ended with, printed and sent
+     */
+    static Outcome run(String scenario, String language, Walk walk, Launch launch) throws Exception {
         try (var runtime = MockRuntime.start(MockRuntimeConfig.builder().scenario(scenario).timing(MockTiming.ORDERED).build());
              var screen = VirtualScreenTerminal.create(200, 60)) {
             if (walk.state() != null) {
@@ -361,7 +389,7 @@ class DialogueWalkTest {
             }
             StartTestSupport.recordLiveRuntime(runtime);
             var environment = new HashMap<>(runtime.environment());
-            environment.put("LANG", "en_US.UTF-8");
+            environment.put("LANG", "de".equals(language) ? "de_DE.UTF-8" : "en_US.UTF-8");
             var out = new StringWriter();
             screen.alsoWriteTo(out);
             var context = new OperatorContext(environment, runtime.base().getParent(), true,
@@ -381,7 +409,7 @@ class DialogueWalkTest {
             var writer = new PrintWriter(out, true);
             int code;
             try {
-                code = PmOperator.execute(context, writer, writer, walk.command().toArray(String[]::new));
+                code = launch.run(context, writer);
             } finally {
                 // The command is over: a step that still waits looks once more and gives up, and an act that goes on ends.
                 ended.set(true);

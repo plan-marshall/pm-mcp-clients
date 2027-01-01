@@ -65,10 +65,10 @@ class OnboardingDialogueIT {
                             new GuidedStep("Choose what this machine works with", "y\n"),
                             // Enter takes the act, and Enter again the providers it marks: both available ones.
                             new GuidedStep("SonarCloud needs a token", "\n\n"),
-                            // The state has one act and no way past it: Enter takes the act, which asks
-                            // for the token with the echo off, and the token leads to the consent.
-                            new GuidedStep("Token (not shown while you type)", "\n"),
-                            new GuidedStep("Check the providers with their tokens?", token + "\n"),
+                            // The state asks for the token at once, with the echo off, and then what to do with it.
+                            new GuidedStep("Token (not shown while you type)", ""),
+                            new GuidedStep("Store and check it?", token + "\n"),
+                            new GuidedStep("Check the providers with their tokens?", "\n"),
                             new GuidedStep("Check the providers with their tokens?", "y\n"),
                             new GuidedStep("How plans run on this machine", "\n"),
                             new GuidedStep("Review the setup of this machine", "\n"),
@@ -144,6 +144,45 @@ class OnboardingDialogueIT {
             DialogueHarness.type(session, "n\n");
             assertTrue(session.leaveConsole(DialogueHarness.TIMEOUT), session.rawOutput());
             harness.assertAct("POST", "/api/v1/onboarding/step");
+        }
+    }
+
+    @Test
+    @DisplayName("the token of a provider is not drawn on a dumb terminal either")
+    void tokenIsNotDrawnOnADumbTerminal() throws Exception {
+        var token = Generators.letterStrings(12, 24).next();
+        try (var harness = DialogueHarness.start(StandardScenarios.ONBOARDING).goTo("providers.credentials");
+             var session = harness.openDumb()) {
+            assertTrue(session.awaitText("Where do you want to go on?", DialogueHarness.TIMEOUT), session.rawOutput());
+            DialogueHarness.type(session, "h\n");
+            assertTrue(session.awaitText("SonarCloud needs a token", DialogueHarness.TIMEOUT), session.rawOutput());
+            assertTrue(session.awaitText("not shown while you type", DialogueHarness.TIMEOUT), session.rawOutput());
+            DialogueHarness.type(session, token + "\n");
+            assertTrue(session.awaitText("Store and check it?", DialogueHarness.TIMEOUT),
+                                session.rawOutput().replace(token, "<token>"));
+            DialogueHarness.type(session, "\n");
+
+            assertTrue(session.awaitText("Check the providers with their tokens?", DialogueHarness.TIMEOUT),
+                                session.rawOutput().replace(token, "<token>"));
+            assertFalse(session.rawOutput().contains(token), "the token was drawn");
+        }
+    }
+
+    @Test
+    @DisplayName("Ctrl+D while a step works on a dumb terminal leaves at the next question")
+    void endOfInputDuringAWaitLeavesAtTheNextPrompt() throws Exception {
+        try (var harness = DialogueHarness.start(StandardScenarios.ONBOARDING).goTo("providers.verify-consent");
+             var session = harness.openDumb()) {
+            assertTrue(session.awaitText("Where do you want to go on?", DialogueHarness.TIMEOUT), session.rawOutput());
+            DialogueHarness.type(session, "h\n");
+            assertTrue(session.awaitText("Check the providers with their tokens?", DialogueHarness.TIMEOUT), session.rawOutput());
+
+            // The end of the input is typed behind the answer, so it stands there while the check runs.
+            DialogueHarness.type(session, "y\n\u0004");
+
+            assertTrue(session.awaitText("How plans run on this machine", DialogueHarness.TIMEOUT), session.rawOutput());
+            assertTrue(session.awaitText("Left ", DialogueHarness.TIMEOUT), session.rawOutput());
+            assertEquals(1, harness.acts().size(), "only the consent was sent: " + harness.acts());
         }
     }
 

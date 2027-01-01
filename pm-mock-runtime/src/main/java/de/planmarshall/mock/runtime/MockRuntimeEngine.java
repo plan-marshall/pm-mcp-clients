@@ -191,6 +191,7 @@ import de.planmarshall.api.report.UnreadReportsResponse;
 import de.planmarshall.api.resource.AcceptEditRequest;
 import de.planmarshall.api.resource.AcceptEditResult;
 import de.planmarshall.api.resource.ApiErrorCode;
+import de.planmarshall.api.resource.CredentialStatusResource;
 import de.planmarshall.api.resource.EnrolRequest;
 import de.planmarshall.api.resource.EnrolResult;
 import de.planmarshall.api.resource.StoreDigestComparison;
@@ -450,7 +451,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String KEY_TOKEN_STORED = "token_stored";
     private static final String STATE_PROVIDERS_SELECT = "providers.select";
     private static final String STATE_PROVIDERS_CREDENTIALS = "providers.credentials";
-    private static final String KEY_TOKEN_PATH = "token_path";
     private static final String KEY_EXPIRES_IN_DAYS = "expires_in_days";
     private static final String KEY_EXPIRED = "expired";
     private static final String PATH_PLANS = "/api/v1/plans";
@@ -497,6 +497,13 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      */
     private static final String LATER_RUN_MARK = "@later";
     private static final String STATE_LANGUAGE_LATER = "language.choose" + LATER_RUN_MARK;
+    private static final String STATE_STORE_CONFIRM_MOVE = "store.confirm-move" + LATER_RUN_MARK;
+    private static final String STATE_STORE_MOVE = "store.move" + LATER_RUN_MARK;
+    private static final String STATE_STORE_RECORD = "store.record" + LATER_RUN_MARK;
+    private static final String STATE_VERIFY_PROVIDERS = "settings.verify-providers";
+    private static final String STATE_PROVIDERS_VERIFIED = "providers.verified";
+    private static final String LINK_VERIFY_PROVIDERS = "verify_providers";
+    private static final String STORE_OS = "os";
     private static final String STATE_PROVIDERS_LATER = STATE_PROVIDERS_SELECT + LATER_RUN_MARK;
     private static final String STATE_HARNESS_CHOOSE_LATER = "harness.choose" + LATER_RUN_MARK;
     private static final String STATE_STORE_CHOOSE_LATER = "store.choose" + LATER_RUN_MARK;
@@ -507,6 +514,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String REL_SUBMIT = "submit";
     private static final String KEY_VALUE_NAME = "name";
     private static final String STORE_NAME_KEYCHAIN = "macOS Keychain";
+    private static final String STORE_NAME_FILES = "Files in ~/.plan-marshall-mcp/credentials/";
     private static final String CONST_GITHUB_PM_PREFIX = "https://github.com/plan-marshall/";
     private static final String CONST_TIME_10_14 = "2026-10-14T10:00:00Z";
     private static final String CONST_PROJECTS = "projects";
@@ -1119,7 +1127,13 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private volatile boolean onboardingChangeFromResult;
 
     /** The credential store a later run of the store aspect chose. */
-    private String machineCredentialStore = "os";
+    private String machineCredentialStore = STORE_OS;
+    /** The store the tokens move from, while a later run asks for the move or makes it. */
+    private String storeMoveFrom = STORE_OS;
+    /** The store the tokens move to, while a later run asks for the move or makes it. */
+    private String storeMoveTo = STORE_OS;
+    /** The credential a provider check was asked for; {@code null} for the check the scenario declares. */
+    private @Nullable String verifiedCredential;
     /** The harnesses a harness step recorded; empty until one answers. */
     private final Set<String> machineHarnesses = new LinkedHashSet<>();
     /** The harness a harness step made the default; {@code null} until one answers. */
@@ -3999,13 +4013,15 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     && ("choose".equals(linkName) || LINK_SET.equals(linkName))) {
                 recordHarnessChoice(answerBody);
             }
+            recordMoveAndCheck(activeStateId, linkName, answerBody);
             recordAspectAnswer(activeStateId, linkName, answerBody, channelOf(isWeb));
-            transitionTo(onboardingTarget(activeStateId, linkName,
-                    pastTokenState(activeStateId, linkName, answerBody, target)));
+            transitionTo(onboardingTarget(activeStateId, linkName, storeMoveTarget(activeStateId, linkName,
+                    pastTokenState(activeStateId, linkName, answerBody, target))));
             var entered = this.currentStateId.get();
             var next = currentScenario.get().state(entered);
             var declared = next != null ? next.representation() : Map.of();
-            served = declared instanceof Map<?, ?> map ? speechRegistry.represent(entered, map) : declared;
+            served = declared instanceof Map<?, ?> map ? completed(entered, speechRegistry.represent(entered, map))
+                    : declared;
         }
 
         response.json(linkDef.status(), served);
@@ -4577,7 +4593,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 if (credential.get(KEY_KIND) != null) {
                     body.put(KEY_KIND, credential.get(KEY_KIND));
                 }
-                body.put(KEY_TOKEN_PATH, machineCredentialStore);
+                body.put(CredentialStatusResource.FIELD_STORE, servedStore(machineCredentialStore).wire());
                 if (credential.get(KEY_EXPIRES_IN_DAYS) != null) {
                     body.put(KEY_EXPIRES_IN_DAYS, credential.get(KEY_EXPIRES_IN_DAYS));
                 }
@@ -4588,6 +4604,15 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         response.json(404, Map.of(KEY_ERROR, "credential_unknown"));
         return true;
+    }
+
+    /**
+     * @param store the recorded store, {@code os} or {@code file}
+     * @return the store as the status of a credential names it; the mock's machine is a Mac
+     */
+    private static WebCredentialResource.Store servedStore(String store) {
+        return STORE_OS.equals(store) ? WebCredentialResource.Store.KEYCHAIN
+                : WebCredentialResource.Store.FILE;
     }
 
     private void broadcastListenerChanged(ListenerState state) {
@@ -11377,7 +11402,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             machineDocumentsMode = DocumentsMode.ASK.wireValue();
             machineLanguageInterface = LANGUAGE_CODE_ENGLISH;
             machineLanguageModel = LANGUAGE_CODE_ENGLISH;
-            machineCredentialStore = "os";
+            machineCredentialStore = STORE_OS;
+            storeMoveFrom = STORE_OS;
+            storeMoveTo = STORE_OS;
+            verifiedCredential = null;
             machineProvidersVerified = false;
             machineProviders = List.of(new ProviderChoice(CONST_GITHUB, "gh"));
             machineProvidersChosen = false;
@@ -11652,9 +11680,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             var rep = speechRegistry.represent(stateId, declared);
             proposeRecordedLanguage(stateId, rep);
             proposeRecordedHarnesses(stateId, rep);
-            proposeRecordedStore(stateId, rep);
             proposeRecordedProviders(stateId, rep);
             proposeRecordedDefaults(stateId, rep);
+            completed(stateId, rep);
             copyOperatorFacts(rep, body);
             copyOperatorScope(rep, body);
             var revision = rep.get(OperatorStateResource.FIELD_REVISION);
@@ -12056,7 +12084,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             }
             recordStepAnswer(previousState, linkName, body, channelOf(isWeb));
             transitionTo(onboardingTarget(previousState, linkName,
-                    pastTokenState(previousState, linkName, body, scenarioNext)));
+                    storeMoveTarget(previousState, linkName,
+                            pastTokenState(previousState, linkName, body, scenarioNext))));
             newState = currentStateId.get();
             served = mergeRepresentation(currentScenario.get().state(newState), newState);
         }
@@ -12288,11 +12317,29 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (state == null) {
             return;
         }
-        if (isLaterRunSubmit(state) || state.startsWith("settings.verify-providers")) {
+        recordMoveAndCheck(state, linkName, body);
+        if (isLaterRunSubmit(state) || state.startsWith(STATE_VERIFY_PROVIDERS)) {
             recordAspectAnswer(state, linkName, body, channel);
         }
         if (state.startsWith("harness.") && ("choose".equals(linkName) || LINK_SET.equals(linkName))) {
             recordHarnessChoice(body);
+        }
+    }
+
+    /**
+     * Records the credential a check is asked for and the store a confirmed move goes to, whichever
+     * address the client took the link at.
+     *
+     * @param state    the state the step leaves
+     * @param linkName the link the step took
+     * @param body     the step's request body
+     */
+    private void recordMoveAndCheck(String state, @Nullable String linkName, Map<String, Object> body) {
+        if (STATE_SETTINGS_CHOOSE.equals(state) && LINK_VERIFY_PROVIDERS.equals(linkName)) {
+            verifiedCredential = JsonTree.string(body, "key");
+        }
+        if (STATE_STORE_CONFIRM_MOVE.equals(state) && "move".equals(linkName)) {
+            machineCredentialStore = storeMoveTo;
         }
     }
 
@@ -12308,7 +12355,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      */
     private void recordAspectAnswer(String state, @Nullable String linkName, Map<String, Object> body,
             String channel) {
-        if (state.startsWith("settings.verify-providers")) {
+        if (state.startsWith(STATE_VERIFY_PROVIDERS)) {
             if ("yes".equals(linkName) || LINK_SET.equals(linkName) || linkName == null) {
                 machineProvidersVerified = providerCheckSucceeds(state);
             }
@@ -12322,10 +12369,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return;
         }
         if (STATE_STORE_CHOOSE_LATER.equals(state)) {
-            var store = JsonTree.string(body, KEY_CURRENT);
-            if (store != null && !store.isBlank()) {
-                machineCredentialStore = store;
-            }
+            recordStoreChoice(body);
             return;
         }
         if (STATE_PROVIDERS_LATER.equals(state)) {
@@ -12337,6 +12381,21 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 // A provider that changed is no longer verified; an unchanged one keeps its state.
                 machineProvidersVerified = false;
             }
+        }
+    }
+
+    /**
+     * Notes the store a later run chose, which is recorded once the move of the tokens is confirmed.
+     *
+     * @param body the step's request body
+     */
+    private void recordStoreChoice(Map<String, Object> body) {
+        var store = JsonTree.string(body, KEY_CURRENT);
+        storeMoveFrom = machineCredentialStore;
+        storeMoveTo = store != null && !store.isBlank() ? store : machineCredentialStore;
+        if (onboardingChangeFromResult) {
+            // Before the setup is accepted no token lies anywhere: the choice alone is recorded.
+            machineCredentialStore = storeMoveTo;
         }
     }
 
@@ -12469,6 +12528,78 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             }
         }
         representation.put(OperatorStateResource.FIELD_FACTS, facts);
+    }
+
+    /**
+     * A later run of the store proposes the recorded store, and its move names the store the tokens
+     * leave, the one they go to, and how many there are.
+     *
+     * @param stateId        the state that is served
+     * @param representation the representation to serve, completed in place
+     */
+    private void completeStoreFacts(@Nullable String stateId, Map<Object, Object> representation) {
+        if (STATE_STORE_CONFIRM_MOVE.equals(stateId)) {
+            completeFacts(representation, Map.of("from", storeMoveFrom, "to", storeMoveTo,
+                    KEY_COUNT, machineCredentials.size()));
+        } else if (STATE_STORE_MOVE.equals(stateId)) {
+            completeFacts(representation, Map.of("from", storeMoveFrom, "to", storeMoveTo));
+        } else if (STATE_STORE_RECORD.equals(stateId)) {
+            completeFacts(representation, Map.of("recorded", Map.of("store",
+                    STORE_OS.equals(machineCredentialStore) ? STORE_NAME_KEYCHAIN : STORE_NAME_FILES)));
+        }
+    }
+
+    /**
+     * A check asked for one credential names that credential and the provider it belongs to, instead of
+     * the one the scenario declares.
+     *
+     * @param stateId        the state that is served
+     * @param representation the representation to serve, completed in place
+     */
+    private void completeProviderCheck(@Nullable String stateId, Map<Object, Object> representation) {
+        var key = verifiedCredential;
+        if (key == null || !(STATE_VERIFY_PROVIDERS.equals(stateId) || STATE_PROVIDERS_VERIFIED.equals(stateId))) {
+            return;
+        }
+        completeFacts(representation, CONST_GITHUB.equals(key) ? Map.of("key", key)
+                : Map.of("key", key, KEY_PROVIDERS, List.of(Map.of(KEY_PROVIDER, key, KEY_READY, true)),
+                KEY_PLANS, ""));
+    }
+
+    private Map<Object, Object> completed(@Nullable String stateId, Map<Object, Object> representation) {
+        proposeRecordedStore(stateId, representation);
+        completeStoreFacts(stateId, representation);
+        completeProviderCheck(stateId, representation);
+        return representation;
+    }
+
+    private static void completeFacts(Map<Object, Object> representation, Map<String, Object> added) {
+        var facts = new LinkedHashMap<String, Object>();
+        var declared = JsonTree.asObject(representation.get(OperatorStateResource.FIELD_FACTS));
+        if (declared != null) {
+            facts.putAll(declared);
+        }
+        facts.putAll(added);
+        representation.put(OperatorStateResource.FIELD_FACTS, facts);
+    }
+
+    /**
+     * The state a later run of the store leads to: another store is recorded only after its move was
+     * confirmed and made, and the store the machine keeps already is recorded again and moves nothing
+     * (State Catalogue, {@code store.check}).
+     *
+     * @param previousState the state the step left, may be {@code null}
+     * @param linkName      the link the step took, may be {@code null}
+     * @param scenarioNext  the state the scenario's link names
+     * @return the state to enter
+     */
+    private String storeMoveTarget(@Nullable String previousState, @Nullable String linkName,
+            String scenarioNext) {
+        if (!STATE_STORE_CHOOSE_LATER.equals(previousState) || !LINK_SET.equals(linkName)
+                || !storeMoveTo.equals(machineCredentialStore)) {
+            return scenarioNext;
+        }
+        return onboardingChangeFromResult ? STATE_SETTINGS_CHOOSE : STATE_STORE_RECORD;
     }
 
     /**

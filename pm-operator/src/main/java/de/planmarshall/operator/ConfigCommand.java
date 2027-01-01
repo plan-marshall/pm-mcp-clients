@@ -109,9 +109,6 @@ public final class ConfigCommand implements Callable<Integer> {
     private static final String VALUE = "value";
     private static final String ID = "id";
 
-    /** The key of the credential store, whose value {@code os} has a name of its own. */
-    private static final String STORE_KEY = "credentials.store";
-
     private static final String PROJECT_OPTION = "--project";
     private static final String PLAN_OPTION = "--plan";
     /** The verb that writes a key no aspect owns. */
@@ -809,9 +806,6 @@ public final class ConfigCommand implements Callable<Integer> {
      * @return the value in the words the aspect's dialogue uses for it
      */
     private static String shownValue(String locale, ConfigValueResource value) {
-        if (STORE_KEY.equals(value.key()) && "os".equals(value.value())) {
-            return MessageCatalogue.format(locale, "operator.credentials.store_os", Map.of());
-        }
         return renderedValue(locale, value);
     }
 

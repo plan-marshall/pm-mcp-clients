@@ -27,9 +27,12 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
 import org.jline.terminal.impl.DumbTerminal;
 import org.jspecify.annotations.Nullable;
 
@@ -42,6 +45,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * The credential verbs (02-operator-channel.adoc#operator-credential-cli): a secret is read with the
@@ -98,7 +104,7 @@ class CredentialsCommandTest {
     }
 
     private void present() throws Exception {
-        stub("github", 2, false);
+        stub("keychain", 2, false);
     }
 
     /**
@@ -112,19 +118,19 @@ class CredentialsCommandTest {
     }
 
     private void verification(boolean failed, boolean rememberedConsent) throws Exception {
-        stub("os", 1, failed, rememberedConsent);
+        stub("keychain", 1, failed, rememberedConsent);
     }
 
-    private void stub(String tokenPath, int dropped, boolean failed) throws Exception {
-        stub(tokenPath, dropped, failed, true);
+    private void stub(String store, int dropped, boolean failed) throws Exception {
+        stub(store, dropped, failed, true);
     }
 
-    private void stub(String tokenPath, int dropped, boolean failed, boolean rememberedConsent) throws Exception {
+    private void stub(String store, int dropped, boolean failed, boolean rememberedConsent) throws Exception {
         var current = new AtomicReference<>("settings.choose");
         fixture.start((request, response) -> {
             requests.add(request.method() + " " + request.target());
             if ("/api/v1/credentials/github".equals(request.target()) && "GET".equals(request.method())) {
-                response.json(200, "{\"status\":\"present\",\"token_path\":\"" + tokenPath + "\"}");
+                response.json(200, "{\"status\":\"present\",\"store\":\"" + store + "\"}");
             } else if ("/api/v1/credentials/github".equals(request.target()) && "PUT".equals(request.method())) {
                 response.json(200, "{\"derived_tokens_dropped\":" + dropped + "}");
             } else if ("/api/v1/credentials/github".equals(request.target()) && "DELETE".equals(request.method())) {
@@ -149,9 +155,7 @@ class CredentialsCommandTest {
 
     private static String nextOf(String state) {
         return switch (state) {
-            case "settings.choose" -> "store.choose";
-            case "store.choose" -> "settings.store-credential";
-            case "settings.store-credential" -> "settings.verify-providers";
+            case "settings.choose" -> "settings.verify-providers";
             case "settings.verify-providers" -> "providers.verified";
             default -> "settings.choose";
         };
@@ -162,34 +166,25 @@ class CredentialsCommandTest {
 
     private String state(String stateId, boolean failed) {
         return switch (stateId) {
-            case "store.choose" -> "{\"state\":{\"state_id\":\"store.choose\","
-                                + "\"kind\":\"operator_wait\"},"
-                                + "\"facts\":{\"summary\":\"Credentials \u00b7 A new token for github\","
-                                + "\"current\":\"os\"},"
-                                + "\"links\":[{\"id\":\"set\",\"preselected\":true}]}";
-            case "settings.store-credential" -> "{\"state\":{\"state_id\":\"settings.store-credential\","
-                                + "\"kind\":\"operator_wait\"},"
-                                + "\"facts\":{\"summary\":\"The token is stored\",\"current\":\"os\"},"
-                                + "\"links\":[{\"id\":\"stored\",\"preselected\":true}]}";
             case "settings.verify-providers" -> "{\"state\":{\"state_id\":\"settings.verify-providers\","
                                 + "\"kind\":\"operator_wait\"},"
                                 + "\"facts\":{\"summary\":\"Providers \u00b7 Checking the providers that use github\","
-                                + "\"kind\":\"verify_providers\",\"current\":\"os\","
+                                + "\"kind\":\"verify_providers\","
                                 + "\"providers\":[{\"provider\":\"github\",\"ready\":true}]},"
                                 + "\"links\":[{\"id\":\"yes\",\"preselected\":true}]}";
             case "providers.verified" -> failed
                                 ? "{\"state\":{\"state_id\":\"providers.verified\",\"kind\":\"operator_wait\"},"
-                                + "\"facts\":{\"summary\":\"The provider check is done\",\"current\":\"os\","
+                                + "\"facts\":{\"summary\":\"The provider check is done\","
                                 + "\"failed\":true" + (failureCause != null ? ",\"cause\":\"" + failureCause + "\"" : "")
                                 + "},"
                                 + "\"links\":[{\"id\":\"done\",\"preselected\":true}]}"
                                 : "{\"state\":{\"state_id\":\"providers.verified\",\"kind\":\"operator_wait\"},"
-                                + "\"facts\":{\"summary\":\"The provider check is done\",\"current\":\"os\","
+                                + "\"facts\":{\"summary\":\"The provider check is done\","
                                 + "\"plans\":\"fix-relay\"},"
                                 + "\"links\":[{\"id\":\"done\",\"preselected\":true}]}";
             default -> "{\"state\":{\"state_id\":\"settings.choose\",\"kind\":\"operator_wait\"},"
                                 + "\"facts\":{\"summary\":\"Machine settings\"},"
-                                + "\"links\":[{\"id\":\"reconfigure:credentials\",\"rel\":\"alt\","
+                                + "\"links\":[{\"id\":\"verify_providers\",\"rel\":\"alt\","
                                 + "\"preselected\":true}]}";
         };
     }
@@ -237,13 +232,11 @@ class CredentialsCommandTest {
         assertTrue(text.contains("Consent remembered: check the providers with their tokens"), text);
         assertTrue(TestText.plain(text).contains("\u2713 github verified. 1 plan that waited for it goes on: fix-relay"), text);
         assertAll(
-                            () -> assertEquals(5, steps.size(), steps.toString()),
-                            () -> assertTrue(steps.get(0).contains("\"link\":\"reconfigure:credentials\""),
+                            () -> assertEquals(3, steps.size(), steps.toString()),
+                            () -> assertTrue(steps.get(0).contains("\"link\":\"verify_providers\""),
                                                 steps.get(0)),
-                            () -> assertTrue(steps.get(1).contains("\"link\":\"set\""), steps.get(1)),
-                            () -> assertTrue(steps.get(2).contains("\"link\":\"stored\""), steps.get(2)),
-                            () -> assertTrue(steps.get(3).contains("\"link\":\"yes\""), steps.get(3)),
-                            () -> assertTrue(steps.get(4).contains("\"link\":\"done\""), steps.get(4)));
+                            () -> assertTrue(steps.get(1).contains("\"link\":\"yes\""), steps.get(1)),
+                            () -> assertTrue(steps.get(2).contains("\"link\":\"done\""), steps.get(2)));
     }
 
     @Test
@@ -351,7 +344,7 @@ class CredentialsCommandTest {
             if ("/api/v1/credentials/github".equals(request.target())) {
                 response.json(200, """
                                     {"status":"present","provider":"GitHub","kind":"fine-grained",
-                                     "expires_in_days":%d,"expired":false,"token_path":"os"}
+                                     "expires_in_days":%d,"expired":false,"store":"keychain"}
                                     """.formatted(expiry));
             } else {
                 response.send(404, null, "");
@@ -367,7 +360,7 @@ class CredentialsCommandTest {
                             () -> assertTrue(text.contains("stored"), text),
                             () -> assertTrue(text.contains("fine-grained"), text),
                             () -> assertTrue(text.contains(expiryPhrase(expiry)), text),
-                            () -> assertTrue(text.contains("system keychain"), text));
+                            () -> assertTrue(text.contains("macOS Keychain"), text));
     }
 
     @Test
@@ -520,7 +513,7 @@ class CredentialsCommandTest {
             } else if ("/api/v1/credentials/github".equals(request.target())) {
                 response.json(200, """
                                     {"status":"present","provider":"GitHub","kind":"fine-grained",
-                                     "expires_in_days":%d,"expired":false,"token_path":"os"}
+                                     "expires_in_days":%d,"expired":false,"store":"keychain"}
                                     """.formatted(expiry));
             } else {
                 response.send(404, null, "");
@@ -536,7 +529,7 @@ class CredentialsCommandTest {
                             () -> assertTrue(text.contains("GitHub"), text),
                             () -> assertTrue(text.contains("fine-grained"), text),
                             () -> assertTrue(text.contains("stored"), text),
-                            () -> assertTrue(text.contains("system keychain"), text),
+                            () -> assertTrue(text.contains("macOS Keychain"), text),
                             () -> assertTrue(text.contains(expiryPhrase(expiry)), text),
                             () -> assertTrue(text.contains("credentials rotate github"), text),
                             () -> assertEquals("", err.toString()));
@@ -571,7 +564,7 @@ class CredentialsCommandTest {
     }
 
     @Test
-    @DisplayName("a status answer that is not a credential record fails the list")
+    @DisplayName("a status answer that is not a credential record fails the list and leaves its row unknown")
     void usageFailsOnAMalformedStatusAnswer() throws Exception {
         var key = Generators.letterStrings(4, 8).next();
         PmOperatorTest.writeLiveRecord(fixture);
@@ -595,7 +588,7 @@ class CredentialsCommandTest {
         assertAll(
                             () -> assertNotEquals(0, code, text),
                             () -> assertTrue(text.contains("no credential record"), text),
-                            () -> assertFalse(out.toString().contains(key), out.toString()));
+                            () -> assertTrue(out.toString().contains(key), out.toString()));
     }
 
     @Test
@@ -615,7 +608,7 @@ class CredentialsCommandTest {
             } else if (("/api/v1/credentials/" + key).equals(request.target())) {
                 response.json(200, """
                                     {"status":"present","provider":"GitHub","kind":"fine-grained",
-                                     "expiry":"%s","token_path":"os"}
+                                     "expiry":"%s","store":"keychain"}
                                     """.formatted(expiry));
             } else {
                 response.send(404, null, "");
@@ -638,6 +631,132 @@ class CredentialsCommandTest {
         assertAll(
                             () -> assertEquals(safe, CredentialsCommand.shellQuote(safe)),
                             () -> assertEquals("\"" + spaced + "\"", CredentialsCommand.shellQuote(spaced)));
+    }
+
+    @ParameterizedTest(name = "{0} in {1}: {2}")
+    @CsvSource(delimiter = '|', nullValues = "-", textBlock = """
+                        keychain       | en | macOS Keychain
+                        keychain       | de | macOS Keychain
+                        secret-service | en | Linux Secret Service
+                        secret-service | de | Linux Secret Service
+                        file           | en | files on this machine
+                        file           | de | Dateien auf dieser Maschine
+                        -              | en | unknown
+                        -              | de | unbekannt
+                        """)
+    @DisplayName("the store is the one the contract's status names, in the list and in the status")
+    void storeIsTheOneTheContractNames(@Nullable String store, String language, String words) throws Exception {
+        var key = Generators.letterStrings(4, 8).next();
+        serveCredentials(Map.of(key, "{\"status\":\"present\"" + (store == null ? "" : ",\"store\":\"" + store + "\"") + "}"),
+                            null);
+
+        var listed = run(context("", language), "credentials");
+        var list = TestText.plain(out.toString());
+        out.getBuffer().setLength(0);
+        var asked = run(context("", language), "credentials", "status", key);
+        var status = TestText.plain(out.toString());
+
+        var label = "de".equals(language) ? "Speicher" : "Store";
+        assertAll(
+                            () -> assertEquals(0, listed, list + err),
+                            () -> assertEquals(0, asked, status + err),
+                            () -> assertTrue(list.contains("   " + words + "   "), list),
+                            () -> assertTrue(status.lines().anyMatch(line -> line.strip().matches(label + " +" + words)), status));
+    }
+
+    @Test
+    @DisplayName("the status of an expired token names the plan it holds, as the list does")
+    void statusNamesThePlanAnExpiredTokenHolds() throws Exception {
+        var plan = Generators.letterStrings(4, 8).next();
+        var key = Generators.letterStrings(4, 8).next();
+        serveCredentials(Map.of(key, "{\"status\":\"present\",\"store\":\"file\"}"), plan);
+
+        var code = run(context(""), "credentials", "status", key);
+
+        var text = TestText.plain(out.toString());
+        assertAll(
+                            () -> assertEquals(0, code, text + err),
+                            () -> assertTrue(text.contains("expired: holds " + plan), text));
+    }
+
+    @Test
+    @DisplayName("a renewed token holds as its status says, although the last check found it expired")
+    void renewedTokenHolds() throws Exception {
+        var days = Generators.integers(2, 90).next();
+        var expiry = Instant.now().plus(Duration.ofDays(days)).minus(Duration.ofHours(1));
+
+        var text = statusAfterAnExpiry("\"status\":\"present\",\"expiry\":\"" + expiry + "\"");
+
+        assertAll(
+                            () -> assertTrue(text.contains(expiryPhrase(days)), text),
+                            () -> assertFalse(text.contains("expired"), text));
+    }
+
+    @Test
+    @DisplayName("a token that passed its check holds, although the row still calls it expired")
+    void verifiedTokenHolds() throws Exception {
+        var text = statusAfterAnExpiry("\"status\":\"verified\"");
+
+        assertFalse(text.contains("expired"), text);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, -3})
+    @DisplayName("a token with no day left is expired, also where only the days say so")
+    void noDayLeftIsExpired(int days) throws Exception {
+        var text = statusAfterAnExpiry("\"status\":\"present\",\"expires_in_days\":" + days);
+
+        assertAll(
+                            () -> assertTrue(text.contains("expired: holds "), text),
+                            () -> assertFalse(text.contains("expires in"), text));
+    }
+
+    /** The status of a token whose row in the settings calls it expired. */
+    private String statusAfterAnExpiry(String answer) throws Exception {
+        var key = Generators.letterStrings(4, 8).next();
+        serveCredentials(Map.of(key, "{\"store\":\"file\"," + answer + "}"), Generators.letterStrings(4, 8).next());
+
+        assertEquals(0, run(context(""), "credentials", "status", key), out + "" + err);
+
+        return TestText.plain(out.toString());
+    }
+
+    @Test
+    @DisplayName("an entry that cannot be read is unknown in its row, and the list goes on")
+    void listGoesOnPastAnUnreadableEntry() throws Exception {
+        var name = Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
+        var unreadable = "a" + name;
+        serveCredentials(new TreeMap<>(Map.of(unreadable, "[]", "b" + name, "{\"status\":\"present\",\"store\":\"file\"}")), null);
+
+        var code = run(context(""), "credentials");
+
+        var rows = TestText.plain(out.toString()).lines().filter(line -> line.startsWith("  ")).toList();
+        assertAll(
+                            () -> assertEquals(1, code, out.toString()),
+                            () -> assertEquals(2, rows.size(), rows.toString()),
+                            () -> assertTrue(rows.getFirst().startsWith("  " + unreadable + "   ")
+                                                && rows.getFirst().contains("   unknown   unknown   "), rows.toString()),
+                            () -> assertTrue(rows.getLast().contains("files on this machine"), rows.toString()),
+                            () -> assertTrue(err.toString().contains("Failed to read " + unreadable), err.toString()));
+    }
+
+    /** Serves the settings with one row for each credential, and each credential's own status answer. */
+    private void serveCredentials(Map<String, String> answers, @Nullable String heldPlan) throws Exception {
+        var held = heldPlan == null ? "\"expired\":false" : "\"expired\":true,\"held_plan\":\"" + heldPlan + "\"";
+        var rows = answers.keySet().stream()
+                            .map(key -> "{\"key\":\"" + key + "\",\"provider\":\"GitHub\",\"kind\":\"fine-grained\"," + held + "}")
+                            .collect(Collectors.joining(","));
+        PmOperatorTest.writeLiveRecord(fixture);
+        fixture.start((request, response) -> {
+            var key = request.target().substring(request.target().lastIndexOf('/') + 1);
+            if ("/api/v1/machine/settings".equals(request.target())) {
+                response.json(200, "{\"revision\":1,\"aspects\":[],\"consents\":[],\"credentials\":[" + rows + "]}");
+            } else if (answers.containsKey(key)) {
+                response.json(200, answers.get(key));
+            } else {
+                response.send(404, null, "");
+            }
+        });
     }
 
     private static String expiryPhrase(int days) {
@@ -686,7 +805,7 @@ class CredentialsCommandTest {
             } else if (("/api/v1/credentials/" + key).equals(request.target())) {
                 response.json(200, """
                                     {"status":"present","provider":"GitHub","kind":"fine-grained",
-                                     "expired":true,"held_plan":"%s","token_path":"os"}
+                                     "expired":true,"held_plan":"%s","store":"keychain"}
                                     """.formatted(plan));
             } else {
                 response.send(404, null, "");

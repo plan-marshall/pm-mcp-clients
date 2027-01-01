@@ -147,6 +147,8 @@ public final class ChoicePrompt {
     private @Nullable String keepLabel;
     private boolean keyed;
     private boolean quietLeave;
+    /** Whether a secret was asked just before: a refused line may be that secret and is never repeated. */
+    private boolean afterSecret;
     private @Nullable String leaveKeyLabel;
     private @Nullable String consentPromptLabel;
     private final AtomicBoolean interruptRequested = new AtomicBoolean();
@@ -269,6 +271,16 @@ public final class ChoicePrompt {
 
     public ChoicePrompt epicTold(String epicTold) {
         this.epicTold = epicTold;
+        return this;
+    }
+
+    /**
+     * Never repeats a refused line: a secret stands beside this question, and the line may be that secret.
+     *
+     * @return this prompt
+     */
+    public ChoicePrompt besideASecret() {
+        afterSecret = true;
         return this;
     }
 
@@ -1081,6 +1093,7 @@ public final class ChoicePrompt {
         if (noInput) {
             throw new StartPrompt.MissingInputException(stateId, label, null);
         }
+        afterSecret = true;
         if (buffered != null) {
             out.print(label + ": " + Glyphs.CHEVRON + " ");
             out.flush();
@@ -1100,7 +1113,7 @@ public final class ChoicePrompt {
             throw new StartPrompt.MissingInputException(stateId, label, null);
         }
         try {
-            var secret = SecretReader.readAt(label + ": " + Glyphs.CHEVRON + " ", terminal, out);
+            var secret = SecretReader.readAt(label + ": " + Glyphs.CHEVRON + " ", terminal, out, locale);
             try {
                 if (secret == null) {
                     throw left();
@@ -1156,7 +1169,11 @@ public final class ChoicePrompt {
                 return bufferedCancelState();
             }
             var terminal = terminal();
-            return terminal != null ? terminalCancelState(terminal) : CancelState.NONE;
+            // A poll that runs out leaves JLine a read that waits on and takes the first key of whatever
+            // is typed next, which a secret read past JLine would lose. In line mode no key arrives
+            // before its Enter anyway, Ctrl+C is a signal, and an end of the input waits for the next prompt.
+            return terminal == null || SecretReader.staysInLineMode(terminal) ? CancelState.NONE
+                                : terminalCancelState(terminal);
         } catch (IOException | IllegalStateException _) {
             return CancelState.NONE;
         }
@@ -1478,7 +1495,9 @@ public final class ChoicePrompt {
     }
 
     private void printNotOffered(String line, String offered) {
-        out.println(MessageCatalogue.format(locale, "operator.dialogue.not_offered",
+        out.println(afterSecret
+                            ? MessageCatalogue.format(locale, "operator.dialogue.not_offered_unnamed", Map.of("offered", offered))
+                            : MessageCatalogue.format(locale, "operator.dialogue.not_offered",
                             Map.of("input", line, "offered", offered)));
         out.flush();
     }

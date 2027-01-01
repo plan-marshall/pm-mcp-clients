@@ -62,9 +62,9 @@ PLAN-20-roles-speech-80x24-de | onboarding | roles.speech |  | v\nexit\n | 80x24
 PLAN-20-roles-speech-120x40-de | onboarding | roles.speech |  | v\nexit\n | 120x40 | de_DE.UTF-8 | - | h\n
 PLAN-20-roles-speech-200x50-de | onboarding | roles.speech |  | v\nexit\n | 200x50 | de_DE.UTF-8 | - | h\n
 
-PLAN-20-providers-credentials-80x24-en | onboarding | providers.credentials |  | \cexit\n | 80x24 | en_US.UTF-8 | - | h\n\n
-PLAN-20-providers-credentials-120x40-en | onboarding | providers.credentials |  | \cexit\n | 120x40 | en_US.UTF-8 | - | h\n\n
-PLAN-20-providers-credentials-200x50-en | onboarding | providers.credentials |  | \cexit\n | 200x50 | en_US.UTF-8 | - | h\n\n
-PLAN-20-providers-credentials-80x24-de | onboarding | providers.credentials |  | \cexit\n | 80x24 | de_DE.UTF-8 | - | h\n\n
-PLAN-20-providers-credentials-120x40-de | onboarding | providers.credentials |  | \cexit\n | 120x40 | de_DE.UTF-8 | - | h\n\n
-PLAN-20-providers-credentials-200x50-de | onboarding | providers.credentials |  | \cexit\n | 200x50 | de_DE.UTF-8 | - | h\n\n
+PLAN-20-providers-credentials-80x24-en | onboarding | providers.credentials |  | \cexit\n | 80x24 | en_US.UTF-8 | - | h\n
+PLAN-20-providers-credentials-120x40-en | onboarding | providers.credentials |  | \cexit\n | 120x40 | en_US.UTF-8 | - | h\n
+PLAN-20-providers-credentials-200x50-en | onboarding | providers.credentials |  | \cexit\n | 200x50 | en_US.UTF-8 | - | h\n
+PLAN-20-providers-credentials-80x24-de | onboarding | providers.credentials |  | \cexit\n | 80x24 | de_DE.UTF-8 | - | h\n
+PLAN-20-providers-credentials-120x40-de | onboarding | providers.credentials |  | \cexit\n | 120x40 | de_DE.UTF-8 | - | h\n
+PLAN-20-providers-credentials-200x50-de | onboarding | providers.credentials |  | \cexit\n | 200x50 | de_DE.UTF-8 | - | h\n
