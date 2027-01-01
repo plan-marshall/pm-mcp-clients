@@ -52,7 +52,7 @@ the area `operator`:
 
 |`operator.actions.end.confirm`
 |{action, select, cancel {End {plan}? It is archived as cancelled} abandon {Abandon {plan}? It is archived as abandoned} other {Abort {plan}? It is archived as aborted}}; its branch{pr, select, close { stays, and #{number} is closed with the reason} keep { and #{number} stay} close_unread { stays, and a pull request it has open is closed with the reason} keep_unread { and a pull request it has open stay} other { stays}}.
-|{action, select, cancel {Beende {plan}? Er wird als abgebrochen archiviert} abandon {Gib {plan} auf? Er wird als aufgegeben archiviert} other {Brich {plan} wegen der Integritätssperre ab? Er wird als abgebrochen archiviert}}; sein Branch{pr, select, close { bleibt, und #{number} wird mit dem Grund geschlossen} keep { und #{number} bleiben} close_unread { bleibt, und ein offener Pull Request dazu wird mit dem Grund geschlossen} keep_unread { und ein offener Pull Request dazu bleiben} other { bleibt}}.
+|{action, select, cancel {Beende {plan}? Er wird als abgebrochen archiviert} abandon {Gib {plan} auf? Er wird als aufgegeben archiviert} other {Brich {plan} wegen der Integritätssperre ab? Er wird als gestoppt archiviert}}; sein Branch{pr, select, close { bleibt, und #{number} wird mit dem Grund geschlossen} keep { und #{number} bleiben} close_unread { bleibt, und ein offener Pull Request dazu wird mit dem Grund geschlossen} keep_unread { und ein offener Pull Request dazu bleiben} other { bleibt}}.
 
 |`operator.actions.decide`
 |Decide {id}…

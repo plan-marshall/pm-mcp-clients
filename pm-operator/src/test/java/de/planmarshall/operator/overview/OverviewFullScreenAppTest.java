@@ -1532,7 +1532,7 @@ class OverviewFullScreenAppTest {
         // (coverage-fix: drillDownWorkItem refused plan; it opened a made-up plan level before).
         assertTrue(handler.handle(TuiKeyAction.OPEN));
         assertEquals(TuiLevel.Kind.PROJECT_BY_PLAN, app.stack().level().kind());
-        assertEquals("The runtime refused the request Its code is not_found (status 404); this client does not know it.",
+        assertEquals("\u2717 pln-overview-resource cannot be opened.",
                             app.buildScreen().status());
     }
 

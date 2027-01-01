@@ -992,8 +992,8 @@ public final class OverviewFormatting {
             case CLEANUP_DUE -> List.of("cleanup");
             case DISK_SHORT -> List.of("system");
             case KIT_REFUSED -> projId != null ? List.of("kit", "--project", projId) : List.of("kit");
-            case HELD, LANDING_FAILED -> planOrEpicCommand(planId, epicId);
-            case CONDITION, STALLED, OVERDUE, INTEGRITY_HOLD, WAITS_FOR_YOU -> planOrEpicCommand(planId, epicId);
+            case HELD, LANDING_FAILED, CONDITION, STALLED, OVERDUE, INTEGRITY_HOLD, WAITS_FOR_YOU ->
+                planOrEpicCommand(planId, epicId);
             case OTHER -> List.of(CMD_PLANS);
         };
     }
@@ -1035,24 +1035,13 @@ public final class OverviewFormatting {
     }
 
     /**
-     * A hold of an epic — {@code held}, or a {@code landing_failed} — opens the epic that owns it
-     * ({@code 04-console.adoc#pushed}). An item that names only a plan opens that plan: a plan's id
-     * names no epic, so {@code epic <planId>} would resolve nothing.
+     * A need that names a plan opens that plan, where its acts are offered, also inside an epic
+     * ({@code CR2-018}); one that names an epic alone opens the epic.
      *
      * @param planId the plan the item names, or {@code null}
-     * @param epicId the epic that owns it, or {@code null}
+     * @param epicId the epic the item names, or {@code null}
      * @return the command that opens the place
      */
-    private static List<String> epicOrPlanCommand(@Nullable String planId, @Nullable String epicId) {
-        if (epicId != null) {
-            return List.of(CMD_EPIC, epicId);
-        }
-        if (planId != null) {
-            return List.of(CMD_PLAN, planId);
-        }
-        return List.of(CMD_PLANS);
-    }
-
     private static List<String> planOrEpicCommand(@Nullable String planId, @Nullable String epicId) {
         if (planId != null) {
             return List.of(CMD_PLAN, planId);

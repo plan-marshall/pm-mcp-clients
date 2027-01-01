@@ -330,6 +330,18 @@ final class ControlFixture implements AutoCloseable {
         }
     }
 
+    /**
+     * Presses the key that an act's output waits for, and waits for the view behind it.
+     *
+     * @param virtual the terminal
+     * @throws InterruptedException if the wait is interrupted
+     */
+    static void returnToView(VirtualScreenTerminal virtual) throws InterruptedException {
+        await(() -> shows(virtual, "Press any key to return to the view."));
+        virtual.type(" ");
+        await(virtual::alternateScreenActive);
+    }
+
     static void join(Thread thread) throws InterruptedException {
         thread.join(8_000L);
         assertFalse(thread.isAlive(), "the driver did not leave the view");

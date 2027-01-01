@@ -203,8 +203,7 @@ class OverviewReturnLevelsTest {
 
         assertEquals(TuiLevel.Kind.PROJECT_BY_PLAN, app.stack().level().kind());
         assertEquals(first, app.stack().level().id());
-        assertEquals("The runtime refused the request Its code is not_found (status 404); this client does not know it.",
-                            app.buildScreen().status());
+        assertEquals("\u2717 " + first + "-plan cannot be opened.", app.buildScreen().status());
     }
 
     @Test
@@ -664,7 +663,7 @@ class OverviewReturnLevelsTest {
 
         assertEquals(TuiLevel.Kind.EPIC, app.stack().level().kind());
         assertEquals(epicLevel, app.stack().level().id());
-        assertEquals("The runtime refused the request Its code is not_found (status 404); this client does not know it.",
+        assertEquals("\u2717 " + first + " cannot be opened.",
                             app.buildScreen().status());
     }
 }

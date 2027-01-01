@@ -142,7 +142,6 @@ public final class OverviewFullScreenApp {
     private static final String VERB_SETUP = "setup";
     private static final String NEEDS_LEVEL = "needs";
     private static final String PROJECTS_LEVEL = "projects";
-    private static final String PROJECT_LEVEL = "project";
     private static final String PLAN_LEVEL = "plan";
 
     /** How often a changes file read is started again when a capture overtakes it. */
@@ -928,12 +927,10 @@ public final class OverviewFullScreenApp {
                 stack.push(levelModel.level(locale), rows, selectedId);
                 return true;
             }
-            statusMessage = LoadRefusal.of(locale, response, PROJECT_LEVEL).line();
-        } catch (UnreadableAnswerException _) {
-            statusMessage = LoadRefusal.unreadable(locale, PROJECT_LEVEL).line();
         } catch (IOException _) {
-            statusMessage = LoadRefusal.unreachable(locale, PROJECT_LEVEL).line();
+            // said below, as a refused answer is
         }
+        statusMessage = cannotOpen(projectId);
         return false;
     }
 
@@ -3706,15 +3703,15 @@ public final class OverviewFullScreenApp {
                     openEndedPlanById(planId);
                 }
             } else if (planKnown(selectedId)) {
-                openKnownPlan(selectedId);
+                openKnownPlan(selectedId, null);
             } else {
                 openCachedProject(selectedId);
             }
         }
 
-        private void openKnownPlan(String planId) {
+        private void openKnownPlan(String planId, @Nullable EndedInfo ended) {
             try {
-                var refusal = readPlan(context.runtime(true), planId, null);
+                var refusal = readPlan(context.runtime(true), planId, ended);
                 if (refusal != null) {
                     statusMessage = cannotOpen(planId);
                 }
@@ -3773,14 +3770,7 @@ public final class OverviewFullScreenApp {
                 return;
             }
             if (planKnown(selectedId)) {
-                try {
-                    var refusal = readPlan(context.runtime(true), selectedId, null);
-                    if (refusal != null) {
-                        statusMessage = cannotOpen(selectedId);
-                    }
-                } catch (IOException _) {
-                    statusMessage = cannotOpen(selectedId);
-                }
+                openKnownPlan(selectedId, null);
             }
         }
 
@@ -3964,16 +3954,8 @@ public final class OverviewFullScreenApp {
                                 outcome,
                                 item.reason(),
                                 OverviewFormatting.formatEndedTime(locale, item.endedAt(), clock));
-            // an ended plan the runtime refuses opens nothing: the level stays and names the refusal
-            LoadRefusal refusal;
-            try {
-                refusal = readPlan(context.runtime(true), item.id(), endedInfo);
-            } catch (IOException _) {
-                refusal = LoadRefusal.unreachable(locale, PLAN_LEVEL);
-            }
-            if (refusal != null) {
-                statusMessage = cannotOpen(item.id());
-            }
+            // an ended plan the runtime refuses opens nothing: the level stays and says so
+            openKnownPlan(item.id(), endedInfo);
         }
 
         /**
@@ -4381,15 +4363,7 @@ public final class OverviewFullScreenApp {
             }
             // A plan whose process the runtime refuses opens nothing: the level stays and names the
             // refusal, as a refused project does, so no level of the view acts on another plan.
-            LoadRefusal refusal;
-            try {
-                refusal = readPlan(context.runtime(true), itemId, null);
-            } catch (IOException _) {
-                refusal = LoadRefusal.unreachable(locale, PLAN_LEVEL);
-            }
-            if (refusal != null) {
-                statusMessage = refusal.line();
-            }
+            openKnownPlan(itemId, null);
         }
 
         private void openEndedLevel() {
@@ -4659,7 +4633,7 @@ public final class OverviewFullScreenApp {
             if (planId != null) {
                 var refusal = readPlan(runtime, planId, null);
                 if (refusal != null) {
-                    statusMessage = refusal.line();
+                    statusMessage = cannotOpen(planId);
                 }
                 return refusal == null;
             }

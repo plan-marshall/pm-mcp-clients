@@ -159,7 +159,7 @@ In the console and as direct verbs:
     [--action answer|later|withdraw]                      what to do with a decision instead of choosing an option
     [--action waive|decline|later --reason <text>]        answer a waiver request
   needs [--page <n>|--all] [--json]
-                              the list of what waits across projects, in runtime order, numbered, one page at
+                              the list of what waits across projects, grouped as the overview, numbered, one page at
                               a time or with --all every page; each item names the command that opens it (UC-PLN-7),
                               and in the console `answer <n>` takes its number (04-console). --page reads the runtime's
                               ?page=<n>; a page past the last one says so with how much waits
