@@ -339,6 +339,36 @@ function showsPlaceWithin(path: string): boolean {
 }
 
 /**
+ * Follows the position of an entry the app showed without writing it: an unnumbered entry the
+ * framework made keeps the gap after the last positioned one.
+ *
+ * @param present the position of the entry, or `null` for one without
+ */
+function trackShownPosition(present: number | null): void {
+  if (present !== null) {
+    trackedPosition = present;
+    clearGap();
+    return;
+  }
+  noteUnpositioned(window.history.state);
+  trackedPosition = null;
+}
+
+/**
+ * Numbers the entry a write creates: a push takes the place after the entry it leaves, a replace
+ * keeps that entry's position, and entries the app did not write keep their index distance.
+ *
+ * @param intent whether the write pushes or replaces
+ * @param present the position of the current entry, or `null` for one without
+ * @returns the position the written entry carries
+ */
+function positionForWrite(intent: WriteIntent, present: number | null): number {
+  if (present !== null) return intent === 'push' ? present + 1 : present;
+  if (gapBase !== null) return gapBase + gapCount + (intent === 'push' ? 1 : 0);
+  return intent === 'push' ? 1 : 0;
+}
+
+/**
  * Writes an address to the address bar, marked as the app's own.
  *
  * @param address the address to show
@@ -350,28 +380,10 @@ export function writeAddress(address: Address, intent: WriteIntent): boolean {
   if (!path) return false;
   const present = positionOfState(window.history.state);
   if (shows(path) || (intent === 'replace' && showsPlaceWithin(path))) {
-    // No write: the entry keeps its own state, which may be one the framework made and which
-    // carries no position. The current entry's position follows that state, never an older one.
-    if (present === null) {
-      noteUnpositioned(window.history.state);
-      trackedPosition = null;
-    } else {
-      trackedPosition = present;
-      clearGap();
-    }
+    trackShownPosition(present);
     return false;
   }
-  // A push takes the place just after the entry it leaves, so neighbouring positions always differ
-  // by the same amount as their history indices, also after a step back and a new push that drops
-  // the forward entries. Entries the app did not write keep their index distance in the gap.
-  let position: number;
-  if (present !== null) {
-    position = intent === 'push' ? present + 1 : present;
-  } else if (gapBase !== null) {
-    position = gapBase + gapCount + (intent === 'push' ? 1 : 0);
-  } else {
-    position = intent === 'push' ? 1 : 0;
-  }
+  const position = positionForWrite(intent, present);
   const state: MarkedState = { path, [APP_MARK]: true, [APP_POSITION]: position };
   if (intent === 'push') {
     window.history.pushState(state, '', path);
