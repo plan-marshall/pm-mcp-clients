@@ -317,12 +317,13 @@
   /** The parent epic's workstreams, once read; the grouped form of the column. */
   const epicWorkstreams = $derived(epicResource?.workstreams ?? []);
   /** The opened plan pinned beside an epic whose workstreams do not name it. */
-  const pinnedOutsideEpic = $derived(
-    epicResource && pinnedPlan && epicWorkstreams.length > 0 &&
-      !epicWorkstreams.some((stream) => stream.rows.some((row) => row.plan_id === currentPlanId))
-      ? pinnedPlan
-      : null,
-  );
+  const pinnedOutsideEpic = $derived.by<WorkRowItem | null>(() => {
+    if (!epicResource || epicWorkstreams.length === 0 || !currentPlanId) return null;
+    if (epicWorkstreams.some((stream) => stream.rows.some((row) => row.plan_id === currentPlanId))) {
+      return null;
+    }
+    return pinnedPlan ?? items.find((item) => item.id === currentPlanId) ?? null;
+  });
 
   /**
    * Brings the row the view opened into the column's own scroll box.

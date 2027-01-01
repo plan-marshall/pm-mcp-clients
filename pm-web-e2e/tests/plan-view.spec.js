@@ -417,7 +417,7 @@ test.describe('Plan and Epic Views (UC-PLN-1, UC-PLN-5)', () => {
     await expect(page).toHaveURL(/tasks\/TASK-002$/);
     const quietFeed = page.locator('[data-testid="activity-feed"]');
     await expect(page.locator('[data-testid="task-title"]')).toHaveText('TASK-002');
-    await expect(quietFeed).toContainText('No activity entries yet.');
+    await expect(quietFeed).toContainText('No activity recorded.');
     await expect(page.locator('[data-testid="activity-entry"]')).toHaveCount(0);
   });
 
