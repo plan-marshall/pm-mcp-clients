@@ -26,6 +26,8 @@ import org.awaitility.Awaitility;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * PLAN-22 D6: the filter is drawn inside the view with Esc cancelling (TE-107), Ctrl+Z leaves and
@@ -34,6 +36,8 @@ import org.junit.jupiter.api.Test;
  */
 @DisplayName("TuiInputTest")
 class TuiInputTest {
+
+    private static final String ACT_OUTPUT = "Open Questions of the act";
 
     private static TuiViewStack stack(int rows) {
         var stack = new TuiViewStack();
@@ -146,7 +150,7 @@ class TuiInputTest {
             thread.start();
             await(() -> virtual.alternateScreenActive() && shows(virtual, "row number 4"));
             virtual.type("/");
-            await(() -> virtual.screen().lines().stream().anyMatch(line -> "/".equals(line.strip())));
+            await(() -> virtual.screen().lines().stream().anyMatch(line -> "/ \u258f".equals(line.strip())));
             virtual.type("\u001bq");
             virtual.type("x");
             await(() -> virtual.screen().lines().stream().anyMatch(line -> line.startsWith("/ x")));
@@ -155,6 +159,110 @@ class TuiInputTest {
             await(() -> virtual.screen().lines().stream().noneMatch(line -> line.startsWith("/ x")));
             virtual.type("q");
             join(thread);
+        }
+    }
+
+    /** Runs a view whose {@code Enter} leaves it for an act that prints a line, and answers its result. */
+    private static Thread viewWithAnAct(VirtualScreenTerminal virtual, TuiViewStack stack,
+                        List<TuiKeyAction> seen, boolean printed, AtomicReference<TuiScreenDriver.Result> result) {
+        var driver = new TuiScreenDriver(virtual.terminal(), "en");
+        var keys = handler(stack, seen);
+        var thread = new Thread(() -> {
+            try {
+                result.set(driver.run(() -> screen(stack), action -> {
+                    if (action == TuiKeyAction.OPEN) {
+                        seen.add(action);
+                        driver.suspendFor(() -> {
+                            virtual.terminal().writer().println(ACT_OUTPUT);
+                            return printed;
+                        });
+                        return true;
+                    }
+                    return keys.handle(action);
+                }));
+            } catch (IOException exception) {
+                throw new IllegalStateException(exception);
+            }
+        });
+        thread.start();
+        await(() -> virtual.alternateScreenActive() && shows(virtual, "row number 4"));
+        return thread;
+    }
+
+    @Test
+    @DisplayName("what an act printed stays until a key is pressed, and that key acts on nothing (CR2-004)")
+    void printedActStaysUntilAKey() throws Exception {
+        try (var virtual = VirtualScreenTerminal.create(120, 30)) {
+            var seen = new CopyOnWriteArrayList<TuiKeyAction>();
+            var result = new AtomicReference<TuiScreenDriver.Result>();
+            var thread = viewWithAnAct(virtual, stack(5), seen, true, result);
+
+            virtual.type("\r");
+            await(() -> shows(virtual, "Press any key to return to the view."));
+
+            assertAll(
+                                () -> assertTrue(shows(virtual, ACT_OUTPUT), virtual.lines().toString()),
+                                () -> assertFalse(virtual.alternateScreenActive(), "the view covers nothing yet"));
+            virtual.type("\u001b[B");
+            await(() -> virtual.alternateScreenActive() && shows(virtual, "row number 4"));
+            virtual.type("q");
+            join(thread);
+            assertEquals(List.of(TuiKeyAction.OPEN, TuiKeyAction.LEAVE), seen, "the whole arrow key was the key");
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"[B,q,LEFT", "OP,q,LEFT", "[15~,q,LEFT", "[[E,q,LEFT", "'\u001b[5~',q,LEFT",
+                        "[B,'\u0003',INTERRUPTED", "[,'\u0003',INTERRUPTED", "O,'\u0003',INTERRUPTED"})
+    @DisplayName("a key pressed right after the arrow that closed the output is the view's (CR2-004)")
+    void keyBehindTheArrowReachesTheView(String arrow, String next, TuiScreenDriver.Result expected) throws Exception {
+        try (var virtual = VirtualScreenTerminal.create(120, 30)) {
+            var seen = new CopyOnWriteArrayList<TuiKeyAction>();
+            var result = new AtomicReference<TuiScreenDriver.Result>();
+            var thread = viewWithAnAct(virtual, stack(5), seen, true, result);
+            virtual.type("\r");
+            await(() -> shows(virtual, "Press any key to return to the view."));
+
+            virtual.type("\u001b" + arrow + next);
+
+            join(thread);
+            assertEquals(expected, result.get());
+            assertEquals(expected == TuiScreenDriver.Result.LEFT ? List.of(TuiKeyAction.OPEN, TuiKeyAction.LEAVE)
+                                : List.of(TuiKeyAction.OPEN), seen, "no part of the first key reached the view");
+        }
+    }
+
+    @Test
+    @DisplayName("an act that printed nothing returns to the view without a key")
+    void silentActReturnsAtOnce() throws Exception {
+        try (var virtual = VirtualScreenTerminal.create(120, 30)) {
+            var seen = new CopyOnWriteArrayList<TuiKeyAction>();
+            var result = new AtomicReference<TuiScreenDriver.Result>();
+            var thread = viewWithAnAct(virtual, stack(5), seen, false, result);
+
+            virtual.type("\r");
+            await(() -> seen.contains(TuiKeyAction.OPEN) && virtual.alternateScreenActive()
+                                && shows(virtual, "row number 4"));
+            virtual.type("q");
+
+            join(thread);
+            assertEquals(List.of(TuiKeyAction.OPEN, TuiKeyAction.LEAVE), seen);
+        }
+    }
+
+    @Test
+    @DisplayName("Ctrl+C while the output of an act stands ends the view as interrupted")
+    void interruptAtTheOutputOfAnAct() throws Exception {
+        try (var virtual = VirtualScreenTerminal.create(120, 30)) {
+            var result = new AtomicReference<TuiScreenDriver.Result>();
+            var thread = viewWithAnAct(virtual, stack(5), new CopyOnWriteArrayList<>(), true, result);
+
+            virtual.type("\r");
+            await(() -> shows(virtual, "Press any key to return to the view."));
+            virtual.type("\u0003");
+
+            join(thread);
+            assertEquals(TuiScreenDriver.Result.INTERRUPTED, result.get());
         }
     }
 

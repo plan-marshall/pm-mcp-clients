@@ -470,6 +470,7 @@ class ProjectsFullScreenTest {
             virtual.typeUntil("y\n", () -> abandonTarget.get() != null);
             assertEquals("DELETE /api/v1/entries/ent-cui/abandon", abandonTarget.get());
 
+            await(virtual::alternateScreenActive);
             virtual.type("q");
             join(thread);
         }

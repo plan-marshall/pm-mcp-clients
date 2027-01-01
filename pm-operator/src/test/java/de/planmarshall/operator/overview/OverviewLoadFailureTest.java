@@ -203,8 +203,7 @@ class OverviewLoadFailureTest {
         app.loadInitialData(context.runtime(true));
 
         assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind());
-        assertEquals("The runtime refused the request Its code is not_found (status 404); this client does not know it.",
-                            app.buildScreen().status());
+        assertEquals("\u2717 " + plan + " cannot be opened.", app.buildScreen().status());
     }
 
     /** Serves every read the overview starts with, the one at the given path with the given body. */
@@ -262,23 +261,23 @@ class OverviewLoadFailureTest {
 
     @ParameterizedTest(name = "answered with {0}")
     @ValueSource(strings = {"<html>", "[]"})
-    @DisplayName("a plan answer that cannot be read is named as that on the status line")
+    @DisplayName("a plan answer that cannot be read leaves the overview and says the plan cannot be opened")
     void unreadablePlanAnswer(String body) throws Exception {
         var plan = "plan-" + Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
         var app = overviewWith(OverviewFullScreenApp.InitialSelection.plan(plan), "/api/v1/plans/" + plan + "/process",
                             body);
 
-        assertUnreadable(String.valueOf(app.buildScreen().status()));
+        assertEquals("\u2717 " + plan + " cannot be opened.", app.buildScreen().status());
     }
 
     @ParameterizedTest(name = "answered with {0}")
     @ValueSource(strings = {"<html>", "[]"})
-    @DisplayName("a project answer that cannot be read is named as that on the status line")
+    @DisplayName("a project answer that cannot be read leaves the overview and says the project cannot be opened")
     void unreadableProjectAnswer(String body) throws Exception {
         var app = overviewWith(new OverviewFullScreenApp.InitialSelection("pm-mcp-clients", null, false),
                             "/api/v1/projects/pm-mcp-clients", body);
 
-        assertUnreadable(String.valueOf(app.buildScreen().status()));
+        assertEquals("\u2717 pm-mcp-clients cannot be opened.", app.buildScreen().status());
     }
 
     private static String lines(List<TuiRow> rows) {

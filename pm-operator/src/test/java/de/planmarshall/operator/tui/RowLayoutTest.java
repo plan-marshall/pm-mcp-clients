@@ -20,6 +20,7 @@ import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
 import org.junit.jupiter.api.DisplayName;
@@ -271,6 +272,20 @@ class RowLayoutTest {
                             () -> assertTrue(TuiLayout.displayWidth(drawn) <= 80, drawn),
                             () -> assertTrue(drawn.contains("\u2026"), "the facts are cut: " + drawn),
                             () -> assertFalse(drawn.contains(facts), drawn));
+    }
+
+    @Test
+    @DisplayName("a leading fact that is longer in the ASCII table stays whole there (CR2-072)")
+    void leadingFactStaysWholeInAscii() {
+        var lead = "\u00e4\u00f6\u00fc" + Generators.letterStrings(8, 12).next();
+        var row = RowLayout.builder()
+                            .title(Generators.letterStrings(60, 70).next())
+                            .factsLedBy(lead, lead + " \u00b7 " + Generators.letterStrings(40, 50).next())
+                            .build();
+
+        var drawn = row.composePieces(60, true, true).stream().map(RowLayout.Piece::text).collect(Collectors.joining());
+
+        assertTrue(drawn.contains(Glyphs.ascii(lead)), drawn);
     }
 
     @Test

@@ -9,9 +9,11 @@
  */
 package de.planmarshall.operator.overview;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -19,6 +21,8 @@ import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -33,9 +37,11 @@ import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
+import de.planmarshall.operator.AsciiOutput;
 import de.planmarshall.operator.ClientEnvironment;
 import de.planmarshall.operator.ConsoleNoticeBuffer;
 import de.planmarshall.operator.OperatorContext;
+import de.planmarshall.operator.OutputSafety;
 import de.planmarshall.operator.OverviewStateStore;
 import de.planmarshall.operator.epicview.EpicViewLevel;
 import de.planmarshall.operator.projects.ProjectsExplorerLevel;
@@ -75,6 +81,8 @@ class OverviewWaitsKeysTest {
     private final Clock clock = Clock.fixed(Instant.parse("2026-10-20T12:00:00Z"), ZoneOffset.UTC);
     private final List<String> reads = new CopyOnWriteArrayList<>();
     private final Map<String, String> bodyOf = new ConcurrentHashMap<>();
+
+    private final Map<String, String> terminalSize = new HashMap<>();
 
     private RuntimeFixture fixture;
     private OverviewFullScreenApp app;
@@ -123,6 +131,7 @@ class OverviewWaitsKeysTest {
     private void open(OverviewFullScreenApp.InitialSelection selection) throws IOException {
         var env = new HashMap<>(fixture.environment());
         env.put("LANG", "en_US.UTF-8");
+        env.putAll(terminalSize);
         var terminal = new DumbTerminal(new ByteArrayInputStream(new byte[0]), new ByteArrayOutputStream());
         context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env), () -> terminal, null);
         app = new OverviewFullScreenApp(context, terminal, selection, clock,
@@ -202,13 +211,16 @@ class OverviewWaitsKeysTest {
     void jumpsToTheNextWaitingRow() throws Exception {
         needs(item("decision", "\"link\":\"/api/v1/plans/fix-relay/decisions/Q-80\",\"plan\":{\"id\":\"" + plan
                             + "\",\"title\":\"Waiting plan\"}"));
+        bodyOf.put("/api/v1/projects/" + project, "{\"project_id\":\"" + project + "\",\"display_name\":\""
+                            + project + "\",\"plans\":[{\"plan_id\":\"running-plan\",\"title\":\"Running plan\","
+                            + "\"current_phase\":\"execute\",\"phase_state\":\"running\"}],\"epics\":[],"
+                            + "\"alongside_landings\":[]}");
         open();
         var waiting = rowNaming("Waiting");
-        var other = app.stack().visibleRows().stream().map(TuiRow::id)
-                            .filter(id -> !id.equals(waiting) && !app.stack().visibleRows().stream()
-                                                .filter(row -> row.id().equals(id)).findFirst().orElseThrow().needsOperator())
-                            .findFirst().orElseThrow();
-        app.stack().select(other);
+        var other = app.stack().visibleRows().stream()
+                            .filter(row -> row.selectable() && !row.needsOperator() && !row.id().equals(waiting))
+                            .map(TuiRow::id).findFirst().orElseThrow();
+        assertTrue(app.stack().select(other));
 
         keys.handle(TuiKeyAction.WAITS);
 
@@ -279,6 +291,36 @@ class OverviewWaitsKeysTest {
                                 + "\"current_phase\":\"execute\",\"phase_state\":\"running\",\"nodes\":[{\"node_id\":"
                                 + "\"execute\",\"title\":\"phase execute\",\"kind\":\"phase\",\"state\":\"running\"}],"
                                 + "\"current_position_path\":[]}");
+        }
+
+        @Test
+        @DisplayName("the keys of a plan row act on a plan the runtime serves inside its epic alone (CR2-085)")
+        void planOfAnEpicAlone() throws Exception {
+            bodyOf.put("/api/v1/projects/" + project, "{\"project_id\":\"" + project + "\",\"display_name\":\"" + project
+                                + "\",\"plans\":[],\"epics\":[{\"epic_id\":\"" + epic + "\",\"title\":\"Epic\","
+                                + "\"running_plans_count\":1,\"staged_plans_count\":0,\"plans\":[{\"plan_id\":\"" + plan
+                                + "\",\"title\":\"Plan\",\"current_phase\":\"execute\",\"phase_state\":\"waiting\","
+                                + "\"needs_operator_count\":1,\"needs_operator_kind\":\"held\"}]}],\"alongside_landings\":[]}");
+            bodyOf.put("/api/v1/plans/" + plan + "/actions", "{\"subject_id\":\"" + plan
+                                + "\",\"subject_kind\":\"plan\",\"state\":\"running\",\"actions\":[{\"action\":\"pause\","
+                                + "\"available\":true}]}");
+            openProject(false);
+            app.stack().select(plan);
+
+            keys.handle(TuiKeyAction.WAITS);
+            var holdReads = readsContaining("/api/v1/plans/" + plan + "/holds");
+            keys.menu("");
+            app.stack().select(plan);
+            keys.handle(TuiKeyAction.ACTIONS);
+            var menu = app.buildScreen().menu();
+            keys.menu("");
+            keys.handle(TuiKeyAction.EPIC);
+
+            assertAll(
+                                () -> assertFalse(holdReads.isEmpty(), reads.toString()),
+                                () -> assertNotNull(menu),
+                                () -> assertEquals(TuiLevel.Kind.PROJECT_BY_EPIC, app.stack().level().kind()),
+                                () -> assertEquals(epic, app.stack().selected().id()));
         }
 
         @Test
@@ -389,6 +431,98 @@ class OverviewWaitsKeysTest {
             assertFalse(readsContaining("/api/v1/plans/" + plan + "/holds").isEmpty(), reads.toString());
         }
 
+        @ParameterizedTest(name = "{0}")
+        @CsvSource(delimiter = '|', value = {"held|[{\"hold_id\":\"H-4\",\"plan_id\":\"PLAN\",\"kind\":\"condition\"}]|true",
+                            "asked|[]|false"})
+        @DisplayName("Enter on the step that waits opens the hold, and only without one the decision (CR2-008)")
+        void enterOnTheWaitingStep(String name, String holds, boolean held) throws Exception {
+            process();
+            bodyOf.computeIfPresent("/api/v1/plans/" + plan + "/process", (_, body) -> body
+                                .replace("\"kind\":\"phase\",\"state\":\"running\"",
+                                                    "\"kind\":\"phase\",\"state\":\"waiting_for_you\""));
+            bodyOf.put("/api/v1/plans/" + plan + "/holds", holds.replace("PLAN", plan));
+            bodyOf.put("/api/v1/plans/" + plan + "/decisions", "[{\"id\":\"Q-31\"}]");
+            var question = Generators.letterStrings(12, 20).next();
+            bodyOf.put("/api/v1/plans/" + plan + "/decisions/Q-31", """
+                                {"id": "Q-31", "title": "Strategy", "subject": "plan %s", "scope": "plan",
+                                 "blocks": "plan", "reversibility": "reversible", "plan": "%s",
+                                 "parts": [{"part_id": "1", "question": "%s",
+                                   "options": [{"key": "1", "label": "Rebase"}, {"key": "2", "label": "Keep"}]}]}
+                                """.formatted(plan, plan, question));
+            open(OverviewFullScreenApp.InitialSelection.plan(plan));
+            var printed = new StringWriter();
+            app.dialogueOutput(new PrintWriter(printed, true));
+            app.stack().select(rowNaming("phase execute"));
+            reads.clear();
+
+            var open = keys.handle(TuiKeyAction.OPEN);
+
+            assertAll(name + ": " + reads,
+                                () -> assertTrue(open, "the view stays open"),
+                                () -> assertEquals(TuiLevel.Kind.PLAN, app.stack().level().kind()),
+                                () -> assertFalse(readsContaining("/api/v1/plans/" + plan + "/holds").isEmpty()),
+                                () -> assertEquals(held, readsContaining("/decisions").isEmpty()),
+                                () -> assertEquals(!held, printed.toString().contains(question), printed.toString()),
+                                () -> assertTrue(reads.getLast().endsWith("/process") || reads.stream().skip(1)
+                                                    .anyMatch(read -> read.endsWith("/process")),
+                                                    "the plan is read again after the dialogue"));
+        }
+
+        @Test
+        @DisplayName("a refusal longer than the terminal is wide stands whole in the status row (CR2-004)")
+        void longRefusalIsNotCutAtTheBreak() throws Exception {
+            var id = "Q-" + Generators.integers(100, 999).next();
+            process();
+            bodyOf.computeIfPresent("/api/v1/plans/" + plan + "/process", (_, body) -> body
+                                .replace("\"kind\":\"phase\",\"state\":\"running\"",
+                                                    "\"kind\":\"phase\",\"state\":\"waiting_for_you\""));
+            bodyOf.put("/api/v1/plans/" + plan + "/holds", "[]");
+            bodyOf.put("/api/v1/plans/" + plan + "/decisions", "[{\"id\":\"" + id + "\"}]");
+            open(OverviewFullScreenApp.InitialSelection.plan(plan));
+            app.dialogueOutput(new PrintWriter(new StringWriter(), true));
+            app.stack().select(rowNaming("phase execute"));
+            keys.handle(TuiKeyAction.OPEN);
+            var whole = app.buildScreen().status();
+            var printed = new StringWriter();
+            int columns = whole.length() / 2;
+            terminalSize.put("COLUMNS", String.valueOf(columns));
+            open(OverviewFullScreenApp.InitialSelection.plan(plan));
+            app.dialogueOutput(AsciiOutput.of(new PrintWriter(printed, true), fixture.environment(), () -> columns));
+            app.stack().select(rowNaming("phase execute"));
+
+            keys.handle(TuiKeyAction.OPEN);
+
+            assertAll(
+                                () -> assertEquals(whole, app.buildScreen().status()),
+                                () -> assertTrue(OutputSafety.stripControlSequences(printed.toString()).lines()
+                                                                        .allMatch(line -> line.length() <= columns),
+                                                    printed.toString()));
+        }
+
+        @Test
+        @DisplayName("a decision the runtime refuses returns at once with the refusal in the status row (CR2-004)")
+        void refusedDecisionStandsInTheStatusRow() throws Exception {
+            process();
+            bodyOf.computeIfPresent("/api/v1/plans/" + plan + "/process", (_, body) -> body
+                                .replace("\"kind\":\"phase\",\"state\":\"running\"",
+                                                    "\"kind\":\"phase\",\"state\":\"waiting_for_you\""));
+            bodyOf.put("/api/v1/plans/" + plan + "/holds", "[]");
+            bodyOf.put("/api/v1/plans/" + plan + "/decisions", "[{\"id\":\"Q-31\"}]");
+            open(OverviewFullScreenApp.InitialSelection.plan(plan));
+            var printed = new StringWriter();
+            app.dialogueOutput(new PrintWriter(printed, true));
+            app.stack().select(rowNaming("phase execute"));
+
+            keys.handle(TuiKeyAction.OPEN);
+
+            var status = app.buildScreen().status();
+            assertAll(
+                                () -> assertNotNull(status, printed.toString()),
+                                () -> assertFalse(status.isBlank(), printed.toString()),
+                                () -> assertTrue(printed.toString().contains(status), status + " / " + printed),
+                                () -> assertFalse(status.startsWith("\u2717"), status));
+        }
+
         @Test
         @DisplayName("the plan view opens what waits in its own plan, whichever row is selected")
         void planView() throws Exception {
@@ -425,7 +559,8 @@ class OverviewWaitsKeysTest {
 
             assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind());
             assertEquals(1, app.stack().depth());
-            assertNotNull(app.stack().selected());
+            // The empty overview holds two message rows and no selectable row (CR2-352).
+            assertNull(app.stack().selected());
         }
 
         @Test

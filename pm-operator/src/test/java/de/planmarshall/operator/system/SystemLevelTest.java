@@ -17,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import de.planmarshall.api.system.CleanupSummary;
 import de.planmarshall.api.system.ModelMetric;
@@ -236,13 +237,13 @@ class SystemLevelTest {
         assertTrue(withProject.breadcrumb("en").contains("pm-mcp-clients"), withProject.breadcrumb("en"));
         assertTrue(level().breadcrumb("en", SystemLevel.Section.WORKERS).contains("Workers"));
 
-        var footer = level().footer("en");
+        var footer = level().footer("en", Set.of());
         assertTrue(footer.contains("w window"), footer);
         assertTrue(footer.contains("b by role"), footer);
         assertTrue(footer.contains("p per project"), footer);
-        assertTrue(withProject.footer("en").contains("b by role"), withProject.footer("en"));
-        assertTrue(withProject.footer("en").contains("p all projects"), withProject.footer("en"));
-        assertTrue(level().withChoice(SystemWindow.HOUR, "role", null).footer("en").contains("b by model"));
+        assertTrue(withProject.footer("en", Set.of()).contains("b by role"), withProject.footer("en", Set.of()));
+        assertTrue(withProject.footer("en", Set.of()).contains("p all projects"), withProject.footer("en", Set.of()));
+        assertTrue(level().withChoice(SystemWindow.HOUR, "role", null).footer("en", Set.of()).contains("b by model"));
     }
 
     @Test

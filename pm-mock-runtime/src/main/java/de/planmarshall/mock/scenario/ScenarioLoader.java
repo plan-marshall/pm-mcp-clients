@@ -15,6 +15,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -1760,7 +1761,10 @@ public class ScenarioLoader {
             switch (routeKey) {
                 case "GET /api/v1/projects" -> ProjectExplorer.fromMap(map);
                 case "GET /api/v1/reports" -> ReportsPage.fromMap(map);
-                case "GET /api/v1/overview" -> ProjectOverviewResponse.fromJson(JsonTree.write(map));
+                case "GET /api/v1/overview" -> {
+                    ProjectOverviewResponse.fromJson(JsonTree.write(map));
+                    validateOverviewInstants(map);
+                }
                 case "GET /api/v1/system" -> SystemSnapshot.fromMap(map);
                 case "GET /api/v1/workflows/catalogue" -> WorkflowCatalogue.fromMap(map);
                 case "GET /api/v1/system/cleanup" -> CleanupJob.fromMap(map);
@@ -1773,6 +1777,36 @@ public class ScenarioLoader {
         } catch (IOException | RuntimeException e) {
             throw new ScenarioValidationException(scenario, null, "routes." + routeKey + "." + FIELD_REPRESENTATION,
                     "representation does not decode with the pm-api codec: " + e.getMessage());
+        }
+    }
+
+    /**
+     * A scenario's overview instants are part of its contract: a malformed one fails the load even
+     * though the client reads a malformed answer tolerantly.
+     *
+     * @param map the overview representation
+     * @throws IOException when a time is no instant
+     */
+    private static void validateOverviewInstants(Map<String, Object> map) throws IOException {
+        if (!(map.get("projects") instanceof List<?> projects)) {
+            return;
+        }
+        for (var entry : projects) {
+            var project = JsonTree.asObject(entry);
+            if (project != null) {
+                requireInstant(JsonTree.string(project, "last_activity_at"));
+            }
+        }
+    }
+
+    private static void requireInstant(@Nullable String raw) throws IOException {
+        if (raw == null || raw.isBlank()) {
+            return;
+        }
+        try {
+            Instant.parse(raw);
+        } catch (DateTimeParseException _) {
+            throw new IOException("last_activity_at is no instant: " + raw);
         }
     }
 

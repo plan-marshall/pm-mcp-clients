@@ -137,7 +137,11 @@ public record WorkActionsClient(OperatorContext context) {
      * @throws IOException when the runtime refuses or cannot be reached
      */
     public List<HoldRecord> holds(String kind, String id) throws IOException {
-        var response = context.runtime(true).send(HttpRequest.get(prefix(kind) + path(id) + "/holds"));
+        return holds(context.runtime(true), kind, id);
+    }
+
+    private static List<HoldRecord> holds(RuntimeClient runtime, String kind, String id) throws IOException {
+        var response = runtime.send(HttpRequest.get(prefix(kind) + path(id) + "/holds"));
         if (response.status() != 200) {
             throw new OperatorRefusedException(kind + " holds", response);
         }
@@ -161,7 +165,21 @@ public record WorkActionsClient(OperatorContext context) {
      * @throws IOException when the runtime refuses or cannot be reached
      */
     public @Nullable HoldRecord hold(String kind, String id) throws IOException {
-        var holds = holds(kind, id);
+        return hold(context.runtime(true), kind, id);
+    }
+
+    /**
+     * Reads the hold through the client of the caller, so that a view that reads again by itself starts no
+     * runtime and waits no longer than its other reads.
+     *
+     * @param runtime the runtime client the read goes through
+     * @param kind    the kind of the subject: {@code plan} or {@code epic}
+     * @param id      the subject
+     * @return the subject's first hold, or {@code null} when it has none
+     * @throws IOException when the runtime refuses or cannot be reached
+     */
+    public @Nullable HoldRecord hold(RuntimeClient runtime, String kind, String id) throws IOException {
+        var holds = holds(runtime, kind, id);
         return holds.isEmpty() ? null : holds.getFirst();
     }
 
@@ -918,7 +936,20 @@ public record WorkActionsClient(OperatorContext context) {
      * @throws IOException when the runtime refuses or cannot be reached
      */
     public EpicResource epic(String epicId) throws IOException {
-        var response = context.runtime(true).send(HttpRequest.get(EPICS + path(epicId)));
+        return epic(context.runtime(true), epicId);
+    }
+
+    /**
+     * Reads an epic through the client of the caller, so that a view that reads again by itself never
+     * starts a runtime the operator stopped.
+     *
+     * @param runtime the runtime client the read goes through
+     * @param epicId  the epic
+     * @return the epic as a resource
+     * @throws IOException when the runtime refuses or cannot be reached
+     */
+    public EpicResource epic(RuntimeClient runtime, String epicId) throws IOException {
+        var response = runtime.send(HttpRequest.get(EPICS + path(epicId)));
         if (response.status() != 200) {
             throw new OperatorRefusedException("epic", response);
         }

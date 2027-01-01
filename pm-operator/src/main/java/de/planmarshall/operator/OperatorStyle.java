@@ -9,6 +9,7 @@
  */
 package de.planmarshall.operator;
 
+import java.util.List;
 import java.util.Locale;
 import lombok.experimental.UtilityClass;
 import org.jline.terminal.Terminal;
@@ -169,6 +170,19 @@ public class OperatorStyle {
             return line;
         }
         return line.substring(0, line.length() - text.length()) + REFUSED_MARK + text;
+    }
+
+    /**
+     * @param line a line of refusal without its colours
+     * @return the sentence without the leading mark, for a place that has a sign of its own
+     */
+    public static String withoutRefusedMark(String line) {
+        for (var mark : List.of(REFUSED_MARK, Glyphs.ascii(REFUSED_MARK))) {
+            if (line.startsWith(mark)) {
+                return line.substring(mark.length()).strip();
+            }
+        }
+        return line;
     }
 
     /**

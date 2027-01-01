@@ -12,10 +12,12 @@ package de.planmarshall.operator.overview;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.display.Display;
@@ -123,28 +125,44 @@ public final class ProjectWorkLevel {
      * @return list of TUI rows
      */
     public List<TuiRow> rows(String locale, Clock clock, boolean helpVisible) {
-        if (detail.plans().isEmpty() && detail.epics().isEmpty()
-                            && detail.alongsideLandings().isEmpty() && !setupNeedsOperator) {
-            var emptyText = MessageCatalogue.format(locale, "overview.projects.none_active", Map.of());
-            return List.of(TuiRow.leaf(EMPTY_PROJECT_ROW_ID, emptyText));
-        }
-
         var rows = new ArrayList<TuiRow>();
         if (byEpic) {
             buildByEpicRows(rows, locale, clock, helpVisible);
         } else {
             buildByPlanRows(rows, locale, clock, helpVisible);
         }
-
         buildAlongsideRows(rows, locale);
+        if (rows.isEmpty()) {
+            // A project view with nothing to show says so (CR2-085).
+            rows.addAll(noPlansRows(locale));
+        }
         return rows;
     }
 
+    private List<TuiRow> noPlansRows(String locale) {
+        var project = OverviewFormatting.clean(detail.displayName());
+        return List.of(
+                            TuiRow.message(EMPTY_PROJECT_ROW_ID, MessageCatalogue.format(locale,
+                                                "operator.overview.project.no_plans", Map.of("project", project))),
+                            TuiRow.message(EMPTY_PROJECT_ROW_ID + ".fix", MessageCatalogue.format(locale,
+                                                "operator.overview.project.no_plans.fix", Map.of())));
+    }
+
     private void buildByPlanRows(List<TuiRow> rows, String locale, Clock clock, boolean helpVisible) {
-        var sorted = OverviewFormatting.sortPlans(detail.plans());
-        for (var plan : sorted) {
+        for (var plan : OverviewFormatting.sortPlans(plansOf(detail))) {
             rows.add(formatPlanRow(plan, locale, clock, helpVisible, null, false));
         }
+    }
+
+    /**
+     * @param detail the project
+     * @return the project's plans and those the runtime serves inside an epic alone, each once
+     */
+    static List<ActivePlanSummary> plansOf(ProjectDetailResponse detail) {
+        var all = new LinkedHashMap<String, ActivePlanSummary>();
+        Stream.concat(detail.plans().stream(), detail.epics().stream().flatMap(epic -> epic.plans().stream()))
+                            .forEach(plan -> all.putIfAbsent(plan.planId(), plan));
+        return List.copyOf(all.values());
     }
 
     private void buildByEpicRows(List<TuiRow> rows, String locale, Clock clock, boolean helpVisible) {
@@ -177,8 +195,8 @@ public final class ProjectWorkLevel {
                             .toList();
         if (!withoutEpic.isEmpty()) {
             var header = MessageCatalogue.format(locale, "overview.group.without_epic", Map.of());
-            rows.add(new TuiRow(GROUP_WITHOUT_EPIC_ID,
-                                List.of(TuiSegment.styled(header, Style.Role.PLACE)), null, false, false));
+            rows.add(TuiRow.heading(GROUP_WITHOUT_EPIC_ID,
+                                List.of(TuiSegment.styled(header, Style.Role.PLACE)), false, true));
             for (var plan : OverviewFormatting.sortPlans(withoutEpic)) {
                 rows.add(formatPlanRow(plan, locale, clock, helpVisible, null, false));
             }
@@ -260,11 +278,13 @@ public final class ProjectWorkLevel {
     private static List<String> buildPlanDetailParts(ActivePlanSummary plan, String locale, Clock clock,
                         boolean helpVisible, boolean insideEpic) {
         var detailParts = new ArrayList<String>();
-        appendTimeDetails(detailParts, plan, locale, clock);
         if (plan.tasksTotal() > 0 || "refine".equalsIgnoreCase(plan.currentPhase())) {
             detailParts.add(MessageCatalogue.format(locale, "overview.progress.tasks",
                                 Map.of("done", plan.tasksDone(), "total", plan.tasksTotal())));
         }
+        // The pull request stands before the times so a narrow details line keeps it (CR2-338).
+        appendPrDetails(detailParts, plan, locale, helpVisible);
+        appendTimeDetails(detailParts, plan, locale, clock);
         if (!insideEpic && plan.epicTitle() != null && !plan.epicTitle().isBlank()) {
             detailParts.add(MessageCatalogue.format(locale, "overview.plan.belongs_to",
                                 Map.of("epic", OverviewFormatting.marked(plan.epicMark(),
@@ -279,7 +299,6 @@ public final class ProjectWorkLevel {
         if (queuedRevision != null) {
             detailParts.add(ChatRevisionText.line(locale, queuedRevision, plan.planId()));
         }
-        appendPrDetails(detailParts, plan, locale, helpVisible);
         return detailParts;
     }
 
@@ -319,8 +338,8 @@ public final class ProjectWorkLevel {
         }
 
         var header = MessageCatalogue.format(locale, "overview.group.alongside", Map.of());
-        rows.add(new TuiRow(GROUP_ALONGSIDE_ID, List.of(TuiSegment.styled(header, Style.Role.PLACE)), null,
-                            false, false));
+        rows.add(TuiRow.heading(GROUP_ALONGSIDE_ID, List.of(TuiSegment.styled(header, Style.Role.PLACE)),
+                            false, true));
 
         for (var landing : landings) {
             rows.add(formatLandingRow(locale, landing));
@@ -349,8 +368,9 @@ public final class ProjectWorkLevel {
                                 Map.of("count", count, "state", state));
         } else {
             var unitTitle = OverviewFormatting.clean(Display.title(locale, null, landing.unit()));
-            text = MessageCatalogue.format(locale, "overview.landing.unit",
-                                Map.of("unit", unitTitle, "state", state));
+            // The failed row's need cell already names the kind: never repeat it in the title (CR2-076).
+            var key = failed ? "overview.landing.only" : "overview.landing.unit";
+            text = MessageCatalogue.format(locale, key, Map.of("unit", unitTitle, "state", state));
         }
 
         var id = "landing:" + (landing.unit() != null ? landing.unit() : landing.kind());

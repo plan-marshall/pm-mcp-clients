@@ -90,7 +90,7 @@ class ActionsFullScreenTest {
                                 control.requests().toString());
             assertTrue(control.bodies().stream().anyMatch(body -> body.contains("\"point\":\"task\"")),
                                 control.bodies().toString());
-            ControlFixture.await(virtual::alternateScreenActive);
+            ControlFixture.returnToView(virtual);
             virtual.type("q");
             ControlFixture.join(thread);
         }
@@ -110,7 +110,7 @@ class ActionsFullScreenTest {
             assertTrue(control.requests().stream().anyMatch(
                                                     request -> request.endsWith("/api/v1/plans/relay-metrics/actions/start")),
                                 control.requests().toString());
-            ControlFixture.await(virtual::alternateScreenActive);
+            ControlFixture.returnToView(virtual);
             virtual.type("q");
             ControlFixture.join(thread);
         }
@@ -135,7 +135,7 @@ class ActionsFullScreenTest {
                                 control.requests().toString());
             assertTrue(control.bodies().stream().anyMatch(body -> body.contains("\"act\":\"retry\"")),
                                 control.bodies().toString());
-            ControlFixture.await(virtual::alternateScreenActive);
+            ControlFixture.returnToView(virtual);
             virtual.type("q");
             ControlFixture.join(thread);
         }
@@ -243,7 +243,7 @@ class ActionsFullScreenTest {
                                 control.requests().toString());
             // The dialogue asks its reason first; leaving there sends nothing.
             virtual.typeUntil("q\r", () -> out.toString().contains("Nothing was sent."));
-            ControlFixture.await(virtual::alternateScreenActive);
+            ControlFixture.returnToView(virtual);
             virtual.type("q");
             ControlFixture.join(thread);
         }
@@ -256,12 +256,13 @@ class ActionsFullScreenTest {
         try (var virtual = VirtualScreenTerminal.create(160, 45)) {
             var context = control.context(virtual);
             var thread = openProject(context, virtual);
-            select(virtual, "landing CI failure");
+            select(virtual, "CI failure");
             virtual.typeUntil("a", () -> ControlFixture.shows(virtual, "Retry now"));
             virtual.typeUntil("r", () -> control.requests().stream().anyMatch(
                                 request -> request.contains("/landings/remediation.ci-failure/actions/retry")));
             assertTrue(control.requests().stream().anyMatch(
                                 request -> request.contains("/landings/remediation.ci-failure/actions/retry")));
+            ControlFixture.returnToView(virtual);
             virtual.type("q");
             ControlFixture.join(thread);
         }
@@ -280,7 +281,7 @@ class ActionsFullScreenTest {
             virtual.typeUntil("h", () -> out.toString().contains("The cursor is written late."));
             virtual.typeUntil("\r", () -> out.toString().contains("Left the chat; it stays with fix-relay."));
             assertTrue(out.toString().contains("Left the chat; it stays with fix-relay."), out.toString());
-            ControlFixture.await(virtual::alternateScreenActive);
+            ControlFixture.returnToView(virtual);
             virtual.type("q");
             ControlFixture.join(thread);
         }

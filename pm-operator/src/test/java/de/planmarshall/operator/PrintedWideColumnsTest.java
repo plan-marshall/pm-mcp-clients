@@ -211,7 +211,7 @@ class PrintedWideColumnsTest {
                                                     null, planLocations.get(2), since.minusSeconds(120), "plan"),
                                 new NeedsOperatorItem(NeedsOperatorKind.HELD, null, project, epic,
                                                     planLocations.get(0), since.minusSeconds(180), "plan"));
-            var summary = new ProjectSummary(projectId, projectTitle, 3, 0, 3, "landing_failed", false, NOW, null);
+            var summary = new ProjectSummary(projectId, projectTitle, 3, 0, 3, "landing_failed", false, NOW, null, false);
             var overview = new ProjectOverviewResponse(List.of(summary));
             var needs = new NeedsOperatorPage(1, 1, false, false, items.size(), items);
             fixture.start((request, response) -> {
@@ -267,6 +267,8 @@ class PrintedWideColumnsTest {
                                 () -> assertEquals(0, exitCode, err.toString()),
                                 () -> assertEquals(items.size(), rows.size(), String.join("\n", lines)),
                                 () -> assertTrue(rows.stream().noneMatch(row -> row.contains("\u2026")), rows.toString()));
+            // The groups of the overview: the decision, the failed landing, then the holds.
+            var printed = List.of(items.get(2), items.get(0), items.get(1), items.get(3));
             // Every column is as wide as its longest cell: the number takes two cells, and the act, the
             // id and the scope follow it, each behind one blank.
             var scope = MessageCatalogue.format("de", "common.kind.plan", Map.of());
@@ -277,7 +279,7 @@ class PrintedWideColumnsTest {
             int subjectStart = scopeStart + TuiLayout.displayWidth(scope) + 1;
             var commandStarts = new ArrayList<Integer>();
             for (int index = 0; index < items.size(); index++) {
-                var item = items.get(index);
+                var item = printed.get(index);
                 var line = rows.get(index);
                 var number = String.valueOf(index + 1);
                 var act = actOf(item);

@@ -228,7 +228,7 @@ public final class EpicViewLevel {
             return rows;
         }
         if (epic.workstreams().isEmpty() && epic.sources().isEmpty() && epic.events().isEmpty()) {
-            rows.add(TuiRow.leaf("empty", MessageCatalogue.format(locale, "operator.epic.empty", Map.of())));
+            rows.add(TuiRow.message("empty", MessageCatalogue.format(locale, "operator.epic.empty", Map.of())));
             return rows;
         }
         appendWorkstreams(rows, locale);

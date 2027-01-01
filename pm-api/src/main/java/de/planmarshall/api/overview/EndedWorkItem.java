@@ -11,6 +11,7 @@ package de.planmarshall.api.overview;
 
 import java.io.IOException;
 import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -130,7 +131,12 @@ public record EndedWorkItem(
         if (endedAtStr == null) {
             throw new JsonFormatException("Missing ended_at in EndedWorkItem");
         }
-        Instant endedAt = Instant.parse(endedAtStr);
+        Instant endedAt;
+        try {
+            endedAt = Instant.parse(endedAtStr);
+        } catch (DateTimeParseException _) {
+            throw new JsonFormatException("Member ended_at is no instant in EndedWorkItem");
+        }
 
         return new EndedWorkItem(
                 id,
