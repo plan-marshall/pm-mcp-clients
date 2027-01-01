@@ -322,9 +322,9 @@ class CredentialsCommandTest {
         assertAll(
                             () -> assertEquals(ConfigAspectRun.EXIT_MISSING_INPUT, set, setText),
                             () -> assertTrue(setText.contains("run it without --no-input"), setText),
-                            () -> assertFalse(setText.contains("stored"), setText),
+                            () -> assertFalse(setText.contains("Token github stored"), setText),
                             () -> assertEquals(ConfigAspectRun.EXIT_MISSING_INPUT, rotate, rotateText),
-                            () -> assertFalse(rotateText.contains("stored"), rotateText));
+                            () -> assertFalse(rotateText.contains("Token github stored"), rotateText));
     }
 
     @Test
@@ -335,6 +335,32 @@ class CredentialsCommandTest {
         assertEquals(0, code);
         assertTrue(out.toString().contains("entry"), out.toString());
         assertTrue(out.toString().contains("github"), out.toString());
+    }
+
+    @Test
+    @DisplayName("CR2-032: status shows the state, kind, expiry and store of the entry")
+    void statusShowsStateKindExpiryAndStore() throws Exception {
+        fixture.start((request, response) -> {
+            if ("/api/v1/credentials/github".equals(request.target())) {
+                response.json(200, """
+                                    {"status":"present","provider":"GitHub","kind":"fine-grained",
+                                     "expires_in_days":9,"expired":false,"token_path":"os"}
+                                    """);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var code = run(context(""), "credentials", "status", "github");
+
+        var text = TestText.plain(out.toString());
+        assertAll(
+                            () -> assertEquals(0, code, text + err),
+                            () -> assertTrue(text.contains("State"), text),
+                            () -> assertTrue(text.contains("stored"), text),
+                            () -> assertTrue(text.contains("fine-grained"), text),
+                            () -> assertTrue(text.contains("expires in 9 days"), text),
+                            () -> assertTrue(text.contains("system keychain"), text));
     }
 
     @Test
@@ -473,11 +499,30 @@ class CredentialsCommandTest {
     }
 
     @Test
-    @DisplayName("the verb without a subcommand is a usage error: its usage on stderr, exit code 2")
-    void usage() {
+    @DisplayName("the verb without a subcommand lists the credentials with their state, store, expiry and renew command")
+    void usage() throws Exception {
+        PmOperatorTest.writeLiveRecord(fixture);
+        fixture.start((request, response) -> {
+            if ("/api/v1/machine/settings".equals(request.target())) {
+                response.json(200, """
+                                    {"revision":1,"aspects":[],"consents":[],"credentials":[
+                                      {"key":"github","provider":"GitHub","kind":"fine-grained",
+                                       "expires_in_days":9,"expired":false}]}
+                                    """);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
         var code = run(context(""), "credentials");
-        assertEquals(2, code);
-        assertTrue(TestText.plain(err.toString()).contains("Usage: pm-operator credentials"), err.toString());
-        assertEquals("", out.toString());
+
+        var text = TestText.plain(out.toString());
+        assertAll(
+                            () -> assertEquals(0, code, text + err),
+                            () -> assertTrue(text.contains("github"), text),
+                            () -> assertTrue(text.contains("GitHub"), text),
+                            () -> assertTrue(text.contains("expires in 9 days"), text),
+                            () -> assertTrue(text.contains("credentials rotate github"), text),
+                            () -> assertEquals("", err.toString()));
     }
 }

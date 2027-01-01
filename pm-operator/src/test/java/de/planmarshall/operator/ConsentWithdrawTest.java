@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.jline.terminal.impl.DumbTerminal;
 
+import de.planmarshall.api.onboarding.ConsentKind;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 
 import org.junit.jupiter.api.AfterEach;
@@ -445,6 +446,26 @@ class ConsentWithdrawTest {
                                      {"consent_id":"con-provider","kind":"transcribe_provider","status":"remembered",
                                       "remember":true,"channel":"web","provider":"openai"}]}
                         """;
+
+    @Test
+    @DisplayName("every ConsentKind names the step it will be asked again in, the kit kinds with a step of their own")
+    void everyConsentKindNamesItsStep() throws Exception {
+        for (var kind : ConsentKind.values()) {
+            acts.clear();
+            out.getBuffer().setLength(0);
+            err.getBuffer().setLength(0);
+            var settings = SETTINGS_HEAD + "\"consents\":[{\"consent_id\":\"con-k\",\"kind\":\""
+                                + kind.wireValue()
+                                + "\",\"status\":\"remembered\",\"remember\":true,\"channel\":\"terminal\"}]}";
+            fixture(settings, 200, WITHDRAWN);
+
+            int code = run("", CONFIG, CONSENTS, WITHDRAW, kind.wireValue(), "--yes");
+
+            assertAll(kind.wireValue(),
+                                () -> assertEquals(0, code, out + err.toString()),
+                                () -> assertTrue(out.toString().contains("Asked again in "), out.toString()));
+        }
+    }
 
     private static final String SETTINGS = SETTINGS_HEAD + """
                          "consents":[{"consent_id":"con-harnesses","kind":"scan_harnesses","status":"remembered",

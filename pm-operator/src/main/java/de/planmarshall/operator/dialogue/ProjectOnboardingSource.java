@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.json.JsonTree;
@@ -45,6 +46,7 @@ public final class ProjectOnboardingSource implements StateDialogue.Source {
     private final OperatorGate gate;
     private final String path;
     private final boolean entryScoped;
+    private final @Nullable String projectId;
 
     /**
      * @param runtime   the runtime client
@@ -53,14 +55,22 @@ public final class ProjectOnboardingSource implements StateDialogue.Source {
      */
     public ProjectOnboardingSource(RuntimeClient runtime, OperatorGate gate, String projectId) {
         this(runtime, gate, PROJECTS_API + OperatorUrlUtil.encodePathSegment(
-                            Objects.requireNonNull(projectId, "projectId")) + "/setup", false);
+                            Objects.requireNonNull(projectId, "projectId")) + "/setup", false,
+                            projectId);
     }
 
-    private ProjectOnboardingSource(RuntimeClient runtime, OperatorGate gate, String path, boolean entryScoped) {
+    private ProjectOnboardingSource(RuntimeClient runtime, OperatorGate gate, String path, boolean entryScoped,
+                        @Nullable String projectId) {
         this.runtime = Objects.requireNonNull(runtime, "runtime");
         this.gate = Objects.requireNonNull(gate, "gate");
         this.path = path;
         this.entryScoped = entryScoped;
+        this.projectId = projectId;
+    }
+
+    @Override
+    public @Nullable String projectId() {
+        return projectId;
     }
 
     /**
@@ -74,7 +84,7 @@ public final class ProjectOnboardingSource implements StateDialogue.Source {
      */
     public static ProjectOnboardingSource forEntry(RuntimeClient runtime, OperatorGate gate, String entryId) {
         return new ProjectOnboardingSource(runtime, gate, ENTRIES_API + OperatorUrlUtil.encodePathSegment(
-                            Objects.requireNonNull(entryId, "entryId")), true);
+                            Objects.requireNonNull(entryId, "entryId")), true, null);
     }
 
     @Override

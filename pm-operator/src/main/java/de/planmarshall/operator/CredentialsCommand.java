@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
@@ -28,11 +29,13 @@ import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.onboarding.ConsentKind;
+import de.planmarshall.api.onboarding.MachineCredentialStatus;
 import de.planmarshall.api.onboarding.MachineSettingsRecord;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
 import de.planmarshall.operator.dialogue.LineReaders;
 import de.planmarshall.operator.dialogue.PromptKeys;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.Style;
 
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
@@ -115,9 +118,50 @@ public final class CredentialsCommand implements Callable<Integer> {
     }
 
     @Override
-    public Integer call() {
-        // A group verb without its sub-verb is a usage error: the usage on stderr, exit code 2.
-        return Usage.missingSubcommand(spec);
+    public Integer call() throws IOException {
+        var out = spec.commandLine().getOut();
+        var locale = locale();
+        var response = context.runtime(true).send(HttpRequest.get("/api/v1/machine/settings"));
+        if (response.status() != 200) {
+            return Usage.missingSubcommand(spec);
+        }
+        MachineSettingsRecord settings;
+        try {
+            settings = MachineSettingsRecord.fromJson(response.bodyText());
+        } catch (IOException _) {
+            return Usage.missingSubcommand(spec);
+        }
+        if (settings.credentials().isEmpty()) {
+            out.println(MessageCatalogue.format(locale, "operator.credentials.list.none", Map.of()));
+            out.flush();
+            return 0;
+        }
+        out.println(OperatorStyle.of(context).paint(Style.Role.PLACE,
+                            MessageCatalogue.format(locale, "operator.credentials.list.title", Map.of())));
+        for (var entry : settings.credentials()) {
+            out.println(MessageCatalogue.format(locale, "operator.credentials.list.row", Map.of(
+                                "key", TerminalSanitizer.sanitizeLine(entry.key()),
+                                "provider", TerminalSanitizer.sanitizeLine(entry.provider()),
+                                "kind", TerminalSanitizer.sanitizeLine(entry.kind()),
+                                "expiry", listExpiry(locale, entry))));
+        }
+        out.flush();
+        return 0;
+    }
+
+    private static String listExpiry(String locale, MachineCredentialStatus entry) {
+        if (entry.expired()) {
+            var held = entry.heldPlan();
+            return MessageCatalogue.format(locale, held == null
+                                                    ? "operator.settings.tokens.expired_unknown"
+                                                    : "operator.settings.tokens.expired",
+                                held == null ? Map.of() : Map.of(COUNT, held));
+        }
+        if (entry.expiresInDays() != null) {
+            return MessageCatalogue.format(locale, "operator.settings.tokens.expires",
+                                Map.of("days", entry.expiresInDays()));
+        }
+        return MessageCatalogue.format(locale, "operator.settings.tokens.no_expiry", Map.of());
     }
 
     private String locale() {
@@ -154,6 +198,22 @@ public final class CredentialsCommand implements Callable<Integer> {
         err.flush();
         statusFailed = true;
         return null;
+    }
+
+    private static String stateText(@Nullable Map<String, Object> status, String locale) {
+        var wire = status != null ? JsonTree.string(status, STATUS) : null;
+        if (wire == null || wire.isBlank()) {
+            return MessageCatalogue.format(locale, "operator.credentials.state.unknown", Map.of());
+        }
+        var known = switch (wire.toLowerCase(Locale.ROOT)) {
+            case "present" -> "operator.credentials.state.present";
+            case "verified" -> "operator.credentials.state.verified";
+            case "unverified" -> "operator.credentials.state.unverified";
+            case "expiring" -> "operator.credentials.state.expiring";
+            default -> null;
+        };
+        return known != null ? MessageCatalogue.format(locale, known, Map.of())
+                            : TerminalSanitizer.sanitizeLine(wire);
     }
 
     private static boolean isPresent(@Nullable Map<String, Object> status) {
@@ -359,6 +419,7 @@ public final class CredentialsCommand implements Callable<Integer> {
         var classic = MessageCatalogue.format(locale, "operator.credentials.kind_classic", Map.of());
         var chosen = prompt(out, terminal)
                             .title(MessageCatalogue.format(locale, "operator.credentials.kind_prompt", Map.of()))
+                            .explanation(MessageCatalogue.format(locale, "operator.credentials.kind_explain", Map.of()))
                             .askKeys(PromptKeys.of(locale).key("1", fineGrained).key("2", classic), "--kind");
         var first = "1".equals(chosen);
         out.println(MessageCatalogue.format(locale, KIND_LABEL, Map.of()) + "  " + (first ? fineGrained : classic));
@@ -632,8 +693,20 @@ public final class CredentialsCommand implements Callable<Integer> {
                 RefusalRenderer.local(spec.commandLine().getErr(), context, NOT_PRESENT, Map.of(KEY, key));
                 return PmOperator.EXIT_FAILURE;
             }
-            out.println(MessageCatalogue.format(command.locale(), "operator.credentials.entry",
-                                Map.of()) + "  " + providerHint(status, command.locale()));
+            var locale = command.locale();
+            out.println(MessageCatalogue.format(locale, "operator.credentials.header", Map.of(
+                                "title", TerminalSanitizer.sanitizeLine(key))));
+            out.println("  " + pad(out, MessageCatalogue.format(locale, "operator.credentials.entry", Map.of()))
+                                + MessageCatalogue.format(locale, "operator.credentials.entry_value",
+                                Map.of(KEY, TerminalSanitizer.sanitizeLine(key), "providers", providerHint(status, locale))));
+            out.println("  " + pad(out, MessageCatalogue.format(locale, "operator.credentials.state_label", Map.of()))
+                                + stateText(status, locale));
+            out.println("  " + pad(out, MessageCatalogue.format(locale, KIND_LABEL, Map.of()))
+                                + TerminalSanitizer.sanitizeLine(kindOf(status, locale)));
+            out.println("  " + pad(out, MessageCatalogue.format(locale, "operator.credentials.expiry_label", Map.of()))
+                                + command.expiryOf(status, locale));
+            out.println("  " + pad(out, MessageCatalogue.format(locale, "operator.credentials.store_label", Map.of()))
+                                + storeHint(status, locale));
             out.flush();
             return 0;
         }
@@ -769,8 +842,17 @@ public final class CredentialsCommand implements Callable<Integer> {
             context.gate().verify();
             var facts = new LinkedHashMap<String, String>();
             facts.put("current", store);
+            var out = spec.commandLine().getOut();
+            var locale = context.clientEnvironment().locale();
+            var target = MessageCatalogue.hasKey(locale, "onboard.value." + store)
+                                ? MessageCatalogue.format(locale, "onboard.value." + store, Map.of())
+                                : store;
+            out.println(OperatorStyle.of(context).paint(Style.Role.PLACE,
+                                MessageCatalogue.format(locale, "operator.credentials.migrate_heading",
+                                                    Map.of("store", TerminalSanitizer.sanitizeLine(target)))));
+            out.flush();
             var answers = new ConfigAspectRun.Answers(facts, List.of(), false, false, false, noInput).offering(spec);
-            var outcome = ConfigAspectRun.runFor(context, spec.commandLine().getOut(),
+            var outcome = ConfigAspectRun.runFor(context, out,
                                 spec.commandLine().getErr(), CREDENTIALS, answers);
             return outcome.exitCode();
         }

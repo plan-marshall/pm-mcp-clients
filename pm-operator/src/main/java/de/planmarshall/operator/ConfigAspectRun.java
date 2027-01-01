@@ -12,6 +12,7 @@ package de.planmarshall.operator;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -306,10 +307,13 @@ final class ConfigAspectRun {
                                 (loc, stateId) -> new ChoicePrompt(reader, out, loc, stateId).style(style)).style(style);
             dialogue.run();
         } catch (StartPrompt.MissingInputException missing) {
-            reportUnused(source);
+            var stopped = new StateDialogue.Frame(missing.state(), "operator_wait", 1, 1, null,
+                                source.lastFacts(), List.of());
             out.println(MessageCatalogue.format(locale, "operator.config.aspect_stopped", Map.of()));
+            var title = StateDialogue.hasTitleOf(locale, stopped) ? StateDialogue.titleOf(locale, stopped)
+                                : missing.state();
             out.println(MessageCatalogue.format(locale, "operator.config.aspect_stopped_state",
-                                Map.of(STATE, missing.state())));
+                                Map.of(STATE, title)));
             out.println(MessageCatalogue.format(locale, "operator.config.needs_choice",
                                 Map.of("option", missing.need())));
             out.flush();
@@ -368,21 +372,34 @@ final class ConfigAspectRun {
      * @param aspect the aspect's verb name
      */
     private void reportChanges(AspectRunSource source, String aspect) {
+        List<ConfigValueResource> values = null;
+        try {
+            var configPath = OperatorUrlUtil.appendScope(ConfigCommand.CONFIG_PATH, project, null);
+            var response = context.runtime(true).send(HttpRequest.get(configPath));
+            if (response.status() == 200) {
+                values = ConfigCommand.parseValues(response.bodyText());
+            }
+        } catch (IOException _) {
+            // The values line is informational; a runtime that cannot read them changes no result.
+        }
+        var shown = new HashSet<String>();
+        if (values != null) {
+            for (var value : values) {
+                if (AspectOwnedKeys.owningAspect(value.key()).map(aspect::equals).orElse(false)) {
+                    shown.add(fieldOf(value.key()));
+                }
+            }
+            printValues(source, aspect, values);
+        }
         for (var entry : source.lastFacts().entrySet()) {
+            if (shown.contains(entry.getKey())) {
+                continue;
+            }
             var labelKey = "onboard.field." + entry.getKey();
             if (entry.getValue() instanceof String text && !text.isBlank()
                                 && MessageCatalogue.hasKey(locale, labelKey)) {
                 out.println(OperatorStyle.done("  " + MessageCatalogue.format(locale, labelKey, Map.of()) + "   " + text, OperatorStyle.of(context)));
             }
-        }
-        try {
-            var configPath = OperatorUrlUtil.appendScope(ConfigCommand.CONFIG_PATH, project, null);
-            var response = context.runtime(true).send(HttpRequest.get(configPath));
-            if (response.status() == 200) {
-                printValues(source, aspect, ConfigCommand.parseValues(response.bodyText()));
-            }
-        } catch (IOException _) {
-            // The values line is informational; a runtime that cannot read them changes no result.
         }
         out.flush();
     }

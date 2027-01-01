@@ -101,7 +101,7 @@ class ConfigScreensTest {
 
         assertAll(
                             () -> assertEquals(3, withoutYes, textWithout),
-                            () -> assertTrue(textWithout.contains("harness.confirm"), textWithout),
+                            () -> assertTrue(textWithout.contains("Enrol the harnesses"), textWithout),
                             () -> assertTrue(textWithout.contains("--yes"), textWithout),
                             () -> assertEquals(0, withYes, out.toString() + err.toString()),
                             () -> assertFalse(err.toString().contains("Unknown option"), err.toString()));

@@ -234,7 +234,18 @@ public final class ConfigCommand implements Callable<Integer> {
         try (var lease = context.openTerminal()) {
             var prompt = StartPrompt.on(context, out, lease.terminal(), locale);
             var keys = PromptKeys.of(locale).numbers(items.size(), MessageCatalogue.format(locale,
-                                "operator.settings.open_prompt", Map.of()));
+                                "operator.settings.open_prompt", Map.of()))
+                                .explainingItems(number -> {
+                                    if (number > items.size()) {
+                                        return MessageCatalogue.format(locale, "operator.dialogue.not_offered",
+                                                            Map.of("input", "?" + number, "offered", keysOffered(items.size())));
+                                    }
+                                    var item = items.get(number - 1);
+                                    return MessageCatalogue.format(locale, "operator.settings.explain_item",
+                                                        Map.of("index", number, "name", item.label(),
+                                                                            "value", item.value(),
+                                                                            "command", String.join(" ", item.command())));
+                                });
             var label = "operator.dialogue.label.machine_settings";
             var explanation = MessageCatalogue.format(locale, "operator.settings.explain_open", Map.of());
             var answer = done ? prompt.askAgain(keys, label, explanation) : prompt.askOnce(keys, label, explanation);
@@ -265,6 +276,10 @@ public final class ConfigCommand implements Callable<Integer> {
 
     /** The widest label column: a longer label is shortened, so the value column stays narrow. */
     private static final int LABEL_COLUMN = 24;
+
+    private static String keysOffered(int count) {
+        return (count == 1 ? "1" : "1-" + count) + ", q, ?";
+    }
 
     /**
      * Reads the machine settings, where a runtime that reports none is an answer, not a refusal.
@@ -519,7 +534,15 @@ public final class ConfigCommand implements Callable<Integer> {
         @Nullable String group = null;
         for (var item : items) {
             var itemGroup = item.group();
-            if (itemGroup != null && !itemGroup.equals(group)) {
+            if (itemGroup == null) {
+                if (group != null) {
+                    out.println();
+                    group = null;
+                }
+            } else if (!itemGroup.equals(group)) {
+                if (group != null) {
+                    out.println();
+                }
                 group = itemGroup;
                 out.println("  " + style.paint(Style.Role.PLACE, MessageCatalogue.format(locale, itemGroup, Map.of())));
             }
@@ -2231,13 +2254,18 @@ public final class ConfigCommand implements Callable<Integer> {
         private static @Nullable String consentStep(String locale, ConsentRecord consent) {
             // The kind decides whether a step asks it at all: a consent to update a project's skills
             // names a project, and no setup asks it.
-            var step = consentStep(locale, consent.knownKind());
+            var kind = consent.knownKind();
+            var step = consentStep(locale, kind);
             var project = consent.project();
             if (step == null || project == null) {
                 return step;
             }
-            return MessageCatalogue.format(locale, "operator.consents.step.project_named",
-                                Map.of(PROJECT_NAME, TerminalSanitizer.sanitizeLine(project)));
+            if (kind == ConsentKind.INSPECT_CHECKOUT || kind == ConsentKind.RUN_CHECKOUT_SCRIPTS
+                                || kind == ConsentKind.MODEL_COST) {
+                return MessageCatalogue.format(locale, "operator.consents.step.project_named",
+                                    Map.of(PROJECT_NAME, TerminalSanitizer.sanitizeLine(project)));
+            }
+            return step;
         }
 
         /**
@@ -2251,27 +2279,31 @@ public final class ConfigCommand implements Callable<Integer> {
             if (kind == null) {
                 return null;
             }
-            var aspect = switch (kind) {
-                case SCAN_HARNESSES, FETCH_ICONS, PROBE_HARNESS_LOGIN, VERIFY_HARNESS_PROFILE -> OnboardingAspect.HARNESSES;
-                case PROBE_HARNESS_MODELS, MODEL_ADVICE -> OnboardingAspect.MODELS;
-                case CHECK_CREDENTIAL_STORE -> OnboardingAspect.CREDENTIALS;
-                case SCAN_SPEECH_MODEL, TRANSCRIBE_BROWSER, TRANSCRIBE_PROVIDER -> OnboardingAspect.ROLES;
-                case SCAN_PROVIDERS, VERIFY_PROVIDERS -> OnboardingAspect.PROVIDERS;
-                default -> null;
-            };
-            if (aspect != null) {
-                return MessageCatalogue.format(locale, "operator.consents.step_numbered", Map.of(
-                                    "step", aspect.step(),
-                                    "total", OnboardingAspect.FIRST_RUN_STEPS,
-                                    "name", MessageCatalogue.format(locale, aspect.stepNameKey(), Map.of())));
-            }
             return switch (kind) {
+                case SCAN_HARNESSES, FETCH_ICONS, PROBE_HARNESS_LOGIN, VERIFY_HARNESS_PROFILE ->
+                    numberedStep(locale, OnboardingAspect.HARNESSES);
+                case PROBE_HARNESS_MODELS, MODEL_ADVICE -> numberedStep(locale, OnboardingAspect.MODELS);
+                case CHECK_CREDENTIAL_STORE -> numberedStep(locale, OnboardingAspect.CREDENTIALS);
+                case SCAN_SPEECH_MODEL, TRANSCRIBE_BROWSER, TRANSCRIBE_PROVIDER ->
+                    numberedStep(locale, OnboardingAspect.ROLES);
+                case SCAN_PROVIDERS, VERIFY_PROVIDERS -> numberedStep(locale, OnboardingAspect.PROVIDERS);
                 case INSPECT_CHECKOUT, RUN_CHECKOUT_SCRIPTS, MODEL_COST -> MessageCatalogue.format(locale,
                                     "operator.consents.step.project", Map.of());
                 case AUTO_RUN -> MessageCatalogue.format(locale, "operator.consents.step.auto_run", Map.of());
-                case UPDATE_KIT_SKILL, UPDATE_KIT_SERVER, UPDATE_PROJECT_SKILL, CHECK_KIT_UPDATES, INSTALL_RELEASE -> null;
-                default -> MessageCatalogue.format(locale, "operator.consents.step.check_updates", Map.of());
+                case UPDATE_KIT_SKILL -> MessageCatalogue.format(locale, "operator.consents.step.update_kit_skill", Map.of());
+                case UPDATE_KIT_SERVER -> MessageCatalogue.format(locale, "operator.consents.step.update_kit_server", Map.of());
+                case UPDATE_PROJECT_SKILL -> MessageCatalogue.format(locale, "operator.consents.step.update_project_skill", Map.of());
+                case CHECK_KIT_UPDATES -> MessageCatalogue.format(locale, "operator.consents.step.check_kit_updates", Map.of());
+                case INSTALL_RELEASE -> MessageCatalogue.format(locale, "operator.consents.step.install_release", Map.of());
+                case CHECK_UPDATES -> MessageCatalogue.format(locale, "operator.consents.step.check_updates", Map.of());
             };
+        }
+
+        private static String numberedStep(String locale, OnboardingAspect aspect) {
+            return MessageCatalogue.format(locale, "operator.consents.step_numbered", Map.of(
+                                "step", aspect.step(),
+                                "total", OnboardingAspect.FIRST_RUN_STEPS,
+                                "name", MessageCatalogue.format(locale, aspect.stepNameKey(), Map.of())));
         }
 
         private boolean confirmWithdraw(PrintWriter out, String locale) throws IOException {
@@ -2371,7 +2403,7 @@ public final class ConfigCommand implements Callable<Integer> {
                 return refusal.exitCode();
             }
             var chosen = mode;
-            printChoice(out, locale, settings.documentsMode());
+            printChoice(out, locale, settings.documentsMode(), null);
             if ((chosen == null || chosen.isBlank()) && noInput) {
                 // Nothing may be asked: the option that answers the choice is named (03-dialogues.adoc#no-input).
                 out.println(MessageCatalogue.format(locale, NEEDS_CHOICE,
@@ -2392,6 +2424,9 @@ public final class ConfigCommand implements Callable<Integer> {
                 // --mode answers the mode, not its confirmation: only --yes does (03-dialogues.adoc#no-input).
                 return needsYes(out, locale);
             }
+            if (!chosen.equals(settings.documentsMode().wireValue())) {
+                printChoice(out, locale, settings.documentsMode(), chosen);
+            }
             if (!yes && context.isInteractiveTerminal() && !confirmApply(out, locale, chosen)) {
                 out.println(MessageCatalogue.format(locale, "operator.config.documents_unchanged", Map.of()));
                 out.flush();
@@ -2400,15 +2435,22 @@ public final class ConfigCommand implements Callable<Integer> {
             return apply(out, locale, settings, chosen);
         }
 
-        private void printChoice(PrintWriter out, String locale, DocumentsMode current) {
+        private void printChoice(PrintWriter out, String locale, DocumentsMode current, @Nullable String chosen) {
             out.println(MessageCatalogue.format(locale, "onboard.settings.documents.title", Map.of()));
             // The name, with the mark of the mode that applies, is a column as wide as its longest
             // cell, so every text starts at one position (08-transcripts-later.adoc).
             var names = new ArrayList<String>();
             int nameWidth = 0;
             for (var candidate : DocumentsMode.values()) {
+                var marks = new StringBuilder();
+                if (candidate == current) {
+                    marks.append(' ').append(Glyphs.ARROW_LEFT);
+                }
+                if (candidate.wireValue().equals(chosen)) {
+                    marks.append(' ').append(Glyphs.EDITABLE);
+                }
                 var name = MessageCatalogue.format(locale, DOCUMENTS_TEXT_PREFIX + candidate.wireValue(), Map.of())
-                                    + (candidate == current ? " " + Glyphs.ARROW_LEFT : "");
+                                    + marks;
                 names.add(name);
                 nameWidth = Math.max(nameWidth, AsciiOutput.cells(out, name));
             }

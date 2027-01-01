@@ -290,7 +290,8 @@ public final class ProjectCommand implements Callable<Integer> {
             try {
                 started = resolveSource(response);
                 var style = OperatorStyle.of(context);
-                var dialogue = new StateDialogue(started.source(), out, locale, stateId -> {
+                var stateSource = pilot ? new PilotSource(started.source()) : started.source();
+                var dialogue = new StateDialogue(stateSource, out, locale, stateId -> {
                     if ("project.identity".equals(stateId) && pilot) {
                         pilotUsed.set(true);
                         return new ChoicePrompt(new BufferedReader(new StringReader("\n")), out, locale, stateId)
@@ -457,6 +458,60 @@ public final class ProjectCommand implements Callable<Integer> {
     private record Started(StateDialogue.Source source, @Nullable String entryId) {
     }
 
+    /**
+     * Answers the identity state with {@code --pilot}: the state shows the value the option gave and
+     * the link sends it with the rest of the identity.
+     */
+    private static final class PilotSource implements StateDialogue.Source {
+
+        private final StateDialogue.Source delegate;
+        private StateDialogue.@Nullable Frame current;
+
+        PilotSource(StateDialogue.Source delegate) {
+            this.delegate = delegate;
+        }
+
+        @Override
+        public StateDialogue.Frame fetch() throws IOException {
+            return remember(delegate.fetch());
+        }
+
+        @Override
+        public StateDialogue.Frame choose(String linkId) throws IOException {
+            return choose(linkId, Map.of());
+        }
+
+        @Override
+        public StateDialogue.Frame choose(String linkId, Map<String, Object> values) throws IOException {
+            var nextValues = new LinkedHashMap<String, Object>(values);
+            if (current != null && "project.identity".equals(current.stateId())) {
+                nextValues.put("pilot", true);
+            }
+            return remember(delegate.choose(linkId, nextValues));
+        }
+
+        @Override
+        public boolean laterRun() {
+            return delegate.laterRun();
+        }
+
+        @Override
+        public @Nullable String projectId() {
+            return delegate.projectId();
+        }
+
+        private StateDialogue.Frame remember(StateDialogue.Frame frame) {
+            var facts = new LinkedHashMap<String, Object>(frame.facts());
+            if ("project.identity".equals(frame.stateId())) {
+                facts.put("pilot", true);
+                frame = new StateDialogue.Frame(frame.stateId(), frame.kind(), frame.step(), frame.totalSteps(),
+                                    frame.summary(), facts, frame.links());
+            }
+            current = frame;
+            return frame;
+        }
+    }
+
     @Command(name = "setup", description = "Continues a project's onboarding setup.")
     @OperatorVerb
     static final class SetupCommand implements Callable<Integer> {
@@ -493,12 +548,7 @@ public final class ProjectCommand implements Callable<Integer> {
                                 stateId -> new ChoicePrompt(startPrompt, stateId)).style(OperatorStyle.of(context));
             try {
                 if (step != null && !step.isBlank()) {
-                    var frame = source.choose(step);
-                    out.println(OperatorStyle.done(MessageCatalogue.format(locale, "project.setup.step_line",
-                                        Map.of("step", OutputSafety.stripControlSequences(step),
-                                                            TITLE, dialogue.title(frame))), OperatorStyle.of(context)));
-                    out.flush();
-                    return 0;
+                    source.choose(step);
                 }
                 // A project setup that ends without reaching its final state did not complete: the
                 // exit-code table's 3, the same code the onboarding run leaves with.
