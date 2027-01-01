@@ -3,7 +3,7 @@
 epic: ui-improvements-3
 workstream: WS-05
 
-> Staged plan spec for the runbook lane, cut on 2026-12-27 on the operator's word ("yes" to cutting and staging the web and terminal plans).
+> Staged plan spec for `/land-spec`, cut on 2026-12-27 on the operator's word ("yes" to cutting and staging the web and terminal plans).
 > Sources: the two reviews in `.plan/archived-orchestrators/ui-improvements-2/reviews/`, the agreed design in `doc/design/`, the decisions in `.plan/orchestrator/ui-improvements-3/epic.md`. Where each finding sits in the code: `.plan/orchestrator/ui-improvements-3/located/`.
 
 ## Objective
@@ -59,8 +59,7 @@ Plan B of the design review, and the pass that needs everything else in place: t
 
 ## Standing Constraints
 
-- **Runner (the operator, 2026-12-30):** the runbook lane, `/plan-marshall-runbook-lane`; its contract governs setup, builds, gates, reviews, merge and landing. It does not say two things, so they stand here:
-  - **More than one pull request.** Where this spec names several, or the count passes the limit below, each part is a pull request of its own that builds alone and passes every gate before it merges. The next one is a new branch from the `origin/main` that holds the one before, in the same worktree. The landing message is filed once, after the last part, and names every pull request. How to cut: `.claude/skills/land-spec/SKILL.md`, _Setup_, the passage on the limit of files.
+- **Runner (the operator, 2027-01-01):** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
   - **The browser suite.** Where `pm-web-app` or `pm-web-e2e` changed, `verify -Pe2e -pl pm-web-e2e -am` is a gate too, with the ports of this spec as goals (`-Dpm.mock.webPort=… -Dpm.web.port=…`): the build server drops environment variables.
 - **At most 90 changed files** in a pull request; the estimate is 85, one pull request; above 90, deliverables 1 and 2 are the first and 3 to 5 the second. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
@@ -155,14 +154,14 @@ The unit test beside each named part belongs to it. New files are named in the d
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-UI3-2, PLAN-UI3-5, PLAN-UI3-7, PLAN-UI3-8, PLAN-UI3-9, PLAN-UI3-10, PLAN-UI3-11, PLAN-UI3-12, PLAN-UI3-24, PLAN-UI3-25, PLAN-UI3-26, PLAN-UI3-27, PLAN-UI3-28, PLAN-UI3-30, PLAN-UI3-31
+- Depends on: PLAN-UI3-2, PLAN-UI3-5, PLAN-UI3-7, PLAN-UI3-8, PLAN-UI3-9, PLAN-UI3-10, PLAN-UI3-11, PLAN-UI3-12, PLAN-UI3-24, PLAN-UI3-25, PLAN-UI3-26, PLAN-UI3-27, PLAN-UI3-28, PLAN-UI3-30, PLAN-UI3-31, PLAN-UI3-39
 - What was typed and is lost (Back and Forward, the leftovers of PLAN-UI3-26) is in PLAN-UI3-31, which runs before. Specs written before 2026-12-30 name it as deliverables 6 and 7 of this plan.
 - It runs last among the web plans that change what a person sees; PLAN-UI3-23 follows with the syntax: words and pictures touch every view. It then hands PLAN-UI3-3 the list of changed originals.
 
 ## Hand-Off Command
 
 ```text
-/plan-marshall-runbook-lane plan=.plan/orchestrator/ui-improvements-3/plans/PLAN-UI3-13-the-bear-and-the-last-pass.md
+/land-spec .plan/orchestrator/ui-improvements-3/plans/PLAN-UI3-13-the-bear-and-the-last-pass.md
 ```
 
 ## Write-Boundary

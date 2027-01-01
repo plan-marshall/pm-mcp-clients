@@ -3,12 +3,12 @@
 epic: ui-improvements-3
 workstream: WS-05
 
-> Staged plan spec for the runbook lane, staged on 2026-12-31 from the landing of PLAN-UI3-12 (`landings/PLAN-UI3-12.md`), on the operator's rule for leftovers. No staged plan changes these files early enough.
+> Staged plan spec for `/land-spec`, staged on 2026-12-31 from the landing of PLAN-UI3-12 (`landings/PLAN-UI3-12.md`), and since 2027-01-01 with what PLAN-UI3-7 left at the holds, on the operator's rule for leftovers. No staged plan changes these files early enough.
 > Sources: core's `pm-workflow/doc/developer/workflow-dsl.adoc` with its ADR 005, `workflow-dsl/04-ast-node-model.adoc#process-designer`, `runtime-lifecycle/01-startup-recovery-drain.adoc`; `doc/design/web-app/process-designer.adoc`, `doc/design/shared/cleanup.adoc`, `doc/design/shared/system.adoc`. Read at `a32afaee2`, core at `1716a14e9`; nothing was run.
 
 ## Objective
 
-Four parts of the web app work against the mock and would not work against the runtime the contract describes, because the mock takes the web app's own forms. After this plan the web app and the mock carry the contract's forms, and no page says that something happened which did not.
+Five parts of the web app work against the mock and would not work against the runtime the contract describes, because the mock takes the web app's own forms. After this plan the web app and the mock carry the contract's forms, and no page says that something happened which did not.
 
 ## Deliverables
 
@@ -52,6 +52,19 @@ Four parts of the web app work against the mock and would not work against the r
    - Skills: pm-dev-frontend:javascript, pm-dev-java:java-core, pm-dev-java:junit-core
    - Persona: plan-marshall:persona-implementer
    - Done when: with a kept list of three pages one item is let go and the rest stands, and a failed second page sends nothing; each of the four states shows its page; a delete that loses against an _Ignore_ says "ignored" and names no freed space; a job with failed items gives the true count (evidence order: `test-first`).
+6. **An act on a hold ends where it says**
+   - What, from the landing of PLAN-UI3-7 (`landings/PLAN-UI3-7.md`), read at `21236bb06`:
+     - (major) Ending a plan from its hold is announced as "{plan} goes on": every released result sets `control.hold.released` (`WorkControlPanel.svelte:1063-1072`), also for `end_plan` and `abort`, and since #1091 the line stays on the ended page. An act that ends says that the plan was ended (`control.plan.ended_notice`).
+     - (major, new with #1091) After a confirmed act whose button is gone, the focus goes to the first `[data-testid="control-actions"]` button of the whole document (`:457-459`). Beside a plan of an epic that is _Next plan_ in the list column, so a second Enter starts a plan. The panel looks inside its own element only, and where nothing is left the focus goes to the page's heading.
+     - (major) A refused act of a hold loses the typed reason, which is mandatory now: `confirmAct` closes the confirmation and clears the field before the request is answered (`HoldResolutionModal.svelte:136-143`), and the failure stands in the page behind the dialog. The confirmation stays, with its text and a busy sign, until the answer is there; a failure stands in it.
+     - (major, against the contract) The hold's title is the raw `cause` (`HoldResolutionModal.svelte:164`, `WorkControlPanel.svelte:1150`). In core's record it is a reason of a closed list for each kind, and an `integrity_hold` has several (`01-conventions-generic-conditions.adoc#holds`); the mock serves English prose, so a German page has an English title. Kind and cause give a sentence from the catalogue in both languages, an unknown one the sentence of its kind; the mock serves the codes. The names of the acts are held against the same section (`accept-edit`, `rebaseline`): the web app sends `accept`.
+     - (minor) `long_running` never shows, because it is chosen only when `last_change` is absent (`holdAwaits.ts:42`): the cause decides. The time waited stands still at `hold.since`: it counts to now, and the design sentence #1091 changed for it follows. The number of a pull request comes from its address only, never from the first digits of an id. A missing duration leaves no empty "expected".
+     - (minor) With an integrity hold the menu sends `abort`, which the runtime does not offer: the offered act is sent, `abort` is its wording only.
+     - (minor) Acts and holds are read on a change of the subject or after an own act only: an event of the plan or its holds, and a released hold, read them again. WC-007 and WC-008 of PLAN-UI3-28 are the same defect and are repaired here.
+     - (minor) _Drop it…_, _Grant…_, _Add a credential…_, _Raise the budget…_ and _Commit or restore…_ carry dots and ask nothing (`IRREVERSIBLE`, `HoldResolutionModal.svelte:52`): each asks what the design has it ask. Several holds give several buttons that are all called "Unblock": each names its hold for a screen reader.
+   - Skills: pm-dev-frontend:javascript, pm-dev-java:java-core, pm-dev-java:junit-core
+   - Persona: plan-marshall:persona-implementer
+   - Done when: each major has a test that fails at `21236bb06`, the one on the focus with two panels on the page; every cause of the contract's closed lists has its sentence in both languages, held by a test over the list; a refused act keeps the typed reason; a hold opened by another client appears without a reload (evidence order: `test-first`).
 
 ### Settle first
 
@@ -61,10 +74,9 @@ Four parts of the web app work against the mock and would not work against the r
 
 ## Standing Constraints
 
-- **Runner (the operator, 2026-12-30):** the runbook lane, `/plan-marshall-runbook-lane`; its contract governs setup, builds, gates, reviews, merge and landing. It does not say two things, so they stand here:
-  - **More than one pull request.** Where this spec names several, or the count passes the limit below, each part is a pull request of its own that builds alone and passes every gate before it merges. The next one is a new branch from the `origin/main` that holds the one before, in the same worktree. The landing message is filed once, after the last part, and names every pull request. How to cut: `.claude/skills/land-spec/SKILL.md`, _Setup_, the passage on the limit of files.
+- **Runner (the operator, 2027-01-01):** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
   - **The browser suite.** Where `pm-web-app` or `pm-web-e2e` changed, `verify -Pe2e -pl pm-web-e2e -am` is a gate too, with the ports of this spec as goals (`-Dpm.mock.webPort=… -Dpm.web.port=…`): the build server drops environment variables.
-- **At most 90 changed files** in a pull request; the estimate is 60, one pull request. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 70, one pull request. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The lines named here are leads,** read at `a32afaee2`: read each place again. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -79,9 +91,10 @@ Four parts of the web app work against the mock and would not work against the r
 
 ## Claim Labels
 
+- OBSERVED: the four majors of deliverable 6, read again by the orchestrator at `21236bb06`, not run
 - OBSERVED: the majors of deliverables 1 to 4 and the first three of 5, read again by the orchestrator at `a32afaee2`, none of them run; the minors were read by sub-agents only
 - HYPOTHESIS: the effect of the paged list, of the job's states and of a removal without a digest on a real runtime — no daemon serves these routes yet (verify-at-outline)
-- HYPOTHESIS: the pull request stays at about 60 files — confirm by counting at the setup (verify-at-outline)
+- HYPOTHESIS: the pull request stays at about 70 files — confirm by counting at the setup (verify-at-outline)
 
 ## Expected Surface
 
@@ -107,6 +120,15 @@ The unit test beside each named part belongs to it.
 - OBSERVED: `pm-mock-runtime/src/main/java/de/planmarshall/mock/runtime/MockRuntimeEngine.java`
 - OBSERVED: `pm-mock-runtime/src/main/java/de/planmarshall/mock/runtime/DesignerRegistry.java`
 - OBSERVED: `pm-mock-runtime/src/main/resources/scenarios/designer.json`
+- OBSERVED: `pm-web-app/src/lib/components/WorkControlPanel.svelte`
+- OBSERVED: `pm-web-app/src/lib/components/WorkControlPanel.test.ts`
+- OBSERVED: `pm-web-app/src/lib/components/HoldResolutionModal.svelte`
+- OBSERVED: `pm-web-app/src/lib/components/HoldResolutionModal.test.ts`
+- OBSERVED: `pm-web-app/src/lib/utils/holdAwaits.ts`
+- HYPOTHESIS: `pm-api/src/main/resources/messages/control.en.properties`
+- HYPOTHESIS: `pm-api/src/main/resources/messages/control.de.properties`
+- HYPOTHESIS: `pm-web-e2e/tests/control.spec.js`
+- HYPOTHESIS: `doc/design/shared/work-actions.adoc`
 - HYPOTHESIS: `pm-mock-runtime/src/test/java/de/planmarshall/mock/DesignerScenarioTest.java`
 - HYPOTHESIS: `pm-mock-runtime/src/test/java/de/planmarshall/mock/SystemScenarioTest.java`
 - HYPOTHESIS: `pm-mock-runtime/src/test/java/de/planmarshall/mock/runtime/DesignerRegistryTest.java`
@@ -123,13 +145,13 @@ The unit test beside each named part belongs to it.
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-UI3-12
-- PLAN-UI3-24 changes the designer after this plan. PLAN-UI3-31 and PLAN-UI3-7 share the client and the store with it: measure before it is emitted.
+- Depends on: PLAN-UI3-12, PLAN-UI3-7
+- PLAN-UI3-24 changes the designer after this plan. PLAN-UI3-39 changes the panel of acts after it. Beside PLAN-UI3-31 it shares the layout, the store and the mock.
 
 ## Hand-Off Command
 
 ```text
-/plan-marshall-runbook-lane plan=.plan/orchestrator/ui-improvements-3/plans/PLAN-UI3-37-designer-stop-and-cleanup-as-the-contract-says.md
+/land-spec .plan/orchestrator/ui-improvements-3/plans/PLAN-UI3-37-designer-stop-and-cleanup-as-the-contract-says.md
 ```
 
 ## Write-Boundary

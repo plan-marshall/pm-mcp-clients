@@ -1,11 +1,11 @@
 {
-  "id": "PLAN-UI3-7",
-  "slug": "plan-page-state-process-and-acts",
+  "id": "PLAN-UI3-39",
+  "slug": "the-route-of-a-plan-in-the-web-app",
   "workstream": "WS-05",
-  "status": "running",
+  "status": "staged",
   "lane": "runbook",
   "plan_marshall_plan_id": "",
   "pr": "",
   "landing": "",
-  "seq": 8
+  "seq": 40
 }
