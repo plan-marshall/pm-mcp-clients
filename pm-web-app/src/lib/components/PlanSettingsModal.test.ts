@@ -274,6 +274,73 @@ describe('PlanSettingsModal component', () => {
     expect(screen.queryByTestId('settings-changed-role.implement')).toBeNull();
   });
 
+  describe('Apply again of an own value that was dropped (PLAN-UI3-27)', () => {
+    /** The record once the plan's own role is gone: the machine's value is in force. */
+    const inherited: PlanSettingsRecord = {
+      ...settings,
+      revision: 9,
+      values: settings.values.map((entry) =>
+        entry.aspect === 'role.implement'
+          ? { ...entry, value: 'Claude Code - opus-4.5', origin: 'machine' }
+          : entry,
+      ),
+    };
+    /** The removal another client's change refused. */
+    const refused = {
+      aspect: 'role.implement',
+      currentValue: 'Claude Code - haiku-4.5',
+      wantedValue: '',
+      revision: 8,
+    };
+
+    it.each([
+      ['before the answer', true],
+      ['after the answer', false],
+    ])(
+      'leaves no changed mark where the record is read again %s',
+      async (_when, readBeforeAnswer) => {
+        const view = render(PlanSettingsModal, {
+          props: { planId: 'fix-relay', settings, open: true },
+        });
+        await fireEvent.click(screen.getByTestId('settings-inherit-role.implement'));
+        const onApplyAgain = vi.fn(async () => {
+          if (readBeforeAnswer) await view.rerender({ settings: inherited, conflict: null });
+          return true;
+        });
+        await view.rerender({ conflict: refused, onApplyAgain });
+
+        await fireEvent.click(screen.getByTestId('settings-conflict-apply-again'));
+        await waitFor(() => expect(onApplyAgain).toHaveBeenCalledOnce());
+        if (!readBeforeAnswer) await view.rerender({ settings: inherited, conflict: null });
+
+        expect(onApplyAgain).toHaveBeenCalledWith({
+          aspect: 'role.implement',
+          value: null,
+          revision: 8,
+        });
+        await waitFor(() =>
+          expect(screen.queryByTestId('settings-changed-role.implement')).toBeNull(),
+        );
+        expect(screen.getByTestId('settings-save')).toHaveAttribute('aria-disabled', 'true');
+      },
+    );
+
+    it('keeps the removal pending where the runtime refused it again', async () => {
+      const onApplyAgain = vi.fn().mockResolvedValue(false);
+      const view = render(PlanSettingsModal, {
+        props: { planId: 'fix-relay', settings, open: true },
+      });
+      await fireEvent.click(screen.getByTestId('settings-inherit-role.implement'));
+      await view.rerender({ conflict: refused, onApplyAgain });
+
+      await fireEvent.click(screen.getByTestId('settings-conflict-apply-again'));
+      await waitFor(() => expect(onApplyAgain).toHaveBeenCalledOnce());
+      await view.rerender({ conflict: null });
+
+      expect(screen.getByTestId('settings-changed-role.implement')).toBeInTheDocument();
+    });
+  });
+
   it('does not keep an applied inherit pending', async () => {
     const onApply = vi.fn().mockResolvedValue(true);
     const { rerender } = render(PlanSettingsModal, {

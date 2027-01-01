@@ -103,6 +103,12 @@
     onOpenCall?: (name: string) => void;
     /** Called when a node opens one step down. */
     onOpenNode?: (node: FlowRailNode) => void;
+    /**
+     * Whether the names of the nodes, their calls, jobs and outcomes are the identifiers of a
+     * unit's own text (the designer), not titles the client wrote: they are then marked as such,
+     * and an outcome, whose words are the unit's own, as text the client did not write.
+     */
+    identifiers?: boolean;
   }
 
   let {
@@ -117,7 +123,11 @@
     onSelect,
     onOpenCall,
     onOpenNode,
+    identifiers = false,
   }: Props = $props();
+
+  /** The mark of an identifier of the unit's text, or nothing. */
+  let token = $derived(identifiers ? 'true' : undefined);
 
   /** The node the keyboard focus rests on; the selected node holds the Tab stop without one. */
   let focusedId = $state<string | null>(null);
@@ -168,8 +178,8 @@
   }
 
   /**
-   * Moves the focus between the nodes with the arrow keys, opens a node with `O`, and goes back
-   * one step with Escape.
+   * Moves the focus between the nodes with the arrow keys, opens a node, or the first unit it
+   * calls, with `O`, and goes back one step with Escape.
    *
    * @param event the key press inside the rail
    */
@@ -200,12 +210,17 @@
       !event.ctrlKey &&
       !event.metaKey
     ) {
-      // `O` opens the node whose select control holds the focus; a modified key is never it.
-      const focused = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-node-select]');
+      // `O` acts on the node whose select control holds the focus; a modified key is never it.
+      const focused = (event.target as HTMLElement | null)?.closest<HTMLElement>(
+        '[data-node-select]',
+      );
       const current = items.find((node) => node.id === focused?.dataset.nodeSelect);
       if (current?.opens && onOpenNode) {
         event.preventDefault();
         onOpenNode(current);
+      } else if (current?.calls?.length && onOpenCall) {
+        event.preventDefault();
+        onOpenCall(current.calls[0].name);
       }
     }
   }
@@ -229,7 +244,7 @@
     {#if node.iconId}
       <WorkflowIcon id={node.iconId} size={16} label={node.iconLabel} />
     {/if}
-    <span class="flow-rail__label node-title">{node.label}</span>
+    <span class="flow-rail__label node-title" data-dsl-token={token}>{node.label}</span>
     {#if node.finding}<span class="flow-rail__rule">{node.finding}</span>{/if}
   </span>
   {#if node.status}
@@ -332,11 +347,12 @@
             {#each node.calls as call, index (`${call.name}:${index}`)}
               <div
                 class="flow-rail__call"
+                data-dsl-token={token}
                 role="group"
                 aria-label={$t('designer.flow.call', { unit: call.name })}
               >
                 <WorkflowIcon id={call.iconId} size={16} />
-                <span class="flow-rail__call-name">{call.name}</span>
+                <span class="flow-rail__call-name" data-dsl-token={token}>{call.name}</span>
                 {#if onOpenCall}
                   <button
                     type="button"
@@ -359,18 +375,21 @@
           {#if node.job}
             <div
               class="flow-rail__job"
+              data-dsl-token={token}
               role="group"
               aria-label={$t('designer.flow.job', { job: node.job.name })}
             >
               <WorkflowIcon id={node.job.iconId} size={16} />
-              <span class="flow-rail__job-name">{node.job.name}</span>
+              <span class="flow-rail__job-name" data-dsl-token={token}>{node.job.name}</span>
             </div>
           {/if}
 
           {#if node.outcomes && node.outcomes.length > 0}
             <div class="flow-rail__outcomes">
               {#each node.outcomes as outcome, index (index)}
-                <span class="flow-rail__outcome">{outcome}</span>
+                <span class="flow-rail__outcome" data-dsl-token={token} data-model-text={token}
+                  >{outcome}</span
+                >
               {/each}
             </div>
           {/if}

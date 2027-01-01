@@ -120,7 +120,7 @@ class OperatorDialogueAndCommandRolesTest {
     }
 
     @Test
-    @DisplayName("StartPrompt paints done and attention glyphs, leaving refusal text plain")
+    @DisplayName("StartPrompt paints the glyphs of done, attention and refusal, and leaves the refusal text plain")
     void startPromptCarriesRoles() throws Exception {
         var coloured = runStartPrompt(false, false);
         var noColor = runStartPrompt(true, false);
@@ -133,8 +133,9 @@ class OperatorDialogueAndCommandRolesTest {
                                                 "expected ATTENTION on the warning glyph: " + coloured),
                             () -> assertTrue(TestText.plain(coloured).contains("Question   \u203a "),
                                                 "the question stands before the prompt mark: " + coloured),
-                            () -> assertFalse(coloured.contains("\u001b[31m"),
-                                                "refusal text without a leading glyph stays default: " + coloured),
+                            () -> assertTrue(coloured.contains("\u001b[31m\u2717\u001b[0m --copy and --move exclude each other"),
+                                                "a refusal carries its mark in the danger role, its text stays default: "
+                                                                    + coloured),
                             () -> assertFalse(coloured.contains("\u001b[2m"), "no text is faint: " + coloured),
                             () -> assertTrue(TestText.plain(coloured).contains("--copy and --move exclude each other"),
                                                 "refusal text stays visible: " + coloured),
@@ -152,8 +153,9 @@ class OperatorDialogueAndCommandRolesTest {
                             () -> assertTrue(coloured.contains("\u001b[32m✓\u001b[0m"),
                                                 "expected DONE on the check glyph: " + coloured),
                             () -> assertTrue(coloured.contains("\u001b[1m"), "expected PLACE (1m): " + coloured),
-                            () -> assertFalse(coloured.contains("\u001b[31m"),
-                                                "refusal text without a leading glyph stays default: " + coloured),
+                            () -> assertTrue(coloured.contains("\u001b[31m\u2717\u001b[0m --copy and --move exclude each other"),
+                                                "a refusal carries its mark in the danger role, its text stays default: "
+                                                                    + coloured),
                             () -> assertFalse(coloured.contains("\u001b[33m"),
                                                 "attention text without a leading glyph stays default: " + coloured),
                             () -> assertFalse(coloured.contains("\u001b[2m"), "no text is faint: " + coloured),
@@ -334,7 +336,9 @@ class OperatorDialogueAndCommandRolesTest {
         assertAll(
                             () -> assertTrue(coloured.contains("\u001b[1mReports · 3 unread\u001b[0m"),
                                                 "expected PLACE (1m) on the title: " + coloured),
-                            () -> assertFalse(COLOUR_SGR.matcher(coloured).find(),
+                            () -> assertTrue(coloured.contains("\u001b[31m✗\u001b[0m R-999 is no report"),
+                                                "expected DANGER on the mark of the refused id: " + coloured),
+                            () -> assertFalse(COLOUR_SGR.matcher(coloured.replace("\u001b[31m✗\u001b[0m", "✗")).find(),
                                                 "report words without a leading glyph stay default: " + coloured),
                             () -> assertFalse(coloured.contains("\u001b[2m"), "no text is faint: " + coloured),
                             () -> assertTrue(TestText.plain(coloured).contains("ended: merged"),
@@ -746,14 +750,16 @@ class OperatorDialogueAndCommandRolesTest {
         assertAll(
                             () -> assertTrue(coloured.contains("\u001b[32m✓\u001b[0m Version check completed"),
                                                 "expected DONE on the check glyph: " + coloured),
-                            () -> assertFalse(coloured.contains("\u001b[31m"),
-                                                "danger text without a leading glyph stays default: " + coloured),
+                            () -> assertEquals(1, coloured.split("\u001b\\[31m", -1).length - 1,
+                                                "danger is on one glyph alone: " + coloured),
+                            () -> assertTrue(coloured.contains("\u001b[31m\u2717\u001b[0m --now cannot be combined"),
+                                                "the usage error's glyph carries the role, its words stay default: " + coloured),
                             () -> assertFalse(coloured.contains("\u001b[33m"),
                                                 "attention text without a leading glyph stays default: " + coloured),
                             () -> assertFalse(coloured.contains("\u001b[36m"),
                                                 "running text without a leading glyph stays default: " + coloured),
                             () -> assertFalse(coloured.contains("\u001b[2m"), "no text is faint: " + coloured),
-                            () -> assertTrue(TestText.plain(coloured).contains("running (pid 12345)"),
+                            () -> assertTrue(TestText.plain(coloured).contains("\u2713 Runtime pm-mcpd unknown running."),
                                                 "visible runtime line stays: " + coloured),
                             () -> assertNoColorAndPlainEqual(coloured, noColor, dumb));
     }

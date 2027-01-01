@@ -148,7 +148,7 @@ class OperatorD4FindingsTest {
             } else if ("POST".equals(request.method()) && request.target().contains("/runtime/upgrade")) {
                 response.json(202, "{}");
             } else if ("/api/v1/status".equals(request.target())) {
-                response.json(200, "{\"version\":\"0.9.1\",\"state\":\"stopping\"}");
+                response.json(200, "{\"version\":\"0.9.1\",\"state\":\"draining\"}");
             } else {
                 response.send(404, null, "");
             }
@@ -251,7 +251,10 @@ class OperatorD4FindingsTest {
                             () -> assertEquals(0, list, listText + err.toString()),
                             () -> assertTrue(listText.contains("The next automatic pass (tomorrow 03:00) would remove:"),
                                                 listText),
-                            () -> assertTrue(listText.contains("temporary files"), listText),
+                            // The step and the count are columns as wide as their longest cell (CR2-044).
+                            () -> assertTrue(listText.contains("  temporary files                   37 · 52 MB"), listText),
+                            () -> assertTrue(listText.contains("  worker directories of ended jobs   2 · 140 MB"), listText),
+                            () -> assertTrue(listText.contains("  old rows of the workspace         48"), listText),
                             () -> assertTrue(listText.contains("pm-operator sweep --apply"), listText),
                             () -> assertEquals(0, apply, applyText + err.toString()),
                             () -> assertTrue(applyText.contains("Removed"), applyText),
@@ -270,11 +273,12 @@ class OperatorD4FindingsTest {
         });
 
         int code = execute("sweep");
-        var text = TestText.plain(out.toString());
+        var text = TestText.plain(err.toString());
 
         assertAll(
-                            () -> assertEquals(1, code, text + err.toString()),
-                            () -> assertTrue(text.contains("did not report the sweep's candidates"), text));
+                            () -> assertEquals(1, code, text + out.toString()),
+                            () -> assertTrue(text.contains("did not report the sweep's candidates"), text),
+                            () -> assertEquals("", out.toString()));
     }
 
     @Test

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { MachineSettingsAspectSummary, MachineSettingsRecord } from '../api/client';
-import { aspectValue, consentAskedIn, type Catalogue } from './settingsAspects';
+import { aspectValue, consentAskedIn, consentTitle, type Catalogue } from './settingsAspects';
 
 /**
  * The value of an aspect when the runtime serves no figures for it, or only some (review R16): the
@@ -134,5 +134,49 @@ describe('where a withdrawn consent is asked again', () => {
     expect(consentAskedIn({ kind: 'model_advice' }, catalogue)).toBe(
       'web.settings.consents.where.steps {"first":"onboard.step.models","second":"onboard.step.roles"}',
     );
+  });
+
+  it('names the system view for the consent to upgrade by itself', () => {
+    expect(consentAskedIn({ kind: 'install_release' }, catalogue)).toBe(
+      'web.settings.consents.where.system',
+    );
+  });
+
+  it('names no setup of a project for the consent to update a project’s skills', () => {
+    expect(consentAskedIn({ kind: 'update_project_skill', project: 'api-sheriff' }, catalogue)).toBe(
+      'web.settings.consents.where.state',
+    );
+  });
+
+  it('names the state that asks for a kind the client does not know', () => {
+    expect(consentAskedIn({ kind: 'sync_calendar' }, catalogue)).toBe(
+      'web.settings.consents.where.state',
+    );
+  });
+});
+
+describe('the title of a remembered consent', () => {
+  it('is the title of its kind, with the project the kind names', () => {
+    expect(consentTitle({ kind: 'update_project_skill', project: 'api-sheriff' }, catalogue)).toBe(
+      'common.consent.kind.update_project_skill {"project":"api-sheriff"}',
+    );
+    expect(consentTitle({ kind: 'install_release' }, catalogue)).toBe(
+      'common.consent.kind.install_release',
+    );
+  });
+
+  it('is the technical name of a kind the catalogue does not know', () => {
+    const withoutKind: Catalogue = { t: catalogue.t, has: () => false };
+
+    expect(consentTitle({ kind: 'sync_calendar' }, withoutKind)).toBe('sync_calendar');
+  });
+
+  it('is the technical name where the title needs a project the consent does not name', () => {
+    const texts: Catalogue = {
+      t: () => 'update the skills of {project} without asking',
+      has: () => true,
+    };
+
+    expect(consentTitle({ kind: 'update_project_skill' }, texts)).toBe('update_project_skill');
   });
 });

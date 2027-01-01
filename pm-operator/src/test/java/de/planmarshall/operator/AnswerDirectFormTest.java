@@ -147,7 +147,9 @@ class AnswerDirectFormTest {
             var code = run("en", "", "answer", "Q-31", argument);
 
             assertEquals(PmOperator.EXIT_FAILURE, code);
-            assertTrue(err.toString().contains("This entry does not exist"), err.toString());
+            assertTrue(TestText.plain(err.toString()).contains("No decision or waiver request called Q-31"),
+                                err.toString());
+            assertFalse(err.toString().contains("This entry does not exist"), err.toString());
             assertTrue(acts.isEmpty(), acts.toString());
         }
 
@@ -217,7 +219,7 @@ class AnswerDirectFormTest {
         }
 
         @ParameterizedTest(name = "--action {0}")
-        @ValueSource(strings = {"waive", "decline", "bogus"})
+        @ValueSource(strings = {"waive", "decline"})
         @DisplayName("an act a decision does not offer is refused with what it offers, and nothing is sent")
         void actNotOfferedOnADecision(String act) throws Exception {
             serve("Q-33", decision("Q-33"));

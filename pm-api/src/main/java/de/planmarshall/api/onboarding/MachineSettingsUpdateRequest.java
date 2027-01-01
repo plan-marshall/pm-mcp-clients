@@ -22,9 +22,12 @@ import de.planmarshall.api.json.JsonTree;
  * A change of one machine setting, sent against the revision the dialogue was opened with
  * (UC-ONB-10; Concurrent Changes of a Setting).
  *
- * @param key      the setting key, e.g. {@code documents_mode}, {@code cleanup_durations},
- *                 {@code plan_defaults}, or {@code consent:<kind>}
- * @param value    the new value, or {@code null} for a withdrawal
+ * @param key      the setting key, e.g. {@code documents_mode}, {@code cleanup_durations} or
+ *                 {@code plan_defaults}. A remembered consent is not withdrawn by this route: it is
+ *                 withdrawn by its id ({@code DELETE /api/v1/machine/consents/{consent_id}}), because a
+ *                 kind is remembered once per project. The grant of {@code check_updates} still goes
+ *                 through it, under the key {@code consent:check_updates}
+ * @param value    the new value, or {@code null} where the change carries none
  * @param revision the revision the change was made against
  */
 public record MachineSettingsUpdateRequest(
@@ -34,15 +37,6 @@ public record MachineSettingsUpdateRequest(
 ) {
     public MachineSettingsUpdateRequest {
         Objects.requireNonNull(key, "key");
-    }
-
-    /**
-     * @param kind the consent kind to withdraw
-     * @param revision the revision the change was made against
-     * @return a request that withdraws the remembered consent of the kind
-     */
-    public static MachineSettingsUpdateRequest withdrawConsent(ConsentKind kind, int revision) {
-        return new MachineSettingsUpdateRequest("consent:" + kind.wireValue(), null, revision);
     }
 
     /**

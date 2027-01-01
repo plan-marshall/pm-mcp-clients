@@ -50,6 +50,6 @@ class ControlEpicTranscriptTest {
         assertAll(
                             () -> assertNotEquals(TranscriptDialogues.controlEpic().withoutMachineRoot(),
                                                 dialogue.withoutMachineRoot(), "the ages follow the clock"),
-                            dialogue::assertRecordedApartFromTimes);
+                            dialogue::assertRecordedApartFromTimesAsOneLine);
     }
 }

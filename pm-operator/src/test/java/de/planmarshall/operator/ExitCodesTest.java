@@ -111,6 +111,7 @@ class ExitCodesTest {
 
     /** The placeholder of the unknown option a usage row passes; generated at run time. */
     private static final String UNKNOWN_OPTION_TOKEN = "{unknown-option}";
+    private static final String HELP = "--help";
 
     /** The refusal every refusal row's runtime answers with. */
     private static final ApiErrorCode REFUSAL = ApiErrorCode.INTERNAL_FAULT;
@@ -244,16 +245,21 @@ class ExitCodesTest {
     }
 
     /**
-     * The success rows that call their verb with no argument, each with the reason it carries none.
-     * Three of the verbs answer with their own usage, because the shared setup does not serve the
-     * installation layout or answer shape their sub-verbs need; {@code drain} takes no argument at
-     * all, its runtime being the one the record names.
+     * The success rows that call their verb with no argument, each with the reason it carries none:
+     * {@code drain} takes no argument at all, its runtime being the one the record names. A group
+     * verb without its sub-verb is a usage error, so {@code credentials}, {@code recipe} and
+     * {@code roles}, whose sub-verbs the shared setup cannot serve, succeed with their help.
      */
     private static final Map<String, String> NO_ARGUMENT_ROWS = Map.of(
-                        "drain", "the verb takes no argument: the runtime it signals is the one the record names",
-                        "credentials", "its sub-verbs act on a credential store the shared setup does not serve",
-                        "recipe", "its sub-verbs need a recipe corpus this checkout does not install",
-                        "roles", "its sub-verbs read the role set this machine does not install");
+                        "drain", "the verb takes no argument: the runtime it signals is the one the record names");
+
+    /**
+     * The verbs that have no refusal, each with the reason: nothing of a state can stop them, so
+     * what stops them is a wrong line, which is their usage case.
+     */
+    private static final Map<String, String> NO_REFUSAL = Map.of(
+                        "completion", "it prints a script and asks neither the runtime nor the machine: a shell"
+                        + " without a script is a wrong value and ends with 2");
 
     private static Map<String, VerbCases> registry() {
         var all = List.of(
@@ -282,7 +288,7 @@ class ExitCodesTest {
                                                 .success(ExitCodesTest::serveReads, "domains", "show")
                                                 .refusal("domains", "show"),
                             new Cases("credentials")
-                                                .success(ExitCodesTest::noRuntime)
+                                                .success(ExitCodesTest::noRuntime, HELP)
                                                 .refusal(ExitCodesTest::refuseEverything,
                                                                     test -> List.of(MessageCatalogue.format(test.locale(),
                                                                                         "operator.credentials.status_failed",
@@ -313,7 +319,7 @@ class ExitCodesTest {
                                                 .refusal("findings", ID)
                                                 .refusal("watches", ID),
                             new Cases("recipe")
-                                                .success(ExitCodesTest::noRuntime)
+                                                .success(ExitCodesTest::noRuntime, HELP)
                                                 .refusal("run", ID, "--project", ID, "--no-input"),
                             new Cases("lesson")
                                                 .success(ExitCodesTest::serveReads, "check", ID, "--project", ID)
@@ -344,10 +350,11 @@ class ExitCodesTest {
                                                 .success(ExitCodesTest::serveReads)
                                                 .refusal(),
                             new Cases("enrol-harness")
+                                                .usage("claude", UNKNOWN_OPTION_TOKEN)
                                                 .success(ExitCodesTest::serveReadsWithHarness, CLIENT, "--yes")
                                                 .refusal(ExitCodesTest::refuseEverythingWithHarness, null, CLIENT),
                             new Cases("roles")
-                                                .success(ExitCodesTest::noRuntime)
+                                                .success(ExitCodesTest::noRuntime, HELP)
                                                 .refusal("list")
                                                 .refusal("show", ID),
                             new Cases("accept-edit")
@@ -366,12 +373,6 @@ class ExitCodesTest {
                             new Cases("completion")
                                                 .usage("bash", UNKNOWN_OPTION_TOKEN)
                                                 .success(ExitCodesTest::noRuntime, "bash")
-                                                .refusal(ExitCodesTest::noRuntime, test -> RefusalRenderer.linesOf(
-                                                                                        test.locale(), new OperatorRefusedException(
-                                                                                                            MessageCatalogue.format(test.locale(),
-                                                                                                                                "operator.completion.usage.unsupported",
-                                                                                                                                Map.of("shell", "fish")))),
-                                                                    "fish")
         );
         var registry = new LinkedHashMap<String, VerbCases>();
         for (var cases : all) {
@@ -408,7 +409,7 @@ class ExitCodesTest {
     }
 
     static Stream<Arguments> refusalRows() {
-        return rows(VerbCases::refusal);
+        return rows(VerbCases::refusal).filter(row -> !NO_REFUSAL.containsKey((String) row.get()[1]));
     }
 
     static Stream<Arguments> usageRows() {
@@ -702,7 +703,8 @@ class ExitCodesTest {
         assertAll(REGISTRY.entrySet().stream().map(entry -> (Executable) () -> {
             var cases = entry.getValue();
             assertFalse(cases.success().isEmpty(), entry.getKey() + " has no success case");
-            assertFalse(cases.refusal().isEmpty(), entry.getKey() + " has no refusal case");
+            assertEquals(NO_REFUSAL.containsKey(entry.getKey()), cases.refusal().isEmpty(),
+                                entry.getKey() + " has no refusal case, or has one and is named as having none");
             assertFalse(cases.usage().isEmpty(), entry.getKey() + " has no usage case");
         }));
     }
@@ -728,6 +730,9 @@ class ExitCodesTest {
                 // default output is the devices listing instead.
                 assertTrue(printed.contains("No paired devices."),
                                     label + " did not print the devices listing." + streams());
+            } else if (row.args().equals(List.of(HELP))) {
+                // A group verb whose sub-verbs the shared setup cannot serve succeeds with its help.
+                assertTrue(printed.contains(usage), label + " did not print its help." + streams());
             } else if (row.args().isEmpty()) {
                 // A row without an argument reaches the verb's work too, never stops at its parent help;
                 // the rows that cannot are the recorded ones, each with the reason it carries no argument.
@@ -780,8 +785,11 @@ class ExitCodesTest {
             assertEquals("", out.toString(), label + " printed on stdout." + streams());
             var ownLines = row.ownLines();
             if (ownLines != null) {
-                assertEquals(ownLines.apply(ExitCodesTest.this), errLines(),
-                                    label + " did not print its own refusal line." + streams());
+                // A verb's own refusal has the one form too: its first line begins with the mark
+                // (03-dialogues.adoc#refusals, CR2-303).
+                var own = new ArrayList<>(ownLines.apply(ExitCodesTest.this));
+                own.set(0, GLYPH_REFUSED + own.getFirst());
+                assertEquals(own, errLines(), label + " did not print its own refusal line." + streams());
                 return;
             }
             var lines = errLinesAfterNotice();
@@ -866,7 +874,7 @@ class ExitCodesTest {
             assertEquals(4, code, streams());
             var expected = String.join("\n",
                                 "\u2717 " + MessageCatalogue.format(locale(), "operator.gate.agent.title",
-                                                    Map.of("act", "stop")),
+                                                    Map.of("act", "runtime stop")),
                                 MessageCatalogue.format(locale(), "operator.gate.agent.cause", Map.of("marker", marker)),
                                 "\u2192 " + MessageCatalogue.format(locale(), "operator.gate.agent.fix", Map.of()));
             assertEquals(expected, TestText.plain(err.toString()).strip(), streams());
@@ -894,7 +902,7 @@ class ExitCodesTest {
             assertEquals(4, code, streams());
             var expected = String.join("\n",
                                 "\u2717 " + MessageCatalogue.format(locale(), "operator.gate.terminal.title",
-                                                    Map.of("act", "stop")),
+                                                    Map.of("act", "runtime stop")),
                                 MessageCatalogue.format(locale(), "operator.gate.terminal.cause", Map.of()),
                                 "\u2192 " + MessageCatalogue.format(locale(), "operator.gate.terminal.fix", Map.of()));
             assertEquals(expected, TestText.plain(err.toString()).strip(), streams());

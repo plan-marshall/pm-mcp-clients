@@ -461,7 +461,7 @@ class RuntimeActDialogueTest {
                             432013312L, 1073741824L, 713031680L, 4.0, 2469606195L, 40802189312L,
                             "13:40", true, "127.0.0.1:7420", "192.168.1.20:7421", 2, 0, null,
                             "0.10.0", "2026-10-16", "today 08:14",
-                            "/api/v1/system/release-notes?version=0.10.0", true, null);
+                            "/api/v1/system/release-notes?version=0.10.0", true, null, List.of());
         var work = new WorkMetrics(Map.of("running", plans), Map.of("running", epics), tasks, 0, 1, List.of());
         var roster = new ArrayList<WorkerMetric>();
         for (int index = 0; index < workers; index++) {

@@ -114,7 +114,7 @@ describe('step 1 asks for the language of the models (WR2-184)', () => {
 
   it('proposes what the machine has recorded in a later run, whatever this browser shows', () => {
     speak('de');
-    arrange(scenarioState('language.reconfigure'), { isOnboarded: true });
+    arrange(scenarioState('language.choose@later'), { isOnboarded: true });
 
     render(OnboardingView);
 
@@ -124,6 +124,63 @@ describe('step 1 asks for the language of the models (WR2-184)', () => {
     );
     expect(screen.getByLabelText('wie plan-marshall (English)')).toBeChecked();
     expect(screen.getByTestId('language-record')).toHaveTextContent(/^Verwende Englisch$/);
+  });
+
+  it('sends a later run the fields its link declares, interface and model', async () => {
+    arrange(scenarioState('language.choose@later'), { isOnboarded: true });
+    const step = vi
+      .spyOn(apiClient, 'stepOnboarding')
+      .mockResolvedValue(scenarioState('settings.choose'));
+
+    render(OnboardingView);
+    await fireEvent.click(screen.getByTestId('language-record'));
+
+    await waitFor(() =>
+      expect(step).toHaveBeenCalledWith('set', { interface: 'en', model: 'same' }),
+    );
+  });
+
+  it('sends the fields the served link declares where nothing else says it is a later run', async () => {
+    // A change opened from the automatic run's result, on a page loaded again: the machine is not
+    // set up, and the mark this browser kept in memory is gone.
+    arrange(scenarioState('language.choose@later'), { isOnboarded: false });
+    const step = vi
+      .spyOn(apiClient, 'stepOnboarding')
+      .mockResolvedValue(scenarioState('auto.result'));
+
+    render(OnboardingView);
+    await fireEvent.click(screen.getByTestId('language-record'));
+
+    await waitFor(() =>
+      expect(step).toHaveBeenCalledWith('set', { interface: 'en', model: 'same' }),
+    );
+  });
+
+  it('draws a later run from the aspect the state serves, on a machine that is not set up and without the mark of the Change', () => {
+    // A step opened from the automatic run's result, on a page that was loaded again.
+    speak('de');
+    arrange(scenarioState('language.choose@later'), { isOnboarded: false });
+
+    render(OnboardingView);
+
+    // The recorded language is proposed, not the browser's, and the way back is the later run's.
+    expect(screen.getByLabelText('wie plan-marshall (English)')).toBeChecked();
+    expect(screen.getByTestId('language-record')).toHaveTextContent(/^Verwende Englisch$/);
+    expect(screen.getByRole('button', { name: 'Zurück zu den Einstellungen' })).toBeInTheDocument();
+  });
+
+  it('says that the recorded language could not be read instead of proposing English', () => {
+    arrange(scenarioState('language.choose@later', { interface: undefined }), {
+      isOnboarded: true,
+    });
+
+    render(OnboardingView);
+
+    expect(screen.getByTestId('later-run-unread')).toHaveTextContent(
+      'The recorded values could not be read. Nothing was changed.',
+    );
+    expect(screen.queryByTestId('language-record')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Back to the settings' })).toBeInTheDocument();
   });
 });
 
@@ -165,7 +222,7 @@ describe('the result of the automatic run (WR2-182, WR2-183)', () => {
     expect(table).toHaveTextContent('hier verfügbar');
     expect(table).not.toHaveTextContent('erkannt');
     expect(screen.getByTestId('auto-result-no-model')).toHaveTextContent(
-      'Es wurde kein Modell gefragt; du kannst den steward die Rollen in den Einstellungen der Maschine verfeinern lassen.',
+      'Es wurde kein Modell gefragt; du kannst den Steward die Rollen in den Einstellungen der Maschine verfeinern lassen.',
     );
   });
 

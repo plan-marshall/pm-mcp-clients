@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import OnboardingView from './OnboardingView.svelte';
 import { runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
@@ -15,10 +16,11 @@ import { loadMessages } from '../../test/catalogue-fixture';
  */
 
 /**
- * @param stateId the state id of the scenario
+ * @param stateId the state as the scenario keys it; a later run's is `<state id>@later…`
  * @param over members the case replaces
  * @param name the scenario to read
- * @returns the state as the view receives it, flat, with the operator envelope beside it
+ * @returns the state as the view receives it, flat, with the operator envelope beside it, under
+ *   the id the mock serves: the key without the mark of a later run
  */
 function scenarioState(
   stateId: string,
@@ -30,11 +32,11 @@ function scenarioState(
   const representation = state.representation as { facts?: Record<string, unknown> };
   const links: Record<string, { href: string; next: string }> = {};
   for (const [id, link] of Object.entries(state.links ?? {})) {
-    links[id] = { href: link.href ?? '', next: link.next };
+    links[id] = { href: link.href ?? '', next: link.next.split('@')[0] };
   }
   return {
     scope: 'machine',
-    state: stateId,
+    state: stateId.split('@')[0],
     summary: '',
     ...(representation.facts ?? {}),
     links,
@@ -294,7 +296,7 @@ describe('the consent for the models and the advice (WR2-194)', () => {
     arrange(scenarioState('catalogue.consent'));
     render(OnboardingView);
 
-    expect(filledActs()).toEqual(['Liste die Modelle auf und frag den steward']);
+    expect(filledActs()).toEqual(['Liste die Modelle auf und frag den Steward']);
     expect(screen.getAllByTestId('consent-item')[1]).toHaveTextContent(
       'steward auf Claude Code · sonnet-5.5',
     );
@@ -369,7 +371,7 @@ describe('the consent of a later run of the harnesses (WR2-209)', () => {
   it.each(['onboarding', 'fully-onboarded'] as const)(
     'shows what is looked for, where, what runs, what never happens and the tokens (%s)',
     (name) => {
-      arrange(scenarioState('harness.reconfigure-consent', {}, name), true);
+      arrange(scenarioState('harness.consent@later', {}, name), true);
       render(OnboardingView);
 
       const first = scenarioState('harness.consent') as Record<string, unknown>;
@@ -382,10 +384,30 @@ describe('the consent of a later run of the harnesses (WR2-209)', () => {
   );
 });
 
+describe('the consent of a later run on a page loaded again (PLAN-UI3-27)', () => {
+  it.each([
+    ['harness.consent@later', 'Look for harnesses on this machine again?', 1],
+    // The steward's consent offers no way back beside its No, which leads to the settings.
+    ['roles.consent@later', 'Ask the steward about the role assignments?', 0],
+  ] as const)('%s keeps its title and the way back it offers', (key, title, waysBack) => {
+    // Opened by a Change of the automatic run's result: the machine is not set up yet, and what this
+    // browser remembered of the Change is gone, so only the served aspect says it is a later run.
+    arrange(scenarioState(key), false);
+
+    render(OnboardingView);
+
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(title);
+    expect(screen.queryAllByRole('button', { name: 'Back to the settings' })).toHaveLength(
+      waysBack,
+    );
+  });
+});
+
 describe('two consents of one kind in a row (review, P14)', () => {
   it('starts the second consent with its own answer, not with the remembered one of the first', async () => {
     arrange(scenarioState('harness.consent'));
-    stepSpy(scenarioState('harness.consent', { state: 'harness.reconfigure-consent' }));
+    // The content of the first consent under the id of another state: one kind, asked twice.
+    stepSpy(scenarioState('harness.consent', { state: 'harness.add-consent' }));
     render(OnboardingView);
 
     await fireEvent.click(screen.getByTestId('consent-remember'));
@@ -410,5 +432,105 @@ describe('two consents of one kind in a row (review, P14)', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Look for harnesses' }));
 
     await waitFor(() => expect(step).toHaveBeenLastCalledWith('yes', { remember: false }));
+  });
+});
+
+describe('a consent asked again under the same id (PLAN-UI3-27)', () => {
+  it('starts the later run’s consent with its own answer, although the state’s id and kind are those of the one before', async () => {
+    arrange(scenarioState('harness.consent'));
+    // A later run stands in the states of the first: the same id, the same kind, asked anew.
+    const step = stepSpy(scenarioState('harness.consent@later'));
+    render(OnboardingView);
+
+    await fireEvent.click(screen.getByTestId('consent-remember'));
+    await fireEvent.click(screen.getByRole('button', { name: 'Look for harnesses' }));
+    await waitFor(() => expect(step).toHaveBeenCalledWith('yes_remember', { remember: true }));
+
+    await waitFor(() => expect(screen.getByTestId('consent-remember')).not.toBeChecked());
+    await fireEvent.click(screen.getByRole('button', { name: 'Look for harnesses' }));
+    await waitFor(() => expect(step).toHaveBeenLastCalledWith('yes', { remember: false }));
+  });
+
+  it('keeps the answer that is ticked while the same consent is read again', async () => {
+    arrange(scenarioState('harness.consent'));
+    render(OnboardingView);
+    await fireEvent.click(screen.getByTestId('consent-remember'));
+
+    const again = scenarioState('harness.consent');
+    runtimeStore.update((store) => ({ ...store, onboarding: again, currentState: again as never }));
+    await tick();
+
+    expect(screen.getByTestId('consent-remember')).toBeChecked();
+  });
+});
+
+describe('the harnesses the models’ consent names (PLAN-UI3-27)', () => {
+  /**
+   * Shows the scan of the harnesses and takes its act, which the runtime answers with the consent.
+   *
+   * @param consent the consent state the runtime answers with
+   */
+  async function fromTheScanTo(consent: OnboardingState): Promise<void> {
+    // The scan lists every harness the profiles know: Codex is found, Antigravity is not.
+    arrange(scenarioState('harness.choose'));
+    stepSpy(consent);
+    render(OnboardingView);
+    await fireEvent.click(screen.getByRole('button', { name: /^Check 2 harnesses/ }));
+    await waitFor(() => expect(screen.getAllByTestId('consent-item')).toHaveLength(2));
+  }
+
+  it('names no harness the scan found and nobody enrolled', async () => {
+    await fromTheScanTo(scenarioState('catalogue.consent'));
+
+    const item = screen.getAllByTestId('consent-item')[0];
+    expect(item).toHaveTextContent('List the models of the enrolled harnesses');
+    expect(item).not.toHaveTextContent('Codex');
+    expect(item).not.toHaveTextContent('Antigravity');
+  });
+
+  it('names the harnesses the consent’s own state lists', async () => {
+    await fromTheScanTo(
+      scenarioState('catalogue.consent', {
+        harnesses: [
+          { harness_id: 'claude', name: 'Claude Code' },
+          { harness_id: 'opencode', name: 'OpenCode' },
+        ],
+      }),
+    );
+
+    expect(screen.getAllByTestId('consent-item')[0]).toHaveTextContent(
+      'List the models of Claude Code and OpenCode',
+    );
+  });
+});
+
+describe('the way back from a later run’s consent (PLAN-UI3-27)', () => {
+  it('draws Back to the settings as a quiet act and takes the state’s own link for it', async () => {
+    arrange(scenarioState('harness.consent@later'), true);
+    const step = stepSpy(scenarioState('harness.consent@later'));
+    render(OnboardingView);
+
+    const back = screen.getByRole('button', { name: 'Back to the settings' });
+    expect(back).not.toHaveClass('btn--primary');
+    // It stands at the start of the one row of acts, before the answers.
+    const row = screen.getByTestId('consent-box').querySelector('.wizard-page__footer');
+    expect(row).toContainElement(back);
+    expect(row?.querySelector('button')).toBe(back);
+    await fireEvent.click(back);
+
+    await waitFor(() => expect(step).toHaveBeenCalledWith('settings', {}));
+    expect(step).toHaveBeenCalledTimes(1);
+  });
+
+  it('draws no way back on the consent of the first run, nor where a later run’s state offers none', () => {
+    arrange(scenarioState('harness.consent'));
+    const first = render(OnboardingView);
+    expect(screen.queryByRole('button', { name: 'Back to the settings' })).toBeNull();
+    first.unmount();
+
+    arrange(scenarioState('roles.consent@later'), true);
+    render(OnboardingView);
+    expect(screen.getByTestId('consent-box')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Back to the settings' })).toBeNull();
   });
 });

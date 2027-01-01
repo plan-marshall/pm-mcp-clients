@@ -72,6 +72,24 @@ describe('ConsentScreen', () => {
     expect(onLink).not.toHaveBeenCalledWith('no', expect.anything());
   });
 
+  it('offers the way back the state offers, also where the page does not know the later run', async () => {
+    const onLink = vi.fn();
+    const links = [
+      { id: 'yes', isPrimary: true },
+      { id: 'no', isPrimary: false },
+      { id: 'settings', isPrimary: false },
+    ];
+    // A page loaded again inside a change of the automatic run's result: `laterRun` is not set.
+    const { getByRole } = render(ConsentScreen, {
+      props: { view: viewFor(onLink, links, () => 'Yes', 'scan_harnesses') },
+    });
+
+    await fireEvent.click(getByRole('button', { name: 'back' }));
+
+    expect(onLink).toHaveBeenCalledTimes(1);
+    expect(onLink.mock.calls[0]?.[0]).toBe('settings');
+  });
+
   it('keeps the one-run and remembered choices for a consent that offers both', async () => {
     const onLink = vi.fn();
     const links = [
@@ -114,6 +132,77 @@ describe('ConsentScreen', () => {
       remember: false,
       kind: 'scan_speech_model',
       revision: 5,
+    });
+  });
+  describe('an act sends the link its words name, or is not offered (PLAN-UI3-27)', () => {
+    /** The words of the act: the remembered answer where the screen offers that alone. */
+    const wordsOf = (rememberedOnly?: boolean) => (rememberedOnly ? PRIMARY_LABEL : 'Yes');
+
+    it('names the remembered answer on the act where the state offers remember and no yes', async () => {
+      const onLink = vi.fn();
+      const links = [
+        { id: 'remember', isPrimary: false },
+        { id: 'no', isPrimary: true },
+      ];
+      const { getByRole, queryByRole, container } = render(ConsentScreen, {
+        props: { view: viewFor(onLink, links, wordsOf as () => string, 'scan_harnesses') },
+      });
+
+      // One answer, the remembered one: no choice of a one-run answer the state cannot take.
+      expect(container.querySelectorAll('input[type="radio"]')).toHaveLength(0);
+      expect(queryByRole('button', { name: 'Yes' })).toBeNull();
+      await fireEvent.click(getByRole('button', { name: PRIMARY_LABEL }));
+
+      expect(onLink).toHaveBeenCalledTimes(1);
+      expect(onLink).toHaveBeenCalledWith('remember', { remember: true });
+    });
+
+    it('offers no acceptance where the state has no link that accepts, and never sends the decline for it', async () => {
+      const onLink = vi.fn();
+      const links = [{ id: 'no', isPrimary: true }];
+      const { getByTestId } = render(ConsentScreen, {
+        props: { view: viewFor(onLink, links, wordsOf as () => string, 'scan_harnesses') },
+      });
+      const act = getByTestId('consent-accept');
+
+      await fireEvent.click(act);
+
+      expect(act).toHaveAttribute('aria-disabled', 'true');
+      expect(act).toHaveAccessibleDescription(
+        'The runtime does not offer this in the state it is in.',
+      );
+      expect(onLink).not.toHaveBeenCalled();
+    });
+
+    it('never takes the answer without advice for the acceptance', async () => {
+      const onLink = vi.fn();
+      const links = [
+        { id: 'no_advice', isPrimary: true },
+        { id: 'no', isPrimary: false },
+      ];
+      const { getByTestId } = render(ConsentScreen, {
+        props: { view: viewFor(onLink, links, wordsOf as () => string, 'model_advice') },
+      });
+
+      await fireEvent.click(getByTestId('consent-accept'));
+
+      expect(getByTestId('consent-accept')).toHaveAttribute('aria-disabled', 'true');
+      expect(onLink).not.toHaveBeenCalled();
+    });
+
+    it('takes the link the runtime preselects where the state names its acceptance otherwise', async () => {
+      const onLink = vi.fn();
+      const links = [
+        { id: 'allow', isPrimary: true },
+        { id: 'no', isPrimary: false },
+      ];
+      const { getByRole } = render(ConsentScreen, {
+        props: { view: viewFor(onLink, links, wordsOf as () => string, 'scan_harnesses') },
+      });
+
+      await fireEvent.click(getByRole('button', { name: 'Yes' }));
+
+      expect(onLink).toHaveBeenCalledWith('allow', { remember: false });
     });
   });
 });

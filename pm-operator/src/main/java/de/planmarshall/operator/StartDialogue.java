@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalInt;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.display.Display;
@@ -46,6 +47,8 @@ import de.planmarshall.operator.dialogue.PromptKeys;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLayout;
+
+import picocli.CommandLine.Model.CommandSpec;
 
 /**
  * The terminal client's starting dialogue (design <em>Terminal Client: Starting Work</em>): the
@@ -152,30 +155,46 @@ final class StartDialogue {
     }
 
     /**
-     * Runs one starting verb. The refusals that end it with exit code {@code 1} — copy and move
-     * together, an act the runtime refused, a refused start, and the project selector's own — go to
-     * {@code err} ({@code 03-dialogues.adoc#refusals}); the dialogue itself goes to {@code out}. A
-     * caller that shows one stream, a console or a view, passes the same writer twice.
+     * Refuses what the options of a starting verb contradict each other in: copy and move together, and
+     * documents of others without a document. The verb calls it before it checks the operator, because
+     * the line itself shows it ({@code 01-commands.adoc#exit-codes}).
+     *
+     * @param context     the operator context
+     * @param spec        the starting verb
+     * @param copyAndMove whether the line carries both ways to take the documents
+     * @param byOthers    whether the documents are said to be written by others
+     * @param documents   every list of documents the verb takes
+     * @throws picocli.CommandLine.ParameterException the usage error of the contradiction
+     */
+    @SafeVarargs
+    static void refuseContradiction(OperatorContext context, CommandSpec spec, boolean copyAndMove, boolean byOthers,
+                        List<String>... documents) {
+        if (copyAndMove) {
+            throw Usage.refuse(spec, context.locale(), "start.documents.mode.conflict", Map.of());
+        }
+        if (byOthers && Stream.of(documents).flatMap(List::stream).allMatch(String::isBlank)) {
+            throw Usage.refuse(spec, context.locale(), "start.documents.by_others_requires_documents", Map.of());
+        }
+    }
+
+    /**
+     * Runs one starting verb, whose line has passed {@link #refuseContradiction}. The refusals that end it
+     * with exit code {@code 1} — an act the runtime refused, a refused start, and the project selector's
+     * own — go to the verb's error output ({@code 03-dialogues.adoc#refusals}); the dialogue itself goes to
+     * its output.
      *
      * @param context the operator context
-     * @param out     the verb's output
-     * @param err     the verb's error output
+     * @param spec    the starting verb, whose output and error output the dialogue writes to
      * @param kind    the kind of work
      * @param answers the answers the verb carries
      * @return the exit code
      * @throws IOException on transport failure
      */
-    static int run(OperatorContext context, PrintWriter out, PrintWriter err, EntryKind kind,
-                        StartAnswers answers) throws IOException {
+    static int run(OperatorContext context, CommandSpec spec, EntryKind kind, StartAnswers answers)
+                        throws IOException {
+        var out = spec.commandLine().getOut();
+        var err = spec.commandLine().getErr();
         var dialogue = new StartDialogue(context, out, err, kind, answers);
-        if (answers.copy && answers.move) {
-            dialogue.prompt.refusalLine("start.documents.mode.conflict", Map.of());
-            return EXIT_FAILURE;
-        }
-        if (answers.byOthers && answers.documents.stream().allMatch(String::isBlank)) {
-            dialogue.prompt.refusalLine("start.documents.by_others_requires_documents", Map.of());
-            return EXIT_FAILURE;
-        }
         try {
             return dialogue.execute();
         } catch (StartPrompt.MissingInputException missing) {
@@ -277,11 +296,7 @@ final class StartDialogue {
                 return ready();
             }
             case COMMITTED, EPIC_COMMITTED -> {
-                if (adopted) {
-                    followAdopted();
-                    return OptionalInt.of(EXIT_OK);
-                }
-                return OptionalInt.of(committed(current));
+                return OptionalInt.of(afterCommit(current));
             }
             case RECIPE, RECIPE_CHOOSE -> recipeChoice();
             case RECIPE_PARAMETERS -> recipeParameters();
@@ -845,6 +860,15 @@ final class StartDialogue {
         }
         state = answer;
         return OptionalInt.empty();
+    }
+
+    /** @return the exit code of a start that is committed: an adopted epic is followed, any other is reported */
+    private int afterCommit(StartStateResource current) throws IOException {
+        if (adopted) {
+            followAdopted();
+            return EXIT_OK;
+        }
+        return committed(current);
     }
 
     /**

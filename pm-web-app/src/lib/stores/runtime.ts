@@ -50,7 +50,9 @@ import {
   type PlaceFacts,
   type RememberedPlace,
 } from '../navigation/rememberedPlace';
-import { currentLocale, t, translate } from '../i18n';
+import { currentLocale, hasMessage, t, translate } from '../i18n';
+import { reportSubject } from '../utils/reportSubject';
+import { REPORTS_VIEW_EVENTS } from '../views/reportsEvents';
 import { askedAtFirstCall, type FirstCall } from '../firstCall';
 import { leaveIsRepeated, leaveQuestionStands, passesLeaveGuards } from '../forms';
 import {
@@ -58,7 +60,7 @@ import {
   UNSERVED_STEPS,
   isLaterRunAnsweredFor,
   isLaterRunState,
-  isReconfigureOf,
+  isLaterRunOf,
   reconfigureNamesOf,
   stepOfState,
 } from '../machineSteps';
@@ -129,6 +131,14 @@ export interface RuntimeState {
    * elsewhere). The next step of this browser, and the read that opens the setup, drop it.
    */
   onboardingMoved?: boolean;
+  /**
+   * Whether the state on screen is a step this browser opened from the automatic run's result to
+   * change it (`change:<aspect>` on `auto.result`): the engine calls that aspect as a later run
+   * (`onboard_run: reconfigure`) although the first run is not accepted yet, and no member of the
+   * state says so. It holds while the runtime stands in a state of a step and ends with the first
+   * state that is none.
+   */
+  onboardingChange?: boolean;
   machineSettings?: MachineSettingsRecord | null;
   /** The speech role of the machine's answer, read with the settings; `null` before the first read. */
   machineSpeech?: SpeechRole | null;
@@ -163,7 +173,17 @@ export interface RuntimeState {
     askedBy?: DrainAsker;
     /** What still runs, where the runtime names the items; the count is then its length. */
     items?: string[];
+    /**
+     * `false` where the runtime says that the drain cannot be withdrawn (a signal's, the service
+     * manager's): the status says it to a page that got no event, the event to one that did.
+     */
+    canWithdraw?: boolean;
   } | null;
+  /**
+   * Whether the last drain ended because its stop was withdrawn: the frame says so where the line
+   * stood, until the runtime drains or stops again.
+   */
+  stopWithdrawn?: boolean;
   isStopped: boolean;
   activeStep: number;
   /** The steps the runtime reports as done, 1-based. */
@@ -250,6 +270,12 @@ export interface RuntimeState {
    * nobody: the page then says to try again when it is done.
    */
   onboardingUnopenedWorking?: boolean;
+  /**
+   * The tab of the settings the `Change` that opened the onboarding's route started on, or `null`.
+   * The way back opens that tab again, so a `Change` made on another tab than the first does not
+   * end on the first.
+   */
+  onboardingReturnTab?: string | null;
   /** The aspect whose `Change` is under way, or `null`: the settings show which one runs. */
   onboardingOpening?: string | null;
   /** How an ended plan ended, when a view opened it from Ended Work. */
@@ -258,8 +284,6 @@ export interface RuntimeState {
   cleanupUncheckedIds?: Record<string, boolean>;
   /** The job those unchecked items belong to; a reminder opens a new job with no checks kept. */
   cleanupSelectionJobId?: string | null;
-  /** The cleanup item whose read-only preview is open, if any. */
-  cleanupPreviewItemId?: string | null;
   /** The cleanup item a report's detail opened the job at, highlighted once. */
   cleanupHighlightItemId?: string | null;
   /** The decision the decisions route focuses, as a match of the command palette named it. */
@@ -372,7 +396,6 @@ const initialState: RuntimeState = {
   selectedPlanEnded: null,
   cleanupUncheckedIds: {},
   cleanupSelectionJobId: null,
-  cleanupPreviewItemId: null,
   cleanupHighlightItemId: null,
   overviewFocus: null,
   selectedReportId: null,
@@ -586,6 +609,7 @@ function subscribeToEvents(keepLive = false): void {
  * history is gone and the client reads the scope's resources again (`06-event-catalogue.adoc`).
  */
 function readAfterTheStreamCameBack(): void {
+  void readLifecycleAgain();
   void refreshReportsCount();
   void refreshDecisionsCount();
   void handleNeedsOperatorChanged();
@@ -1100,17 +1124,27 @@ export function replaceAddress(address: Address): void {
  */
 export function lifecycleFieldsOf(
   status: StatusResponse,
-): Pick<RuntimeState, 'isDraining' | 'drainInfo' | 'isStopped'> {
+): Pick<RuntimeState, 'isDraining' | 'drainInfo' | 'isStopped'> &
+  Partial<Pick<RuntimeState, 'stopWithdrawn'>> {
   // The daemon's own status resource writes the lifecycle under `state`; the mock and the tests
   // use `lifecycle_state`. Both are read, the daemon's first.
   const lifecycle = status.state ?? status.lifecycle_state;
   const draining = lifecycle === 'draining';
+  const stopped = lifecycle === 'stopped';
   return {
     isDraining: draining,
     drainInfo: draining
-      ? drainInfoOf(status.drain_remaining_items, status.drain_remaining_count)
+      ? {
+          ...drainInfoOf(status.drain_remaining_items, status.drain_remaining_count),
+          ...((status.drain_withdrawable ?? status.can_withdraw) === false
+            ? { canWithdraw: false }
+            : {}),
+        }
       : null,
-    isStopped: lifecycle === 'stopped',
+    isStopped: stopped,
+    // A runtime that drains or is stopped again has left the withdrawn stop behind; one that runs
+    // says nothing about it, so the sentence stays.
+    ...(draining || stopped ? { stopWithdrawn: false } : {}),
   };
 }
 
@@ -1300,7 +1334,7 @@ export async function initRuntime(keepLive = false): Promise<void> {
     }
 
     // If there is a current state reported in status, store it
-    const currentState: StateRepresentation = (status as unknown as StateRepresentation) || null;
+    const currentState: StateRepresentation = status as unknown as StateRepresentation;
 
     // A person who moved while the reads were in flight stays where they went.
     const facts = factsOf(summary, place, objectEnded);
@@ -1321,7 +1355,7 @@ export async function initRuntime(keepLive = false): Promise<void> {
     const route = navigated
       ? {}
       : {
-          currentRoute: start.route ?? (facts.workRunning ? 'overview' : 'projects'),
+          currentRoute: start.route ?? 'inbox',
           ...fieldsOfAddress(start),
           selectedPlanId: start.planId ?? null,
           selectedEpicId: start.epicId ?? null,
@@ -1574,7 +1608,9 @@ async function announceReport(data: unknown): Promise<void> {
   if (arrival !== latestArrival) return;
   runtimeStore.update((s) => ({
     ...s,
-    quietReportNotice: report?.subject || translate(get(currentLocale), 'report.arrival.quiet'),
+    quietReportNotice:
+      (report ? reportSubject(report, { t: get(t), has: hasMessage }) : '') ||
+      translate(get(currentLocale), 'report.arrival.quiet'),
     quietReportSeq: (s.quietReportSeq ?? 0) + 1,
   }));
 }
@@ -1960,6 +1996,12 @@ function handleDecisionEvent(event: string, data: unknown): void {
  */
 let lifecycleEpoch = 0;
 
+/** Counts the reads of the whole lifecycle; an answer older than one taken up is dropped. */
+let lifecycleReads = 0;
+
+/** The latest read of the whole lifecycle whose answer was taken up. */
+let lifecycleAnswered = 0;
+
 /** @returns the number of lifecycle changes the store has seen so far */
 export function lifecycleEpochOf(): number {
   return lifecycleEpoch;
@@ -1996,21 +2038,91 @@ async function readWhatTheDrainWaitsFor(epoch: number): Promise<void> {
   }));
 }
 
+/**
+ * Reads the lifecycle the stream may have missed: a drain that ended or began while it was away.
+ *
+ * Without it a drain that ended meanwhile keeps its line with _Stop now_, which would then stop a
+ * runtime that works. The drain can be another one by now, so who asked for it is not kept
+ * (`system.adoc#draining`). A lifecycle event that arrives during the read is newer than its answer,
+ * and so is the answer of a later read; a read that fails leaves what the store holds.
+ */
+async function readLifecycleAgain(): Promise<void> {
+  const epoch = lifecycleEpoch;
+  lifecycleReads += 1;
+  const read = lifecycleReads;
+  const status = await apiClient.getStatus().catch(() => null);
+  if (!status || epoch !== lifecycleEpoch || read < lifecycleAnswered) return;
+  lifecycleAnswered = read;
+  runtimeStore.update((s) => ({ ...s, ...lifecycleFieldsOf(status) }));
+}
+
+/**
+ * Follows a stop or a restart this client asked for, once the runtime accepted it.
+ *
+ * The event `runtime.draining` can arrive before the answer; its read of what the drain waits for
+ * is then older than the answer and dropped. So the answer reads it itself, and the line never
+ * stays without its count and items. An event that arrived while the request was pending is newer
+ * than the answer, as a runtime with nothing to wait for stops at once: the state it set stays.
+ *
+ * @param when whether the runtime drains first or stops now
+ * @param then whether the runtime exits or has its successor started
+ * @param epochAsked the lifecycle epoch read before the request was sent
+ */
+export function followOwnStop(
+  when: 'drain' | 'now',
+  then: 'exit' | 'restart',
+  epochAsked: number,
+): void {
+  const superseded = epochAsked !== lifecycleEpoch;
+  const epoch = advanceLifecycleEpoch();
+  if (when === 'now') {
+    // A restart has its successor started: the runtime is not stopped (as `runtime.stopping`).
+    if (!superseded && then === 'exit') {
+      runtimeStore.update((s) => ({
+        ...s,
+        isDraining: false,
+        drainInfo: null,
+        stopWithdrawn: false,
+        isStopped: true,
+      }));
+    }
+    return;
+  }
+  if (!superseded) {
+    runtimeStore.update((s) => ({
+      ...s,
+      isDraining: true,
+      isStopped: false,
+      stopWithdrawn: false,
+      drainInfo: { ...s.drainInfo, askedBy: 'operator' },
+    }));
+  }
+  if (get(runtimeStore).isDraining) void readWhatTheDrainWaitsFor(epoch);
+}
+
 /** The runtime's lifecycle: a drain, a withdrawn drain, a restart, or a stop. */
 function handleLifecycleEvent(event: string, data: unknown): void {
   const epoch = advanceLifecycleEpoch();
   if (event === 'runtime.draining') {
-    const { asked_by } = (data ?? {}) as { asked_by?: string };
+    const { asked_by, withdrawable } = (data ?? {}) as {
+      asked_by?: string;
+      withdrawable?: boolean;
+    };
     const askedBy = DRAIN_ASKERS.find((asker) => asker === asked_by);
     runtimeStore.update((s) => ({
       ...s,
       isDraining: true,
       isStopped: false,
-      drainInfo: { ...s.drainInfo, askedBy },
+      stopWithdrawn: false,
+      drainInfo: {
+        ...s.drainInfo,
+        askedBy,
+        canWithdraw: withdrawable === false ? false : undefined,
+      },
     }));
     void readWhatTheDrainWaitsFor(epoch);
   } else if (event === 'runtime.drain_withdrawn') {
-    runtimeStore.update((s) => ({ ...s, isDraining: false, drainInfo: null }));
+    runtimeStore.update((s) => ({ ...s, isDraining: false, drainInfo: null, stopWithdrawn: true }));
   } else if (isRestart(data)) {
     // A restart has its successor started on the same release: the drain ends, but the runtime
     // is not stopped, so no page tells the operator to start it on the machine.
@@ -2018,18 +2130,20 @@ function handleLifecycleEvent(event: string, data: unknown): void {
       ...s,
       isDraining: false,
       drainInfo: null,
+      stopWithdrawn: false,
       isStopped: false,
     }));
   } else {
     runtimeStore.update((s) => ({
       ...s,
       isDraining: false,
+      stopWithdrawn: false,
       isStopped: true,
     }));
   }
 }
 
-const REPORT_EVENTS: ReadonlySet<string> = new Set(['report.sent', 'report.read']);
+const REPORT_EVENTS: ReadonlySet<string> = new Set(REPORTS_VIEW_EVENTS);
 const DECISION_EVENTS: ReadonlySet<string> = new Set([
   'decision.opened',
   'decision.answered',
@@ -2362,12 +2476,8 @@ export async function pairBrowser(code: string): Promise<void> {
   // stands until it was, and it goes on trying.
   const statusOwed = read === null;
   const status = read ?? ({ status: 'ready' } as StatusResponse);
-  const onboarded =
-    status.onboarded ??
-    (typeof status.machine === 'object' && status.machine ? status.machine.onboarded : false) ??
-    false;
-  const machineName =
-    typeof status.machine === 'string' ? status.machine : status.machine?.name || 'local-machine';
+  const onboarded = onboardedOf(status);
+  const machineName = machineNameOf(status);
   // Pairing is the main path into the app, so it applies the same landing rule as a reload. A
   // deep link opened with the code keeps its route and its identifiers.
   const requested = matchPath(window.location.pathname);
@@ -2826,8 +2936,22 @@ function movedElsewhere(
   shown: boolean,
 ): boolean {
   if (origin !== 'read') return false;
-  // The same state read again changes nothing; a new one replaced a wait nobody answered here.
-  return previous?.state === next.state ? shown : isOperatorWait(previous);
+  // The same wait read again changes nothing; a new one replaced a wait nobody answered here. The
+  // line that stands stays while the server moves on by itself: only this browser's next step, or
+  // the read that opens the setup, takes it away.
+  if (previous?.state !== next.state) return shown || isOperatorWait(previous);
+  // One state asks for several providers in turn (`providers.credentials`, `providers.failed`):
+  // the same id that now names another provider was answered too.
+  return shown || (isOperatorWait(previous) && providerAskedOf(previous) !== providerAskedOf(next));
+}
+
+/**
+ * @param state a state the runtime reported
+ * @returns the provider the state asks about, or an empty string where it names none
+ */
+function providerAskedOf(state: OnboardingState | null | undefined): string {
+  const provider = (state as Record<string, unknown> | null | undefined)?.provider_id;
+  return typeof provider === 'string' ? provider : '';
 }
 
 /** @returns the sequence number of the request that is starting now */
@@ -2864,6 +2988,9 @@ function applyOnboardingState(
     completedSteps: completed,
     onboardingRefusal: clearsRefusal ? null : s.onboardingRefusal,
     onboardingMoved: movedElsewhere(s.onboarding, state, origin, s.onboardingMoved ?? false),
+    // A step opened from the result stays one until the runtime leaves the steps.
+    onboardingChange:
+      s.onboardingChange === true && activeStep >= 1 && activeStep <= MACHINE_STEP_COUNT,
     // The runtime serves the settings frame only to an onboarded machine: its own status says so
     // for a `settings.*` state, so the settings view may draw as soon as the state arrives.
     isOnboarded:
@@ -2936,21 +3063,27 @@ const STATE_MOVED_CODES: ReadonlySet<string> = new Set(['conflict', 'act_not_ava
  *
  * @param link the link the step names
  * @param body what the step records
+ * @returns whether the runtime took the step; `false` for a step it refused
  */
 export async function stepOnboarding(
   link: string,
   body: Record<string, unknown> = {},
-): Promise<void> {
+): Promise<boolean> {
   const seq = beginOnboardingRequest();
   ownOnboardingSteps += 1;
+  const changes =
+    link.startsWith(CHANGE_LINK) && get(runtimeStore).onboarding?.state === AUTO_RESULT_STATE;
   try {
     const next = await apiClient.stepOnboarding(link, body);
+    // Marked before the state is applied, which keeps the mark only for a state of a step.
+    if (changes) runtimeStore.update((s) => ({ ...s, onboardingChange: true }));
     applyOnboardingState(next, seq);
+    return true;
   } catch (err) {
     // A refused step leaves the state as it is; the refusal is shown, so the operator sees why the
     // act did nothing instead of a screen that silently ignores the click. A newer outcome that
     // already landed supersedes this refusal; an older one does not.
-    if (seq < onboardingAppliedSeq) return;
+    if (seq < onboardingAppliedSeq) return false;
     const refusedAt = STATE_MOVED_CODES.has(errorCodeOf(err) ?? '')
       ? await rereadOnboardingState()
       : seq;
@@ -2962,6 +3095,7 @@ export async function stepOnboarding(
         onboardingRefusal: actFailureReason(err, fallback),
       }));
     }
+    return false;
   } finally {
     ownOnboardingSteps -= 1;
   }
@@ -3041,16 +3175,22 @@ export async function storeCredential(
 
 /**
  * Starts the automatic run of the machine's setup and applies the state it answers. The start is
- * a step of this browser: a read asked while it is under way reports its own move.
+ * a step of this browser: a read asked while it is under way reports its own move, and a refused
+ * start is said on screen (`onboardingRefusal`).
  */
 export async function startOnboardingAuto(): Promise<void> {
   ownOnboardingSteps += 1;
+  const seq = beginOnboardingRequest();
   try {
-    const seq = beginOnboardingRequest();
     const next = await apiClient.startOnboardingAuto();
     applyOnboardingState(next, seq);
-  } catch {
-    // A refused automatic run leaves the state as it is.
+  } catch (err) {
+    // A refused automatic run leaves the state as it is and says why, as a refused step does. A
+    // newer outcome that already landed supersedes this refusal.
+    if (seq < onboardingAppliedSeq) return;
+    onboardingRefusalSeq = seq;
+    const fallback = get(t)('onboard.error.step_refused');
+    runtimeStore.update((s) => ({ ...s, onboardingRefusal: actFailureReason(err, fallback) }));
   } finally {
     ownOnboardingSteps -= 1;
   }
@@ -3210,18 +3350,22 @@ export async function updateMachineSetting(
   }
 }
 
-export async function withdrawConsent(
-  kind: string,
-  revision?: number,
-): Promise<MachineSettingsUpdateResult | null> {
-  const target = revision ?? get(runtimeStore).machineSettings?.revision ?? 0;
+/**
+ * Withdraws one remembered consent, the record of that id: a kind is remembered once per project,
+ * and the other projects keep theirs.
+ *
+ * @param consentId the id the runtime names the record by
+ * @param kind the kind of the record, for what the app holds about a speech method
+ * @returns whether the runtime withdrew it
+ */
+export async function withdrawConsent(consentId: string, kind: string): Promise<boolean> {
   try {
-    const result = await apiClient.withdrawConsent(kind, target);
-    if (result.applied) markSpeechConsentWithdrawn(kind);
+    await apiClient.withdrawConsent(consentId);
+    markSpeechConsentWithdrawn(kind);
     await loadMachineSettings();
-    return result;
+    return true;
   } catch {
-    return null;
+    return false;
   }
 }
 
@@ -3557,6 +3701,12 @@ export function openProjectOnboarding(
   pushRoute('project-onboarding');
 }
 
+/** The state that shows what the automatic run decided, each step open to a change. */
+const AUTO_RESULT_STATE = 'auto.result';
+
+/** The start of the id of the link that opens one step of the automatic run's result again. */
+const CHANGE_LINK = 'change:';
+
 /** The id of the link that leads from another state of the machine to the settings' own. */
 const SETTINGS_LINK = 'settings';
 
@@ -3628,11 +3778,12 @@ function isAtWork(state: OnboardingState): boolean {
 type AspectRun = 'opened' | 'working' | 'closed';
 
 /**
- * Brings the runtime to the later run of one aspect: nothing is sent where it stands in that run
- * already; the aspect's link is sent where the state offers it, and the state it answers says
- * whether the run opened; and where the state does not offer it, a way to the settings that
- * decides nothing is taken first ({@link wayToSettingsOf}; the terminal's rule,
- * `AspectRunSource`). A state that offers neither stays as it is.
+ * Brings the runtime to the later run of one aspect: the aspect's link is sent where the state
+ * offers it, and the state it answers says whether the run opened; a state that leads to the
+ * settings by itself (`settings`) is left that way; a state of the aspect's own family on a machine
+ * that is set up is its later run already, and nothing is sent; and out of another aspect's later
+ * run its `back` is taken ({@link wayToSettingsOf}; the terminal's rule, `AspectRunSource`). A state
+ * that offers none of them stays as it is.
  *
  * @param aspect the aspect
  * @returns how the `Change` ended
@@ -3663,8 +3814,11 @@ async function nextTowardsAspect(
   mayTake: boolean,
 ): Promise<AspectRun | OnboardingState | null> {
   const onboarded = get(runtimeStore).isOnboarded;
-  if (onboarded && isReconfigureOf(state.state, aspect)) return 'opened';
   const own = reconfigureLinkOf(state, aspect);
+  const leads = own === null && Object.hasOwn(state.links ?? {}, SETTINGS_LINK);
+  // A state of the family that offers the settings is a status after a run, or a consent on the
+  // way into one: the aspect is asked for from the settings, which answer its first state.
+  if (own === null && !leads && isLaterRunOf(onboarded, state.state, aspect)) return 'opened';
   const link = own ?? wayToSettingsOf(state);
   if (link === null) return isAtWork(state) ? 'working' : 'closed';
   if (!mayTake) return 'closed';
@@ -3764,6 +3918,10 @@ async function openAspectFrom(
       ...s,
       onboardingUnopened: opened ? null : aspect,
       onboardingUnopenedWorking: run === 'working',
+      // A `Change` made on the onboarding's own route (a step that did not open, tried again)
+      // keeps the tab the first one started on.
+      onboardingReturnTab:
+        startedOn.route === 'settings' ? (startedOn.tab ?? null) : (s.onboardingReturnTab ?? null),
     }));
     // Forms the person gave up where the act started are not asked again; a form that was changed
     // while the runtime answered is asked now, before the page goes.

@@ -284,7 +284,6 @@ final class StartApi {
         private final String linkId;
         private final @Nullable String bodyMessage;
         private final OperatorRefusedException refusal;
-        private final @Nullable ApiErrorCode code;
 
         /**
          * @param linkId   the refused act's link id
@@ -294,7 +293,6 @@ final class StartApi {
             this.linkId = linkId;
             this.refusal = new OperatorRefusedException(KEY_ERROR, response);
             this.bodyMessage = checkedBodyMessage(response, refusal);
-            this.code = codeOf(response);
         }
 
         /**
@@ -347,12 +345,8 @@ final class StartApi {
          */
         @Nullable
         ApiErrorCode code() {
-            return code;
-        }
-
-        private static @Nullable ApiErrorCode codeOf(HttpResponse response) {
-            var wire = bodyMember(response, KEY_ERROR);
-            return wire == null ? null : ApiErrorCode.fromWireOrNull(wire);
+            // The one reading of a refusal body: the code the printed refusal names.
+            return refusal.code();
         }
 
         /** @return the string member of an error body, or {@code null} when the body has none or is no JSON */

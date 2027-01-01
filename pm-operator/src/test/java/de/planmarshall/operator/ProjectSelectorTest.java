@@ -23,7 +23,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import de.planmarshall.api.project.EnrolledProject;
 import de.planmarshall.api.project.ProjectExplorer;
@@ -554,6 +556,113 @@ class ProjectSelectorTest {
         assertAll(
                             () -> assertFalse(outcome.proceed(), err.toString()),
                             () -> assertEquals(3, outcome.exitCode(), err.toString()));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {
+                        "config --no-input=true roles --project",
+                        "config --no-input=TRUE roles --project ?",
+                        "config --no-input=true roles --plan ?",
+                        "config roles --no-input=true --plan ?",
+                        "config --no-input roles --plan ?"})
+    @DisplayName("--no-input given with a value that is on opens no selector: nothing is read, exit 3")
+    void noInputWithAValueThatIsOnOpensNoSelector(String line) throws Exception {
+        try (var fixture = RuntimeFixture.create()) {
+            PmOperatorTest.writeLiveRecord(fixture);
+            var requests = new CopyOnWriteArrayList<String>();
+            fixture.start((request, response) -> {
+                requests.add(request.target());
+                response.json(200, "{\"plans\":[],\"projects\":[]}");
+            });
+            var context = new OperatorContext(fixture.environment(), fixture.base().getParent(), true,
+                                ClientEnvironment.capture(fixture.environment()), () -> {
+                                    throw new IllegalStateException("no terminal may be opened");
+                                }, null);
+            var err = new StringWriter();
+
+            var outcome = ProjectSelector.rewrite(context, new PrintWriter(new StringWriter()), new PrintWriter(err),
+                                line.split(" "));
+
+            assertAll(
+                                () -> assertFalse(outcome.proceed(), err.toString()),
+                                () -> assertEquals(3, outcome.exitCode(), err.toString()),
+                                () -> assertTrue(err.toString().contains("needs an interactive terminal"), err.toString()),
+                                () -> assertEquals(List.of(), requests));
+        }
+    }
+
+    @Test
+    @DisplayName("--no-input=false is not given: --plan ? still offers the plans and takes the chosen one")
+    void noInputSetToFalseStillAsks() throws Exception {
+        var first = "pln-" + Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
+        var second = "pln-" + Generators.letterStrings(9, 12).next().toLowerCase(Locale.ROOT);
+        try (var fixture = RuntimeFixture.create();
+             var borrowed = VirtualScreenTerminal.create(120, 30)) {
+            PmOperatorTest.writeLiveRecord(fixture);
+            fixture.start((request, response) -> {
+                if ("/api/v1/plans".equals(request.target())) {
+                    response.json(200, "{\"plans\":["
+                                        + "{\"id\":\"" + first + "\",\"title\":\"One\",\"project\":\"p\","
+                                        + "\"phase\":\"execute\",\"state\":\"running\"},"
+                                        + "{\"id\":\"" + second + "\",\"title\":\"Two\",\"project\":\"p\","
+                                        + "\"phase\":\"finalize\",\"state\":\"waiting_for_you\"}]}");
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var context = new OperatorContext(fixture.environment(), fixture.base().getParent(), true,
+                                ClientEnvironment.capture(fixture.environment()), () -> {
+                                    throw new IllegalStateException("a scoped terminal must be used");
+                                }, null);
+            context.useTerminal(borrowed.terminal());
+            borrowed.type("2\n");
+            var err = new StringWriter();
+
+            var outcome = ProjectSelector.rewrite(context, new PrintWriter(new StringWriter()), new PrintWriter(err),
+                                new String[]{"config", "--no-input=false", "roles", "--plan", "?"});
+
+            assertAll(
+                                () -> assertTrue(outcome.proceed(), err.toString()),
+                                () -> assertEquals(List.of("config", "--no-input=false", "roles", "--plan", second),
+                                                    outcome.args(), err.toString()));
+        }
+    }
+
+    @Test
+    @DisplayName("what stands behind a lone -- is data: a value there that reads like --no-input=true still asks")
+    void aTokenBehindTheBoundaryIsNoOption() throws Exception {
+        var first = "pln-" + Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
+        var second = "pln-" + Generators.letterStrings(9, 12).next().toLowerCase(Locale.ROOT);
+        try (var fixture = RuntimeFixture.create();
+             var borrowed = VirtualScreenTerminal.create(120, 30)) {
+            PmOperatorTest.writeLiveRecord(fixture);
+            fixture.start((request, response) -> {
+                if ("/api/v1/plans".equals(request.target())) {
+                    response.json(200, "{\"plans\":["
+                                        + "{\"id\":\"" + first + "\",\"title\":\"One\",\"project\":\"p\","
+                                        + "\"phase\":\"execute\",\"state\":\"running\"},"
+                                        + "{\"id\":\"" + second + "\",\"title\":\"Two\",\"project\":\"p\","
+                                        + "\"phase\":\"finalize\",\"state\":\"waiting_for_you\"}]}");
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var context = new OperatorContext(fixture.environment(), fixture.base().getParent(), true,
+                                ClientEnvironment.capture(fixture.environment()), () -> {
+                                    throw new IllegalStateException("a scoped terminal must be used");
+                                }, null);
+            context.useTerminal(borrowed.terminal());
+            borrowed.type("2\n");
+            var err = new StringWriter();
+
+            var outcome = ProjectSelector.rewrite(context, new PrintWriter(new StringWriter()), new PrintWriter(err),
+                                new String[]{"config", "show", "--plan", "?", "--", "--no-input=true"});
+
+            assertAll(
+                                () -> assertTrue(outcome.proceed(), err.toString()),
+                                () -> assertEquals(List.of("config", "show", "--plan", second, "--", "--no-input=true"),
+                                                    outcome.args(), err.toString()));
+        }
     }
 
     private static EnrolledProject project(String id) {

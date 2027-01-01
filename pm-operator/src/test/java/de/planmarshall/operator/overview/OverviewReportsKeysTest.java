@@ -27,7 +27,6 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-import de.planmarshall.api.resource.ErrorTexts;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.ClientEnvironment;
@@ -62,7 +61,7 @@ class OverviewReportsKeysTest {
 
     private static final String REPORTS_PATH = "/api/v1/reports";
     private static final String NOT_FOUND_REFUSAL =
-                        ErrorTexts.title("en", "not_found") + " " + ErrorTexts.cause("en", "not_found");
+                        "The runtime refused the request Its code is not_found (status 404); this client does not know it.";
 
     private final Clock clock = Clock.fixed(Instant.parse("2026-10-20T12:00:00Z"), ZoneOffset.UTC);
     private final List<String> calls = new CopyOnWriteArrayList<>();
@@ -526,6 +525,21 @@ class OverviewReportsKeysTest {
         assertEquals(6, app.buildScreen().reportsCount());
         assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind());
         assertEquals(rows, app.stack().rows());
+    }
+
+    @Test
+    @DisplayName("a report another client made unread again stands in the level and counts")
+    void reportUnreadElsewhereComesBack() throws Exception {
+        open(Map.of());
+        var id = "rep-" + Generators.letterStrings(4, 12).next();
+        extraReports.add("{\"id\":\"" + id + "\",\"from\":{\"project_id\":\"" + project + "\"},\"kind\":"
+                            + "\"project.onboarded\",\"subject\":\"back\",\"created_at\":\"2026-10-20T11:55:00Z\","
+                            + "\"sent_at\":\"2026-10-20T11:55:00Z\"}");
+
+        app.handleLiveEvent("report.unread", "{\"event\":\"report.unread\",\"report_ids\":[\"" + id + "\"]}");
+
+        assertTrue(reportRowIds().contains(ReportsLevel.REPORT_PREFIX + id));
+        assertEquals(6, app.buildScreen().reportsCount());
     }
 
     @Test

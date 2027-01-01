@@ -41,9 +41,11 @@ import de.planmarshall.api.process.ActivityEntryKind;
 import de.planmarshall.api.process.TaskActivity;
 import de.planmarshall.mock.MockRuntime;
 import de.planmarshall.mock.StandardScenarios;
+import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
+import de.planmarshall.operator.tui.TuiSegment;
 import de.planmarshall.operator.tui.TuiViewStack;
 
 import org.junit.jupiter.api.DisplayName;
@@ -164,6 +166,32 @@ class WorkerActivityLevelTest {
                             () -> assertTrue(text.contains("asked")),
                             () -> assertTrue(text.contains("Q-014"))
         );
+    }
+
+    @Test
+    @DisplayName("the warning sign of an off-track task carries the attention role, its text none")
+    void offTrackSignIsAttention() throws Exception {
+        var row = level().rows("en").stream().filter(candidate -> "activity:off_track".equals(candidate.id()))
+                            .findFirst().orElseThrow();
+
+        assertAll(
+                            () -> assertEquals(TuiSegment.styled("\u26a0 ", Style.Role.ATTENTION), row.segments().get(0)),
+                            () -> assertEquals(TuiSegment.plain("off track  repeating (5 of 5): shown"),
+                                                row.segments().get(1)),
+                            () -> assertEquals("\u26a0 off track  repeating (5 of 5): shown", row.line())
+        );
+    }
+
+    @Test
+    @DisplayName("an off-track task without a measured value shows the banner of the printed view")
+    void offTrackWithoutAValue() throws Exception {
+        var unmeasured = level(activity("\"off_track\":{\"signal\":\"no_progress\",\"action\":\"yield\"}",
+                            entry(1, "14:02:11", "harness", "text", "\"text\":\"Reading.\"")));
+
+        var row = unmeasured.rows("en").stream().filter(candidate -> "activity:off_track".equals(candidate.id()))
+                            .findFirst().orElseThrow();
+
+        assertEquals("\u26a0 off track  no progress: yielded", row.line());
     }
 
     @Test

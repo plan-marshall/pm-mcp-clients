@@ -761,6 +761,22 @@ describe('StartView', () => {
     expect(chat).toContain('min-block-size: 0');
   });
 
+  it('turns the divider of the two choices where they wrap, by the width of their panel (WC-169)', () => {
+    const sheet = stylesheetOf(path.resolve(__dirname, 'StartView.svelte'));
+    // Two columns of 16rem fit from 32rem on, whatever the window beside the wizard's column holds.
+    expect(ruleOf(sheet, '.start-view__choices')).toContain('minmax(16rem, 1fr)');
+    expect(ruleOf(sheet, '.start-view__choices')).toMatch(
+      /container:\s*start-choices\s*\/\s*inline-size/,
+    );
+    const stacked = blockOf(sheet, '@container start-choices (width < 32rem)');
+
+    expect(ruleOf(stacked, '.start-view__choice + .start-view__choice')).toContain(
+      'border-block-start: 1px solid var(--color-border)',
+    );
+    expect(sheet).not.toMatch(/@media[^{]*max-width/);
+    expect(sheet).not.toMatch(/font-weight:\s*\d/);
+  });
+
   describe('the card’s divider (D4)', () => {
     it('draws the nested panel as a divider instead of a card inside the card', () => {
       const sheet = stylesheetOf(path.resolve(__dirname, 'StartView.svelte'));

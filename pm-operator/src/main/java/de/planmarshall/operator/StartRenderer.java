@@ -133,8 +133,11 @@ final class StartRenderer {
         var style = prompt.style();
         prompt.raw(style.paint(Style.Role.PLACE, step(step, total) + " " + text("start.step.ready", Map.of())
                             + MIDDLE_DOT + text("start.ready.heading", Map.of("kind", entry.kind().wireValue()))));
+        // The kind is a column as wide as its longest cell, so every source starts at one position.
+        int labelWidth = PrintedColumns.width(prompt.out(),
+                            entry.sources().stream().map(source -> kindLabel(source.kind())).toList());
         for (var source : entry.sources()) {
-            var label = kindLabel(source.kind());
+            var label = AsciiOutput.pad(prompt.out(), kindLabel(source.kind()), labelWidth);
             var value = source.title() != null ? source.title() : source.reference();
             var row = text("start.ready.row", Map.of("label", label, KEY_VALUE, sanitize(value)));
             if (source.trust() == SourceTrust.THIRD_PARTY) {
@@ -192,13 +195,17 @@ final class StartRenderer {
     void recipes(List<RecipeRef> recipes) {
         prompt.raw(Style.Role.PLACE, text("start.recipe.choose.title", Map.of()));
         var style = prompt.style();
+        // Key and description are columns as wide as their longest cell.
+        var cells = PrintedColumns.padded(prompt.out(), recipes.stream()
+                            .map(recipe -> List.of(sanitize(recipe.key()), sanitize(recipe.description()), origin(recipe)))
+                            .toList());
         var index = 1;
-        for (var recipe : recipes) {
+        for (var row : cells) {
             var option = text("start.recipe.option", Map.of(
                                 KEY_INDEX, index,
-                                "key", sanitize(recipe.key()),
-                                "description", sanitize(recipe.description()),
-                                KEY_ORIGIN, style.paint(Style.Role.MUTED, origin(recipe))));
+                                "key", row.get(0),
+                                "description", row.get(1),
+                                KEY_ORIGIN, style.paint(Style.Role.MUTED, row.get(2))));
             prompt.raw("  " + option);
             index++;
         }
@@ -220,17 +227,21 @@ final class StartRenderer {
      */
     void parameters(RecipeRef recipe, List<RecipeParameter> parameters) {
         prompt.raw(Style.Role.PLACE, text("start.recipe.parameters.title", Map.of("recipe", sanitize(recipe.key()))));
+        // The name is a column as wide as its longest cell, so every value starts at one position.
+        int nameWidth = PrintedColumns.width(prompt.out(),
+                            parameters.stream().map(parameter -> sanitize(parameter.name())).toList());
         for (int index = 1; index <= parameters.size(); index++) {
-            renderParameter(index, parameters.get(index - 1));
+            renderParameter(index, parameters.get(index - 1), nameWidth);
         }
     }
 
-    private void renderParameter(int index, RecipeParameter parameter) {
+    private void renderParameter(int index, RecipeParameter parameter, int nameWidth) {
         var style = prompt.style();
+        var name = AsciiOutput.pad(prompt.out(), sanitize(parameter.name()), nameWidth);
         if (!parameter.available()) {
             prompt.raw("  " + style.paint(Style.Role.MUTED, text("start.recipe.param_unavailable", Map.of(
                                 KEY_INDEX, index,
-                                "name", sanitize(parameter.name()),
+                                "name", name,
                                 KEY_REASON, sanitize(parameter.reason() != null ? parameter.reason()
                                 : text("start.recipe.no_module", Map.of()))))));
             return;
@@ -239,7 +250,7 @@ final class StartRenderer {
         var lineKey = parameter.proposed() ? "start.recipe.param" : "start.recipe.param_plain";
         prompt.raw("  " + text(lineKey, Map.of(
                             KEY_INDEX, index,
-                            "name", sanitize(parameter.name()),
+                            "name", name,
                             KEY_VALUE, sanitize(parameter.value() != null ? parameter.value() : ""),
                             "options", options)));
         if (!parameter.options().isEmpty()) {

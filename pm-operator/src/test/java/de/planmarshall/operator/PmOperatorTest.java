@@ -26,7 +26,10 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -68,6 +71,10 @@ import picocli.CommandLine.Command;
 @ResourceLock(Resources.SYSTEM_PROPERTIES)
 class PmOperatorTest {
 
+    /** What status prints without a runtime: the state, and the command that starts one. */
+    private static final String NOT_RUNNING = "runtime   not running\n"
+                        + "The runtime is not running. pm-operator runtime start starts it.";
+
     static final String STATUS = "{\"version\":\"0.1\",\"pid\":42,\"listener\":\"unix\",\"socket_path\":\"/s\","
                         + "\"started_at\":\"2026-10-05T10:00:00Z\",\"web\":{\"enabled\":true,\"lan\":false,\"port\":7420,\"open\":true}}";
 
@@ -106,6 +113,11 @@ class PmOperatorTest {
     }
 
     private int run(String... args) {
+        return run(Clock.systemDefaultZone(), args);
+    }
+
+    /** Runs the command at the moment and in the zone of a clock. */
+    private int run(Clock clock, String... args) {
         var env = new HashMap<>(fixture.environment());
         env.putIfAbsent("TERM", "dumb");
         var context = new OperatorContext(
@@ -119,7 +131,8 @@ class PmOperatorTest {
                                     throw new IOException("simulated browser failure");
                                 }
                                 openedUris.add(uri);
-                            }
+                            },
+                            clock
         );
         return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
     }
@@ -276,7 +289,7 @@ class PmOperatorTest {
         @DisplayName("reports not running without a runtime record, starting and writing nothing")
         void notRunning() {
             assertEquals(0, run("status"));
-            assertEquals("runtime   not running", out.toString().strip());
+            assertEquals(NOT_RUNNING, out.toString().strip());
             assertFalse(Files.exists(fixture.base()));
         }
 
@@ -298,7 +311,7 @@ class PmOperatorTest {
             fixture.writeToken(Generators.letterStrings(16, 32).next());
 
             assertEquals(0, run("status"));
-            assertEquals("runtime   not running", out.toString().strip());
+            assertEquals(NOT_RUNNING, out.toString().strip());
         }
 
         @Test
@@ -308,7 +321,7 @@ class PmOperatorTest {
             fixture.writeToken("t");
 
             assertEquals(0, run("status"));
-            assertEquals("runtime   not running", out.toString().strip());
+            assertEquals(NOT_RUNNING, out.toString().strip());
         }
 
         @Test
@@ -437,7 +450,7 @@ class PmOperatorTest {
 
             assertEquals("{\"enabled\":false,\"lan\":false,\"port\":7420}",
                                 server.awaitRequest(Duration.ofSeconds(1)).bodyText());
-            assertEquals("web       disabled", out.toString().strip());
+            assertEquals(List.of("web       disabled", "\u2713 Web access closed"), out.toString().lines().toList());
         }
 
         @Test
@@ -482,7 +495,7 @@ class PmOperatorTest {
             assertEquals(0, run("web", "pair", "--label", "my-phone"));
             var req = server.awaitRequest(Duration.ofSeconds(1));
             assertTrue(req.bodyText().contains("\"label\":\"my-phone\""));
-            assertTrue(out.toString().contains("✓ Pairing code: CODE-999"));
+            assertTrue(out.toString().contains("✓ Pairing code for my-phone: CODE-999 (valid until "), out.toString());
             assertTrue(out.toString().contains("http://127.0.0.1:7420/pair#code=CODE-999"));
         }
 
@@ -597,7 +610,7 @@ class PmOperatorTest {
                 }
             });
 
-            assertEquals(0, run("web", "open", "--pair"));
+            assertEquals(0, run("web", "open", "--pair", "--yes"));
             assertEquals(1, openedUris.size());
             assertEquals("http://127.0.0.1:7420/pair#code=FORCE-1", openedUris.get(0).toString());
             assertTrue(out.toString().contains("✓ Browser opened: http://127.0.0.1:7420/pair#code=FORCE-1"));
@@ -619,7 +632,7 @@ class PmOperatorTest {
                 }
             });
 
-            assertEquals(0, run("web", "open"));
+            assertEquals(0, run("web", "open", "--yes"));
             assertTrue(out.toString().contains("– No browser opened: simulated browser failure"));
             assertTrue(out.toString().contains("Open manually: http://127.0.0.1:7420/pair#code=MANUAL-1"), out.toString());
         }
@@ -637,7 +650,7 @@ class PmOperatorTest {
                 }
             });
 
-            var code = run("web", "open");
+            var code = run("web", "open", "--yes");
 
             assertAll(
                                 () -> assertNotEquals(0, code, "a refused code fails the verb: " + out),
@@ -758,10 +771,11 @@ class PmOperatorTest {
     class Runtime {
 
         @Test
-        @DisplayName("bare runtime prints usage")
+        @DisplayName("bare runtime is a usage error: its usage on stderr, exit code 2")
         void bareRuntime() {
-            assertEquals(0, run("runtime"));
-            assertTrue(out.toString().contains("Usage: pm-operator runtime"));
+            assertEquals(2, run("runtime"));
+            assertTrue(TestText.plain(err.toString()).contains("Usage: pm-operator runtime"), err.toString());
+            assertEquals("", out.toString());
         }
 
         @Test
@@ -769,8 +783,8 @@ class PmOperatorTest {
         void start() throws Exception {
             runtime((request, response) -> response.json(200, STATUS));
 
-            assertEquals(0, run("runtime", "start"));
-            assertEquals("runtime   running (pid 42)", out.toString().strip());
+            assertEquals(0, run(Clock.fixed(Instant.parse("2026-10-05T12:00:00Z"), ZoneOffset.UTC), "runtime", "start"));
+            assertEquals("\u2713 Runtime pm-mcpd 0.1 already running since 10:00.", out.toString().strip());
         }
 
         @Test
@@ -786,8 +800,9 @@ class PmOperatorTest {
             assertTrue(server.requests().stream()
                                                     .noneMatch(recorded -> "/api/v1/runtime/stop".equals(recorded.target())),
                                 "no stop request goes to the legacy path");
-            assertTrue(out.toString().contains("runtime   stopping"), out.toString());
-            assertTrue(out.toString().contains("runtime stop --now"), out.toString());
+            assertTrue(out.toString().contains("\u25d0 Stopping now. Start it again on this machine: pm-operator runtime start."),
+                                out.toString());
+            assertFalse(out.toString().contains("runtime stop --now"), "the act just done is no way on: " + out);
         }
 
         @Test
@@ -799,8 +814,8 @@ class PmOperatorTest {
             var req = server.awaitRequest(Duration.ofSeconds(1));
             assertEquals("/api/v1/operator/runtime/stop", req.target(), "the drain request takes the operator path");
             assertTrue(req.bodyText().contains("\"drain\":true"));
-            assertTrue(out.toString().contains("runtime   draining"), out.toString());
-            assertTrue(out.toString().contains("runtime stop --withdraw"), out.toString());
+            // This runtime answers no status: nothing says that a way on applies, so none is named.
+            assertEquals("\u25d0 Stopping when what runs is done.", TestText.plain(out.toString()).strip());
         }
 
         private String runtimeEndpoint(RuntimeActDialogue.Act act) {
@@ -833,7 +848,7 @@ class PmOperatorTest {
             assertTrue(req.bodyText().contains("\"now\":true"), req.bodyText());
             assertTrue(req.bodyText().contains("\"when\":\"now\""), req.bodyText());
             if (act == RuntimeActDialogue.Act.STOP) {
-                assertTrue(out.toString().contains("runtime   stopping"), out.toString());
+                assertTrue(out.toString().contains("\u25d0 Stopping now."), out.toString());
             }
         }
 
@@ -856,7 +871,7 @@ class PmOperatorTest {
             assertTrue(req.bodyText().contains("\"when\":\"drain\""), req.bodyText());
             assertFalse(req.bodyText().contains("\"now\":true"), req.bodyText());
             if (act == RuntimeActDialogue.Act.STOP) {
-                assertTrue(out.toString().contains("runtime   draining"), out.toString());
+                assertTrue(out.toString().contains("\u25d0 Stopping when what runs is done."), out.toString());
             }
         }
 
@@ -919,7 +934,7 @@ class PmOperatorTest {
             assertAll(
                                 () -> assertEquals("DELETE", request.method()),
                                 () -> assertEquals("/api/v1/operator/runtime/stop", request.target()),
-                                () -> assertEquals("The runtime keeps running; the stop was withdrawn.",
+                                () -> assertEquals("\u2713 The runtime keeps running; the stop was withdrawn.",
                                                     out.toString().strip()));
         }
 
@@ -931,7 +946,7 @@ class PmOperatorTest {
 
             assertEquals(1, run("runtime", "stop", "--withdraw"));
             assertAll(
-                                () -> assertEquals("The drain was started by a signal; it cannot be withdrawn.",
+                                () -> assertEquals("\u2717 The drain was started by a signal; it cannot be withdrawn.",
                                                     err.toString().strip()),
                                 () -> assertFalse(err.toString().contains("HTTP"), err.toString()));
         }
@@ -943,7 +958,7 @@ class PmOperatorTest {
                                 "{\"error\":\"not_withdrawable\",\"detail\":{\"key\":\"system.stopping.too_late\",\"args\":{}}}"));
 
             assertEquals(1, run("runtime", "stop", "--withdraw"));
-            assertEquals("Too late to keep it running; the runtime is stopping.", err.toString().strip());
+            assertEquals("\u2717 Too late to keep it running; the runtime is stopping.", err.toString().strip());
         }
 
         @Test
@@ -952,7 +967,7 @@ class PmOperatorTest {
             runtime((request, response) -> response.json(409, "{\"error\":\"not_withdrawable\"}"));
 
             assertEquals(1, run("runtime", "stop", "--withdraw"));
-            assertEquals("Too late to keep it running; the runtime is stopping.", err.toString().strip());
+            assertEquals("\u2717 Too late to keep it running; the runtime is stopping.", err.toString().strip());
         }
 
         @Test
@@ -1039,7 +1054,8 @@ class PmOperatorTest {
             });
 
             assertEquals(0, run("runtime", "start"));
-            assertTrue(out.toString().contains("runtime   running"), out.toString());
+            assertTrue(out.toString().contains("\u2713 Runtime pm-mcpd "), out.toString());
+            assertTrue(out.toString().contains(" running."), out.toString());
             assertFalse(out.toString().contains("null"), out.toString());
         }
 
@@ -1099,7 +1115,7 @@ class PmOperatorTest {
             });
 
             assertEquals(0, run("runtime", "upgrade", "--withdraw"));
-            assertTrue(out.toString().contains("runtime   upgrade withdrawn"));
+            assertTrue(out.toString().contains("\u2713 The upgrade was withdrawn; "), out.toString());
         }
 
         @Test

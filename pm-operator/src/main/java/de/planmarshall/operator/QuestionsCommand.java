@@ -25,7 +25,6 @@ import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.tui.Glyphs;
-import de.planmarshall.operator.tui.TuiLayout;
 
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
@@ -101,9 +100,10 @@ public final class QuestionsCommand implements Callable<Integer> {
                                     Map.of(KEY_COUNT, list.size())));
             }
 
-            // Each column is as wide as its longest cell, so a waiver and a question stand in the
-            // same columns and the phase never reads as a part of the scope before it.
-            var columns = columnsOf(list, addresses, locale);
+            // Each column is as wide as its longest cell, the scope's as far as the width leaves room for
+            // the rest, so a waiver and a question stand in the same columns and the phase never reads as
+            // a part of the scope before it.
+            var columns = columnsOf(out, list, addresses, locale);
             for (var item : list) {
                 printQuestionItem(out, item, addresses, locale, clock, columns);
             }
@@ -117,31 +117,34 @@ public final class QuestionsCommand implements Callable<Integer> {
     }
 
     /** The widths of the id and the scope column of one list. */
-    private record Columns(int id, int scope) {
+    private record Columns(PrintWriter out, int id, int scope) {
 
         String row(String id, String scope, String rest) {
-            return "  " + pad(id, this.id) + "  " + pad(scope, this.scope) + "  " + rest;
+            return "  " + AsciiOutput.pad(out, id, this.id) + "  " + AsciiOutput.pad(out, scope, this.scope) + "  "
+                                + rest;
         }
 
         String below(String text) {
             return " ".repeat(2 + id + 2) + text;
         }
-
-        private static String pad(String text, int width) {
-            return text + " ".repeat(Math.max(0, width - TuiLayout.displayWidth(text)));
-        }
     }
 
-    private static Columns columnsOf(List<?> list, @Nullable List<DecisionAddress> addresses, String locale) {
+    private static Columns columnsOf(PrintWriter out, List<?> list, @Nullable List<DecisionAddress> addresses,
+                        String locale) {
         int id = 0;
         int scope = 0;
+        int rest = 0;
         for (var item : list) {
             if (item instanceof Map<?, ?> q) {
-                id = Math.max(id, TuiLayout.displayWidth(addressOf(q, addresses)));
-                scope = Math.max(scope, TuiLayout.displayWidth(scopeOf(q, locale)));
+                id = Math.max(id, AsciiOutput.cells(out, addressOf(q, addresses)));
+                scope = Math.max(scope, AsciiOutput.cells(out, scopeOf(q, locale)));
+                rest = Math.max(rest, AsciiOutput.cells(out, restOf(q, locale)));
             }
         }
-        return new Columns(id, scope);
+        // The scope gives way to what stands behind it: a longer name takes its own row past the
+        // width, never the rows of the others.
+        int given = Math.max(0, AsciiOutput.room(out) - 2 - id - 2 - 2 - rest);
+        return new Columns(out, id, Math.min(scope, given));
     }
 
     private static void printQuestionItem(PrintWriter out, Object item, @Nullable List<DecisionAddress> addresses,
@@ -155,7 +158,11 @@ public final class QuestionsCommand implements Callable<Integer> {
         var title = titleOf(q);
         var waitingStr = waitingSince(q, locale, clock);
         if (isWaiver(q, text(q.get("id")))) {
-            printWaiver(out, q, locale, columns.row(id, scope, ""), columns.below(quoted(title, waitingStr)));
+            out.println(columns.row(id, scope, gateOf(q, locale)));
+            var below = columns.below(quoted(title, waitingStr));
+            if (!below.isBlank()) {
+                out.println(below);
+            }
         } else {
             printDecision(out, q, locale, new Shown(id, scope, title, waitingStr), columns);
         }
@@ -169,23 +176,23 @@ public final class QuestionsCommand implements Callable<Integer> {
         return title.isEmpty() ? "" : "\"" + title + "\"" + waiting;
     }
 
-    private static void printWaiver(PrintWriter out, Map<?, ?> q, String locale, String rowStart, String below) {
+    /** What stands behind the scope: a waiver's gate, or a decision's phase, what it blocks and its reversibility. */
+    private static String restOf(Map<?, ?> q, String locale) {
+        return isWaiver(q, text(q.get("id"))) ? gateOf(q, locale) : metaOf(q, locale);
+    }
+
+    private static String gateOf(Map<?, ?> q, String locale) {
         var gate = q.get("waiver_gate");
         if (gate == null) {
             gate = q.get("gate");
         }
-        var gateFallback = MessageCatalogue.format(locale, "operator.questions.gate_fallback", Map.of());
         var gateStr = gate != null
                             ? Display.gate(locale, OutputSafety.stripControlSequences(gate.toString()))
-                            : gateFallback;
-        var waiverPrefix = MessageCatalogue.format(locale, "operator.questions.waiver_prefix", Map.of());
-        out.println(rowStart + waiverPrefix + " " + gateStr);
-        if (!below.isBlank()) {
-            out.println(below);
-        }
+                            : MessageCatalogue.format(locale, "operator.questions.gate_fallback", Map.of());
+        return MessageCatalogue.format(locale, "operator.questions.waiver_prefix", Map.of()) + " " + gateStr;
     }
 
-    private static void printDecision(PrintWriter out, Map<?, ?> q, String locale, Shown shown, Columns columns) {
+    private static String metaOf(Map<?, ?> q, String locale) {
         var phase = q.get("asking_phase");
         if (phase == null) {
             phase = q.get("phase");
@@ -205,7 +212,11 @@ public final class QuestionsCommand implements Callable<Integer> {
 
         var metaParts = List.of(phaseStr, blocksWord, revWord).stream()
                             .filter(s -> s != null && !s.isBlank()).toList();
-        out.println(columns.row(shown.id(), shown.scope(), String.join(Glyphs.SEP, metaParts)).stripTrailing());
+        return String.join(Glyphs.SEP, metaParts);
+    }
+
+    private static void printDecision(PrintWriter out, Map<?, ?> q, String locale, Shown shown, Columns columns) {
+        out.println(columns.row(shown.id(), shown.scope(), metaOf(q, locale)).stripTrailing());
         var recommendation = ConsoleNotice.reversibleRecommendation(JsonTree.asObject(q));
         if (recommendation == null) {
             out.println(columns.below("\"" + shown.title() + "\"" + shown.waiting()));

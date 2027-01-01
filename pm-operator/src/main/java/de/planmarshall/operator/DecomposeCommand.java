@@ -58,18 +58,21 @@ public final class DecomposeCommand implements Callable<Integer> {
     @Spec
     CommandSpec spec = CommandSpec.create();
 
-    @Parameters(index = "0", description = HelpTexts.EPIC_ID)
+    @Parameters(index = "0", descriptionKey = HelpTexts.EPIC_ID_KEY, description = HelpTexts.EPIC_ID)
     String epicId = "";
 
-    @Option(names = "--project", description = "Target project ID (default: the epic's own)")
+    @Option(names = "--project", descriptionKey = "epic.option.project",
+                        description = HelpTexts.EPIC_PROJECT)
     @Nullable
     String project;
 
-    @Option(names = "--instruction", description = "The words of 'draft again'")
+    @Option(names = "--instruction", descriptionKey = "epic.option.instruction_again",
+                        description = "The words of 'draft again'")
     @Nullable
     String instruction;
 
-    @Option(names = "--no-input", description = HelpTexts.NO_INPUT_DRAFT)
+    @Option(names = "--no-input", descriptionKey = HelpTexts.NO_INPUT_DRAFT_KEY,
+                        description = HelpTexts.NO_INPUT_DRAFT)
     boolean noInput;
 
     private final OperatorContext context;
@@ -112,17 +115,20 @@ final class ReviewCommand implements Callable<Integer> {
     @Spec
     CommandSpec spec = CommandSpec.create();
 
-    @Parameters(index = "0", description = HelpTexts.EPIC_ID)
+    @Parameters(index = "0", descriptionKey = HelpTexts.EPIC_ID_KEY, description = HelpTexts.EPIC_ID)
     String epicId = "";
 
-    @Option(names = "--project", description = "Target project ID (default: the epic's own)")
+    @Option(names = "--project", descriptionKey = "epic.option.project",
+                        description = HelpTexts.EPIC_PROJECT)
     @Nullable
     String project;
 
-    @Option(names = "--agree", description = "Agree and commit the cut once every check passes")
+    @Option(names = "--agree", descriptionKey = "epic.option.agree",
+                        description = "Agree and commit the cut once every check passes")
     boolean agree;
 
-    @Option(names = "--no-input", description = HelpTexts.NO_INPUT_DRAFT)
+    @Option(names = "--no-input", descriptionKey = HelpTexts.NO_INPUT_DRAFT_KEY,
+                        description = HelpTexts.NO_INPUT_DRAFT)
     boolean noInput;
 
     private final OperatorContext context;
@@ -171,27 +177,33 @@ final class ReviewCommand implements Callable<Integer> {
  */
 @Command(name = "instruct", description = "Shapes one staged plan and shows the read-back.")
 @OperatorVerb
-final class InstructCommand implements Callable<Integer> {
+final class InstructCommand implements Callable<Integer>, ChecksItsLine {
 
     @Spec
     CommandSpec spec = CommandSpec.create();
 
-    @Parameters(index = "0", description = HelpTexts.EPIC_ID)
+    @Parameters(index = "0", descriptionKey = HelpTexts.EPIC_ID_KEY, description = HelpTexts.EPIC_ID)
     String epicId = "";
 
-    @Option(names = "--project", description = "Target project ID (default: the epic's own)")
+    @Option(names = "--project", descriptionKey = "epic.option.project",
+                        description = HelpTexts.EPIC_PROJECT)
     @Nullable
     String project;
 
-    @Option(names = "--plan", description = "The staged plan the words concern")
+    @Option(names = "--plan", descriptionKey = "epic.option.staged_plan",
+                        description = "The staged plan the words concern")
     @Nullable
     String plan;
 
-    @Option(names = "--instruction", description = "The operator's words")
+    @Option(names = "--instruction", descriptionKey = "epic.option.words",
+                        description = "The operator's words")
     @Nullable
     String instruction;
 
-    @Option(names = "--action", description = "edit, add, or rewrite (default: edit)")
+    @Option(names = "--action", converter = ClosedSet.InstructActions.class,
+                        completionCandidates = ClosedSet.InstructActions.class,
+                        descriptionKey = "epic.option.action",
+                        description = "${COMPLETION-CANDIDATES} (default: edit)")
     @Nullable
     String action;
 
@@ -203,33 +215,38 @@ final class InstructCommand implements Callable<Integer> {
 
     @Override
     public Integer call() throws IOException {
+        refuseTheLine();
         context.gate().verify();
-        var out = spec.commandLine().getOut();
         var locale = context.clientEnvironment().locale();
-        var err = spec.commandLine().getErr();
-        if (instruction == null || instruction.isBlank()) {
-            err.println(MessageCatalogue.format(locale, "decomposition.instruct.instruction_required", Map.of()));
-            err.flush();
-            return 1;
-        }
-        var resolvedAction = parseAction(action);
-        if (resolvedAction == InstructAction.EDIT && (plan == null || plan.isBlank())) {
-            err.println(MessageCatalogue.format(locale, "decomposition.instruct.plan_required", Map.of()));
-            err.flush();
-            return 1;
-        }
+        var out = spec.commandLine().getOut();
         var projectId = DecompositionSupport.project(context, project, epicId);
         var before = projectId != null ? DecompositionSupport.load(context, projectId, epicId) : null;
         if (projectId == null || before == null) {
             return DecompositionSupport.notFound(spec.commandLine().getErr(), locale, epicId);
         }
-        var requested = new DecompositionInstructRequest(plan, instruction, resolvedAction);
+        var words = instruction == null ? "" : instruction;
+        var requested = new DecompositionInstructRequest(plan, words, parseAction(action));
         var after = DecompositionSupport.instruct(context, projectId, epicId, requested);
         DecompositionSupport.printReadBack(out, locale, before, after, plan);
         out.println(MessageCatalogue.format(locale, "decomposition.draft_only",
                             Map.of("epic", OutputSafety.stripControlSequences(epicId))));
         out.flush();
         return 0;
+    }
+
+    /**
+     * Refuses a line without the words, and an edit that names no plan: the line itself lacks them,
+     * whatever the machine and the runtime are in ({@code 01-commands.adoc#exit-codes}).
+     */
+    @Override
+    public void refuseTheLine() {
+        var locale = context.clientEnvironment().locale();
+        if (instruction == null || instruction.isBlank()) {
+            throw Usage.refuse(spec, locale, "decomposition.instruct.instruction_required", Map.of());
+        }
+        if (parseAction(action) == InstructAction.EDIT && (plan == null || plan.isBlank())) {
+            throw Usage.refuse(spec, locale, "decomposition.instruct.plan_required", Map.of());
+        }
     }
 
     private static InstructAction parseAction(@Nullable String value) {
@@ -312,8 +329,8 @@ final class DecompositionSupport {
      * @return the exit code of an epic not found
      */
     static int notFound(PrintWriter err, String locale, String epicId) {
-        err.println(MessageCatalogue.format(locale, "decomposition.epic_not_found",
-                            Map.of("epic", OutputSafety.stripControlSequences(epicId))));
+        err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "decomposition.epic_not_found",
+                            Map.of("epic", OutputSafety.stripControlSequences(epicId)))));
         err.flush();
         return 1;
     }

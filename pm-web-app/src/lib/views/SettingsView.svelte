@@ -20,6 +20,7 @@
   import DashboardPage from '../templates/DashboardPage.svelte';
   import { DEVICE_ACTS, type ActSpec } from '../actions/byState';
   import {
+    addressesOneConsent,
     apiClient,
     type ConsentRecord,
     type MachineCredentialStatus,
@@ -51,6 +52,7 @@
   import {
     aspectValue,
     consentAskedIn,
+    consentTitle,
     stepOfAspect,
     storeName,
     type Translate,
@@ -86,7 +88,7 @@
   interface ConflictState {
     key: string;
     currentValue: string;
-    /** The value the page wanted, or `null` for a withdrawal. */
+    /** The value the page wanted. */
     wantedValue: string | null;
     /** The cleanup categories the operator changed, which applying again sends over the current record. */
     changedFields?: CleanupDurationsRecord;
@@ -94,14 +96,14 @@
     revision: number;
     /** The sentence a value refusal shows, kept so a retried refusal says the same. */
     refusal?: string;
-    /** The consent a refused withdrawal was asked for, so the resend can say it in its row. */
-    withdrawal?: WithdrawnConsent;
   }
 
   /** A consent this page withdrew, and where its row stood. */
   interface WithdrawnConsent {
     consent: ConsentRecord;
     index: number;
+    /** The other records of its kind and project that stood beside it, by their keys. */
+    beside: string[];
   }
 
   /** The line of a form: its sentence and the tone it is said in. */
@@ -187,6 +189,9 @@
   $: if (messagesTab !== activeTab) {
     messagesTab = activeTab;
     clearMessages();
+    // The dialogue of a token belongs to the Credentials tab: leaving the tab closes it, and what
+    // was typed into it is dropped without a question. A store under way holds it until the answer.
+    closeRotate();
   }
 
   // Written once the view is on screen, so a bare `/settings` is replaced by its first tab and the
@@ -240,6 +245,11 @@
   let loadSequence = 0;
   /** How many events changed the list, so a read that started before one cannot replace it. */
   let eventEpoch = 0;
+  /**
+   * Whether the list is owed a read whatever an event changes meanwhile: after _Revoke all others_
+   * only the runtime knows which devices are left, so a read an event superseded is taken again.
+   */
+  let rereadOwed = false;
   /** How long the status read is given before the listener counts as unknown. */
   const STATUS_READ_BOUND_MS = 10_000;
 
@@ -294,13 +304,13 @@
 
   function handleEvent(event: string, data: unknown) {
     if (event === 'device.renamed') {
-      const payload = data as { device_id: string; label: string };
-      if (payload?.device_id && payload?.label) {
+      const payload = data as { device_id?: unknown; label?: unknown } | null;
+      const deviceId = textOf(payload?.device_id);
+      const label = textOf(payload?.label);
+      if (deviceId && label) {
         // The event is newer than every read in flight: its answer must not replace this change.
         eventEpoch += 1;
-        devices = devices.map((d) =>
-          d.device_id === payload.device_id ? { ...d, label: payload.label } : d,
-        );
+        devices = devices.map((d) => (d.device_id === deviceId ? { ...d, label } : d));
       }
     } else if (event === 'device.revoked') {
       const payload = data as { device_id: string };
@@ -308,7 +318,50 @@
         eventEpoch += 1;
         devices = devices.filter((d) => d.device_id !== payload.device_id);
       }
+    } else if (event === 'device.paired') {
+      showPaired(data as { device_id?: unknown; label?: unknown; paired_from?: unknown } | null);
+    } else if (event === 'listener.changed') {
+      const payload = data as { listener?: string; state?: string };
+      // The line is the network listener's: the loopback listener has none here.
+      if (payload?.listener === 'lan' && typeof payload.state === 'string') {
+        // The event is newer than a status read in flight, as for the devices.
+        eventEpoch += 1;
+        listenerKnown = true;
+        lanListenerOn = payload.state === 'open';
+      }
     }
+  }
+
+  /**
+   * @param value a field of an event
+   * @returns the field where it is a text, the empty text otherwise
+   */
+  function textOf(value: unknown): string {
+    return typeof value === 'string' ? value : '';
+  }
+
+  /**
+   * Shows a device that was paired while the page stands: its row joins the list, and a question
+   * that revokes all others names it, because it is one of them from now on.
+   *
+   * @param payload what `device.paired` says of the device
+   */
+  function showPaired(
+    payload: { device_id?: unknown; label?: unknown; paired_from?: unknown } | null,
+  ): void {
+    // An id or a name that is no text names no device: such an event adds and changes no row.
+    const device_id = textOf(payload?.device_id);
+    const label = textOf(payload?.label);
+    if (!device_id || !label) return;
+    const paired_from = textOf(payload?.paired_from) || undefined;
+    eventEpoch += 1;
+    if (devices.some((d) => d.device_id === device_id)) {
+      devices = devices.map((d) => (d.device_id === device_id ? { ...d, label } : d));
+      return;
+    }
+    // The event carries no times: the device was paired, and used for it, now.
+    const now = new Date().toISOString();
+    devices = [...devices, { device_id, label, paired_from, created_at: now, last_used_at: now }];
   }
 
   /**
@@ -343,11 +396,13 @@
         // An event changed the list after this read started, so the snapshot predates the event.
         // Keep what the event left and, when there was no list before this read, ask once more:
         // dropping the first answer would leave the operator with an empty list.
-        if (!hasShownDevices) void loadData();
+        // The same holds where the list is owed a read: the events do not say all of it.
+        if (!hasShownDevices || rereadOwed) void loadData();
         return;
       }
       devices = Array.isArray(devList) ? devList : [];
       hasShownDevices = true;
+      rereadOwed = false;
       listenerKnown = Boolean(status?.web && typeof status.web.lan === 'boolean');
       if (listenerKnown) {
         lanListenerOn = status?.web?.lan === true;
@@ -357,6 +412,7 @@
       controller.abort();
       if (!isMounted || sequence !== loadSequence) return;
       loadError = errorCodeOf(err);
+      rereadOwed = false;
       devices = [];
       // Nothing says how the listener stands any more: the earlier answer is not a current one.
       listenerKnown = false;
@@ -453,6 +509,8 @@
    * @param deviceId the device whose row was edited
    */
   async function endRename(deviceId: string): Promise<void> {
+    // The name of another row that was opened meanwhile stays open: only this row's field ends.
+    if (renamingId !== deviceId) return;
     renamingId = null;
     await tick();
     const row = Array.from(
@@ -462,14 +520,25 @@
   }
 
   /**
+   * Gives the editing of a name up, as _Cancel_ and Escape ask. A save under way is not given up:
+   * the name is with the runtime, so the field stays until the answer says what holds.
+   *
+   * @param deviceId the device whose row is edited
+   */
+  function cancelRename(deviceId: string): void {
+    if (renameSaving.has(deviceId)) return;
+    void endRename(deviceId);
+  }
+
+  /**
    * @param deviceId the device whose name is saved
    */
   async function saveRename(deviceId: string): Promise<void> {
     const label = renameValue.trim();
     // A name is saved once: by the button, or by Enter, whichever came first.
-    if (!label || renameSaving) return;
+    if (!label || renameSaving.has(deviceId)) return;
     actionError = '';
-    renameSaving = true;
+    renameSaving = new Set([...renameSaving, deviceId]);
     try {
       await apiClient.renameDevice(deviceId, label);
       devices = devices.map((d) => (d.device_id === deviceId ? { ...d, label } : d));
@@ -477,12 +546,16 @@
     } catch (err: unknown) {
       actionError = actFailureText(err, $t('web.settings.devices.rename_failed'));
     } finally {
-      renameSaving = false;
+      renameSaving = new Set([...renameSaving].filter((id) => id !== deviceId));
     }
   }
 
-  /** Whether a name is being saved: the act runs once, and its button shows it. */
-  let renameSaving = false;
+  /**
+   * The devices whose name is being saved: the act runs once per row, and its button shows it. The
+   * row that saves is held, and no other: a name opened in another row meanwhile is saved and
+   * given up as ever.
+   */
+  let renameSaving: ReadonlySet<string> = new Set();
 
   /**
    * The keys of the name's field: Enter saves, except the Enter that confirms a composition;
@@ -495,7 +568,7 @@
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
-      void endRename(deviceId);
+      cancelRename(deviceId);
       return;
     }
     if (event.key !== 'Enter') return;
@@ -504,13 +577,21 @@
     if (isConfirmingEnter(event)) void holdingFocus(() => saveRename(deviceId));
   }
 
+  /**
+   * What the runtime refused of the revocation that is asked: said in the question itself, which
+   * stands over the page while it is open.
+   */
+  let revokeError = '';
+
   function promptRevoke(target: PairedDevice | 'others') {
     actionError = '';
+    revokeError = '';
     pendingRevokeTarget = target;
   }
 
   function cancelRevoke() {
     pendingRevokeTarget = null;
+    revokeError = '';
   }
 
   /**
@@ -529,20 +610,22 @@
   async function confirmRevoke() {
     if (!pendingRevokeTarget || revoking) return;
     actionError = '';
+    revokeError = '';
     revoking = true;
 
     if (pendingRevokeTarget === 'others') {
       try {
         await apiClient.revokeOtherDevices();
-        // Every other row is gone; a read that started before it must not bring them back.
-        loadSequence += 1;
-        loadController?.abort();
-        loadController = null;
-        isLoadingDevices = false;
+        // Every other row the runtime held is gone. A device paired after the request started is
+        // none of them, and nothing here says which one it is: the list is read again. That read
+        // takes the number of the newest, so one that started before the revocation is aborted
+        // and cannot bring the revoked rows back.
         devices = devices.filter((d) => isThisBrowser(d));
         pendingRevokeTarget = null;
+        rereadOwed = true;
+        void loadData();
       } catch (err: unknown) {
-        actionError = actFailureText(err, $t('web.settings.devices.revoke_failed'));
+        revokeError = actFailureText(err, $t('web.settings.devices.revoke_failed'));
         // The runtime may have applied the revoke before the deadline: read the list again.
         if (revokeTimedOut(err)) void loadData();
       } finally {
@@ -570,7 +653,7 @@
         );
       }
     } catch (err: unknown) {
-      actionError = actFailureText(err, $t('web.settings.devices.revoke_failed'));
+      revokeError = actFailureText(err, $t('web.settings.devices.revoke_failed'));
       if (revokeTimedOut(err)) void loadData();
     } finally {
       revoking = false;
@@ -642,6 +725,8 @@
   $: thisDeviceLabel = $runtimeStore.deviceLabel;
   $: otherDevices = devices.filter((d) => !isThisBrowser(d, thisDeviceLabel));
   $: otherDevicesCount = otherDevices.length;
+  /** The devices _Revoke all others_ ends, by id: the list a typed name confirms. */
+  $: otherDeviceIds = JSON.stringify(otherDevices.map((d) => d.device_id).sort());
   $: thisLabel = devices.find((d) => isThisBrowser(d, thisDeviceLabel))?.label ?? thisDeviceLabel;
 
   // The statements below name `$t` themselves: a legacy reactive statement follows only what it
@@ -1251,6 +1336,12 @@
     adoptRevisionOf($runtimeStore.machineSettings);
   }
 
+  // A setting this page does not write (the language, a credential, a consent) moves the record's
+  // revision too: where the values of the two forms still stand as the page read them, the next
+  // Save aims at the revision the runtime holds now, so it is no conflict over a value that did
+  // not change.
+  $: adoptRevisionOf(settings);
+
   /**
    * @param loaded the record the runtime holds now
    */
@@ -1514,11 +1605,6 @@
     cleanupError = '';
   }
 
-  /** @param withdrawal the consent the conflict on screen is the withdrawal of */
-  function keepWithdrawal(withdrawal: WithdrawnConsent): void {
-    if (conflict) conflict = { ...conflict, withdrawal };
-  }
-
   /** Applies the value this page wanted, on the revision the other client left behind. */
   async function applyConflictAgain(): Promise<void> {
     if (!conflict) return;
@@ -1526,16 +1612,6 @@
     const changed = conflict.changedFields;
     const revision = conflict.revision;
     const refusal = conflict.refusal;
-    // The consent as the record names it now: the other client may have granted it anew, and the
-    // row of the withdrawal is the one of that grant.
-    const asked = conflict.withdrawal;
-    const withdrawal = asked && {
-      ...asked,
-      consent:
-        (settings?.consents ?? []).find(
-          (consent) => consentKey(consent) === consentKey(asked.consent),
-        ) ?? asked.consent,
-    };
     let wanted = conflict.wantedValue;
     if (key === 'cleanup_durations' && changed) {
       // The resend rides on the record the other client left; when that value is not a record, the
@@ -1556,21 +1632,12 @@
     // follow the record the other client left again, not the one this resend was built from. The
     // refusal sentence travels too, so a retried refusal says the same as the first one.
     const applied = await applySetting(key, wanted, changed, refusal, revision);
-    // A resend that met a conflict again is still the withdrawal it was: the next one says so too.
-    if (!applied && withdrawal) keepWithdrawal(withdrawal);
-    if (!applied) {
-      // A withdrawal has no form: what the runtime refused of it is said in the consent's row.
-      if (withdrawal && conflict === null) {
-        sayRefusal(key, $t('web.settings.update_failed'), consentKey(withdrawal.consent));
-      }
-      return;
-    }
+    if (!applied) return;
     // The fields show the record the runtime now holds, so the next save does not resend a value
     // this resend deliberately kept from the other client.
     applyLocal($runtimeStore.machineSettings ?? null, formOfSetting(key));
     if (key === 'documents_mode') documentsSaved = true;
     if (key === 'cleanup_durations') cleanupSaved = true;
-    if (withdrawal) withdrawnRows = [...withdrawnRows, withdrawal];
   }
 
   /**
@@ -1579,11 +1646,6 @@
    * @returns the value in the catalogue's words, never a raw enum or JSON
    */
   function conflictValueWords(state: ConflictState, value: string): string {
-    if (state.key.startsWith('consent:')) {
-      return value === 'withdrawn'
-        ? $t('web.settings.conflict.state.withdrawn')
-        : $t('web.settings.conflict.state.remembered');
-    }
     if (state.key === 'documents_mode' && hasMessage(`web.settings.documents.${value}`)) {
       return $t(`web.settings.documents.${value}`);
     }
@@ -1595,9 +1657,6 @@
    * @returns the value the resend will send, in the catalogue's words
    */
   function conflictYoursWords(state: ConflictState): string {
-    if (state.key.startsWith('consent:')) {
-      return $t('web.settings.conflict.withdraw');
-    }
     if (state.key !== 'cleanup_durations' || !state.changedFields) {
       return conflictValueWords(state, state.wantedValue ?? '');
     }
@@ -1647,13 +1706,7 @@
     conflict = null;
     const reloaded = await loadMachineSettings();
     if (!reloaded) {
-      if (kept) {
-        sayRefusal(
-          kept.key,
-          $t('web.settings.update_failed'),
-          kept.withdrawal ? consentKey(kept.withdrawal.consent) : undefined,
-        );
-      }
+      if (kept) sayRefusal(kept.key, $t('web.settings.update_failed'));
       return;
     }
     applyLocal(reloaded, kept ? formOfSetting(kept.key) : 'none');
@@ -1682,6 +1735,16 @@
    * @returns what tells its row from every other
    */
   function consentKey(consent: ConsentRecord): string {
+    // The id tells two records of one kind and project apart; a record without one has its kind
+    // and project alone.
+    return JSON.stringify([consent.kind, consent.project ?? '', consent.consent_id ?? '']);
+  }
+
+  /**
+   * @param consent a remembered consent
+   * @returns the kind and the project of its row, as the row carries them (`data-consent-row`)
+   */
+  function consentRowName(consent: ConsentRecord): string {
     return `${consent.kind}|${consent.project ?? ''}`;
   }
 
@@ -1693,13 +1756,21 @@
   // A consent another client granted again after its withdrawal is a remembered consent: the
   // record names it with a newer grant, and its row is no longer the withdrawn one.
   $: standingWithdrawn = withdrawnRows.filter(
-    (row) =>
-      !(settings?.consents ?? []).some(
-        (consent) =>
-          consentKey(consent) === consentKey(row.consent) &&
-          consent.granted_at !== row.consent.granted_at,
-      ),
+    (row) => !(settings?.consents ?? []).some((consent) => grantedAgain(row, consent)),
   );
+
+  /**
+   * @param row a consent this page withdrew
+   * @param consent a consent the record names
+   * @returns whether the record names the withdrawn consent anew: the same record with a newer
+   *   grant, or another record of its kind and project that did not stand beside it before
+   */
+  function grantedAgain(row: WithdrawnConsent, consent: ConsentRecord): boolean {
+    if (consentRowName(consent) !== consentRowName(row.consent)) return false;
+    const key = consentKey(consent);
+    if (key === consentKey(row.consent)) return consent.granted_at !== row.consent.granted_at;
+    return !row.beside.includes(key);
+  }
   $: withdrawnKeys = new Set(standingWithdrawn.map((row) => consentKey(row.consent)));
 
   /**
@@ -1733,7 +1804,7 @@
     const key = consentKey(consent);
     const row = Array.from(
       consentList?.querySelectorAll<HTMLElement>('li[data-consent-row]') ?? [],
-    ).find((candidate) => candidate.dataset.consentRow === key);
+    ).find((candidate) => candidate.dataset.consentKey === key);
     const target = part === null ? row : row?.querySelector<HTMLElement>(`[data-part="${part}"]`);
     target?.focus();
   }
@@ -1744,6 +1815,8 @@
    * @param consent the consent whose Withdraw was chosen
    */
   function askWithdraw(consent: ConsentRecord): void {
+    // A record the runtime names no id for has no address: its act says so and asks nothing.
+    if (!addressesOneConsent(consent.consent_id)) return;
     withdrawAsking = consentKey(consent);
     // The act that held the focus leaves the row: the way back takes it.
     void focusConsent(consent, 'keep');
@@ -1767,42 +1840,46 @@
    */
   async function withdraw(consent: ConsentRecord): Promise<void> {
     // One withdrawal at a time: its row shows that it runs, and a second press starts nothing.
-    if (withdrawing) return;
+    const id = consent.consent_id;
+    if (withdrawing || !addressesOneConsent(id)) return;
     const row = consentKey(consent);
     sayRefusal('', '', row);
     const withdrawal: WithdrawnConsent = {
       consent,
       // The place among the rows on screen: the record no longer names an earlier withdrawn one.
       index: consentRows.findIndex((entry) => consentKey(entry) === row),
+      beside: consentRows
+        .filter((entry) => consentRowName(entry) === consentRowName(consent))
+        .map(consentKey)
+        .filter((key) => key !== row),
     };
     withdrawing = withdrawal;
     const held = focusedControl();
-    let result: Awaited<ReturnType<typeof withdrawConsent>>;
+    let withdrawn: boolean;
     try {
-      result = await withdrawConsent(consent.kind, readRevision);
+      // The record is addressed by its id: the same kind remembered for another project stays.
+      withdrawn = await withdrawConsent(id, consent.kind);
     } finally {
       withdrawing = null;
     }
-    if (result?.conflict) {
-      withdrawAsking = null;
-      conflict = {
-        key: `consent:${consent.kind}`,
-        currentValue: result.current_value ?? '',
-        // A withdrawal sends nothing, never an empty string.
-        wantedValue: null,
-        revision: result.revision,
-        withdrawal,
-      };
-      return;
-    }
     // Only an answer that says the withdrawal was applied is one: anything else was not withdrawn.
-    if (!result?.applied) {
+    if (!withdrawn) {
       sayRefusal('', $t('web.settings.update_failed'), row);
       // The question stays, and its act takes the focus the running button lost.
       void giveFocusBack(held);
       return;
     }
-    withdrawnRows = [...withdrawnRows, withdrawal];
+    // A row withdrawn before that did not stand beside this record is the same consent, granted
+    // again meanwhile: this withdrawal takes its place, so the consent keeps one row.
+    const name = consentRowName(consent);
+    withdrawnRows = [
+      ...withdrawnRows.filter(
+        (earlier) =>
+          consentRowName(earlier.consent) !== name ||
+          withdrawal.beside.includes(consentKey(earlier.consent)),
+      ),
+      withdrawal,
+    ];
     withdrawAsking = null;
     // The withdrawal moved the record's revision: the next write aims at the one the runtime now
     // holds, unless another client moved a record this page has not read (then it stays a conflict).
@@ -1840,7 +1917,13 @@
     tokenError = '';
   }
 
+  /**
+   * Closes the dialogue of a token and drops what was typed. A store under way holds it, as a
+   * running act holds a confirmation: Escape, the way back and a tab that is left close nothing
+   * until the answer is there, so a refusal is said in the dialogue that asked for the store.
+   */
   function closeRotate(): void {
+    if (isSavingToken) return;
     rotating = null;
     rotatingSecret = '';
   }
@@ -1850,16 +1933,25 @@
     // The credential the operator submitted is the one the completion speaks about, even if the
     // modal is reopened meanwhile.
     const target = rotating;
+    // The field is empty from here on, whatever the answer is: a token the store refused is no
+    // secret to keep on the page, and the refusal is said under the field.
+    const typed = rotatingSecret;
+    rotatingSecret = '';
     isSavingToken = true;
     tokenError = '';
     // A rotation keeps the recorded kind; a replacement records the chosen one.
     const kind = rotatingMode === 'replace' ? rotatingKind : null;
-    const result = await storeCredential(target.key, rotatingSecret, kind);
-    isSavingToken = false;
+    let result: Awaited<ReturnType<typeof storeCredential>>;
+    try {
+      result = await storeCredential(target.key, typed, kind);
+    } finally {
+      // Whatever the store answers, the dialogue can be closed again.
+      isSavingToken = false;
+    }
     if (result.ok) {
       tokenNotice = $t('web.settings.credentials.rotated', { key: target.key });
-      rotatingSecret = '';
       rotating = null;
+      rotatingSecret = '';
       // A stored credential re-reads the record, revision included: a later write that kept the old
       // revision would be a spurious conflict, unless another client moved a record meanwhile.
       adoptReadRevision();
@@ -1976,6 +2068,33 @@
 {/snippet}
 
 <!-- Change of one aspect: its later run, the same act on the setup and on the credentials tab. -->
+<!-- A value another client changed first: the question stands in the form of the setting it
+     belongs to, under that form's name, and on no other tab (machine-settings.adoc, Changed
+     Meanwhile). -->
+{#snippet changedMeanwhile(key: string)}
+  {#if conflict && conflict.key === key}
+    <div class="conflict" role="alert" data-testid="conflict-dialog">
+      <h3 class="conflict__title">{$t('web.settings.conflict.title')}</h3>
+      <p class="conflict__line" data-testid="conflict-current">
+        {$t('web.settings.conflict.current', {
+          value: conflictValueWords(conflict, conflict.currentValue),
+        })}
+      </p>
+      <p class="conflict__line" data-testid="conflict-yours">
+        {$t('web.settings.conflict.yours', { value: conflictYoursWords(conflict) })}
+      </p>
+      <div class="conflict__actions">
+        <Button variant="ghost" on:click={keepCurrentValue} data-testid="conflict-keep">
+          {$t('web.settings.conflict.keep')}
+        </Button>
+        <Button variant="primary" on:click={applyConflictAgain} data-testid="conflict-apply">
+          {$t('web.settings.conflict.apply_again')}
+        </Button>
+      </div>
+    </div>
+  {/if}
+{/snippet}
+
 {#snippet changeAspect(aspect: string)}
   <Button
     variant="ghost"
@@ -2011,28 +2130,6 @@
     <!-- A form with a change that is not saved asks before the page is left: a route change of
          the app, a reload (components-fields.adoc, Submitting). -->
     <UnsavedChangesGuard dirty={unsavedChanges} />
-
-    {#if conflict}
-      <div class="conflict" role="alert" data-testid="conflict-dialog">
-        <h2 class="conflict__title">{$t('web.settings.conflict.title')}</h2>
-        <p class="conflict__line" data-testid="conflict-current">
-          {$t('web.settings.conflict.current', {
-            value: conflictValueWords(conflict, conflict.currentValue),
-          })}
-        </p>
-        <p class="conflict__line" data-testid="conflict-yours">
-          {$t('web.settings.conflict.yours', { value: conflictYoursWords(conflict) })}
-        </p>
-        <div class="conflict__actions">
-          <Button variant="ghost" on:click={keepCurrentValue} data-testid="conflict-keep">
-            {$t('web.settings.conflict.keep')}
-          </Button>
-          <Button variant="primary" on:click={applyConflictAgain} data-testid="conflict-apply">
-            {$t('web.settings.conflict.apply_again')}
-          </Button>
-        </div>
-      </div>
-    {/if}
 
     {#if activeTab === 'setup'}
       <div
@@ -2092,6 +2189,7 @@
           </section>
 
           <section class="settings-section" data-testid="documents-section">
+            {@render changedMeanwhile('documents_mode')}
             <form
               novalidate
               data-testid="documents-form"
@@ -2285,14 +2383,18 @@
                               <Button
                                 variant="primary"
                                 type="submit"
-                                loading={renameSaving}
+                                loading={renameSaving.has(device.device_id)}
                                 disabled={renameValue.trim() === ''}
                                 disabledReason={$t('web.settings.devices.rename_empty')}
                                 data-testid={`save-rename-${device.device_id}`}
                               >
                                 {$t('common.action.save')}
                               </Button>
-                              <Button variant="ghost" on:click={() => endRename(device.device_id)}>
+                              <Button
+                                variant="ghost"
+                                disabled={renameSaving.has(device.device_id)}
+                                on:click={() => cancelRename(device.device_id)}
+                              >
                                 {$t('web.settings.devices.cancel')}
                               </Button>
                             </form>
@@ -2515,7 +2617,8 @@
                   <li
                     class="consent-row list-row"
                     data-consent={consent.kind}
-                    data-consent-row={row}
+                    data-consent-row={consentRowName(consent)}
+                    data-consent-key={row}
                     data-testid={`consent-row-${consent.kind}`}
                     tabindex="-1"
                   >
@@ -2525,7 +2628,7 @@
                       <span class="consent-row__question">
                         <span class="consent-row__ask">
                           {$t('common.consent.withdraw.title', {
-                            action: $t(`common.consent.kind.${consent.kind}`),
+                            action: consentTitle(consent, catalogue),
                           })}
                         </span>
                         <span class="consent-row__where">
@@ -2535,7 +2638,7 @@
                         </span>
                       </span>
                     {:else}
-                      <span>{$t(`common.consent.kind.${consent.kind}`)}</span>
+                      <span>{consentTitle(consent, catalogue)}</span>
                       {#if !withdrawnKeys.has(row)}
                         <span class="consent-row__where">
                           {formatTime(consent.granted_at, 'short', $currentLocale)} · {consentChannel(
@@ -2581,6 +2684,8 @@
                     {:else if !withdrawnKeys.has(row)}
                       <Button
                         variant="ghost"
+                        disabled={!addressesOneConsent(consent.consent_id)}
+                        disabledReason={$t('common.consent.withdraw.no_id')}
                         on:click={() => askWithdraw(consent)}
                         data-part="withdraw"
                         data-testid={`withdraw-${consent.kind}`}
@@ -2624,6 +2729,7 @@
         {:else}
           <section class="settings-section" data-testid="cleanup-section">
             <h2 class="settings-section__title">{$t('web.settings.cleanup.title')}</h2>
+            {@render changedMeanwhile('cleanup_durations')}
             <form
               novalidate
               data-testid="cleanup-form"
@@ -2649,7 +2755,6 @@
                       unit={$t(
                         reminder ? 'web.settings.cleanup.days_after' : 'web.settings.cleanup.days',
                       )}
-                      min={reminder ? MINIMUM_REMIND_DAYS : undefined}
                       allowNever={!reminder}
                       never={cleanupValues[key] === NEVER_CHOSEN}
                       disabled={cleanupSaving}
@@ -2717,17 +2822,22 @@
         ? $t('devices.revoke.others_keep', { count: otherDevicesCount })
         : $t('devices.revoke.keep')}
       typedName={pendingRevokeTarget === 'others' ? (thisLabel ?? '') : undefined}
+      typedFor={pendingRevokeTarget === 'others' ? otherDeviceIds : undefined}
       busy={revoking}
       onConfirm={confirmRevoke}
       onClose={cancelRevoke}
-    />
+    >
+      {#if revokeError}
+        <p class="error-text" role="alert" data-testid="revoke-error">{revokeError}</p>
+      {/if}
+    </ConfirmDialog>
 
     <ConfirmDialog
       open={listenerOffPending}
       title={$t('devices.listener_off.confirm_title')}
       consequences={[$t('devices.listener_off.confirm_explain')]}
       actionLabel={$t('devices.act.listener_off')}
-      cancelLabel={$t('devices.revoke.keep')}
+      cancelLabel={$t('entry.lan.keep')}
       onConfirm={() => {
         listenerOffPending = false;
         void holdingFocus(turnListenerOff);
@@ -2823,6 +2933,7 @@
           <Button
             variant="primary"
             disabled={!rotatingSecret}
+            disabledReason={isSavingToken ? undefined : $t('onboard.providers.credentials.empty')}
             loading={isSavingToken}
             on:click={saveToken}
             data-testid="rotate-save"

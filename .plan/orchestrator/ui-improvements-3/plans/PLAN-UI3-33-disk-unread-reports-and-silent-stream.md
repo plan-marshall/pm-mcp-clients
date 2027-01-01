@@ -18,10 +18,10 @@ The terminal says when the disk runs short, takes _read_ back, remembers the con
    - Persona: plan-marshall:persona-implementer
    - Done when: against the mock's scenario with a short disk: the notice, the badge in both numbers and the way to `system`, gone when the disk recovers; `reports read` prints the command that takes it back with the ids it read, and `reports unread` makes exactly those unread; a list open in the console follows `report.unread` (evidence order: `test-first`).
 2. **Consents to updates: the upgrade and its reports**
-   - What: the terminal's part of #1044 (`system.adoc#upgrade-remember`, `reports.adoc#kinds`). `runtime upgrade` offers _don't ask again_ beside its confirmation and sends `remember: true` (`RuntimeCommand.executeUpgrade` sends `when` and `version` only); without `check_updates` it says `system.upgrade.remember_needs_check`. The list of reports shows `kit.updated` and `system.upgraded`. The transcript `25-system.adoc#t-upgrade` has no such answer yet: #1044 changed the shared design only, so its form is written here first. The kinds, the texts and the mock come from PLAN-UI3-12.
+   - What: the terminal's part of #1044 (`system.adoc#upgrade-remember`, `reports.adoc#kinds`). `runtime upgrade` offers _don't ask again_ beside its confirmation and sends `remember: true` (`RuntimeCommand.executeUpgrade` sends `when` and `version` only); without `check_updates` it says `system.upgrade.remember_needs_check`. The list of reports shows `kit.updated` and `system.upgraded`. The transcript `25-system.adoc#t-upgrade` has no such answer yet: #1044 changed the shared design only, so its form is written here first. The kinds, the texts and the mock come from PLAN-UI3-12 (part 1, #1075, landed). `reports open` of a `system.upgraded` report opens the system view: its detail is `/api/v1/system`, which has no id, so `detailArgs` (`ReportsCommand.java:517`) refuses it as a path no verb shows. Beside it: `rememberConsent` (`RuntimeCommand.java:652`) sends revision 0 when the settings cannot be read; the write is refused and ends the run, so the check the operator just agreed to does not run, though the comment says "best-effort". The check runs, and one line says that the consent was not remembered.
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
    - Persona: plan-marshall:persona-implementer
-   - Done when: against the mock, an upgrade confirmed with _don't ask again_ leaves `install_release` in `config consents`, and one confirmed without it leaves nothing; both reports and the failed upgrade with its reason stand in `reports` in both languages (evidence order: `test-first`).
+   - Done when: against the mock, an upgrade confirmed with _don't ask again_ leaves `install_release` in `config consents`, and one confirmed without it leaves nothing; both reports and the failed upgrade with its reason stand in `reports` in both languages, and `reports open` of the upgrade's report shows the system view and marks it read (evidence order: `test-first`).
 3. **The console replaces a stream that fell silent**
    - What: Follow-up 1 of the T3 Code comparison (#1028), the console's half: `03-web-app.adoc`, _Live updates_, last sentence, by the same bound as the web app. The keep-alive of the mock and its silent scenario come from PLAN-UI3-29.
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
@@ -46,7 +46,7 @@ The terminal says when the disk runs short, takes _read_ back, remembers the con
 
 ## Standing Constraints
 
-- **Runner (the operator, 2026-12-30):** the runbook lane, `/plan-marshall:runbook-lane`; its contract governs setup, builds, gates, reviews, merge and landing. It does not say two things, so they stand here:
+- **Runner (the operator, 2026-12-30):** the runbook lane, `/plan-marshall-runbook-lane`; its contract governs setup, builds, gates, reviews, merge and landing. It does not say two things, so they stand here:
   - **More than one pull request.** Where this spec names several, or the count passes the limit below, each part is a pull request of its own that builds alone and passes every gate before it merges. The next one is a new branch from the `origin/main` that holds the one before, in the same worktree. The landing message is filed once, after the last part, and names every pull request. How to cut: `.claude/skills/land-spec/SKILL.md`, _Setup_, the passage on the limit of files.
   - **The browser suite.** Where `pm-web-app` or `pm-web-e2e` changed, `verify -Pe2e -pl pm-web-e2e -am` is a gate too, with the ports of this spec as goals (`-Dpm.mock.webPort=… -Dpm.web.port=…`): the build server drops environment variables.
 - **At most 90 changed files** in a pull request; the estimate is 50, one pull request. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
@@ -121,7 +121,7 @@ The unit test beside each named part belongs to it. New files are named in the d
 ## Hand-Off Command
 
 ```text
-/plan-marshall:runbook-lane plan=.plan/orchestrator/ui-improvements-3/plans/PLAN-UI3-33-disk-unread-reports-and-silent-stream.md
+/plan-marshall-runbook-lane plan=.plan/orchestrator/ui-improvements-3/plans/PLAN-UI3-33-disk-unread-reports-and-silent-stream.md
 ```
 
 ## Write-Boundary

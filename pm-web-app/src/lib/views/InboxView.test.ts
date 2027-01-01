@@ -33,11 +33,14 @@ const ACT_WORD: Record<SupportedKind, readonly [string, string]> = {
   setup: ['Set up', 'Einrichten'],
   credential: ['Renew', 'Erneuern'],
   cleanup_due: ['Clean up', 'Aufräumen'],
+  disk_short: ['Show the disk', 'Festplatte anzeigen'],
+  kit_refused: ['Confirm', 'Bestätigen'],
   other: ['Open', 'Öffnen'],
 };
-const ACT_WORDS: ReadonlyArray<readonly [SupportedKind, string, string]> = ATTENTION_KINDS.map(
-  (kind) => [kind, ACT_WORD[kind][0], ACT_WORD[kind][1]] as const,
-);
+/** A refused kit item draws no act: the app has no page of the kit yet, its row says the command. */
+const ACT_WORDS: ReadonlyArray<readonly [SupportedKind, string, string]> = ATTENTION_KINDS.filter(
+  (kind) => kind !== 'kit_refused',
+).map((kind) => [kind, ACT_WORD[kind][0], ACT_WORD[kind][1]] as const);
 
 /**
  * The start page's list (needs-and-find.adoc, The List in the Frame): the rows in the served order,
@@ -105,6 +108,51 @@ describe('InboxView component', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('shows a short disk with the machine mark, its free space and the jobs that wait, and opens it', async () => {
+    seedList([
+      itemOf({
+        kind: 'disk_short',
+        link: '/api/v1/system',
+        blocks: 'task',
+        disk: {
+          machine_store: false,
+          projects: [{ id: 'pm-mcp-core', title: 'pm-mcp-core' }],
+          free_bytes: 3328599654,
+          short: true,
+          jobs_waiting: 4,
+        },
+      }),
+    ]);
+
+    render(InboxView);
+
+    const row = screen.getByTestId('inbox-row');
+    expect(within(row).getByRole('link', { name: 'disk of pm-mcp-core' })).toHaveAttribute(
+      'href',
+      '/system#disks',
+    );
+    expect(row).toHaveTextContent('! disk almost full');
+    expect(within(row).getByTestId('inbox-disk')).toHaveTextContent('3.1 GB free · 4 jobs wait');
+    expect(row.querySelector('.inbox__marks')).toHaveTextContent('machine');
+    expect(row.querySelector('.inbox__path')).toBeNull();
+    expect(
+      within(row).getByRole('button', { name: 'Show the disk: disk of pm-mcp-core' }),
+    ).toBeVisible();
+  });
+
+  it('says the command for a refused kit item, whose page the app has not yet', () => {
+    seedList([itemOf({ kind: 'kit_refused', link: '/api/v1/kit/items/github' })]);
+
+    render(InboxView);
+
+    const row = screen.getByTestId('inbox-row');
+    expect(row).toHaveTextContent('github');
+    expect(row).toHaveTextContent('! kit item refused');
+    expect(within(row).getByTestId('inbox-command')).toHaveTextContent('in the terminal: kit');
+    expect(within(row).queryByRole('button')).toBeNull();
+    expect(within(row).queryByRole('link')).toBeNull();
   });
 
   it('draws the rows in the served order, blocking first, with their reason', () => {

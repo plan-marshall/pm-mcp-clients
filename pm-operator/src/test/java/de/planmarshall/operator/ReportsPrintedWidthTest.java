@@ -14,10 +14,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.file.Path;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import de.planmarshall.api.testsupport.RuntimeFixture;
 
@@ -27,6 +31,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+@EnableGeneratorController
 @DisplayName("printed reports cut nothing: subject, body and open hint are whole (TE-205, CR2-048)")
 class ReportsPrintedWidthTest {
 
@@ -55,18 +60,24 @@ class ReportsPrintedWidthTest {
     @Test
     @DisplayName("a long body and its hint stand whole on the line below the row")
     void printedRowsAreWhole() throws Exception {
+        var id = "rep-" + Generators.integers(1000, 9999).next();
+        var plan = "plan-" + Generators.letterStrings(4, 8).next().toLowerCase();
+        var epic = "epic-" + Generators.letterStrings(4, 8).next().toLowerCase();
+        var subject = "started by " + epic + " (2 of 3 at once)";
+        var body = IntStream.range(0, 30).mapToObj(_ -> Generators.letterStrings(4, 9).next())
+                            .collect(Collectors.joining(" ")) + ".";
         fixture.start((request, response) -> {
             if ("/api/v1/reports".equals(request.target()) && "GET".equals(request.method())) {
                 response.json(200, """
                                     {"items":[
-                                      {"id":"rep-0143","from":{"project_id":"pm-mcp-clients","epic_id":"relay-hardening",
-                                       "plan_id":"relay-token-store"},"kind":"plan.started",
-                                       "subject":"relay-token-store started by relay-hardening (2 of 3 at once)",
+                                      {"id":"%1$s","from":{"project_id":"pm-mcp-clients","epic_id":"%3$s",
+                                       "plan_id":"%2$s"},"kind":"plan.started",
+                                       "subject":"%2$s %4$s",
                                        "created_at":"2026-10-16T11:21:00Z",
-                                       "body":"This is a longer body text that wraps across multiple lines in the report card body preview, demonstrating that overflowing body text is clamped to one line until the operator toggles the body display control.",
-                                       "detail":"/api/v1/plans/relay-token-store"}
+                                       "body":"%5$s",
+                                       "detail":"/api/v1/plans/%2$s"}
                                     ],"unread_count":1,"has_older":false,"older_count":0}
-                                    """);
+                                    """.formatted(id, plan, epic, subject, body));
             } else {
                 response.send(404, null, "");
             }
@@ -78,9 +89,9 @@ class ReportsPrintedWidthTest {
 
         assertAll(
                             () -> assertEquals(0, code, plain),
-                            () -> assertTrue(plain.contains("reports open rep-0143"), plain),
-                            () -> assertTrue(plain.contains("until the operator toggles the body display control."), plain),
-                            () -> assertTrue(plain.contains("Started by relay-hardening (2 of 3 at once)"), plain),
+                            () -> assertTrue(plain.contains("reports open " + id), plain),
+                            () -> assertTrue(plain.contains(body), plain),
+                            () -> assertTrue(plain.contains("Started by " + epic + " (2 of 3 at once)"), plain),
                             () -> assertFalse(plain.contains("\u2026"), plain));
     }
 }

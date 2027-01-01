@@ -14,8 +14,10 @@ import lombok.experimental.UtilityClass;
 import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.operator.overview.OverviewFormatting;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
+import de.planmarshall.operator.tui.TerminalCapability;
 
 /**
  * Resolves the colour roles and weights the operator's terminal allows for the printed paths and
@@ -31,6 +33,7 @@ public class OperatorStyle {
 
     /** The mark a line of success begins with. */
     private static final String DONE_MARK = Glyphs.CHECK + " ";
+    private static final String REFUSED_MARK = Glyphs.CROSS + " ";
 
     /**
      * @param context the operator context
@@ -50,6 +53,26 @@ public class OperatorStyle {
         return Style.forEnvironment(context.isInteractiveTerminal(),
                             context.clientEnvironment().buildEnvironment(),
                             terminal != null ? terminal.getType() : context.activeTerminalType());
+    }
+
+    /**
+     * Makes a label of a printed line a terminal hyperlink (OSC 8) where the terminal takes escape
+     * sequences, as a plan's pull request number is one ({@code 19-actions.adoc}): the capability
+     * that sends the clipboard's sequence decides. A pipe, a dumb terminal and a locale without
+     * UTF-8 get the plain label, and so does a label without an address or with one that is no web
+     * address ({@link WebAddress}): the address is another program's text, and a terminal opens
+     * what a link names. The writer of printed lines counts the sequence as no cell.
+     *
+     * @param context the operator context
+     * @param url     the address, or {@code null}
+     * @param label   the visible text
+     * @return the link, or the label with its control sequences removed
+     */
+    public static String link(OperatorContext context, @Nullable String url, String label) {
+        var environment = context.clientEnvironment().buildEnvironment();
+        var linked = !Glyphs.asciiMode(environment) && TerminalCapability.forEnvironment(
+                            context.isInteractiveTerminal(), environment, context.activeTerminalType()).oscEnabled();
+        return OverviewFormatting.osc8Link(linked && WebAddress.of(url).isPresent() ? url : null, label);
     }
 
     /**
@@ -127,6 +150,25 @@ public class OperatorStyle {
         var indentation = line.substring(0, line.length() - text.length());
         var marked = text.startsWith(DONE_MARK) ? text : DONE_MARK + text;
         return indentation + style.paint(Style.Role.DONE, marked);
+    }
+
+    /**
+     * A line of refusal as every verb prints it: the leading {@code ✗}
+     * ({@code 03-dialogues.adoc#refusals}). The mark is added where the text carries none, the
+     * indentation stays before it, and a line that is painted already is left as it is.
+     *
+     * @param line the composed line, with or without its mark
+     * @return the line with its mark
+     */
+    public static String refused(String line) {
+        if (line.indexOf(ESCAPE) >= 0) {
+            return line;
+        }
+        var text = line.stripLeading();
+        if (text.startsWith(REFUSED_MARK)) {
+            return line;
+        }
+        return line.substring(0, line.length() - text.length()) + REFUSED_MARK + text;
     }
 
     /**

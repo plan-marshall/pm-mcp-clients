@@ -49,23 +49,32 @@
   let drainItems = $derived($runtimeStore.drainInfo?.items ?? []);
   /** The line names at most three, the rest is counted beside them (<<draining>>). */
   let drainNames = $derived(drainItems.slice(0, 3).join(', '));
-  /**
-   * The named items as the list draws them, each under a key of its own: its name, and for a name
-   * that stands twice the place among its equals.
-   */
-  let drainListed = $derived.by(() => {
-    const seen = new Map<string, number>();
-    return drainItems.slice(0, 3).map((name) => {
-      const place = seen.get(name) ?? 0;
-      seen.set(name, place + 1);
-      return { key: `${name}\u0000${place}`, name };
-    });
-  });
   let drainMore = $derived(Math.max(0, drainItems.length - 3));
   /** How many are left, `undefined` until the status that names them is read. */
   let drainCount = $derived(drainItems.length || $runtimeStore.drainInfo?.count);
   /** Who asked for the drain, `undefined` until an event says it. */
   let drainAskedBy = $derived($runtimeStore.drainInfo?.askedBy);
+  /**
+   * The acts of the draining line. _Keep it running_ withdraws a stop the operator asked for in a
+   * client; a drain of a signal or of the service manager cannot be withdrawn, so the act that
+   * could only be refused is not offered (`system.adoc#draining`).
+   */
+  let drainActs = $derived(
+    RUNTIME_ACTS.draining
+      .filter(
+        (act) =>
+          act.id !== 'withdraw_stop' ||
+          (drainAskedBy !== 'signal' &&
+            drainAskedBy !== 'service_manager' &&
+            $runtimeStore.drainInfo?.canWithdraw !== false),
+      )
+      .map((act) => ({
+        id: act.id,
+        label: $t(act.labelKey),
+        advisory: act.advisoryKey ? $t(act.advisoryKey) : undefined,
+        role: act.role,
+      })),
+  );
 
   /** Whether a drain act runs; both acts refuse a second click while it does. */
   let drainingBusy = $state(false);
@@ -180,7 +189,12 @@
       // go of the bar.
       await apiClient.withdrawStop();
       advanceLifecycleEpoch();
-      runtimeStore.update((s) => ({ ...s, isDraining: false, drainInfo: null }));
+      runtimeStore.update((s) => ({
+        ...s,
+        isDraining: false,
+        drainInfo: null,
+        stopWithdrawn: true,
+      }));
     } catch (err: unknown) {
       const unknown = outcomeUnknown(err);
       drainingFailure = unknown
@@ -215,6 +229,7 @@
           ...s,
           isDraining: false,
           drainInfo: null,
+          stopWithdrawn: false,
           isStopped,
         }));
       }
@@ -318,9 +333,7 @@
     adoptRouteFromLocation();
     // An old address of a moved view is replaced once, when it is opened; pre-1.0 there is no
     // other compatibility.
-    const legacy = replaceLegacyAddress(
-      `${window.location.pathname}${window.location.search}`,
-    );
+    const legacy = replaceLegacyAddress(`${window.location.pathname}${window.location.search}`);
     if (legacy) {
       const address = parseAddress(legacy);
       if (address) writeAddress(address, 'replace');
@@ -442,7 +455,10 @@
   </main>
 {:else if !$runtimeStore.isInitialized}
   <div class="app-loading" role="status">
-    <Spinner size="3rem" label={$t(isPairing ? 'web.pair.page.pairing' : 'web.frame.initializing')} />
+    <Spinner
+      size="3rem"
+      label={$t(isPairing ? 'web.pair.page.pairing' : 'web.frame.initializing')}
+    />
   </div>
 {:else}
   <AppShell>
@@ -471,24 +487,8 @@
               </span>
             {/if}
           </span>
-          {#if drainListed.length > 0}
-            <ul class="draining-list" data-testid="draining-list">
-              {#each drainListed as item (item.key)}
-                <li>{item.name}</li>
-              {/each}
-            </ul>
-          {/if}
           <div class="draining-actions">
-            <ActionBar
-              acts={RUNTIME_ACTS.draining.map((act) => ({
-                id: act.id,
-                label: $t(act.labelKey),
-                advisory: act.advisoryKey ? $t(act.advisoryKey) : undefined,
-                role: act.role,
-              }))}
-              busy={drainingBusy}
-              onAct={chooseDrainingAct}
-            />
+            <ActionBar acts={drainActs} busy={drainingBusy} onAct={chooseDrainingAct} />
           </div>
           {#if drainingFailure}
             <p class="draining-failure" data-testid="draining-failure" role="alert">
@@ -496,6 +496,13 @@
             </p>
           {/if}
         </div>
+      {/if}
+      {#if !isDraining && $runtimeStore.stopWithdrawn && !$runtimeStore.isStopped}
+        <!-- A withdrawn stop is said in words where its line stood, not left to be concluded from
+             a line that is gone (system.adoc, While It Stops). -->
+        <p class="drain-withdrawn" data-testid="drain-withdrawn" role="status">
+          {$t('system.stopping.withdrawn')}
+        </p>
       {/if}
       {#if showsStreamNotice}
         <ErrorState
@@ -554,9 +561,12 @@
         : '\u200B'}
     {/if}
     {#if $attentionStore.leftNotice}
-      {$t('overview.needs.left', {
-        kind: $t(`overview.needs.${$attentionStore.leftNotice}`),
-      })}{$attentionStore.leftSeq % 2 === 0 ? '' : '\u200B'}
+      <!-- A disk has space again by itself: nobody resolved it in another client. -->
+      {$attentionStore.leftNotice === 'disk_short'
+        ? $t('overview.needs.left.disk_short')
+        : $t('overview.needs.left', {
+            kind: $t(`overview.needs.${$attentionStore.leftNotice}`),
+          })}{$attentionStore.leftSeq % 2 === 0 ? '' : '\u200B'}
     {/if}
   </div>
 
@@ -587,7 +597,7 @@
     : $t('system.stopping.confirm_now_left', { count: drainCount })}
   consequences={[$t('system.confirm.now_explain')]}
   actionLabel={$t('system.stopping.stop_now')}
-  cancelLabel={$t('system.confirm.keep')}
+  cancelLabel={$t('common.action.back')}
   busy={drainingBusy}
   onConfirm={confirmStopNow}
   onClose={() => (stopNowConfirm = false)}
@@ -665,11 +675,11 @@
     gap: var(--space-2);
   }
 
-  .draining-list {
+  .drain-withdrawn {
     margin: 0;
-    padding-inline-start: var(--space-5);
-    font-weight: var(--weight-regular);
+    padding: var(--space-2) var(--space-4);
     color: var(--color-text-secondary);
+    font-size: var(--text-sm);
   }
 
   .draining-more,

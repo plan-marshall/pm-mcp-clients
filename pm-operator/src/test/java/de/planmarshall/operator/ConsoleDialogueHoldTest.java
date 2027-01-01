@@ -141,6 +141,8 @@ class ConsoleDialogueHoldTest {
                             () -> assertTrue(after.indexOf("New code: ") < after.indexOf("Lost the connection to the runtime ("
                                                 + reason + ")"), after),
                             () -> assertTrue(after.indexOf("Lost the connection") < after.indexOf("Reconnected:"), after),
+                            () -> assertTrue(TestText.unwrapped(TestText.plain(after)).contains(
+                                                "runtime start starts it if it has stopped."), after),
                             () -> assertEquals(1, ConsoleSession.count(after, "Paired: " + device), after),
                             () -> assertEquals(1, ConsoleSession.count(after, "Reconnected:"), after)
         );

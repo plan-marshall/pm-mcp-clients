@@ -18,6 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
@@ -29,6 +30,8 @@ import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonNumber;
 import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.overview.DiskState;
+import de.planmarshall.api.overview.WorkLocation;
 
 @EnableGeneratorController
 class SystemRecordsTest {
@@ -159,7 +162,7 @@ class SystemRecordsTest {
                 upgradeSeenAt,
                 releaseNotesUrl,
                 true,
-                null
+                null, List.of()
         );
 
         var json = metrics.toJson();
@@ -180,6 +183,26 @@ class SystemRecordsTest {
         assertEquals(metrics.pairedDevicesCount(), restored.pairedDevicesCount());
         assertEquals(metrics.newerVersion(), restored.newerVersion());
         assertTrue(restored.upgradeSupported());
+    }
+
+    @Test
+    @DisplayName("names each disk it works on, and reads a runtime that names none")
+    void disksRoundTrip() throws Exception {
+        var store = new DiskState(true, List.of(), Generators.longs(1, Long.MAX_VALUE).next(), false, 0);
+        var other = new DiskState(false, List.of(new WorkLocation("pm-mcp-core", "pm-mcp-core", null)),
+                Generators.longs(1, Long.MAX_VALUE).next(), true, Generators.integers(1, 9).next());
+        var bare = RuntimeMetrics.fromJson("{\"version\":\"0.9.1\"}");
+        var map = new LinkedHashMap<>(bare.toMap());
+        map.put("disks", List.of(store.toMap(), other.toMap()));
+
+        var metrics = RuntimeMetrics.fromMap(map);
+
+        assertEquals(List.of(), bare.disks());
+        assertFalse(bare.toMap().containsKey("disks"));
+        assertEquals(List.of(store, other), metrics.disks());
+        assertEquals(List.of(store, other), RuntimeMetrics.fromJson(metrics.toJson()).disks());
+        map.put("disks", List.of("full"));
+        assertThrows(JsonFormatException.class, () -> RuntimeMetrics.fromMap(map));
     }
 
     @Test
@@ -349,7 +372,7 @@ class SystemRecordsTest {
                 null,
                 null,
                 true,
-                null
+                null, List.of()
         );
 
         var work = new WorkMetrics(Map.of("running", 1), Map.of(), 1, 0, 1, List.of());
@@ -374,6 +397,19 @@ class SystemRecordsTest {
     }
 
     @Test
+    @DisplayName("a status carries the step of an upgrade and whether it can still be withdrawn")
+    void runtimeStatusCarriesTheStepOfAnUpgrade() throws Exception {
+        var restored = RuntimeStatus.fromJson("""
+                {"version":"0.9.1","state":"upgrading","upgrade_step":"verifying","upgrade_withdrawable":true}
+                """).toMap();
+        var plain = RuntimeStatus.fromJson("{\"version\":\"0.9.1\"}").toMap();
+
+        assertEquals("verifying", restored.get("upgrade_step"));
+        assertEquals(true, restored.get("upgrade_withdrawable"));
+        assertFalse(plain.containsKey("upgrade_step"), "a runtime that is not upgrading names no step");
+    }
+
+    @Test
     void runtimeStatusRoundTripAndValidation() throws Exception {
         var status = new RuntimeStatus(
                 "0.9.1",
@@ -388,7 +424,9 @@ class SystemRecordsTest {
                 null,
                 true,
                 null,
-                "success"
+                "success",
+                null,
+                false
         );
 
         var json = status.toJson();
@@ -406,7 +444,8 @@ class SystemRecordsTest {
         assertEquals("success", restored.lastUpgradeResult());
 
         // Defaults in constructor
-        var minimal = new RuntimeStatus("0.9.1", null, null, false, 0, null, null, null, null, null, false, null, null);
+        var minimal = new RuntimeStatus("0.9.1", null, null, false, 0, null, null, null, null, null, false, null, null, null,
+                false);
         assertEquals(RuntimeLifecycleState.RUNNING, minimal.state());
         assertTrue(minimal.drainRemainingItems().isEmpty());
 
@@ -488,7 +527,7 @@ class SystemRecordsTest {
 
     @Test
     void systemSnapshotValidation() {
-        var runtime = new RuntimeMetrics("0.9.1", "", "", 0, 0L, 0L, 0L, null, 0L, 0L, "", true, "off", "off", 0, 0, null, null, null, null, null, true, null);
+        var runtime = new RuntimeMetrics("0.9.1", "", "", 0, 0L, 0L, 0L, null, 0L, 0L, "", true, "off", "off", 0, 0, null, null, null, null, null, true, null, List.of());
         var work = new WorkMetrics(Map.of(), Map.of(), 0, 0, 0, List.of());
         var summary = new CleanupSummary(0, 0, 0, 0, 0, 0L, 0, null, null);
 

@@ -50,6 +50,6 @@ class StatusDialogueTranscriptTest {
         assertAll(
                             () -> assertNotEquals(TranscriptDialogues.status().withoutMachineRoot(),
                                                 dialogue.withoutMachineRoot(), "the ages follow the clock"),
-                            dialogue::assertRecordedApartFromTimes);
+                            dialogue::assertRecordedApartFromTimesAsOneLine);
     }
 }

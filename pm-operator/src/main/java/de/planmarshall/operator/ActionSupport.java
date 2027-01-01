@@ -40,40 +40,49 @@ final class ActionSupport {
 
     /** The options every end takes: its subject, its reason, and whether it may ask. */
     static class TerminationOptions {
-        @Parameters(index = "0", description = "Work item ID")
+        @Parameters(index = "0", descriptionKey = "operator.act.parameter.id",
+                            description = "Id of the plan or the epic, as `plans` shows it")
         String id = "";
 
-        @Option(names = "--reason", description = "Reason for the end; asked when it is missing")
+        @Option(names = "--reason", descriptionKey = "operator.act.option.reason",
+                            description = "Reason for the end; asked when it is missing")
         @Nullable
         String reason;
 
-        @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
+        @Option(names = "--no-input", descriptionKey = HelpTexts.NO_INPUT_KEY,
+                            description = HelpTexts.NO_INPUT)
         boolean noInput;
     }
 
     /** What becomes of the open pull request of a plan that ends. */
     static class PullRequestOptions {
-        @Option(names = "--close-pr", description = "Close the plan's open pull request; asked when neither this nor --keep-pr is given")
+        @Option(names = "--close-pr", descriptionKey = "operator.act.option.close_pr",
+                            description = "Close the plan's open pull request; asked when neither this nor --keep-pr is given")
         boolean closePr;
 
-        @Option(names = "--keep-pr", description = "Leave the plan's open pull request open")
+        @Option(names = "--keep-pr", descriptionKey = "operator.act.option.keep_pr",
+                            description = "Leave the plan's open pull request open")
         boolean keepPr;
     }
 
     static class CommonAddOptions {
-        @Option(names = "--project", description = "Target project ID")
+        @Option(names = "--project", descriptionKey = "operator.add.option.project",
+                            description = "Id of the project the work belongs to, as `projects` shows it")
         @Nullable
         String project;
 
-        @Option(names = "--title", description = "Title")
+        @Option(names = "--title", descriptionKey = "operator.add.option.title",
+                            description = "Title the plan or the epic gets")
         @Nullable
         String title;
 
-        @Option(names = "--id", description = "Explicit ID")
+        @Option(names = "--id", descriptionKey = "operator.add.option.id",
+                            description = "Id the plan or the epic gets, instead of the proposed one")
         @Nullable
         String id;
 
-        @Option(names = "--description", description = "Description")
+        @Option(names = "--description", descriptionKey = "operator.add.option.description",
+                            description = "Description of what the plan or the epic is to do")
         @Nullable
         String description;
     }
@@ -88,9 +97,6 @@ final class ActionSupport {
     }
 
     static final String CANCEL = "cancel";
-
-    /** Exit code of two flags that contradict each other. */
-    static final int EXIT_USAGE = 2;
 
     /**
      * Two flags of one verb that contradict each other when given together.
@@ -117,26 +123,22 @@ final class ActionSupport {
 
     /**
      * Rejects two flags given together that contradict each other, such as {@code --close-pr} with
-     * {@code --keep-pr}: the usage error is written to the error stream in the context's locale and the
-     * caller returns {@link #EXIT_USAGE} before any request is sent.
+     * {@code --keep-pr}: a usage error in the context's locale, thrown before the operator is checked
+     * and before any request is sent, which the one handler ends with {@link picocli.CommandLine.ExitCode#USAGE}.
      *
      * @param context the operator context, whose locale renders the text
      * @param spec    the picocli command specification
      * @param first   whether the first flag was given
      * @param second  whether the second flag was given
      * @param pair    the names of the two flags, as the operator types them
-     * @return {@code true} when both flags were given and the usage error was written
+     * @throws picocli.CommandLine.ParameterException when both flags were given
      */
-    static boolean contradicts(OperatorContext context, CommandSpec spec, boolean first, boolean second,
+    static void refuseBoth(OperatorContext context, CommandSpec spec, boolean first, boolean second,
                         FlagPair pair) {
-        if (!first || !second) {
-            return false;
+        if (first && second) {
+            throw Usage.refuse(spec, context.clientEnvironment().locale(), "operator.actions.flags.exclusive",
+                                Map.of("first", pair.first(), "second", pair.second()));
         }
-        var err = spec.commandLine().getErr();
-        err.println(MessageCatalogue.format(context.clientEnvironment().locale(), "operator.actions.flags.exclusive",
-                            Map.of("first", pair.first(), "second", pair.second())));
-        err.flush();
-        return true;
     }
 
     /**
@@ -220,10 +222,8 @@ final class ActionSupport {
      */
     static int endPlan(OperatorContext context, CommandSpec spec, TerminationOptions options,
                         PullRequestOptions pullRequest, String action) throws IOException {
+        refuseBoth(context, spec, pullRequest.closePr, pullRequest.keepPr, FlagPair.PULL_REQUEST);
         context.gate().verify();
-        if (contradicts(context, spec, pullRequest.closePr, pullRequest.keepPr, FlagPair.PULL_REQUEST)) {
-            return EXIT_USAGE;
-        }
         return WorkActionDialogue.verb(context, prompt(context, spec, options.noInput), "plan", options.id, action,
                             WorkActionDialogue.Answers.ending(options.reason,
                                                 WorkActionDialogue.Answers.ofFlags(pullRequest.closePr, pullRequest.keepPr), null));
@@ -303,8 +303,9 @@ final class ActionSupport {
                         String... arguments) {
         // The target runs with the operator's own command line: the context through the factory, and
         // the same parameter/execution handlers and resource bundle as a verb.
-        var commandLine = PmOperator.commandLine(context, command,
-                            new PrintWriter(out, true), new PrintWriter(out, true));
+        // The writer itself, never a plain one over it: the target measures its columns on the writer
+        // of printed lines, which a wrapper would hide.
+        var commandLine = PmOperator.commandLine(context, command, out, out);
         commandLine.execute(arguments);
     }
 

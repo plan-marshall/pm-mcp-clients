@@ -66,8 +66,8 @@ public final class LessonSourceCommand implements Callable<Integer> {
 
     @Override
     public Integer call() {
-        spec.commandLine().usage(spec.commandLine().getOut());
-        return 0;
+        // A group verb without its sub-verb is a usage error: the usage on stderr, exit code 2.
+        return Usage.missingSubcommand(spec);
     }
 
     /**
@@ -144,16 +144,16 @@ public final class LessonSourceCommand implements Callable<Integer> {
 
     @Command(name = "check", description = "Verifies a lesson's premise against the repository.")
     @OperatorVerb
-    static final class CheckCommand implements Callable<Integer> {
+    static final class CheckCommand implements Callable<Integer>, ChecksItsLine {
 
         @Spec
         CommandSpec spec = CommandSpec.create();
 
-        @Parameters(index = "0", arity = "0..1", description = HelpTexts.LESSON_ID)
-        @Nullable
-        String lesson;
+        @Parameters(index = "0", paramLabel = "<lesson_id>", description = HelpTexts.LESSON_ID)
+        String lesson = "";
 
-        @Option(names = "--project", description = "Target project ID")
+        @Option(names = "--project", descriptionKey = HelpTexts.PROJECT_OPTION_KEY,
+                            description = HelpTexts.PROJECT_OPTION)
         @Nullable
         String projectOption;
 
@@ -164,13 +164,15 @@ public final class LessonSourceCommand implements Callable<Integer> {
         }
 
         @Override
+        public void refuseTheLine() {
+            refuseBlankLesson(context, spec, lesson);
+        }
+
+        @Override
         public Integer call() throws IOException {
+            refuseTheLine();
             var out = spec.commandLine().getOut();
             var locale = context.clientEnvironment().locale();
-            if (lesson == null || lesson.isBlank()) {
-                return ConfigCommand.refuse(spec.commandLine().getErr(),
-                                    MessageCatalogue.get(locale, "lesson_source.action.lesson_required"));
-            }
             var projectId = projectOf(context, spec, projectOption);
             if (projectId == null) {
                 return 1;
@@ -184,14 +186,25 @@ public final class LessonSourceCommand implements Callable<Integer> {
     /**
      * @param context the operator context
      * @param spec    the verb
+     * @param lesson  the lesson the line names
+     * @throws picocli.CommandLine.ParameterException the usage error of a blank id, which names no lesson
+     */
+    private static void refuseBlankLesson(OperatorContext context, CommandSpec spec, String lesson) {
+        if (lesson.isBlank()) {
+            throw Usage.refuse(spec, context.locale(), "lesson_source.action.lesson_required", Map.of());
+        }
+    }
+
+    /**
+     * @param context the operator context
+     * @param spec    the verb
      * @param named   the value of {@code --project}, or {@code null}
      * @return the project named, else the enrolled project of the working directory, or {@code null}
      *         when there is none: the refusal is printed
      */
     private static @Nullable String projectOf(OperatorContext context, CommandSpec spec, @Nullable String named) {
         return named != null && !named.isBlank() ? named
-                            : ProjectSelector.ofWorkingDirectory(context, spec.commandLine().getErr(),
-                            context.clientEnvironment().locale());
+                            : ProjectSelector.ofWorkingDirectory(context, spec.commandLine().getErr());
     }
 
     /**
@@ -201,7 +214,7 @@ public final class LessonSourceCommand implements Callable<Integer> {
      */
     @Command(name = "release", description = "Prints a lesson as the issue you file on the tracker of plan-marshall.")
     @OperatorVerb
-    static final class ReleaseCommand implements Callable<Integer> {
+    static final class ReleaseCommand implements Callable<Integer>, ChecksItsLine {
 
         @Spec
         CommandSpec spec = CommandSpec.create();
@@ -209,7 +222,8 @@ public final class LessonSourceCommand implements Callable<Integer> {
         @Option(names = "--lesson", required = true, paramLabel = "<lesson_id>", description = HelpTexts.LESSON_ID)
         String lesson = "";
 
-        @Option(names = "--project", description = "Target project ID")
+        @Option(names = "--project", descriptionKey = HelpTexts.PROJECT_OPTION_KEY,
+                            description = HelpTexts.PROJECT_OPTION)
         @Nullable
         String projectOption;
 
@@ -220,7 +234,13 @@ public final class LessonSourceCommand implements Callable<Integer> {
         }
 
         @Override
+        public void refuseTheLine() {
+            refuseBlankLesson(context, spec, lesson);
+        }
+
+        @Override
         public Integer call() throws IOException {
+            refuseTheLine();
             context.gate().verify();
             var projectId = projectOf(context, spec, projectOption);
             if (projectId == null) {

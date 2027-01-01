@@ -780,7 +780,7 @@ class PlanCommandTest {
                             () -> assertTrue(TestText.plain(err.toString()).contains("No plan called " + planId),
                                                 err.toString()),
                             () -> assertTrue(TestText.plain(err.toString())
-                                                                    .contains("list the plans with plans or needs"),
+                                                                    .contains("list the plans with pm-operator plans or pm-operator needs"),
                                                 err.toString()),
                             () -> assertTrue(server.requests().stream()
                                                                     .noneMatch(request -> ("/api/v1/plans/" + planId).equals(request.target())),
@@ -1163,7 +1163,8 @@ class PlanCommandTest {
         startCompletionReportFixture();
 
         int code = execute("plan", "report", "fix-relay");
-        var output = out.toString();
+        // The number is a hyperlink on this terminal; the head is read by its labels.
+        var output = TestText.unlinked(out.toString());
         assertAll(
                             () -> assertEquals(0, code),
                             () -> assertTrue(output.contains("fix-relay · completion report · merged · #214 · today 11:20")),
@@ -1474,7 +1475,8 @@ class PlanCommandTest {
                                     () -> assertTrue(notCapturedOut.contains("No changes captured yet"),
                                                         notCapturedOut),
                                     () -> assertEquals(1, unknown, err.toString()),
-                                    () -> assertTrue(err.toString().contains("\u2717 This entry does not exist"), err.toString()),
+                                    () -> assertTrue(TestText.plain(err.toString()).contains("\u2717 This entry does not exist"),
+                                                        err.toString()),
                                     () -> assertTrue(err.toString().contains(
                                                                             "No plan, epic, decision, report or entry carries this id."),
                                                         err.toString()),
@@ -1732,7 +1734,7 @@ class PlanCommandTest {
             int code = execute("plan", planId, "--changes", "--file", "");
 
             assertAll(
-                                () -> assertEquals(1, code, out.toString() + err),
+                                () -> assertEquals(2, code, out.toString() + err),
                                 () -> assertTrue(err.toString().contains("--file needs a path."), err.toString()),
                                 () -> assertEquals("", out.toString()),
                                 () -> assertTrue(requests.isEmpty(), requests.toString()));
@@ -1769,14 +1771,14 @@ class PlanCommandTest {
             var fileErr = err.toString();
 
             assertAll(
-                                () -> assertEquals(1, tokens, out.toString()),
+                                () -> assertEquals(2, tokens, out.toString()),
                                 () -> assertTrue(tokensErr.contains("--changes cannot be combined"), tokensErr),
-                                () -> assertEquals(1, activity, out.toString()),
-                                () -> assertEquals(1, components, out.toString()),
+                                () -> assertEquals(2, activity, out.toString()),
+                                () -> assertEquals(2, components, out.toString()),
                                 () -> assertTrue(componentsErr.contains("--changes cannot be combined"), componentsErr),
-                                () -> assertEquals(1, watch, out.toString()),
+                                () -> assertEquals(2, watch, out.toString()),
                                 () -> assertTrue(watchErr.contains("--changes cannot be combined"), watchErr),
-                                () -> assertEquals(1, file, out.toString()),
+                                () -> assertEquals(2, file, out.toString()),
                                 () -> assertTrue(fileErr.contains("--changes cannot be combined"), fileErr),
                                 () -> assertTrue(requests.isEmpty(), requests.toString()));
         }
@@ -2017,7 +2019,7 @@ class PlanCommandTest {
             var refused = aspect + " = " + value + " wird abgelehnt; nichts wurde geändert.";
             assertAll(
                                 () -> assertEquals(1, code, out.toString()),
-                                () -> assertTrue(err.toString().lines().anyMatch(refused::equals), err.toString()),
+                                () -> assertTrue(err.toString().lines().anyMatch(("\u2717 " + refused)::equals), err.toString()),
                                 () -> assertFalse(err.toString().contains("der Wert passt nicht"), err.toString()),
                                 () -> assertFalse(err.toString().contains("is refused"), err.toString()));
         }
@@ -2080,7 +2082,7 @@ class PlanCommandTest {
             var refused = aspect + " = " + value + " wird abgelehnt; nichts wurde geändert.";
             assertAll(
                                 () -> assertEquals(1, code, out.toString()),
-                                () -> assertTrue(err.toString().lines().anyMatch(refused::equals), err.toString()),
+                                () -> assertTrue(err.toString().lines().anyMatch(("\u2717 " + refused)::equals), err.toString()),
                                 () -> assertFalse(out.toString().contains("abgelehnt"), out.toString()));
         }
 
@@ -2094,7 +2096,7 @@ class PlanCommandTest {
             var refused = aspect + " = " + value + " wird abgelehnt; nichts wurde geändert.";
             assertAll(
                                 () -> assertEquals(1, code, out.toString()),
-                                () -> assertTrue(err.toString().lines().anyMatch(refused::equals), err.toString()),
+                                () -> assertTrue(err.toString().lines().anyMatch(("\u2717 " + refused)::equals), err.toString()),
                                 () -> assertFalse(out.toString().contains("abgelehnt"), out.toString()));
         }
 
@@ -2109,7 +2111,7 @@ class PlanCommandTest {
             var refused = unknown + " = " + value + " wird abgelehnt; nichts wurde geändert.";
             assertAll(
                                 () -> assertEquals(1, code, out.toString()),
-                                () -> assertTrue(err.toString().lines().anyMatch(refused::equals), err.toString()),
+                                () -> assertTrue(err.toString().lines().anyMatch(("\u2717 " + refused)::equals), err.toString()),
                                 () -> assertFalse(err.toString().contains("der Wert passt nicht"), err.toString()));
         }
 
@@ -2142,7 +2144,7 @@ class PlanCommandTest {
             var refused = aspect + " = " + value + " wird abgelehnt; nichts wurde geändert.";
             assertAll(
                                 () -> assertEquals(1, code, out.toString()),
-                                () -> assertTrue(err.toString().lines().anyMatch(refused::equals), err.toString()),
+                                () -> assertTrue(err.toString().lines().anyMatch(("\u2717 " + refused)::equals), err.toString()),
                                 () -> assertFalse(err.toString().contains("keiner von"), err.toString()),
                                 () -> assertFalse(err.toString().contains("is refused"), err.toString()),
                                 () -> assertFalse(out.toString().contains("abgelehnt"), out.toString()));
@@ -2160,7 +2162,7 @@ class PlanCommandTest {
                                 + "nichts wurde geändert.";
             assertAll(
                                 () -> assertEquals(1, code, out.toString()),
-                                () -> assertTrue(err.toString().lines().anyMatch(refused::equals), err.toString()),
+                                () -> assertTrue(err.toString().lines().anyMatch(("\u2717 " + refused)::equals), err.toString()),
                                 () -> assertFalse(err.toString().contains("keiner von"), err.toString()),
                                 () -> assertFalse(err.toString().contains("is refused"), err.toString()),
                                 () -> assertFalse(out.toString().contains("abgelehnt"), out.toString()));

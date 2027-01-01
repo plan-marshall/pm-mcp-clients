@@ -236,3 +236,37 @@ The questions to the contract's owner. The documentation answered its points in 
   [keep: owed_outside — core's PLAN-CL-126; read again at `6e1fbab64` 2026-12-30]
 
 - Annotation: PLAN-UI3-12 ran beside PLAN-UI3-4 with six shared code files (the mock engine, `client.ts`, their tests), on the operator's decision of 2026-12-30.
+
+## Settled entries moved 2026-12-31, after the landing of PLAN-UI3-12 and PLAN-UI3-15
+
+Annotations on plans that ran side by side.
+
+- PLAN-UI3-7 runs beside PLAN-UI3-12 on the operator's decision of 2026-12-30.
+- [2026-12-31] Landed in parts, analyzed with their plan when it is whole: PLAN-UI3-15 in parts 1 to 7 of 9 (the last #1082), PLAN-UI3-12 in parts 1 to 3 of 4 (#1075, #1080, #1083). What the parts leave to staged plans is in PLAN-UI3-16, -18 and -33.
+- [2026-12-31] PLAN-UI3-31 beside the running ones, measured in their branches at `556f0a2a7`: three code files with -7 (the mock engine, `stores/runtime.ts` and its test), three with -12, one with -15.
+
+## Settled entries moved 2026-12-31, the decisions of plans that have shipped
+
+- 2026-12-26 — The operator asked for the bear as a Blender model that can be posed and later moved, "I explicitly do not want a 3d look", or another app if better. Analysed and agreed: Blender 5.3.1 is installed, and a trial of the head, built by a script, looks drawn from the front, turned and tilted (`.plan/temp/04_bear_prototype/sheet.png`). No other app: puppets of flat parts need a new drawing for every angle. PLAN-UI3-2.
+- 2026-12-26 — The operator: "why the numbering?. Use a new prefix and start with one". The two staged plans are renamed; the row PLAN-44, already on `main`, is closed as superseded by `PLAN-UI3-1`.
+- 2026-12-26 — The operator on PLAN-UI3-2: "There must be an interaction with me proposing differente aspect s / versions, some kind of genetic approach"; and "do both. My instinct is to be very close, but eventually you suprise me. Making it less a bear and more a guniea pig would come closer to my initial idea." The first generation has three lines: close, guinea pig, surprise.
+- 2026-12-27 — The operator: land, then PLAN-UI3-6 first; what waits for a design or a contract comes on top of the ten plans; "pausiert"; the du form also in the terminal's menus.
+- 2026-12-28 — The operator: "analyze, cleanup, condense, land": PLAN-UI3-2 landed, the later specs corrected, the settled input moved to `history.md`.
+- 2026-12-29 — The operator: "analyze, cleanup, condense, land and emit": PLAN-UI3-5 landed.
+- 2026-12-29 — The operator: "analyze, cleanup, condense, handle-open, land and emit": PLAN-UI3-14 landed.
+- 2026-12-29 — Decided by the orchestrator (`handle-open`, threshold 69), each read again in the sources:
+  - `StartScriptTest` (95): closed. The cause was the background process that still ran when the temporary folder was deleted; #915 waits for its end. The run was of 2026-12-21.
+  - ADR 003 (80): closed without an edit. The documentation tracks all three questions (`open-questions.adoc#relay-socket-under-sandbox`, `roadmap.adoc:926`); that the ADR calls them open is true.
+  - An id that equals a subcommand (80): ids stay free, `find` prints `project -- <id>`. PLAN-UI3-15.
+  - The epic's _Plans at once_ in the web app (88): the note is wrong and the design has an editable field, so it is built. PLAN-UI3-7.
+  - The streams (85): a defect of the clients and the mock, not a question. A plan of its own, on the operator's word to stage it.
+  - "Limit stays" and the rest of an epic's routes (85): nothing is asked of core; the daemon owes the routes.
+  - The offered `/ui-design` run for the timeline (75): not started. It stays in the Watch on work without a plan.
+- 2026-12-29 — The operator: "yes" and "1" to staging the consents to updates (#1044): PLAN-UI3-12, -13, -17, -18.
+- 2026-12-30 — Decided by the orchestrator (`handle-open`, threshold 69), the eleven questions of the landing of PLAN-UI3-10:
+  - Built in PLAN-UI3-27: `github.consent`, and with it `github.check` and `sonar.key`, go, because the engine's catalogue has the `providers.*` states only (85); _Open the machine settings_ goes where _Continue_ leads to the same place (85); the automatic run moves the step bar, as `onboarding-steps-4-7.adoc` (_The Run_) says (75); the mock's review marks both departures (85); a store kind gets words on a later run without a list, and the act that keeps the value stays (75).
+  - Settled by the documents: the badge reads `setup 1/8` before the first step is done (`05-transcripts-entry.adoc:220`) (95); the first look shows no origin and no "Why?" (WR2-184), as designed (90); _List every action_ opens in place and waits for a state that serves the list (90); when a changed form is discarded while the question stands, it closes as _Leave_, as documented (80).
+  - Asks to core, not filed: a way to remember one of the two consents of `catalogue.consent`, which "each answered on its own" already asks for (80); the time so far and a link to leave `catalogue.advise` and `roles.propose`, both drawn in _Model at Work_ (85).
+- 2026-12-31 — The operator: "yes" to drafting the asks to core and to the daemon as one request each. Both are shown before anything is sent.
+- 2026-12-31 — Checked by the orchestrator before drafting (documentation `eea975a`, core `a3253eb32`, daemon `96abd43`): of some 80 collected asks 20 are left, eight for core and twelve for the contract. Shown to the operator in the session. The rest is answered by the contract, can be had from what is served, or is a mistake of our mock.
+- 2026-12-31 — Setup states the clients and the mock have and core's catalogue does not (`harness.reconfigure`, `providers.verified`, `sonar.key` and others; a comparison of names over both repositories): no new plan (85). PLAN-UI3-27 already has to bring the mock's states in line with the catalogue or name each exception with its reason, in its part 2. Checked at its landing.

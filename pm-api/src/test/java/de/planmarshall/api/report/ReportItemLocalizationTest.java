@@ -16,6 +16,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -160,6 +161,110 @@ class ReportItemLocalizationTest {
                 () -> assertEquals(plan + " started by you", completeBranch.localizedSubject("en")),
                 () -> assertEquals("started fallback", missingBranchArg.localizedSubject("en")),
                 () -> assertEquals("ist beendet: ohne \u00c4nderung", noChange.localizedSubject("de")));
+    }
+
+    @Test
+    @DisplayName("localizedSubject writes what was updated or upgraded without a question, and a failed upgrade with its reason")
+    void shouldWriteTheSubjectsOfUpdatesWithoutAQuestion() {
+        var project = Generators.letterStrings(4, 8).next();
+        var fallback = Generators.letterStrings(8, 12).next();
+        var kitItem = Generators.letterStrings(4, 12).next();
+        var release = Generators.integers(1, 9).next() + "." + Generators.integers(0, 99).next();
+        var version = "0." + Generators.integers(1, 99).next() + ".0";
+        var reason = Generators.letterStrings(6, 20).next();
+        var kit = item(project, ReportKind.KIT_UPDATED, fallback, Map.of("item", kitItem, "release", release),
+                Instant.EPOCH, null, null, null);
+        var upgraded = item(project, ReportKind.SYSTEM_UPGRADED, fallback,
+                Map.of("result", "upgraded", "version", version), Instant.EPOCH, null, null, null);
+        var failed = item(project, ReportKind.SYSTEM_UPGRADED, fallback,
+                Map.of("result", "failed", "version", version, "reason", reason),
+                Instant.EPOCH, null, null, null);
+
+        assertAll(
+                () -> assertEquals(kitItem + " updated to " + release, kit.localizedSubject("en")),
+                () -> assertEquals(kitItem + " auf " + release + " aktualisiert", kit.localizedSubject("de")),
+                () -> assertEquals("PM-MCP upgraded to " + version, upgraded.localizedSubject("en")),
+                () -> assertEquals("PM-MCP auf " + version + " aktualisiert", upgraded.localizedSubject("de")),
+                () -> assertEquals("The upgrade to " + version + " failed: " + reason,
+                        failed.localizedSubject("en")),
+                () -> assertEquals("Das Upgrade auf " + version + " ist fehlgeschlagen: " + reason,
+                        failed.localizedSubject("de")));
+    }
+
+    @Test
+    @DisplayName("localizedSubject writes a decision closed elsewhere without brackets where no device is named")
+    void localizedSubjectLeavesOutAMissingDevice() {
+        var project = "project-" + Generators.letterStrings(4, 8).next();
+        var plan = "plan-" + Generators.letterStrings(4, 8).next();
+        var fallback = "subject-" + Generators.letterStrings(4, 8).next();
+        var question = "Q-" + Generators.integers(1, 999).next();
+        var noDevice = item(project, ReportKind.DECISION_CLOSED_ELSEWHERE, fallback,
+                Map.of("id", question, "item", plan, "how", "answered", "channel", "web"),
+                NOW.minus(Duration.ofDays(3)), null, null, null);
+        var blankDevice = item(project, ReportKind.DECISION_CLOSED_ELSEWHERE, fallback,
+                Map.of("id", question, "item", plan, "how", "answered", "channel", "cli", "device", " "),
+                NOW.minus(Duration.ofDays(3)), null, null, null);
+        var withdrawn = item(project, ReportKind.DECISION_CLOSED_ELSEWHERE, fallback,
+                Map.of("id", question, "item", plan, "how", "withdrawn"),
+                NOW.minus(Duration.ofDays(3)), null, null, null);
+
+        assertAll(
+                () -> assertEquals(question + " of " + plan + " was answered in the web app",
+                        noDevice.localizedSubject("en")),
+                () -> assertEquals(question + " von " + plan + " wurde \u00fcber die Web-App beantwortet",
+                        noDevice.localizedSubject("de")),
+                () -> assertEquals(question + " of " + plan + " was answered in the console",
+                        blankDevice.localizedSubject("en")),
+                () -> assertEquals(question + " of " + plan + " was withdrawn by a revision",
+                        withdrawn.localizedSubject("en")));
+    }
+
+    @Test
+    @DisplayName("localizedSubject writes what a cleanup can delete from its counts")
+    void localizedSubjectCountsWhatACleanupCanDelete() {
+        var project = "project-" + Generators.letterStrings(4, 8).next();
+        var fallback = "subject-" + Generators.letterStrings(4, 8).next();
+        // From two on every count takes the plural, which is the form the expectation writes.
+        int plans = Generators.integers(2, 99).next();
+        int epics = Generators.integers(2, 99).next();
+        int logs = Generators.integers(2, 99).next();
+        var counted = item(project, ReportKind.SYSTEM_CLEANUP_DUE, fallback,
+                Map.of("plans", plans, "epics", epics, "logs", logs), NOW.minus(Duration.ofDays(3)), null, null, null);
+        var logsOnly = item(project, ReportKind.SYSTEM_CLEANUP_DUE, fallback,
+                Map.of("plans", 0, "logs", 1), NOW.minus(Duration.ofDays(3)), null, null, null);
+        var served = item(project, ReportKind.SYSTEM_CLEANUP_DUE, fallback,
+                Map.of("what", plans + " plans"), NOW.minus(Duration.ofDays(3)), null, null, null);
+        var uncounted = item(project, ReportKind.SYSTEM_CLEANUP_DUE, fallback,
+                Map.of(), NOW.minus(Duration.ofDays(3)), null, null, null);
+
+        assertAll(
+                () -> assertEquals(plans + " plans \u00b7 " + epics + " epics \u00b7 " + logs + " logs can be deleted",
+                        counted.localizedSubject("en")),
+                () -> assertEquals("L\u00f6schbar: " + plans + " Pl\u00e4ne \u00b7 " + epics + " Epics \u00b7 " + logs + " Protokolle",
+                        counted.localizedSubject("de")),
+                () -> assertEquals("1 log can be deleted", logsOnly.localizedSubject("en")),
+                () -> assertEquals(plans + " plans can be deleted", served.localizedSubject("en")),
+                () -> assertEquals(fallback, uncounted.localizedSubject("en")));
+    }
+
+    @Test
+    @DisplayName("the counts of a cleanup are read from the catalogue text, so one added there is written")
+    void countNamesComeFromTheText() {
+        var first = Generators.letterStrings(4, 8).next();
+        var added = first + Generators.letterStrings(2, 4).next();
+        var template = "{" + first + ", plural, =0 {} one {# item} other {# items}}{" + added
+                + ", plural, =0 {} one { \u00b7 # more} other { \u00b7 # more}} of {" + first + "}";
+        int reports = Generators.integers(2, 99).next();
+        int projects = Generators.integers(2, 99).next();
+        var counted = item("project-" + first, ReportKind.SYSTEM_CLEANUP_DUE, "subject-" + first,
+                Map.of("reports", reports, "projects", projects), NOW.minus(Duration.ofDays(3)), null, null, null);
+
+        assertAll(
+                () -> assertEquals(List.of(first, added), ReportItem.countNames(template)),
+                () -> assertEquals(reports + " read reports \u00b7 " + projects + " unenrolled projects can be deleted",
+                        counted.localizedSubject("en")),
+                () -> assertEquals("L\u00f6schbar: " + reports + " gelesene Berichte \u00b7 " + projects
+                        + " nicht mehr registrierte Projekte", counted.localizedSubject("de")));
     }
 
     private static ReportItem item(String project, ReportKind kind, String subject,

@@ -1,11 +1,17 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import path from 'node:path';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
+import { tick } from 'svelte';
+import { act, cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import SystemView from './SystemView.svelte';
 import { ruleOf, stylesheetOf } from '../test/stylesheet';
 import { runtimeStore, lifecycleEpochOf, lifecycleFieldsOf } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
-import { apiClient, type SystemSnapshot, type StatusResponse } from '../api/client';
+import {
+  apiClient,
+  type MachineSettingsRecord,
+  type SystemSnapshot,
+  type StatusResponse,
+} from '../api/client';
 import { ClientError } from '../api/errors';
 import { currentLocale, messagesStore } from '../i18n';
 import { reloadDeferred, setReloadDeferred } from '../stores/reloadDeferred';
@@ -43,7 +49,7 @@ describe('SystemView component', () => {
       build_date: '2026-10-02',
       git_commit: 'a1b2c3d',
       uptime_seconds: 22320,
-      uptime_formatted: '6 h 12 min',
+      started_at: 'today 08:14',
       memory_used_bytes: 432013312,
       memory_max_bytes: 1073741824,
       memory_resident_bytes: 713031680,
@@ -338,7 +344,7 @@ describe('SystemView component', () => {
     const todayBtn = screen.getByRole('radio', { name: 'Today' });
     await fireEvent.click(todayBtn);
 
-    expect(fetchSpy).toHaveBeenCalledWith('today', undefined);
+    expect(fetchSpy).toHaveBeenCalledWith('today');
   });
 
   it('opens lifecycle stop modal and calls stopRuntime with drain', async () => {
@@ -494,7 +500,7 @@ describe('SystemView component', () => {
     await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
   });
 
-  it('remembers the window, the grouping, and the project per browser', async () => {
+  it('remembers the window, the grouping, and all or per project per browser', async () => {
     const fetchSpy = vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
     render(SystemView);
 
@@ -502,42 +508,32 @@ describe('SystemView component', () => {
 
     await fireEvent.click(screen.getByRole('radio', { name: 'Today' }));
     await fireEvent.click(screen.getByRole('radio', { name: 'Per role' }));
-    await fireEvent.change(screen.getByTestId('system-project-filter'), {
-      target: { value: 'pm-mcp-clients' },
-    });
+    await fireEvent.click(await screen.findByRole('radio', { name: 'Per project' }));
 
     const saved = JSON.parse(localStorage.getItem('pm_system_filters') ?? '{}');
     expect(saved).toEqual({
       window: 'today',
       groupBy: 'role',
-      project: 'pm-mcp-clients',
+      perProject: true,
     });
-    expect(fetchSpy).toHaveBeenLastCalledWith('today', 'pm-mcp-clients');
+    // The runtime answers per project: the one project with running work is asked for.
+    await waitFor(() => expect(fetchSpy).toHaveBeenLastCalledWith('today', 'pm-mcp-clients'));
   });
 
   it('restores the remembered filters on mount', async () => {
     localStorage.setItem(
       'pm_system_filters',
-      JSON.stringify({ window: '7d', groupBy: 'role', project: 'pm-mcp-clients' }),
+      JSON.stringify({ window: '7d', groupBy: 'role', perProject: true }),
     );
     const fetchSpy = vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
 
     render(SystemView);
 
     await waitFor(() => expect(fetchSpy).toHaveBeenCalledWith('7d', 'pm-mcp-clients'));
-  });
-
-  it('drops a remembered project that is no longer enrolled', async () => {
-    localStorage.setItem(
-      'pm_system_filters',
-      JSON.stringify({ window: 'hour', groupBy: 'model', project: 'gone' }),
+    expect(await screen.findByRole('radio', { name: 'Per project' })).toHaveAttribute(
+      'aria-checked',
+      'true',
     );
-    const fetchSpy = vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
-
-    render(SystemView);
-
-    await waitFor(() => expect(fetchSpy).toHaveBeenLastCalledWith('hour', undefined));
-    expect(JSON.parse(localStorage.getItem('pm_system_filters') ?? '{}').project).toBe('');
   });
 
   it('makes the work figures links to what they count', async () => {
@@ -574,7 +570,136 @@ describe('SystemView component', () => {
     expect(screen.getByTestId('upgrade-check-list')).toHaveTextContent('1 build runs');
 
     await fireEvent.click(screen.getByRole('button', { name: /Upgrade when done/i }));
-    expect(upgradeSpy).toHaveBeenCalledWith('0.10.0', 'drain');
+    expect(upgradeSpy).toHaveBeenCalledWith('0.10.0', 'drain', false);
+  });
+
+  /**
+   * @param kinds the kinds of the consents the machine remembers
+   * @returns the machine's settings with those consents
+   */
+  function settingsRemembering(kinds: string[]): MachineSettingsRecord {
+    return {
+      revision: 3,
+      aspects: [],
+      consents: kinds.map((kind) => ({ kind, status: 'remembered', remember: true })),
+    } as unknown as MachineSettingsRecord;
+  }
+
+  /** Opens the upgrade's confirmation and returns its remember choice. */
+  async function openUpgradeChoice(): Promise<HTMLInputElement> {
+    render(SystemView);
+    await waitFor(() =>
+      expect(screen.getAllByRole('button', { name: /Upgrade/i }).length).toBeGreaterThan(0),
+    );
+    await fireEvent.click(screen.getAllByRole('button', { name: /Upgrade/i })[0]);
+    await screen.findByTestId('upgrade-consent');
+    const choice = await screen.findByTestId<HTMLInputElement>('upgrade-remember');
+    expect(choice.closest('label')).toHaveTextContent(
+      "Don't ask again: upgrade by itself when no work runs",
+    );
+    return choice;
+  }
+
+  it('offers the remember choice unchecked, and sends it with the upgrade when it is chosen', async () => {
+    vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
+    vi.spyOn(apiClient, 'getMachineSettings').mockResolvedValue(
+      settingsRemembering(['check_updates']),
+    );
+    const upgradeSpy = vi
+      .spyOn(apiClient, 'upgradeRuntime')
+      .mockResolvedValue({ status: 'started' });
+
+    const choice = await openUpgradeChoice();
+    await waitFor(() => expect(choice).toBeEnabled());
+    expect(choice).not.toBeChecked();
+    expect(screen.getByTestId('upgrade-consent')).not.toHaveTextContent(
+      'Needs the daily check for a newer version, which is off.',
+    );
+    await fireEvent.click(choice);
+    await fireEvent.click(screen.getByRole('button', { name: /Upgrade when done/i }));
+
+    expect(upgradeSpy).toHaveBeenCalledWith('0.10.0', 'drain', true);
+  });
+
+  it('says what the remember choice needs where the check for a newer version is off', async () => {
+    vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
+    vi.spyOn(apiClient, 'getMachineSettings').mockResolvedValue(
+      settingsRemembering(['scan_harnesses']),
+    );
+    const upgradeSpy = vi
+      .spyOn(apiClient, 'upgradeRuntime')
+      .mockResolvedValue({ status: 'started' });
+
+    const choice = await openUpgradeChoice();
+
+    await waitFor(() => expect(choice).toBeDisabled());
+    expect(choice).not.toBeChecked();
+    expect(screen.getByTestId('upgrade-consent')).toHaveTextContent(
+      'Needs the daily check for a newer version, which is off.',
+    );
+    await fireEvent.click(screen.getByRole('button', { name: /Upgrade when done/i }));
+    expect(upgradeSpy).toHaveBeenCalledWith('0.10.0', 'drain', false);
+  });
+
+  it('takes the choice back when the settings say that the check for a newer version is off', async () => {
+    vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
+    let answer: (settings: MachineSettingsRecord) => void = () => {};
+    vi.spyOn(apiClient, 'getMachineSettings').mockReturnValue(
+      new Promise<MachineSettingsRecord>((resolve) => {
+        answer = resolve;
+      }),
+    );
+
+    const choice = await openUpgradeChoice();
+    await fireEvent.click(choice);
+    expect(choice).toBeChecked();
+    answer(settingsRemembering([]));
+
+    await waitFor(() => expect(choice).toBeDisabled());
+    expect(choice).not.toBeChecked();
+  });
+
+  it('keeps the answer of the newest read of the settings, also when an older one arrives late', async () => {
+    vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
+    let answerFirst: (settings: MachineSettingsRecord) => void = () => {};
+    vi.spyOn(apiClient, 'getMachineSettings')
+      .mockReturnValueOnce(
+        new Promise<MachineSettingsRecord>((resolve) => {
+          answerFirst = resolve;
+        }),
+      )
+      .mockResolvedValueOnce(settingsRemembering([]));
+
+    await openUpgradeChoice();
+    await fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    await waitFor(() => expect(screen.queryByTestId('upgrade-consent')).toBeNull());
+    await fireEvent.click(screen.getAllByRole('button', { name: /Upgrade/i })[0]);
+    const again = await screen.findByTestId('upgrade-remember');
+    await waitFor(() => expect(again).toBeDisabled());
+    answerFirst(settingsRemembering(['check_updates']));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(again).toBeDisabled();
+  });
+
+  it('starts every confirmation with the remember choice unchecked', async () => {
+    vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
+    vi.spyOn(apiClient, 'getMachineSettings').mockResolvedValue(
+      settingsRemembering(['check_updates']),
+    );
+
+    const choice = await openUpgradeChoice();
+    await waitFor(() => expect(choice).toBeEnabled());
+    await fireEvent.click(choice);
+    expect(choice).toBeChecked();
+    await fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    await waitFor(() => expect(screen.queryByTestId('upgrade-consent')).toBeNull());
+    await fireEvent.click(screen.getAllByRole('button', { name: /Upgrade/i })[0]);
+
+    const again = await screen.findByTestId('upgrade-remember');
+    expect(again).not.toBeChecked();
   });
 
   it('returns the focus to the mounted page heading when the consent closes on Escape', async () => {
@@ -629,6 +754,29 @@ describe('SystemView component', () => {
     await fireEvent.click(screen.getByRole('button', { name: /Withdraw the upgrade/i }));
     expect(withdrawSpy).toHaveBeenCalled();
     expect(await screen.findByTestId('upgrade-withdrawn')).toBeInTheDocument();
+    // The runtime runs as it was, so its card offers its acts again beside the notice (WC-028).
+    expect(screen.getByRole('button', { name: 'Upgrade…' })).toBeEnabled();
+    expect(await openRuntimeAct('Stop…')).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Restart…' })).toBeInTheDocument();
+  });
+
+  it('replaces the notice of a withdrawn upgrade with the next consent (WC-028)', async () => {
+    vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
+    vi.spyOn(apiClient, 'withdrawUpgrade').mockResolvedValue();
+    render(SystemView);
+    await waitFor(() => expect(eventHandler).not.toBeNull());
+    eventHandler?.('runtime.upgrading', {
+      version: '0.10.0',
+      step: 'fetching',
+      withdrawable: true,
+    });
+    await fireEvent.click(await screen.findByRole('button', { name: 'Withdraw the upgrade' }));
+    await screen.findByTestId('upgrade-withdrawn');
+
+    await fireEvent.click(await screen.findByRole('button', { name: 'Upgrade…' }));
+
+    expect(await screen.findByTestId('upgrade-consent')).toBeInTheDocument();
+    expect(screen.queryByTestId('upgrade-withdrawn')).toBeNull();
   });
 
   it('shows the cause of a failed upgrade and offers to try again', async () => {
@@ -689,6 +837,54 @@ describe('SystemView component', () => {
 
     await waitFor(() => expect(get(reloadDeferred)).toBe(false));
     field.remove();
+  });
+
+  describe('text that goes without an event of its field (WC-171)', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /** Upgrades while a field holds text the operator typed, or text code put there. */
+    async function waitWithText(typed: boolean): Promise<HTMLTextAreaElement> {
+      vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
+      render(SystemView);
+      await screen.findByRole('heading', { level: 2, name: 'Runtime' });
+      const field = document.createElement('textarea');
+      document.body.appendChild(field);
+      field.value = 'a half-written answer';
+      if (typed) field.dispatchEvent(new Event('input', { bubbles: true }));
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      eventHandler?.('runtime.upgraded', { from_version: '0.9.1', to_version: '0.10.0' });
+      await tick();
+      expect(get(reloadDeferred)).toBe(true);
+      return field;
+    }
+
+    it.each([
+      ['a send that empties its field', true, (field: HTMLTextAreaElement) => (field.value = '')],
+      ['a field that leaves the page', true, (field: HTMLTextAreaElement) => field.remove()],
+      ['text no event told of', false, (field: HTMLTextAreaElement) => (field.value = '')],
+    ])('ends the wait of the reload after %s', async (_case, typed, clear) => {
+      const field = await waitWithText(typed);
+      vi.advanceTimersByTime(5000);
+      expect(get(reloadDeferred)).toBe(true);
+
+      clear(field);
+      vi.advanceTimersByTime(1000);
+
+      expect(get(reloadDeferred)).toBe(false);
+      field.remove();
+    });
+
+    it('looks no longer once the view is gone', async () => {
+      const field = await waitWithText(true);
+      expect(vi.getTimerCount()).toBe(1);
+
+      cleanup();
+
+      expect(vi.getTimerCount()).toBe(0);
+      field.remove();
+    });
   });
 
   it('releases the held catalogue when the system view goes', async () => {
@@ -880,17 +1076,20 @@ describe('SystemView component', () => {
     it.each([
       ['draining', false, 'Upgrade now'],
       ['fetching', true, 'Withdraw the upgrade'],
-    ])('offers nothing more at %s once the runtime stops for the upgrade', async (step, withdrawable, act) => {
-      await renderUpgrading(step, withdrawable);
-      expect(screen.getByRole('button', { name: act })).toBeInTheDocument();
+    ])(
+      'offers nothing more at %s once the runtime stops for the upgrade',
+      async (step, withdrawable, act) => {
+        await renderUpgrading(step, withdrawable);
+        expect(screen.getByRole('button', { name: act })).toBeInTheDocument();
 
-      eventHandler?.('runtime.stopping', { then: 'restart' });
+        eventHandler?.('runtime.stopping', { then: 'restart' });
 
-      await waitFor(() =>
-        expect(screen.getByTestId('upgrade-step-stop')).toHaveClass('upgrade-step--running'),
-      );
-      expect(screen.queryByRole('button', { name: act })).toBeNull();
-    });
+        await waitFor(() =>
+          expect(screen.getByTestId('upgrade-step-stop')).toHaveClass('upgrade-step--running'),
+        );
+        expect(screen.queryByRole('button', { name: act })).toBeNull();
+      },
+    );
 
     it('takes no other stop of the runtime for a step of the upgrade', async () => {
       await renderUpgrading('fetching');
@@ -933,7 +1132,8 @@ describe('SystemView component', () => {
       await fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
 
       expect(screen.queryByTestId('upgrade-failed')).toBeNull();
-      expect(screen.getByRole('heading', { name: '0.10.0 is available.' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Upgrade…' })).toBeEnabled();
+      expect(screen.getByText('0.10.0 available')).toBeInTheDocument();
     });
 
     it('reports a consented upgrade the runtime refuses as failed while fetching', async () => {
@@ -951,7 +1151,7 @@ describe('SystemView component', () => {
       await fireEvent.click(screen.getByRole('radio', { name: /^Now/ }));
       await fireEvent.click(screen.getByRole('button', { name: 'Upgrade now' }));
 
-      expect(upgradeSpy).toHaveBeenCalledWith('0.10.0', 'now');
+      expect(upgradeSpy).toHaveBeenCalledWith('0.10.0', 'now', false);
       expect(await screen.findByTestId('upgrade-failed')).toHaveTextContent(
         'The upgrade to 0.10.0 failed while fetching: Reload the view and choose an act the state offers',
       );
@@ -1024,7 +1224,10 @@ describe('SystemView component', () => {
           'This installation is not upgraded by the runtime: PM_MCP_HOME is set.',
         ),
       ).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Upgrade…' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Upgrade…' })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
     });
 
     it.each([
@@ -1043,7 +1246,8 @@ describe('SystemView component', () => {
 
       await fireEvent.click(screen.getByRole('button', { name: 'Check now' }));
 
-      expect(await screen.findByRole(failure ? 'alert' : 'status')).toHaveTextContent(line);
+      const role = failure ? 'alert' : 'status';
+      await waitFor(() => expect(screen.getByRole(role)).toHaveTextContent(line));
       expect(snapshotSpy.mock.calls).toHaveLength(failure ? readsBefore : readsBefore + 1);
     });
 
@@ -1087,6 +1291,57 @@ describe('SystemView component', () => {
     });
   });
 
+  describe('what a screen reader is told of an upgrade (WC-167)', () => {
+    /** Renders the view and hands it the events of an upgrade. */
+    async function showUpgrade(...events: Array<[string, object]>): Promise<void> {
+      vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
+      render(SystemView);
+      await screen.findByRole('heading', { level: 2, name: 'Runtime' });
+      for (const [event, data] of events) eventHandler?.(event, data);
+      await tick();
+    }
+
+    it('says the step that runs in a region that was there before it, without the acts', async () => {
+      await showUpgrade();
+      const region = screen.getByRole('status');
+      expect(region).toHaveTextContent(/^$/);
+
+      eventHandler?.('runtime.upgrading', {
+        version: '0.10.0',
+        step: 'verifying',
+        withdrawable: true,
+      });
+
+      await waitFor(() => expect(region).toHaveTextContent(/^Upgrading to 0\.10\.0 · verifying$/));
+      expect(screen.getByRole('status')).toBe(region);
+      expect(within(region).queryByRole('button')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Withdraw the upgrade' })).toBeInTheDocument();
+    });
+
+    it('says why the upgrade failed, without the acts', async () => {
+      await showUpgrade(['runtime.upgrade_failed', { version: '0.10.0', reason: 'fetch_failed' }]);
+
+      const alert = screen.getByRole('alert');
+      expect(alert).toHaveTextContent('The upgrade to 0.10.0 failed: fetch_failed.');
+      expect(within(alert).queryByRole('button')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    });
+
+    it('says that the app loads again and what it waits for, without the act', async () => {
+      const field = document.createElement('textarea');
+      field.value = 'a half-written answer';
+      document.body.appendChild(field);
+      await showUpgrade(['runtime.upgraded', { to_version: '0.10.0' }]);
+
+      const region = screen.getByRole('status');
+      expect(region).toHaveTextContent('The runtime now runs 0.10.0');
+      expect(region).toHaveTextContent('waits until the text');
+      expect(within(region).queryByRole('button')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Load again' })).toBeInTheDocument();
+      field.remove();
+    });
+  });
+
   describe('the live figures and the filters', () => {
     it.each(['system.metrics', 'runtime.draining', 'runtime.drain_withdrawn'])(
       'reads the snapshot again on %s',
@@ -1103,18 +1358,47 @@ describe('SystemView component', () => {
       },
     );
 
-    it('drops the remembered project when the project list cannot be read', async () => {
+    it('shows the work together when the project list cannot be read', async () => {
       localStorage.setItem(
         'pm_system_filters',
-        JSON.stringify({ window: 'hour', groupBy: 'model', project: 'pm-mcp-clients' }),
+        JSON.stringify({ window: 'hour', groupBy: 'model', perProject: true }),
       );
       vi.spyOn(apiClient, 'getProjectExplorer').mockRejectedValue(new ClientError('timeout'));
       const fetchSpy = vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
 
       render(SystemView);
 
-      await waitFor(() => expect(fetchSpy).toHaveBeenLastCalledWith('hour', undefined));
-      expect(screen.queryByTestId('system-project-filter')).toBeNull();
+      await screen.findByRole('button', { name: /^3 running/ });
+      expect(fetchSpy).toHaveBeenLastCalledWith('hour');
+      // What the operator chose stays remembered for the next read that succeeds.
+      expect(JSON.parse(localStorage.getItem('pm_system_filters') ?? '{}').perProject).toBe(true);
+      // Without the list no project can be asked for: the work is shown together.
+      expect(screen.getByRole('button', { name: /^3 running/ })).toBeInTheDocument();
+    });
+
+    it('scrolls to the disks an address names once they are there, also after a failed read', async () => {
+      const own = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
+      const scrolledTo: string[] = [];
+      Element.prototype.scrollIntoView = function (this: Element) {
+        scrolledTo.push(this.id);
+      };
+      const address = window.location.href;
+      window.history.replaceState(null, '', '/system#disks');
+      try {
+        vi.spyOn(apiClient, 'getSystemSnapshot')
+          .mockRejectedValueOnce(new ClientError('timeout'))
+          .mockResolvedValue(mockSnapshot);
+        render(SystemView);
+        const failure = await screen.findByTestId('system-error');
+
+        await fireEvent.click(within(failure).getByRole('button', { name: 'Try again' }));
+
+        await waitFor(() => expect(scrolledTo).toEqual(['disks']));
+      } finally {
+        window.history.replaceState(null, '', address);
+        if (own) Object.defineProperty(Element.prototype, 'scrollIntoView', own);
+        else delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+      }
     });
 
     it('marks the runtime offline when the snapshot cannot reach it, and retries', async () => {
@@ -1173,18 +1457,19 @@ describe('SystemView component', () => {
         JSON.stringify({
           window: wire === 'hour' ? 'today' : 'hour',
           groupBy: 'model',
-          project: '',
         }),
       );
-      const fetchSpy = vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
+      const fetchSpy = vi
+        .spyOn(apiClient, 'getSystemSnapshot')
+        .mockImplementation(async (window = 'hour') => ({ ...mockSnapshot, window }));
       render(SystemView);
       const group = await screen.findByRole('radiogroup', { name: /window/i });
 
       await fireEvent.click(within(group).getByRole('radio', { name: label }));
 
-      expect(fetchSpy).toHaveBeenLastCalledWith(wire, undefined);
+      expect(fetchSpy).toHaveBeenLastCalledWith(wire);
       const heading = screen.getByRole('heading', { name: 'Models' }).parentElement;
-      expect(heading).toHaveTextContent(label);
+      await waitFor(() => expect(heading).toHaveTextContent(label));
       expect(heading).not.toHaveTextContent(/\b7d\b/);
     });
 
@@ -1217,7 +1502,8 @@ describe('SystemView component', () => {
 
       expect(await screen.findByText('<b>faster relay</b>')).toBeInTheDocument();
       const links = screen.getAllByRole('link', { name: /Release notes/ });
-      expect(links).toHaveLength(2);
+      // The newer version is told once, in the row Update (WR2-364).
+      expect(links).toHaveLength(1);
       for (const link of links) {
         // The runtime serves the notes at a path of the app; the link resolves it against the
         // origin and keeps the new tab the view has always opened it in.
@@ -1229,12 +1515,11 @@ describe('SystemView component', () => {
       }
     });
 
-    it('opens the consent from the act menu of the runtime card too', async () => {
+    it('opens the consent from the act of the runtime card', async () => {
       vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
       render(SystemView);
-      await screen.findByTestId('action-bar-overflow');
 
-      await fireEvent.click(await openRuntimeAct('Upgrade…'));
+      await fireEvent.click(await screen.findByRole('button', { name: 'Upgrade…' }));
 
       expect(await screen.findByTestId('upgrade-consent')).toHaveTextContent(
         'Upgrade 0.9.1 to 0.10.0?',
@@ -1327,19 +1612,19 @@ describe('SystemView component', () => {
       const sheet = stylesheetOf(path.resolve(__dirname, 'SystemView.svelte'));
       const row = ruleOf(sheet, '.metric-row');
       expect(row).toContain('display: grid');
-      expect(row).toMatch(/grid-template-columns:\s*minmax\(/);
+      expect(row).toMatch(/grid-template-columns:\s*subgrid/);
       expect(ruleOf(sheet, '.models-card :global(.data-table)')).toMatch(
         /max-inline-size:\s*none;/,
       );
     });
 
-    it('draws the cleanup banner and the update boxes without the brand colour', () => {
+    it('draws the cleanup line and the update boxes without the brand colour', () => {
       const sheet = stylesheetOf(path.resolve(__dirname, 'SystemView.svelte'));
       for (const selector of [
-        '.cleanup-banner',
-        '.cleanup-banner__label',
-        '.metric-row--highlight',
-        '.upgrade-panel--available',
+        '.cleanup-line',
+        '.cleanup-line__label',
+        '.update-value',
+        '.upgrade-panel',
       ]) {
         expect(ruleOf(sheet, selector), selector).not.toContain('--color-brand');
       }

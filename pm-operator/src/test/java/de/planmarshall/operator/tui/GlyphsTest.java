@@ -38,7 +38,7 @@ class GlyphsTest {
     }
 
     @Test
-    @DisplayName("each documented glyph has its ASCII fallback")
+    @DisplayName("each documented glyph has its ASCII fallback; the child arrow is -> (CR2-333)")
     void documentedFallbacks() {
         assertEquals(">", Glyphs.ascii("\u25b8"));
         assertEquals("v", Glyphs.ascii("\u25be"));

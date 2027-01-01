@@ -106,13 +106,15 @@ All setup runs through one dialogue that prints what it is served: raw keys, joi
 
 ### Settle first
 
+- A consent is withdrawn by its id since PLAN-UI3-27 (`DELETE /api/v1/machine/consents/{consent_id}`), and `config consents --withdraw <kind>` asks which one where several projects carry the kind. Deliverable 6 changes the words of the list, not the way it withdraws; read `ConfigCommand.java` again, its line numbers are older than #1075 and #1077.
+- `08-transcripts-later.adoc:204, 221` promises that `?5` lists the scripts of a consent; `config consents` has no such answer (left by PLAN-UI3-27). Deliverable 6 builds it.
 - Since PLAN-UI3-14 every prompt goes through `ChoicePrompt` and `StartPrompt`, with one end for every dialogue: `q` or the end of the input 3, Ctrl+C 130. Build no second form.
 - The client writes the sentences, never the served summary (CR2-029, CR2-030).
 - Causes per stage of a check, two consents apart and an accept beside a reject are not served by a real runtime: built against the mock, listed in the landing as an ask.
 
 ## Standing Constraints
 
-- **Runner (the operator, 2026-12-30):** the runbook lane, `/plan-marshall:runbook-lane`; its contract governs setup, builds, gates, reviews, merge and landing. It does not say two things, so they stand here:
+- **Runner (the operator, 2026-12-30):** the runbook lane, `/plan-marshall-runbook-lane`; its contract governs setup, builds, gates, reviews, merge and landing. It does not say two things, so they stand here:
   - **More than one pull request.** Where this spec names several, or the count passes the limit below, each part is a pull request of its own that builds alone and passes every gate before it merges. The next one is a new branch from the `origin/main` that holds the one before, in the same worktree. The landing message is filed once, after the last part, and names every pull request. How to cut: `.claude/skills/land-spec/SKILL.md`, _Setup_, the passage on the limit of files.
   - **The browser suite.** Where `pm-web-app` or `pm-web-e2e` changed, `verify -Pe2e -pl pm-web-e2e -am` is a gate too, with the ports of this spec as goals (`-Dpm.mock.webPort=… -Dpm.web.port=…`): the build server drops environment variables.
 - **At most 90 changed files** in a pull request; the estimate is 70, one pull request. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
@@ -200,7 +202,7 @@ The unit test beside each named part belongs to it. New files are named in the d
 ## Hand-Off Command
 
 ```text
-/plan-marshall:runbook-lane plan=.plan/orchestrator/ui-improvements-3/plans/PLAN-UI3-18-setup-and-settings-dialogues.md
+/plan-marshall-runbook-lane plan=.plan/orchestrator/ui-improvements-3/plans/PLAN-UI3-18-setup-and-settings-dialogues.md
 ```
 
 ## Write-Boundary

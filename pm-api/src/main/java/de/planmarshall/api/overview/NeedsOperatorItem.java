@@ -39,6 +39,8 @@ import de.planmarshall.api.json.JsonTree;
  *                value this version does not know, read as {@link #BLOCKS_OTHER}
  * @param title   of a {@code decision} its title, plain text that may come from outside the runtime and
  *                is shown as text only; {@code null} for every other kind and for a decision without one
+ * @param disk    of a {@code disk_short} the disk that is short; {@code null} for every other kind and
+ *                where the runtime does not name it
  */
 public record NeedsOperatorItem(
         NeedsOperatorKind kind,
@@ -48,7 +50,8 @@ public record NeedsOperatorItem(
         @Nullable WorkLocation plan,
         @Nullable Instant since,
         String blocks,
-        @Nullable String title
+        @Nullable String title,
+        @Nullable DiskState disk
 ) {
 
     /**
@@ -67,11 +70,13 @@ public record NeedsOperatorItem(
 
     private static final String BLOCKS_KEY = "blocks";
     private static final String TITLE_KEY = "title";
+    private static final String DISK_KEY = "disk";
 
     public NeedsOperatorItem {
         Objects.requireNonNull(kind, "kind");
         Objects.requireNonNull(blocks, BLOCKS_KEY);
         title = kind == NeedsOperatorKind.DECISION && title != null && !title.isBlank() ? title : null;
+        disk = kind == NeedsOperatorKind.DISK_SHORT ? disk : null;
     }
 
     /**
@@ -94,7 +99,7 @@ public record NeedsOperatorItem(
             @Nullable Instant since,
             String blocks
     ) {
-        this(kind, link, project, epic, plan, since, blocks, null);
+        this(kind, link, project, epic, plan, since, blocks, null, null);
     }
 
     /**
@@ -121,6 +126,9 @@ public record NeedsOperatorItem(
         map.put(BLOCKS_KEY, blocks);
         if (title != null) {
             map.put(TITLE_KEY, title);
+        }
+        if (disk != null) {
+            map.put(DISK_KEY, disk.toMap());
         }
         return map;
     }
@@ -154,7 +162,13 @@ public record NeedsOperatorItem(
                 WorkLocation.fromValue(map.get("plan")),
                 instantOf(JsonTree.string(map, "since")),
                 blocksOf(map),
-                titleOf(map));
+                titleOf(map),
+                kind == NeedsOperatorKind.DISK_SHORT ? diskOf(map) : null);
+    }
+
+    private static @Nullable DiskState diskOf(Map<String, Object> map) throws IOException {
+        var disk = JsonTree.object(map, DISK_KEY);
+        return disk != null ? DiskState.fromMap(disk) : null;
     }
 
     /**

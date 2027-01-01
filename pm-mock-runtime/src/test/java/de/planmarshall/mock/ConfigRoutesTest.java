@@ -228,20 +228,20 @@ class ConfigRoutesTest {
         var consent = scenario.state(steward.next());
         assertNotNull(consent, steward.next());
         var facts = JsonTree.asObject(JsonTree.asObject(consent.representation()).get("facts"));
-        var roles = scenario.state("roles.reconfigure");
-        assertNotNull(roles, "roles.reconfigure");
-        var proposed = scenario.state("roles.proposed.reconfigure");
-        assertNotNull(proposed, "roles.proposed.reconfigure");
+        var roles = scenario.state("roles.review@later");
+        assertNotNull(roles, "roles.review");
+        var proposed = scenario.state("roles.review@later-proposed");
+        assertNotNull(proposed, "roles.review");
 
         assertAll(
                 () -> assertTrue(offered.contains("reconfigure:steward"), offered.toString()),
-                () -> assertEquals("roles.reconfigure-consent", steward.next()),
+                () -> assertEquals("roles.consent@later", steward.next()),
                 () -> assertEquals("model_advice", JsonTree.string(facts, "kind")),
                 () -> assertEquals("steward", JsonTree.string(facts, "role")),
                 () -> assertEquals(Set.of("yes", "yes_remember", "no"), consent.links().keySet()),
-                () -> assertEquals("roles.proposed.reconfigure", consent.links().get("yes").next()),
-                () -> assertEquals("roles.proposed.reconfigure", consent.links().get("yes_remember").next()),
-                () -> assertEquals("roles.reconfigure", consent.links().get("no").next()),
+                () -> assertEquals("roles.review@later-proposed", consent.links().get("yes").next()),
+                () -> assertEquals("roles.review@later-proposed", consent.links().get("yes_remember").next()),
+                () -> assertEquals("roles.review@later", consent.links().get("no").next()),
                 () -> assertEquals("settings.choose", roles.links().get("back").next()),
                 () -> assertEquals("settings.choose", roles.links().get("set").next()),
                 // The proposal is answered or left: dictation stays with the recorded roles.
@@ -255,8 +255,8 @@ class ConfigRoutesTest {
     @DisplayName("allowing the steward leads to roles that depart from the recorded ones, Not now to the recorded ones")
     void allowingTheStewardChangesWhatTheRolesPropose(String name) {
         var scenario = ScenarioLoader.load(name);
-        var recorded = roleRows(scenario.state("roles.reconfigure"));
-        var proposed = roleRows(scenario.state("roles.proposed.reconfigure"));
+        var recorded = roleRows(scenario.state("roles.review@later"));
+        var proposed = roleRows(scenario.state("roles.review@later-proposed"));
         var departing = proposed.stream()
                 .filter(row -> "steward".equals(JsonTree.string(row, "origin")))
                 .toList();
@@ -298,11 +298,11 @@ class ConfigRoutesTest {
             var back = stepTo(runtime, "back");
 
             assertAll(
-                    () -> assertEquals("roles.reconfigure-consent", consent),
-                    () -> assertEquals("roles.reconfigure", roles),
+                    () -> assertEquals("roles.consent", consent),
+                    () -> assertEquals("roles.review", roles),
                     () -> assertEquals("settings.choose", settings),
-                    () -> assertEquals("roles.reconfigure-consent", again),
-                    () -> assertEquals("roles.proposed.reconfigure", proposed),
+                    () -> assertEquals("roles.consent", again),
+                    () -> assertEquals("roles.review", proposed),
                     () -> assertEquals("settings.choose", back));
         }
     }
@@ -316,7 +316,7 @@ class ConfigRoutesTest {
 
             assertAll(
                     () -> assertEquals("settings.choose", settings),
-                    () -> assertEquals("roles.reconfigure-consent", consent));
+                    () -> assertEquals("roles.consent", consent));
         }
     }
 

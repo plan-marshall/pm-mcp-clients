@@ -153,15 +153,17 @@ class ProjectCommandTest {
                             () -> assertTrue(output.contains("cui-parent is ready"), output));
     }
 
+    private static final String WORKING_SETUP = """
+                        {"project_id":"cui-parent","state":"project.detect","step":2,
+                         "total_steps":10,"summary":"Detecting build setup","links":{}}
+                        """;
+
     /** Serves a setup that works at the first read and is complete at every later one. */
     private void serveOneWorkingRead(AtomicInteger reads) throws IOException {
         fixture.start((request, response) -> {
             if ("/api/v1/projects/cui-parent/setup".equals(request.target())) {
                 if (reads.getAndIncrement() == 0) {
-                    response.json(200, """
-                                        {"project_id":"cui-parent","state":"project.detect","step":2,
-                                         "total_steps":10,"summary":"Detecting build setup","links":{}}
-                                        """);
+                    response.json(200, WORKING_SETUP);
                 } else {
                     response.json(200, """
                                         {"project_id":"cui-parent","state":"project.completed","step":10,
@@ -177,7 +179,8 @@ class ProjectCommandTest {
     @Test
     @DisplayName("a working state ends with the missing-input exit and its stop line when standard input is closed")
     void projectSetupWorkingStateEndsAtClosedInput() throws Exception {
-        serveOneWorkingRead(new AtomicInteger());
+        // The setup works at every read: only the end of the input can end the verb.
+        fixture.start((_, response) -> response.json(200, WORKING_SETUP));
 
         var code = executeWithInput("", "project", "setup", "cui-parent");
 
@@ -353,7 +356,7 @@ class ProjectCommandTest {
         int code = execute("project", "nonexistent");
         assertAll(
                             () -> assertEquals(1, code),
-                            () -> assertTrue(err.toString().contains("Project nonexistent not found."), err.toString()),
+                            () -> assertTrue(TestText.plain(err.toString()).contains("✗ No project called nonexistent"), err.toString()),
                             () -> assertFalse(out.toString().contains("not found"), out.toString())
         );
     }
@@ -394,7 +397,7 @@ class ProjectCommandTest {
         int code = executeGerman("project", projectId);
         assertAll(
                             () -> assertEquals(1, code),
-                            () -> assertTrue(err.toString().contains("Projekt " + projectId + " nicht gefunden."),
+                            () -> assertTrue(TestText.plain(err.toString()).contains("✗ Kein Projekt namens " + projectId),
                                                 err.toString()),
                             () -> assertFalse(out.toString().contains("nicht gefunden"), out.toString())
         );
@@ -483,7 +486,7 @@ class ProjectCommandTest {
         int code = execute("project", "add", "/git/cui-parent", "--no-input");
         assertAll(
                             () -> assertEquals(ProjectCommand.EXIT_NEEDS_INPUT, code, out.toString()),
-                            () -> assertTrue(err.toString().contains("--pilot"), err.toString())
+                            () -> assertTrue(out.toString().contains("Needs a choice: --pilot"), out + err.toString())
         );
     }
 
@@ -1043,7 +1046,7 @@ class ProjectCommandTest {
         int code = execute("project", "release", "old-app", "--no-input");
         assertAll(
                             () -> assertEquals(3, code),
-                            () -> assertTrue(err.toString().contains("Release reason required (--reason)"))
+                            () -> assertTrue(out.toString().contains("Needs a choice: --reason"), out.toString())
         );
     }
 
@@ -1119,7 +1122,7 @@ class ProjectCommandTest {
         int code = execute("project", "release", "old-app", "--reason", "my-reason", "--no-input");
         assertAll(
                             () -> assertEquals(3, code),
-                            () -> assertTrue(err.toString().contains("Release confirmation required (--yes)"), err.toString()),
+                            () -> assertTrue(out.toString().contains("Needs a choice: --yes"), out.toString()),
                             () -> assertTrue(server.requests().isEmpty(), "no request may be sent")
         );
     }
@@ -1182,8 +1185,7 @@ class ProjectCommandTest {
 
         assertAll(
                             () -> assertEquals(3, code),
-                            () -> assertTrue(err.toString().contains("Unenrol confirmation required (--yes)"),
-                                                err.toString()),
+                            () -> assertTrue(out.toString().contains("Needs a choice: --yes"), out.toString()),
                             () -> assertTrue(server.requests().isEmpty(), "no request may be sent"));
     }
 
@@ -1197,7 +1199,7 @@ class ProjectCommandTest {
 
         assertAll(
                             () -> assertEquals(1, code),
-                            () -> assertTrue(err.toString().contains(project + " not found."), err.toString()));
+                            () -> assertTrue(TestText.plain(err.toString()).contains("✗ No project called " + project), err.toString()));
     }
 
     @Test

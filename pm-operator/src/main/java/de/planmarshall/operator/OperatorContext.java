@@ -247,7 +247,8 @@ public final class OperatorContext {
      * terminal lent to this context, else the one measured at the start of the process, else what
      * {@code COLUMNS} names.
      *
-     * @return the width in cells, or {@code 0} when none is known, which the writer reads as 80
+     * @return the width in cells, or {@code 0} when none is known: the writer then keeps every line
+     *         whole, and only a caller that needs a number takes 80 ({@code AsciiOutput.columns})
      */
     public int printedColumns() {
         var scoped = scopedTerminal();
@@ -256,6 +257,22 @@ public final class OperatorContext {
         }
         var measured = measuredColumns.get();
         return measured > 0 ? measured : AsciiOutput.columns(environment);
+    }
+
+    /**
+     * The height of the terminal a printed block must fit, as {@link #printedColumns()} gives its
+     * width: that of the terminal lent to this context, else what {@code LINES} names. The process's
+     * terminal is not measured for it: the stream reports its width alone, and a terminal opened to
+     * be measured takes the first key typed afterwards ({@link #measureTerminal()}).
+     *
+     * @return the height in rows, or {@code 0} when none is known: a pipe has no screen
+     */
+    public int printedRows() {
+        var scoped = scopedTerminal();
+        if (scoped != null && scoped.getRows() > 0) {
+            return scoped.getRows();
+        }
+        return AsciiOutput.named(environment, "LINES");
     }
 
     /** @return the process environment */

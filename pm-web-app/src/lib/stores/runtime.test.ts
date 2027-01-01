@@ -2633,6 +2633,46 @@ describe('a setup step answered elsewhere', () => {
     expect(get(runtimeStore).onboardingMoved).toBeFalsy();
   });
 
+  it('keeps the line while the server moves on through its own work, until this browser’s next step (PLAN-UI3-27)', async () => {
+    vi.spyOn(apiClient, 'getOnboardingState')
+      .mockResolvedValueOnce(reported('harness.consent'))
+      .mockResolvedValueOnce(reported('harness.scan', 'working'))
+      .mockResolvedValueOnce(reported('harness.choose'))
+      .mockResolvedValue(reported('harness.choose'));
+    vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(reported('harness.probe-consent'));
+    await loadOnboardingState();
+
+    // The consent is answered in the terminal: the server scans, then asks for the choice.
+    await loadOnboardingState();
+    expect(get(runtimeStore).onboardingMoved).toBe(true);
+    await loadOnboardingState();
+
+    expect(get(runtimeStore).onboarding?.state).toBe('harness.choose');
+    expect(get(runtimeStore).onboardingMoved).toBe(true);
+
+    await stepOnboarding('choose', {});
+    expect(get(runtimeStore).onboardingMoved).toBeFalsy();
+  });
+
+  it('says it where the same state now asks for another provider (PLAN-UI3-27)', async () => {
+    const asking = (provider: string): never =>
+      ({ ...(reported('providers.credentials') as object), provider_id: provider }) as never;
+    vi.spyOn(apiClient, 'getOnboardingState')
+      .mockResolvedValueOnce(asking('github'))
+      .mockResolvedValueOnce(asking('github'))
+      .mockResolvedValue(asking('sonar'));
+    await loadOnboardingState();
+
+    // The same wait read again is no answer.
+    await loadOnboardingState();
+    expect(get(runtimeStore).onboardingMoved).toBeFalsy();
+
+    // The token of the first provider is entered in the terminal: the state asks for the next.
+    await loadOnboardingState();
+    expect(get(runtimeStore).onboarding?.state).toBe('providers.credentials');
+    expect(get(runtimeStore).onboardingMoved).toBe(true);
+  });
+
   it('says nothing for the read that opens the setup, and drops the line at the next own step', async () => {
     vi.spyOn(apiClient, 'getOnboardingState')
       .mockResolvedValueOnce(reported('language.choose'))
@@ -2690,8 +2730,6 @@ describe('the onboarding step of a state', () => {
     ['onboard.completed', 9],
     // WR2-181: every family stands on its own step, and a state of none marks none.
     ['onboard.summary', 9],
-    ['github.check', 7],
-    ['sonar.key', 7],
     ['auto.consent', 0],
     ['auto.scan', 0],
     ['auto.result', 0],
@@ -2729,6 +2767,27 @@ describe('the onboarding step of a state', () => {
     expect(auto).toHaveBeenCalledTimes(2);
     expect(get(runtimeStore).activeStep).toBe(5);
   });
+  it('says why the automatic run was refused, and takes the word back when a run starts (PLAN-UI3-27)', async () => {
+    // Arrange
+    runtimeStore.set(makeRuntimeState());
+    vi.spyOn(apiClient, 'startOnboardingAuto')
+      .mockRejectedValueOnce(new Error('refused'))
+      .mockResolvedValueOnce({ state: 'auto.consent' } as never);
+
+    // Act
+    await startOnboardingAuto();
+
+    // Assert: the refusal is on screen, as that of a refused step is
+    expect(get(runtimeStore).onboardingRefusal).toBe('The step was refused; nothing changed');
+
+    // Act: the next start is taken
+    await startOnboardingAuto();
+
+    // Assert
+    expect(get(runtimeStore).onboarding?.state).toBe('auto.consent');
+    expect(get(runtimeStore).onboardingRefusal).toBeNull();
+  });
+
   it('keeps a step’s newer answer over a load that started before it and lands after it', async () => {
     // Arrange
     localStorage.setItem('pm_device_secret', 'secret123');
@@ -3155,14 +3214,14 @@ describe('the machine settings the store writes', () => {
           ],
         } as never,
       }));
-      vi.spyOn(apiClient, 'withdrawConsent').mockResolvedValue({ applied: true } as never);
+      vi.spyOn(apiClient, 'withdrawConsent').mockResolvedValue(undefined);
       vi.spyOn(apiClient, 'getMachineSettings').mockResolvedValue({ revision: 5 } as never);
       const speech = vi
         .spyOn(apiClient, 'getMachineSpeech')
         .mockRejectedValue(new Error('network_offline'));
 
       // Act
-      await withdrawConsent(kind);
+      await withdrawConsent('con-speech', kind);
       await vi.waitFor(() => expect(speech).toHaveBeenCalled());
 
       // Assert
@@ -3183,12 +3242,12 @@ describe('the machine settings the store writes', () => {
     vi.spyOn(apiClient, 'getMachineSpeech').mockReturnValueOnce(
       new Promise((resolve) => (answerBefore = resolve)) as never,
     );
-    vi.spyOn(apiClient, 'withdrawConsent').mockResolvedValue({ applied: true } as never);
+    vi.spyOn(apiClient, 'withdrawConsent').mockResolvedValue(undefined);
     runtimeStore.update((s) => ({ ...s, machineSpeech: before as never }));
 
     // Act
     await loadMachineSettings();
-    await withdrawConsent('transcribe_browser');
+    await withdrawConsent('con-browser', 'transcribe_browser');
     answerBefore(before);
     await new Promise<void>((resolve) => queueMicrotask(resolve));
 
@@ -3225,14 +3284,14 @@ describe('the machine settings the store writes', () => {
     // Arrange
     const role = { methods: [{ method: 'local', allowed: true, available: true }] };
     runtimeStore.update((s) => ({ ...s, machineSpeech: role as never }));
-    vi.spyOn(apiClient, 'withdrawConsent').mockResolvedValue({ applied: true } as never);
+    vi.spyOn(apiClient, 'withdrawConsent').mockResolvedValue(undefined);
     vi.spyOn(apiClient, 'getMachineSettings').mockResolvedValue({ revision: 5 } as never);
     const speech = vi
       .spyOn(apiClient, 'getMachineSpeech')
       .mockRejectedValue(new Error('network_offline'));
 
     // Act
-    await withdrawConsent('scan_speech_model');
+    await withdrawConsent('con-model', 'scan_speech_model');
     await vi.waitFor(() => expect(speech).toHaveBeenCalled());
 
     // Assert
@@ -3272,18 +3331,18 @@ describe('the machine settings the store writes', () => {
     expect(update).toHaveBeenCalledWith('documents_mode', 'copy', 0);
   });
 
-  it('answers nothing when the runtime refuses a consent withdrawal', async () => {
+  it('says a consent was not withdrawn when the runtime refuses its id', async () => {
     // Arrange
     const withdraw = vi
       .spyOn(apiClient, 'withdrawConsent')
-      .mockRejectedValue(new Error('conflict'));
+      .mockRejectedValue(new Error('target_not_found'));
 
     // Act
-    const result = await withdrawConsent('telemetry');
+    const result = await withdrawConsent('con-telemetry', 'telemetry');
 
-    // Assert
-    expect(result).toBeNull();
-    expect(withdraw).toHaveBeenCalledWith('telemetry', 4);
+    // Assert: the record is addressed by its id alone, never by its kind or a revision
+    expect(result).toBe(false);
+    expect(withdraw).toHaveBeenCalledWith('con-telemetry');
   });
 });
 
@@ -4322,6 +4381,125 @@ describe('the shared stream and the counts', () => {
     vi.useRealTimers();
   });
 
+  it('reads the lifecycle again when the stream comes back, so a drain that ended meanwhile leaves the frame', async () => {
+    // Arrange: a drain the store knows, whose end the stream missed while it was away
+    serveRuntime();
+    await initRuntime();
+    runtimeStore.update((s) => ({
+      ...s,
+      isDraining: true,
+      drainInfo: { askedBy: 'operator', count: 1, items: ['build of fix-relay'] },
+    }));
+    vi.spyOn(apiClient, 'getStatus').mockResolvedValue({
+      ...PAIRED_STATUS,
+      lifecycle_state: 'running',
+    });
+
+    // Act
+    onState?.('reconnecting');
+    onState?.('connected');
+
+    // Assert: no line with Stop now is left over a runtime that works
+    await vi.waitFor(() => expect(get(runtimeStore).isDraining).toBe(false));
+    expect(get(runtimeStore).drainInfo).toBeNull();
+  });
+
+  it('keeps the later answer when an earlier read of the lifecycle is answered after it (review)', async () => {
+    serveRuntime();
+    await initRuntime();
+    const answers: Array<(status: unknown) => void> = [];
+    vi.spyOn(apiClient, 'getStatus').mockImplementation(
+      () => new Promise((resolve) => answers.push(resolve as never)),
+    );
+    for (let i = 0; i < 2; i += 1) {
+      onState?.('reconnecting');
+      onState?.('connected');
+      await vi.waitFor(() => expect(answers).toHaveLength(i + 1));
+    }
+
+    answers[1]({ ...PAIRED_STATUS, lifecycle_state: 'running' });
+    answers[0]({ ...PAIRED_STATUS, lifecycle_state: 'draining', drain_remaining_items: ['a'] });
+    // Both answers are taken up before the check.
+    await Promise.all(vi.mocked(apiClient.getStatus).mock.results.map((read) => read.value));
+    await Promise.resolve();
+
+    expect(get(runtimeStore).isDraining).toBe(false);
+  });
+
+  it('takes up the earlier answer when the later read of the lifecycle fails (review)', async () => {
+    serveRuntime();
+    await initRuntime();
+    runtimeStore.update((s) => ({ ...s, isDraining: true }));
+    const reads: Array<{ resolve: (status: unknown) => void; reject: (err: Error) => void }> = [];
+    vi.spyOn(apiClient, 'getStatus').mockImplementation(
+      () => new Promise((resolve, reject) => reads.push({ resolve: resolve as never, reject })),
+    );
+    for (let i = 0; i < 2; i += 1) {
+      onState?.('reconnecting');
+      onState?.('connected');
+      await vi.waitFor(() => expect(reads).toHaveLength(i + 1));
+    }
+
+    reads[1].reject(new Error('HTTP 503'));
+    reads[0].resolve({ ...PAIRED_STATUS, lifecycle_state: 'running' });
+
+    await vi.waitFor(() => expect(get(runtimeStore).isDraining).toBe(false));
+  });
+
+  it('shows a drain that began while the stream was away, without who asked for it', async () => {
+    serveRuntime();
+    await initRuntime();
+    vi.spyOn(apiClient, 'getStatus').mockResolvedValue({
+      ...PAIRED_STATUS,
+      lifecycle_state: 'draining',
+      draining_by: 'the console',
+      drain_remaining_items: ['build of fix-relay'],
+    });
+
+    onState?.('reconnecting');
+    onState?.('connected');
+
+    await vi.waitFor(() => expect(get(runtimeStore).isDraining).toBe(true));
+    expect(get(runtimeStore).drainInfo).toEqual({ items: ['build of fix-relay'], count: 1 });
+  });
+
+  it.each([['drain_withdrawable'], ['can_withdraw']] as const)(
+    'reads from the status that a drain cannot be withdrawn, under the member %s',
+    async (member) => {
+      // The contract writes `drain_withdrawable`; the mock writes `can_withdraw`.
+      serveRuntime();
+      await initRuntime();
+      vi.spyOn(apiClient, 'getStatus').mockResolvedValue({
+        ...PAIRED_STATUS,
+        lifecycle_state: 'draining',
+        drain_remaining_count: 1,
+        [member]: false,
+      });
+
+      onState?.('reconnecting');
+      onState?.('connected');
+
+      await vi.waitFor(() => expect(get(runtimeStore).drainInfo?.canWithdraw).toBe(false));
+    },
+  );
+
+  it('forgets a withdrawn stop when the stream comes back to a runtime that drains again', async () => {
+    serveRuntime();
+    await initRuntime();
+    runtimeStore.update((s) => ({ ...s, stopWithdrawn: true }));
+    vi.spyOn(apiClient, 'getStatus').mockResolvedValue({
+      ...PAIRED_STATUS,
+      lifecycle_state: 'draining',
+      drain_remaining_count: 1,
+    });
+
+    onState?.('reconnecting');
+    onState?.('connected');
+
+    await vi.waitFor(() => expect(get(runtimeStore).isDraining).toBe(true));
+    expect(get(runtimeStore).stopWithdrawn).toBe(false);
+  });
+
   it('reads the counts and the list again when the stream comes back, and on a reset', async () => {
     // Arrange: a paired start that opened the shared stream
     serveRuntime();
@@ -4400,6 +4578,24 @@ describe('the shared stream and the counts', () => {
     await vi.waitFor(() => expect(decisions).toHaveBeenCalled());
     expect(decisions).toHaveBeenCalledTimes(1);
     expect(get(runtimeStore).openDecisionsCount).toBe(3);
+  });
+
+  it('announces a report with the subject the client writes from its kind and values', async () => {
+    vi.spyOn(apiClient, 'getReports').mockResolvedValue(EMPTY_REPORTS);
+    vi.spyOn(apiClient, 'getReport').mockResolvedValue({
+      id: 'rep-1',
+      from: {},
+      kind: 'kit.updated',
+      subject: 'served in the language of the runtime',
+      subject_params: { item: 'Fancy MCP', release: '1.04' },
+      created_at: '2026-10-15T03:00:00Z',
+    } as ReportItem);
+
+    handleRuntimeEvent('report.sent', { report_id: 'rep-1' });
+
+    await vi.waitFor(() =>
+      expect(get(runtimeStore).quietReportNotice).toBe('Fancy MCP updated to 1.04'),
+    );
   });
 
   it('announces a report it cannot read without a subject', async () => {
@@ -4921,6 +5117,7 @@ describe('the runtime events the store matches', () => {
       'listener.changed',
       'report.sent',
       'report.read',
+      'report.unread',
       'decision.opened',
       'decision.answered',
       'decision.closed',
@@ -4963,13 +5160,28 @@ describe('one aspect of the machine’s setup run again', () => {
     vi.spyOn(apiClient, 'isPaired').mockReturnValue(true);
   });
 
+  it('keeps the tab of the settings a Change started on, for the way back', async () => {
+    vi.spyOn(apiClient, 'getOnboardingState').mockResolvedValue(
+      offering('settings.choose', 'reconfigure:store'),
+    );
+    vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(
+      offering('store.choose', 'back', 'set'),
+    );
+    runtimeStore.update((s) => ({ ...s, currentRoute: 'settings', objectTab: 'credentials' }));
+
+    await openMachineAspect('store');
+
+    expect(get(runtimeStore).currentRoute).toBe('onboarding');
+    expect(get(runtimeStore).onboardingReturnTab).toBe('credentials');
+  });
+
   it('sends the link the settings offer for the aspect and opens the state it answers', async () => {
     vi.spyOn(apiClient, 'getOnboardingState').mockResolvedValue(
       offering('settings.choose', 'reconfigure:language', 'reconfigure:roles'),
     );
     const step = vi
       .spyOn(apiClient, 'stepOnboarding')
-      .mockResolvedValue(offering('language.reconfigure', 'back', 'set'));
+      .mockResolvedValue(offering('language.choose', 'back', 'set'));
 
     const opened = await openMachineAspect('language');
 
@@ -4977,7 +5189,7 @@ describe('one aspect of the machine’s setup run again', () => {
     expect(step).toHaveBeenCalledTimes(1);
     expect(step).toHaveBeenCalledWith('reconfigure:language', {});
     const state = get(runtimeStore);
-    expect(state.onboarding?.state).toBe('language.reconfigure');
+    expect(state.onboarding?.state).toBe('language.choose');
     expect(state.currentRoute).toBe('onboarding');
     expect(state.onboardingUnopened).toBeFalsy();
     // The address names no step: a reload reads the runtime's state, which is the later run.
@@ -4985,20 +5197,26 @@ describe('one aspect of the machine’s setup run again', () => {
   });
 
   it.each([
-    ['harness', 'reconfigure:harnesses'],
-    ['catalogue', 'reconfigure:models'],
-    ['store', 'reconfigure:credentials'],
-    ['defaults', 'reconfigure:plan-defaults'],
-    ['providers', 'reconfigure:providers'],
-  ])('takes the aspect %s as the settings name it, and sends %s', async (aspect, link) => {
-    vi.spyOn(apiClient, 'getOnboardingState').mockResolvedValue(offering('settings.choose', link));
-    const step = vi
-      .spyOn(apiClient, 'stepOnboarding')
-      .mockResolvedValue(offering(`${aspect}.reconfigure`, 'back', 'set'));
+    // The state the link answers is the first of the aspect's own states: a later run has no other.
+    ['harness', 'reconfigure:harnesses', 'harness.consent'],
+    ['catalogue', 'reconfigure:models', 'catalogue.select'],
+    ['store', 'reconfigure:credentials', 'store.choose'],
+    ['defaults', 'reconfigure:plan-defaults', 'defaults.review'],
+    ['providers', 'reconfigure:providers', 'providers.select'],
+  ])(
+    'takes the aspect %s as the settings name it, and sends %s',
+    async (aspect, link, answered) => {
+      vi.spyOn(apiClient, 'getOnboardingState').mockResolvedValue(
+        offering('settings.choose', link),
+      );
+      const step = vi
+        .spyOn(apiClient, 'stepOnboarding')
+        .mockResolvedValue(offering(answered, 'back', 'set'));
 
-    expect(await openMachineAspect(aspect)).toBe(true);
-    expect(step).toHaveBeenCalledWith(link, {});
-  });
+      expect(await openMachineAspect(aspect)).toBe(true);
+      expect(step).toHaveBeenCalledWith(link, {});
+    },
+  );
 
   it('goes to the settings’ own state first where the runtime stands elsewhere', async () => {
     vi.spyOn(apiClient, 'getOnboardingState').mockResolvedValue(
@@ -5007,11 +5225,11 @@ describe('one aspect of the machine’s setup run again', () => {
     const step = vi
       .spyOn(apiClient, 'stepOnboarding')
       .mockResolvedValueOnce(offering('settings.choose', 'reconfigure:roles'))
-      .mockResolvedValueOnce(offering('roles.reconfigure', 'back', 'set'));
+      .mockResolvedValueOnce(offering('roles.review', 'back', 'set'));
 
     expect(await openMachineAspect('roles')).toBe(true);
     expect(step.mock.calls.map(([link]) => link)).toEqual(['settings', 'reconfigure:roles']);
-    expect(get(runtimeStore).onboarding?.state).toBe('roles.reconfigure');
+    expect(get(runtimeStore).onboarding?.state).toBe('roles.review');
   });
 
   it('says that the step could not be opened where no state offers it (WR2-220)', async () => {
@@ -5046,7 +5264,7 @@ describe('one aspect of the machine’s setup run again', () => {
       offering('settings.choose', 'reconfigure:language'),
     );
     vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(
-      offering('language.reconfigure', 'back', 'set'),
+      offering('language.choose', 'back', 'set'),
     );
 
     expect(await openMachineAspect('language')).toBe(true);
@@ -5056,7 +5274,7 @@ describe('one aspect of the machine’s setup run again', () => {
   describe('from a later run that was left without Back or Set (review F1)', () => {
     it('opens the route at once where the runtime already stands in that aspect’s later run', async () => {
       vi.spyOn(apiClient, 'getOnboardingState').mockResolvedValue(
-        offering('language.reconfigure', 'back', 'set'),
+        offering('language.choose', 'back', 'set'),
       );
       const step = vi.spyOn(apiClient, 'stepOnboarding');
 
@@ -5069,17 +5287,17 @@ describe('one aspect of the machine’s setup run again', () => {
 
     it('leaves another aspect’s later run by its back, then asks for the aspect', async () => {
       vi.spyOn(apiClient, 'getOnboardingState').mockResolvedValue(
-        offering('language.reconfigure', 'back', 'set'),
+        offering('language.choose', 'back', 'set'),
       );
       const step = vi
         .spyOn(apiClient, 'stepOnboarding')
         .mockResolvedValueOnce(offering('settings.choose', 'reconfigure:roles'))
-        .mockResolvedValueOnce(offering('roles.reconfigure', 'back', 'set'));
+        .mockResolvedValueOnce(offering('roles.review', 'back', 'set'));
 
       expect(await openMachineAspect('roles')).toBe(true);
 
       expect(step.mock.calls.map(([link]) => link)).toEqual(['back', 'reconfigure:roles']);
-      expect(get(runtimeStore).onboarding?.state).toBe('roles.reconfigure');
+      expect(get(runtimeStore).onboarding?.state).toBe('roles.review');
     });
 
     it('answers no consent on its own: a consent that offers no way to the settings stays closed', async () => {
@@ -5097,7 +5315,7 @@ describe('one aspect of the machine’s setup run again', () => {
 
     it('opens the consent of the aspect’s own later run without answering it', async () => {
       vi.spyOn(apiClient, 'getOnboardingState').mockResolvedValue(
-        offering('harness.reconfigure-consent', 'yes', 'no'),
+        offering('harness.consent', 'yes', 'no'),
       );
       const step = vi.spyOn(apiClient, 'stepOnboarding');
 
@@ -5107,7 +5325,7 @@ describe('one aspect of the machine’s setup run again', () => {
 
     it('says that the step did not open where the back is refused, and asks for it once', async () => {
       vi.spyOn(apiClient, 'getOnboardingState').mockResolvedValue(
-        offering('language.reconfigure', 'back', 'set'),
+        offering('language.choose', 'back', 'set'),
       );
       const step = vi.spyOn(apiClient, 'stepOnboarding').mockRejectedValue(new Error('refused'));
 
@@ -5124,12 +5342,12 @@ describe('one aspect of the machine’s setup run again', () => {
       // read after it finds another aspect's later run.
       vi.spyOn(apiClient, 'getOnboardingState')
         .mockResolvedValueOnce(offering('settings.choose', 'reconfigure:roles'))
-        .mockResolvedValue(offering('language.reconfigure', 'back', 'set'));
+        .mockResolvedValue(offering('language.choose', 'back', 'set'));
       const step = vi
         .spyOn(apiClient, 'stepOnboarding')
         .mockRejectedValueOnce(new Error('conflict'))
         .mockResolvedValueOnce(offering('settings.choose', 'reconfigure:roles'))
-        .mockResolvedValueOnce(offering('roles.reconfigure', 'back', 'set'));
+        .mockResolvedValueOnce(offering('roles.review', 'back', 'set'));
 
       expect(await openMachineAspect('roles')).toBe(true);
 
@@ -5151,18 +5369,18 @@ describe('one aspect of the machine’s setup run again', () => {
       ['settings.verify-providers', ['yes', 'settings']],
       ['providers.verified', ['done', 'settings']],
       ['settings.withdraw', ['withdraw', 'keep', 'settings']],
-      ['harness.reconfigure-consent', ['yes', 'yes_remember', 'no', 'settings']],
+      ['harness.consent', ['yes', 'yes_remember', 'no', 'settings']],
     ])('leaves %s by the link settings and opens the aspect', async (tail, links) => {
       vi.spyOn(apiClient, 'getOnboardingState').mockResolvedValue(offering(tail, ...links));
       const step = vi
         .spyOn(apiClient, 'stepOnboarding')
         .mockResolvedValueOnce(offering('settings.choose', 'reconfigure:language'))
-        .mockResolvedValueOnce(offering('language.reconfigure', 'back', 'set'));
+        .mockResolvedValueOnce(offering('language.choose', 'back', 'set'));
 
       expect(await openMachineAspect('language')).toBe(true);
 
       expect(step.mock.calls.map(([link]) => link)).toEqual(['settings', 'reconfigure:language']);
-      expect(get(runtimeStore).onboarding?.state).toBe('language.reconfigure');
+      expect(get(runtimeStore).onboarding?.state).toBe('language.choose');
     });
 
     it.each([
@@ -5170,7 +5388,7 @@ describe('one aspect of the machine’s setup run again', () => {
       ['settings.verify-providers', ['yes']],
       ['providers.verified', ['done']],
       ['settings.withdraw', ['withdraw', 'keep']],
-      ['harness.reconfigure-consent', ['yes', 'yes_remember', 'no']],
+      ['harness.consent', ['yes', 'yes_remember', 'no']],
     ])('sends nothing from %s where it offers no way that decides nothing', async (tail, links) => {
       vi.spyOn(apiClient, 'getOnboardingState').mockResolvedValue(offering(tail, ...links));
       const step = vi.spyOn(apiClient, 'stepOnboarding');
@@ -5222,7 +5440,7 @@ describe('one aspect of the machine’s setup run again', () => {
       );
       const step = vi
         .spyOn(apiClient, 'stepOnboarding')
-        .mockResolvedValue(offering('ecosystems.reconfigure', 'back', 'set'));
+        .mockResolvedValue(offering('ecosystems.choose', 'back', 'set'));
 
       expect(await openMachineAspect('ecosystems')).toBe(true);
 
@@ -5237,12 +5455,12 @@ describe('one aspect of the machine’s setup run again', () => {
       const step = vi
         .spyOn(apiClient, 'stepOnboarding')
         .mockResolvedValueOnce(offering('settings.choose', 'reconfigure:providers'))
-        .mockResolvedValueOnce(offering('providers.reconfigure', 'back', 'set'));
+        .mockResolvedValueOnce(offering('providers.select', 'back', 'set'));
 
       expect(await openMachineAspect('providers')).toBe(true);
 
       expect(step.mock.calls.map(([link]) => link)).toEqual(['settings', 'reconfigure:providers']);
-      expect(get(runtimeStore).onboarding?.state).toBe('providers.reconfigure');
+      expect(get(runtimeStore).onboarding?.state).toBe('providers.select');
     });
   });
 
@@ -5255,7 +5473,7 @@ describe('one aspect of the machine’s setup run again', () => {
         }),
       );
       vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(
-        offering('language.reconfigure', 'back', 'set'),
+        offering('language.choose', 'back', 'set'),
       );
       expect(get(runtimeStore).onboardingOpening).toBeFalsy();
 
@@ -5295,7 +5513,7 @@ describe('one aspect of the machine’s setup run again', () => {
       const read = heldRead();
       const step = vi
         .spyOn(apiClient, 'stepOnboarding')
-        .mockResolvedValue(offering('language.reconfigure', 'back', 'set'));
+        .mockResolvedValue(offering('language.choose', 'back', 'set'));
 
       const first = openMachineAspect('language');
       const second = openMachineAspect('language');
@@ -5312,7 +5530,7 @@ describe('one aspect of the machine’s setup run again', () => {
       const read = heldRead();
       const step = vi
         .spyOn(apiClient, 'stepOnboarding')
-        .mockResolvedValue(offering('language.reconfigure', 'back', 'set'));
+        .mockResolvedValue(offering('language.choose', 'back', 'set'));
 
       const first = openMachineAspect('language');
       const before = get(runtimeStore);
@@ -5338,7 +5556,7 @@ describe('one aspect of the machine’s setup run again', () => {
     it('leaves a person where they went while the step was asked for', async () => {
       const read = heldRead();
       vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(
-        offering('language.reconfigure', 'back', 'set'),
+        offering('language.choose', 'back', 'set'),
       );
 
       const opening = openMachineAspect('language');
@@ -5357,7 +5575,7 @@ describe('one aspect of the machine’s setup run again', () => {
       const read = heldRead();
       const step = vi
         .spyOn(apiClient, 'stepOnboarding')
-        .mockResolvedValue(offering('language.reconfigure', 'back', 'set'));
+        .mockResolvedValue(offering('language.choose', 'back', 'set'));
 
       const opening = openMachineAspect('language');
       runtimeStore.update((s) => ({ ...s, currentRoute: 'projects' }));
@@ -5375,7 +5593,7 @@ describe('one aspect of the machine’s setup run again', () => {
     it('does not pull back a person who left the settings and came back meanwhile', async () => {
       const read = heldRead();
       vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(
-        offering('language.reconfigure', 'back', 'set'),
+        offering('language.choose', 'back', 'set'),
       );
       const startedOn = get(runtimeStore).currentRoute;
 
@@ -5393,7 +5611,7 @@ describe('one aspect of the machine’s setup run again', () => {
     it('does not pull away a person who went to another tab of the settings meanwhile', async () => {
       const read = heldRead();
       vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(
-        offering('language.reconfigure', 'back', 'set'),
+        offering('language.choose', 'back', 'set'),
       );
       const startedOn = get(runtimeStore).currentRoute;
 
@@ -5411,7 +5629,7 @@ describe('one aspect of the machine’s setup run again', () => {
     it('takes the later run of another aspect as not opened', async () => {
       const read = heldRead();
       vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(
-        offering('roles.reconfigure', 'back', 'set'),
+        offering('roles.review', 'back', 'set'),
       );
 
       const opening = openMachineAspect('language');
@@ -5515,7 +5733,7 @@ describe('a route change of the store while a form holds unsaved changes', () =>
       );
       const step = vi
         .spyOn(apiClient, 'stepOnboarding')
-        .mockResolvedValue(offering('language.reconfigure', 'back', 'set'));
+        .mockResolvedValue(offering('language.choose', 'back', 'set'));
       await openMachineAspect('language');
       const entries = window.history.length;
 
@@ -5538,7 +5756,7 @@ describe('a route change of the store while a form holds unsaved changes', () =>
       );
       const step = vi
         .spyOn(apiClient, 'stepOnboarding')
-        .mockResolvedValue(offering('language.reconfigure', 'back', 'set'));
+        .mockResolvedValue(offering('language.choose', 'back', 'set'));
       await openMachineAspect('language');
       await asked[0]();
       // The page was left a second time, for the projects, while the runtime had not answered.
@@ -5548,9 +5766,7 @@ describe('a route change of the store while a form holds unsaved changes', () =>
       answer(offering('settings.choose', 'reconfigure:language'));
 
       await vi.waitFor(() => expect(step).toHaveBeenCalledOnce());
-      await vi.waitFor(() =>
-        expect(get(runtimeStore).onboarding?.state).toBe('language.reconfigure'),
-      );
+      await vi.waitFor(() => expect(get(runtimeStore).onboarding?.state).toBe('language.choose'));
       expect(get(runtimeStore).currentRoute).toBe('projects');
       expect(window.location.pathname).toBe('/projects');
       expect(get(runtimeStore).onboardingUnopened).toBeFalsy();
@@ -5567,7 +5783,7 @@ describe('a route change of the store while a form holds unsaved changes', () =>
       );
       const step = vi
         .spyOn(apiClient, 'stepOnboarding')
-        .mockResolvedValue(offering('language.reconfigure', 'back', 'set'));
+        .mockResolvedValue(offering('language.choose', 'back', 'set'));
       const opening = openMachineAspect('language');
       // The person changes a form of the page while the runtime has not answered.
       mountChangedForm();
@@ -5590,7 +5806,7 @@ describe('a route change of the store while a form holds unsaved changes', () =>
         }),
       );
       vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(
-        offering('language.reconfigure', 'back', 'set'),
+        offering('language.choose', 'back', 'set'),
       );
       let opening: Promise<boolean> | null = null;
       passesLeaveGuards(() => {
@@ -5614,7 +5830,7 @@ describe('a route change of the store while a form holds unsaved changes', () =>
         }),
       );
       vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(
-        offering('language.reconfigure', 'back', 'set'),
+        offering('language.choose', 'back', 'set'),
       );
       const opening = openMachineAspect('language');
       await asked[0]();
@@ -5622,9 +5838,7 @@ describe('a route change of the store while a form holds unsaved changes', () =>
       questionOpen = true;
 
       answer(offering('settings.choose', 'reconfigure:language'));
-      await vi.waitFor(() =>
-        expect(get(runtimeStore).onboarding?.state).toBe('language.reconfigure'),
-      );
+      await vi.waitFor(() => expect(get(runtimeStore).onboarding?.state).toBe('language.choose'));
       await opening;
 
       expect(get(runtimeStore).currentRoute).toBe('settings');
@@ -5635,7 +5849,7 @@ describe('a route change of the store while a form holds unsaved changes', () =>
         offering('settings.choose', 'reconfigure:language'),
       );
       vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(
-        offering('language.reconfigure', 'back', 'set'),
+        offering('language.choose', 'back', 'set'),
       );
       let opened: Promise<boolean> | null = null;
       // The view asks the forms itself, and makes the act again once the person chose to leave.
@@ -5730,15 +5944,5 @@ describe('a route change of the store while a form holds unsaved changes', () =>
       });
       expect(window.location.pathname + window.location.search).toBe('/overview?project=p-1');
     });
-  });
-
-  it('holds a destination the person opens, and passes it after Leave (as before)', async () => {
-    navigateTo('projects');
-    expect(get(runtimeStore).currentRoute).toBe('settings');
-
-    await asked[0]();
-
-    expect(get(runtimeStore).currentRoute).toBe('projects');
-    expect(passesLeaveGuards(vi.fn())).toBe(false);
   });
 });

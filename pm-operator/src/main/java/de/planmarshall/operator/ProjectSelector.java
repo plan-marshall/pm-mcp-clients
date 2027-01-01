@@ -117,24 +117,25 @@ public final class ProjectSelector {
         Objects.requireNonNull(err, "err");
         Objects.requireNonNull(args, "args");
         var locale = context.clientEnvironment().locale();
-        var machineReadable = PmOperator.machineReadable(args);
+        // Only a line the selector answers is read a second time for its flags.
+        var machineReadable = (takesOver(args) || projectDotGiven(args)) && PmOperator.machineReadable(context, args);
         String[] current = args;
         if (asksForProject(current)) {
-            if (!mayAsk(context, current)) {
+            if (!mayAsk(context, current, machineReadable)) {
                 // A machine-readable run never opens the selector: a choice would be human text beside
                 // (or instead of) the one document, so it stops here like a run given --no-input.
-                err.println(MessageCatalogue.format(locale, "operator.projects.select.no_input", Map.of()));
-                err.flush();
+                refuse(err, locale, machineReadable,
+                                    MessageCatalogue.format(locale, "operator.projects.select.no_input", Map.of()));
                 return Outcome.stopping(NEEDS_INPUT_CODE);
             }
-            var projects = fetch(context, out, err, locale);
+            var projects = fetch(context, out, err, false);
             if (projects == null) {
                 return Outcome.stopping(FAILURE_CODE);
             }
             if (projects.isEmpty()) {
                 // Nothing to choose stops the verb with a failure: its line goes to stderr like the
                 // selector's other refusals.
-                err.println(MessageCatalogue.format(locale, "project.explorer.empty", Map.of()));
+                err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "project.explorer.empty", Map.of())));
                 err.flush();
                 return Outcome.stopping(FAILURE_CODE);
             }
@@ -167,10 +168,22 @@ public final class ProjectSelector {
         return namesProject(args) || asksForPlan(args);
     }
 
+    /**
+     * Prints a refusal of the selector itself: the one {@code ✗} line, or on a machine-readable run
+     * the error document, so the error stream of a {@code --json} run carries no human sentence.
+     */
+    private static void refuse(PrintWriter err, String locale, boolean machineReadable, String line) {
+        if (machineReadable) {
+            RefusalRenderer.renderJson(err, locale, new OperatorRefusedException(line));
+        } else {
+            err.println(OperatorStyle.refused(line));
+        }
+        err.flush();
+    }
+
     /** A machine-readable run, one without a terminal and one given {@code --no-input} are never asked. */
-    private static boolean mayAsk(OperatorContext context, String[] args) {
-        return !PmOperator.machineReadable(args) && context.isInteractiveTerminal()
-                            && !List.of(args).contains("--no-input");
+    private static boolean mayAsk(OperatorContext context, String[] args, boolean machineReadable) {
+        return !machineReadable && context.isInteractiveTerminal() && !PmOperator.noInput(context, args);
     }
 
     /**
@@ -179,7 +192,7 @@ public final class ProjectSelector {
      */
     private static Outcome resolveDot(OperatorContext context, PrintWriter err, String[] args, String locale,
                         boolean machineReadable) {
-        var projects = fetch(context, new PrintWriter(new StringWriter()), err, locale);
+        var projects = fetch(context, new PrintWriter(new StringWriter()), err, machineReadable);
         if (projects == null) {
             return Outcome.stopping(FAILURE_CODE);
         }
@@ -189,7 +202,7 @@ public final class ProjectSelector {
                 RefusalRenderer.renderJson(err, locale,
                                     new OperatorRefusedException(PROJECT_LABEL, ApiErrorCode.PROJECT_NOT_ENROLLED));
             } else {
-                RefusalRenderer.render(err, locale, ApiErrorCode.PROJECT_NOT_ENROLLED);
+                RefusalRenderer.render(err, context, ApiErrorCode.PROJECT_NOT_ENROLLED);
             }
             err.flush();
             return Outcome.stopping(FAILURE_CODE);
@@ -202,17 +215,16 @@ public final class ProjectSelector {
      *
      * @param context the operator context
      * @param err     the error output the refusal is printed on
-     * @param locale  the interface locale
      * @return the project's id, or {@code null} when it cannot be told; the refusal is printed
      */
-    static @Nullable String ofWorkingDirectory(OperatorContext context, PrintWriter err, String locale) {
-        var projects = fetch(context, new PrintWriter(new StringWriter()), err, locale);
+    static @Nullable String ofWorkingDirectory(OperatorContext context, PrintWriter err) {
+        var projects = fetch(context, new PrintWriter(new StringWriter()), err, false);
         if (projects == null) {
             return null;
         }
         var resolved = matchWorkingDirectory(projects, context.workingDirectory());
         if (resolved == null) {
-            RefusalRenderer.render(err, locale, ApiErrorCode.PROJECT_NOT_ENROLLED);
+            RefusalRenderer.render(err, context, ApiErrorCode.PROJECT_NOT_ENROLLED);
             err.flush();
         }
         return resolved;
@@ -318,9 +330,9 @@ public final class ProjectSelector {
 
     private static Outcome selectPlan(OperatorContext context, PrintWriter out, PrintWriter err, String[] args,
                         String locale, boolean machineReadable, @Nullable LineReader reader) {
-        if (machineReadable || !context.isInteractiveTerminal() || List.of(args).contains("--no-input")) {
-            err.println(MessageCatalogue.format(locale, "operator.plan.select.no_input", Map.of()));
-            err.flush();
+        if (machineReadable || !context.isInteractiveTerminal() || PmOperator.noInput(context, args)) {
+            refuse(err, locale, machineReadable,
+                                MessageCatalogue.format(locale, "operator.plan.select.no_input", Map.of()));
             return Outcome.stopping(NEEDS_INPUT_CODE);
         }
         var projectFilter = optionValue(args, OPTION, OPTION_PREFIX);
@@ -329,7 +341,7 @@ public final class ProjectSelector {
             return Outcome.stopping(FAILURE_CODE);
         }
         if (plans.isEmpty()) {
-            err.println(MessageCatalogue.format(locale, "operator.plan.select.empty", Map.of()));
+            err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.plan.select.empty", Map.of())));
             err.flush();
             return Outcome.stopping(FAILURE_CODE);
         }
@@ -358,7 +370,7 @@ public final class ProjectSelector {
         try {
             var response = context.runtime(true).send(HttpRequest.get("/api/v1/plans"));
             if (response.status() != 200) {
-                RefusalRenderer.render(err, locale, new OperatorRefusedException("plans", response));
+                RefusalRenderer.render(err, context, new OperatorRefusedException("plans", response));
                 err.flush();
                 return null;
             }
@@ -368,7 +380,7 @@ public final class ProjectSelector {
             }
             return plans.stream().filter(plan -> plan.project().equalsIgnoreCase(projectFilter)).toList();
         } catch (IOException failure) {
-            err.println(OutputSafety.stripControlSequences(OperatorRefusedException.screenText(failure, locale)));
+            err.println(OperatorStyle.refused(OutputSafety.stripControlSequences(OperatorRefusedException.screenText(failure, locale))));
             err.flush();
             return null;
         }
@@ -428,7 +440,7 @@ public final class ProjectSelector {
             try {
                 terminal = context.createTerminal();
             } catch (IOException _) {
-                err.println(MessageCatalogue.format(locale, "operator.plan.select.no_input", Map.of()));
+                err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.plan.select.no_input", Map.of())));
                 err.flush();
                 return new PlanDecision(null, false, NEEDS_INPUT_CODE);
             }
@@ -621,6 +633,17 @@ public final class ProjectSelector {
         return false;
     }
 
+    /**
+     * The line as the parser would read it after the choice, before anything is asked: a project left out
+     * stands as the question itself, so that what the parser still refuses is the line's own error.
+     *
+     * @param args the arguments of the verb
+     * @return the arguments with a value for every option the selector supplies
+     */
+    static String[] asAnswered(String[] args) {
+        return asksForProject(args) ? replace(args, OPTION, OPTION_PREFIX, QUESTION).toArray(String[]::new) : args;
+    }
+
     private static List<String> replace(String[] args, String option, String prefix, String value) {
         var resolved = new ArrayList<String>(args.length);
         int index = 0;
@@ -648,18 +671,24 @@ public final class ProjectSelector {
     }
 
     private static @Nullable List<EnrolledProject> fetch(OperatorContext context, PrintWriter out, PrintWriter err,
-                        String locale) {
+                        boolean machineReadable) {
+        var locale = context.clientEnvironment().locale();
         try {
             var response = context.runtime(true).send(HttpRequest.get("/api/v1/projects"));
             if (response.status() != 200) {
                 // The refusal of the projects read, with its cause, in the operator's locale.
-                RefusalRenderer.render(err, locale, new OperatorRefusedException("projects", response));
+                var refusal = new OperatorRefusedException("projects", response);
+                if (machineReadable) {
+                    RefusalRenderer.renderJson(err, locale, refusal);
+                } else {
+                    RefusalRenderer.render(err, context, refusal);
+                }
                 return null;
             }
             return order(ProjectExplorer.fromJson(response.bodyText()));
         } catch (IOException failure) {
-            err.println(OutputSafety.stripControlSequences(OperatorRefusedException.screenText(failure, locale)));
-            err.flush();
+            refuse(err, locale, machineReadable,
+                                OutputSafety.stripControlSequences(OperatorRefusedException.screenText(failure, locale)));
             return null;
         }
     }
@@ -705,7 +734,7 @@ public final class ProjectSelector {
         try {
             terminal = context.createTerminal();
         } catch (IOException _) {
-            err.println(MessageCatalogue.format(locale, "operator.projects.select.no_input", Map.of()));
+            err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.projects.select.no_input", Map.of())));
             err.flush();
             return Decision.noInput();
         }

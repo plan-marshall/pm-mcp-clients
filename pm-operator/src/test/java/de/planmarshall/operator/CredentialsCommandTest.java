@@ -143,8 +143,8 @@ class CredentialsCommandTest {
 
     private static String nextOf(String state) {
         return switch (state) {
-            case "settings.choose" -> "store.reconfigure";
-            case "store.reconfigure" -> "settings.store-credential";
+            case "settings.choose" -> "store.choose";
+            case "store.choose" -> "settings.store-credential";
             case "settings.store-credential" -> "settings.verify-providers";
             case "settings.verify-providers" -> "providers.verified";
             default -> "settings.choose";
@@ -156,7 +156,7 @@ class CredentialsCommandTest {
 
     private String state(String stateId, boolean failed) {
         return switch (stateId) {
-            case "store.reconfigure" -> "{\"state\":{\"state_id\":\"store.reconfigure\","
+            case "store.choose" -> "{\"state\":{\"state_id\":\"store.choose\","
                                 + "\"kind\":\"operator_wait\"},"
                                 + "\"facts\":{\"summary\":\"Credentials \u00b7 A new token for github\","
                                 + "\"current\":\"os\"},"
@@ -302,9 +302,10 @@ class CredentialsCommandTest {
         var code = run(context(""), "credentials", "rotate", "github", "--yes");
         assertAll(
                             () -> assertEquals(PmOperator.EXIT_FAILURE, code),
-                            () -> assertTrue(err.toString().contains(
-                                                "No entry github exists; credentials set enters a new token."), err.toString()),
-                            () -> assertFalse(out.toString().contains("No entry github exists"), out.toString()));
+                            () -> assertTrue(TestText.plain(err.toString()).contains("✗ No entry called github\n"
+                                                + "→ pm-operator credentials set github enters a new token."), err.toString()),
+                            () -> assertFalse(out.toString().contains("No entry called"), out.toString()),
+                            () -> assertFalse(out.toString().contains("credentials set github"), out.toString()));
     }
 
     @Test
@@ -343,9 +344,10 @@ class CredentialsCommandTest {
         var code = run(context(""), "credentials", "status", "github");
         assertAll(
                             () -> assertEquals(PmOperator.EXIT_FAILURE, code),
-                            () -> assertTrue(err.toString().contains(
-                                                "No entry github exists; credentials set enters a new token."), err.toString()),
-                            () -> assertFalse(out.toString().contains("No entry github exists"), out.toString()));
+                            () -> assertTrue(TestText.plain(err.toString()).contains("✗ No entry called github\n"
+                                                + "→ pm-operator credentials set github enters a new token."), err.toString()),
+                            () -> assertFalse(out.toString().contains("No entry called"), out.toString()),
+                            () -> assertFalse(out.toString().contains("credentials set github"), out.toString()));
     }
 
     @Test
@@ -471,10 +473,11 @@ class CredentialsCommandTest {
     }
 
     @Test
-    @DisplayName("the verb without a subcommand prints its usage")
+    @DisplayName("the verb without a subcommand is a usage error: its usage on stderr, exit code 2")
     void usage() {
         var code = run(context(""), "credentials");
-        assertEquals(0, code);
-        assertTrue(out.toString().contains("credentials") || err.toString().contains("credentials"));
+        assertEquals(2, code);
+        assertTrue(TestText.plain(err.toString()).contains("Usage: pm-operator credentials"), err.toString());
+        assertEquals("", out.toString());
     }
 }

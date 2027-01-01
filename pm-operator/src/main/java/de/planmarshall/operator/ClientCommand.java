@@ -52,8 +52,8 @@ public final class ClientCommand implements Callable<Integer> {
 
     @Override
     public Integer call() {
-        spec.commandLine().usage(spec.commandLine().getOut());
-        return 0;
+        // A group verb without its sub-verb is a usage error: the usage on stderr, exit code 2.
+        return Usage.missingSubcommand(spec);
     }
 
     @Command(name = "status", description = "Shows installation status of client bundles. Never starts runtime.")
@@ -169,7 +169,7 @@ public final class ClientCommand implements Callable<Integer> {
         }
         var err = spec.commandLine().getErr();
         var refusal = new OperatorRefusedException("client", response);
-        err.println(MessageCatalogue.format(locale, failedKey, Map.of("reason", refusal.message(locale))));
+        err.println(OperatorStyle.refused(MessageCatalogue.format(locale, failedKey, Map.of("reason", refusal.message(locale)))));
         err.flush();
         return refusal.exitCode();
     }

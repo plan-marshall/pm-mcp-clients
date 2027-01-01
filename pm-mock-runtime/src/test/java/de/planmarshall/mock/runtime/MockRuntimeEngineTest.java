@@ -2200,6 +2200,22 @@ class MockRuntimeEngineTest {
     }
 
     @Test
+    @DisplayName("a status whose route was found before the scenario was switched is the new scenario's as a whole")
+    void statusOfASwitchedScenarioMixesNoTwoScenarios() {
+        engine.switchScenario(StandardScenarios.FULLY_ONBOARDED);
+        var foundBefore = assertInstanceOf(Map.class, registry.resolve(StandardScenarios.FULLY_ONBOARDED)
+                .route("GET", "/api/v1/status").representation());
+        engine.switchScenario(StandardScenarios.ONBOARDING);
+        var ownRoute = assertInstanceOf(Map.class, registry.resolve(StandardScenarios.ONBOARDING)
+                .route("GET", "/api/v1/status").representation());
+
+        var status = engine.statusOfTheScenario(foundBefore);
+
+        assertNotEquals(foundBefore.get("machine"), ownRoute.get("machine"), "the two scenarios differ in the machine");
+        assertEquals(engine.statusOfTheScenario(ownRoute), status);
+    }
+
+    @Test
     @DisplayName("completing project setup makes the enrolled project ready in the explorer read")
     void completingProjectSetupMakesEnrolledProjectReady() throws Exception {
         engine.switchScenario(StandardScenarios.PROJECTS_AND_START);

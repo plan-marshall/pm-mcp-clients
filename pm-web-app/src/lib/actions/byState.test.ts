@@ -213,12 +213,15 @@ describe('actsFor', () => {
     }
 
     const updateAvailable = actsFor('runtime', 'update_available');
-    for (const id of ['upgrade', 'stop', 'restart']) {
+    for (const id of ['stop', 'restart']) {
       const act = updateAvailable.find((candidate) => candidate.id === id);
       expect(act?.destructive, `${id} must be marked destructive`).toBe(true);
       expect(act?.role).toBe('overflow');
     }
-    expect(primaries(updateAvailable)).toEqual([]);
+    // An upgrade deletes nothing (WR2-243): it is the one primary act of this state, in plain view.
+    const upgrade = updateAvailable.find((candidate) => candidate.id === 'upgrade');
+    expect(upgrade?.destructive).toBeUndefined();
+    expect(primaries(updateAvailable).map((act) => act.id)).toEqual(['upgrade']);
   });
 });
 
@@ -267,9 +270,9 @@ describe('tableActIds and handledActIds', () => {
     }
 
     expect(EPIC_ACTS.ended.some((act) => act.id === 'settings')).toBe(false);
-    expect(actsFor('epic', 'ended', [{ action: 'chat', available: true }]).map((a) => a.id)).not.toContain(
-      'settings',
-    );
+    expect(
+      actsFor('epic', 'ended', [{ action: 'chat', available: true }]).map((a) => a.id),
+    ).not.toContain('settings');
     expect(actsFor('epic', 'ended', []).map((a) => a.id)).not.toContain('settings');
   });
 });

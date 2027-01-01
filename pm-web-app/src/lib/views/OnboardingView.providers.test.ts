@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import OnboardingView from './OnboardingView.svelte';
 import { runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
@@ -27,10 +28,11 @@ vi.mock('../utils/loopback', async (original) => ({
 }));
 
 /**
- * @param stateId the state id of the scenario
+ * @param stateId the state as the scenario keys it; a later run's is `<state id>@later…`
  * @param over members the case replaces
  * @param name the scenario to read
- * @returns the state as the view receives it, flat, with the operator envelope beside it
+ * @returns the state as the view receives it, flat, with the operator envelope beside it, under
+ *   the id the mock serves: the key without the mark of a later run
  */
 function scenarioState(
   stateId: string,
@@ -42,11 +44,11 @@ function scenarioState(
   const representation = state.representation as { facts?: Record<string, unknown> };
   const links: Record<string, { href: string; next: string }> = {};
   for (const [id, link] of Object.entries(state.links ?? {})) {
-    links[id] = { href: link.href ?? '', next: link.next };
+    links[id] = { href: link.href ?? '', next: link.next.split('@')[0] };
   }
   return {
     scope: 'machine',
-    state: stateId,
+    state: stateId.split('@')[0],
     summary: '',
     ...(representation.facts ?? {}),
     links,
@@ -76,7 +78,13 @@ function ownState(
     state: stateId,
     summary: '',
     ...facts,
-    links: Object.fromEntries(links.map((id) => [id, { href: `/x/${id}`, next: stateId }])),
+    // The way back of a later run leads to the settings, as the scenario's states name it.
+    links: Object.fromEntries(
+      links.map((id) => [
+        id,
+        { href: `/x/${id}`, next: id === 'back' ? 'settings.choose' : stateId },
+      ]),
+    ),
     operator: { links: links.map((id) => ({ id, preselected: id === preselected })) },
     completed_steps: 0,
   } as OnboardingState;
@@ -131,14 +139,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('a token a provider needs (sonar.key, providers.credentials)', () => {
-  it.each(['sonar.key', 'providers.credentials'])(
-    'draws %s as an input state, never as a read-only status (WR2-018)',
-    (stateId) => {
-      expect(INPUT_STATES[stateId]).toBe('provider-token');
-      expect(screenNameFor(stateId)).toBe('provider-token');
-    },
-  );
+describe('a token a provider needs (providers.credentials)', () => {
+  it('draws providers.credentials as an input state, never as a read-only status (WR2-018)', () => {
+    expect(INPUT_STATES['providers.credentials']).toBe('provider-token');
+    expect(screenNameFor('providers.credentials')).toBe('provider-token');
+  });
 
   it('shows the masked field with the one act Store and check it (WR2-018)', () => {
     arrange(scenarioState('providers.credentials'));
@@ -178,15 +183,17 @@ describe('a token a provider needs (sonar.key, providers.credentials)', () => {
     expect(screen.getByLabelText('Token')).toHaveValue('');
   });
 
-  it('sends the token of sonar.key under the name token where the link names no field (WR2-018)', async () => {
-    arrange(scenarioState('sonar.key'));
+  it('sends the token under the name token where the link names no field (WR2-018)', async () => {
+    arrange(
+      ownState('providers.credentials', { provider: 'SonarCloud' }, ['set:sonar'], 'set:sonar'),
+    );
     const step = stepSpy();
 
     render(OnboardingView);
     await fireEvent.input(screen.getByLabelText('Token'), { target: { value: 'squ_9' } });
     await fireEvent.click(screen.getByRole('button', { name: 'Store and check it' }));
 
-    await waitFor(() => expect(step).toHaveBeenCalledWith('set', { token: 'squ_9' }));
+    await waitFor(() => expect(step).toHaveBeenCalledWith('set:sonar', { token: 'squ_9' }));
   });
 
   it('names the field the link asks for, where it is not token (WR2-018)', async () => {
@@ -240,7 +247,7 @@ describe('a token a provider needs (sonar.key, providers.credentials)', () => {
 
     render(OnboardingView);
 
-    expect(screen.getByRole('button', { name: 'Speichere und prüfe ihn' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Speichere und prüfe es' })).toBeInTheDocument();
   });
 });
 
@@ -275,39 +282,7 @@ describe('the choice of the providers (providers.select)', () => {
   });
 });
 
-describe('the consent of one provider', () => {
-  /** The consent of the GitHub CLI, as the runtime serves it: the kind of every provider check. */
-  const GITHUB_CONSENT = ownState(
-    'github.consent',
-    {
-      summary: 'Check the GitHub CLI?',
-      kind: 'verify_providers',
-      runs: 'gh auth status',
-      never: 'changes anything at the provider',
-      tokens: 'none',
-    },
-    ['yes', 'yes_remember', 'no'],
-    'yes',
-  );
-
-  it('names the act after the question of its state, not after the kind (WR2-205)', () => {
-    arrange(GITHUB_CONSENT);
-
-    render(OnboardingView);
-
-    expect(filledActs().map((act) => act.textContent?.trim())).toEqual(['Check the GitHub CLI']);
-    expect(screen.queryByRole('button', { name: 'Check the providers' })).toBeNull();
-  });
-
-  it('names the act in German in the du form (WR2-205)', () => {
-    speak('de');
-    arrange(GITHUB_CONSENT);
-
-    render(OnboardingView);
-
-    expect(filledActs().map((act) => act.textContent?.trim())).toEqual(['Prüfe die GitHub-CLI']);
-  });
-
+describe('the act of a consent', () => {
   it('keeps the kind’s act for a consent whose state has none of its own (WR2-205)', () => {
     arrange(scenarioState('providers.verify-consent'));
 
@@ -413,6 +388,27 @@ describe('the end of the provider check (providers.verified)', () => {
     expect(filledActs().map((act) => act.textContent?.trim())).toEqual(['Continue']);
   });
 
+  it('offers Continue alone: the settings are where it leads, so no second act opens them', async () => {
+    arrange(scenarioState('providers.verified'), true);
+    const step = stepSpy();
+
+    render(OnboardingView);
+
+    const acts = within(screen.getByTestId('providers-verified')).getAllByRole('button');
+    expect(acts.map((act) => act.textContent?.trim())).toEqual(['Continue']);
+    await fireEvent.click(acts[0]);
+    await waitFor(() => expect(step).toHaveBeenCalledWith('done', {}));
+  });
+
+  it('keeps the way to the settings where the state offers no Continue', () => {
+    arrange(ownState('providers.verified', {}, ['settings']), true);
+
+    render(OnboardingView);
+
+    const acts = within(screen.getByTestId('providers-verified')).getAllByRole('button');
+    expect(acts.map((act) => act.textContent?.trim())).toEqual(['Open the machine settings']);
+  });
+
   it('says which provider is not ready, with its cause, and counts the plans (WR2-208)', () => {
     arrange(
       ownState(
@@ -449,11 +445,11 @@ describe('the end of the provider check (providers.verified)', () => {
   });
 });
 
-describe('a later run from the settings (store.reconfigure, providers.reconfigure, catalogue.reconfigure)', () => {
+describe('a later run from the settings (the store, the providers, the models)', () => {
   it.each(['onboarding', 'fully-onboarded'] as const)(
     'shows both stores of a later run as in the first run, the present one chosen (WR2-019, %s)',
     (name) => {
-      arrange(scenarioState('store.reconfigure', {}, name), true);
+      arrange(scenarioState('store.choose@later', {}, name), true);
 
       render(OnboardingView);
 
@@ -469,7 +465,7 @@ describe('a later run from the settings (store.reconfigure, providers.reconfigur
   );
 
   it('chooses the present store, not the recommended one, and records what is chosen then (WR2-019)', async () => {
-    const state = scenarioState('store.reconfigure', { current: 'file' });
+    const state = scenarioState('store.choose@later', { current: 'file' });
     arrange(state, true);
     const step = stepSpy();
 
@@ -486,11 +482,11 @@ describe('a later run from the settings (store.reconfigure, providers.reconfigur
 
   it.each([
     // Neither the list nor the recorded value arrived: only then is nothing known.
-    ['store.reconfigure', {}],
-    ['providers.reconfigure', { without: '', providers: [] }],
-    ['catalogue.reconfigure', { models: [] }],
-    ['roles.reconfigure', { set: '', roles: [] }],
-    ['harness.reconfigure', { add: '', remove: '', default: 'claude' }],
+    ['store.choose', {}],
+    ['providers.select', { without: '', providers: [] }],
+    ['catalogue.select', { models: [] }],
+    ['roles.review', { set: '', roles: [] }],
+    ['harness.choose', { add: '', remove: '', default: 'claude' }],
   ] as [string, Record<string, unknown>][])(
     'says that the recorded values of %s could not be read, and offers only the way back (WR2-019, WR2-221)',
     async (stateId, facts) => {
@@ -516,7 +512,7 @@ describe('a later run from the settings (store.reconfigure, providers.reconfigur
 
   it('shows a recorded value that names one entry twice as two rows', () => {
     arrange(
-      ownState('catalogue.reconfigure', { allow: 'opus-5.5,opus-5.5' }, ['back', 'set'], 'set'),
+      ownState('catalogue.select', { allow: 'opus-5.5,opus-5.5' }, ['back', 'set'], 'set'),
       true,
     );
 
@@ -532,7 +528,7 @@ describe('a later run from the settings (store.reconfigure, providers.reconfigur
 
   it('says it in German (WR2-221)', () => {
     speak('de');
-    arrange(ownState('providers.reconfigure', { providers: [] }, ['back', 'set'], 'set'), true);
+    arrange(ownState('providers.select', { providers: [] }, ['back', 'set'], 'set'), true);
 
     render(OnboardingView);
 
@@ -544,7 +540,7 @@ describe('a later run from the settings (store.reconfigure, providers.reconfigur
   it.each(['onboarding', 'fully-onboarded'] as const)(
     'proposes the recorded providers of a later run, and records what stays ticked (WR2-221, %s)',
     async (name) => {
-      arrange(scenarioState('providers.reconfigure', {}, name), true);
+      arrange(scenarioState('providers.select@later', {}, name), true);
       const step = stepSpy();
 
       render(OnboardingView);
@@ -570,7 +566,7 @@ describe('a later run from the settings (store.reconfigure, providers.reconfigur
   it.each(['onboarding', 'fully-onboarded'] as const)(
     'proposes the recorded models of a later run (WR2-221, %s)',
     (name) => {
-      arrange(scenarioState('catalogue.reconfigure', {}, name), true);
+      arrange(scenarioState('catalogue.select@later', {}, name), true);
 
       render(OnboardingView);
 
@@ -705,7 +701,7 @@ describe('the review of the providers screens (PLAN-UI3-10, onboarding lane)', (
   });
 
   it('ticks no provider in a later run that records none in use (P4)', () => {
-    arrange(scenarioState('providers.reconfigure', { use: '' }), true);
+    arrange(scenarioState('providers.select@later', { use: '' }), true);
 
     render(OnboardingView);
 
@@ -715,16 +711,38 @@ describe('the review of the providers screens (PLAN-UI3-10, onboarding lane)', (
   });
 
   it.each([
-    ['store.reconfigure', { current: 'os' }, ['os'], 'Keep the tokens in os', { current: 'os' }],
+    // A kind of store is written in words; the act still sends the kind the state named.
     [
-      'providers.reconfigure',
+      'store.choose',
+      { current: 'os' },
+      ["The operating system's store"],
+      "Keep the tokens in the operating system's store",
+      { current: 'os' },
+    ],
+    [
+      'store.choose',
+      { current: 'file' },
+      ['Files on this machine'],
+      'Keep the tokens in files on this machine',
+      { current: 'file' },
+    ],
+    // A store this app has no words for stands as the state names it.
+    [
+      'store.choose',
+      { current: 'Vault of the team' },
+      ['Vault of the team'],
+      'Keep the tokens in Vault of the team',
+      { current: 'Vault of the team' },
+    ],
+    [
+      'providers.select',
       { use: 'github, sonar', without: '' },
       ['github', 'sonar'],
       'Use 2 providers',
       {},
     ],
     [
-      'catalogue.reconfigure',
+      'catalogue.select',
       { allow: 'claude/opus-5.5,opencode/qwen-coder-32b' },
       ['claude/opus-5.5', 'opencode/qwen-coder-32b'],
       'Allow 2 models',
@@ -757,8 +775,8 @@ describe('the review of the providers screens (PLAN-UI3-10, onboarding lane)', (
   );
 
   it.each([
-    ['providers.reconfigure', { use: '' }],
-    ['catalogue.reconfigure', { allow: '' }],
+    ['providers.select', { use: '' }],
+    ['catalogue.select', { allow: '' }],
   ] as [string, Record<string, unknown>][])(
     'says of %s that nothing is recorded where the value is empty, and offers only the way back (P9)',
     (stateId, facts) => {
@@ -780,7 +798,7 @@ describe('the review of the providers screens (PLAN-UI3-10, onboarding lane)', (
 
   it('says what is recorded in German (P9)', () => {
     speak('de');
-    arrange(ownState('store.reconfigure', { current: 'file' }, ['back', 'set'], 'set'), true);
+    arrange(ownState('store.choose', { current: 'file' }, ['back', 'set'], 'set'), true);
 
     render(OnboardingView);
 
@@ -789,10 +807,32 @@ describe('the review of the providers screens (PLAN-UI3-10, onboarding lane)', (
     );
   });
 
+  it.each([
+    [
+      'os',
+      'Der Speicher des Betriebssystems',
+      'Die Tokens im Speicher des Betriebssystems behalten',
+    ],
+    ['file', 'Dateien auf dieser Maschine', 'Die Tokens in Dateien auf dieser Maschine behalten'],
+  ])('writes the recorded kind of store %s in German words', (kind, row, act) => {
+    speak('de');
+    arrange(ownState('store.choose', { current: kind }, ['back', 'set'], 'set'), true);
+
+    render(OnboardingView);
+
+    const card = screen.getByTestId('later-run-recorded');
+    expect(
+      within(card)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent?.trim()),
+    ).toEqual([row]);
+    expect(within(card).getByRole('button', { name: act })).toBeVisible();
+  });
+
   it.each(['onboarding', 'fully-onboarded'] as const)(
     'shows the recorded roles of a later run (P8, %s)',
     (name) => {
-      arrange(scenarioState('roles.reconfigure', {}, name), true);
+      arrange(scenarioState('roles.review@later', {}, name), true);
 
       render(OnboardingView);
 
@@ -839,5 +879,187 @@ describe('the review of the providers screens (PLAN-UI3-10, onboarding lane)', (
     expect(screen.getByTestId('provider-token')).toHaveTextContent(
       'Stored in the credential store of this machine (Files in ~/.plan-marshall-mcp/credentials/); it is never shown again and never reaches a model or a log.',
     );
+  });
+});
+
+describe('a token belongs to the provider it was typed for (PLAN-UI3-27)', () => {
+  /**
+   * @param id the provider's id, the key its token is stored under
+   * @param name the provider's name
+   * @returns the state that asks for the provider's token, as the scenario's does for SonarCloud
+   */
+  function tokenState(id: string, name: string): OnboardingState {
+    return ownState(
+      'providers.credentials',
+      { provider: name, provider_id: id, store: 'macOS Keychain' },
+      ['back', `set:${id}`],
+      `set:${id}`,
+    );
+  }
+
+  /**
+   * @param id the provider's id
+   * @param name the provider's name
+   * @returns the state of the provider's failed check
+   */
+  function failedState(id: string, name: string): OnboardingState {
+    return ownState(
+      'providers.failed',
+      { provider: name, provider_id: id, cause: '401' },
+      ['fix_credential', 'check_again', 'continue_without'],
+      'fix_credential',
+    );
+  }
+
+  /** @param state the state a read finds: the same id, answered elsewhere meanwhile */
+  function readFinds(state: OnboardingState): void {
+    runtimeStore.update((store) => ({
+      ...store,
+      onboarding: state,
+      currentState: state as never,
+    }));
+  }
+
+  it('empties the field and sends nothing when the state names another provider under a typed token', async () => {
+    arrange(tokenState('github', 'GitHub'));
+    const step = stepSpy();
+    render(OnboardingView);
+    await fireEvent.input(screen.getByLabelText('Token'), { target: { value: 'ghp_typed' } });
+
+    // The terminal stored GitHub's token: the same state now asks for SonarCloud's.
+    readFinds(tokenState('sonar', 'SonarCloud'));
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'SonarCloud needs a token' })).toBeInTheDocument(),
+    );
+
+    const field = screen.getByLabelText('Token');
+    expect(field).toHaveValue('');
+    expect(field).toHaveAttribute('type', 'password');
+    const act = screen.getByRole('button', { name: 'Store and check it' });
+    expect(act).toHaveAttribute('aria-disabled', 'true');
+    await fireEvent.click(act);
+    await fireEvent.keyDown(field, { key: 'Enter' });
+    // What is sent next is what is typed now: the one call, which carries nothing of GitHub's.
+    await fireEvent.focus(field);
+    await fireEvent.input(field, { target: { value: 'squ_now' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Store and check it' }));
+    await waitFor(() => expect(step).toHaveBeenCalledWith('set:sonar', { token: 'squ_now' }));
+    expect(step).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(step.mock.calls)).not.toContain('ghp_typed');
+  });
+
+  it('takes nothing into the next provider’s field until it is focused anew: the rest of a token typed for the one before lands nowhere', async () => {
+    arrange(tokenState('github', 'GitHub'));
+    const step = stepSpy();
+    render(OnboardingView);
+    await fireEvent.input(screen.getByLabelText('Token'), { target: { value: 'ghp_ty' } });
+    readFinds(tokenState('sonar', 'SonarCloud'));
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'SonarCloud needs a token' })).toBeInTheDocument(),
+    );
+    const field = screen.getByLabelText('Token');
+
+    // The keys that were on their way for GitHub, and the Enter that ends them.
+    await fireEvent.input(field, { target: { value: 'ped' } });
+    await fireEvent.keyDown(field, { key: 'Enter' });
+
+    await waitFor(() => expect(field).toHaveValue(''));
+    expect(screen.getByRole('button', { name: 'Store and check it' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(step).not.toHaveBeenCalled();
+    // A focus the operator gives the field is the new start: what is typed then is this provider's.
+    await fireEvent.focus(field);
+    await fireEvent.input(field, { target: { value: 'squ_now' } });
+    await fireEvent.keyDown(field, { key: 'Enter' });
+    await waitFor(() => expect(step).toHaveBeenCalledWith('set:sonar', { token: 'squ_now' }));
+    expect(step).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes what is typed into the next provider’s field at once where nothing was typed for the one before', async () => {
+    arrange(tokenState('github', 'GitHub'));
+    const step = stepSpy();
+    render(OnboardingView);
+    await tick();
+    readFinds(tokenState('sonar', 'SonarCloud'));
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'SonarCloud needs a token' })).toBeInTheDocument(),
+    );
+
+    await fireEvent.input(screen.getByLabelText('Token'), { target: { value: 'squ_now' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Store and check it' }));
+
+    await waitFor(() => expect(step).toHaveBeenCalledWith('set:sonar', { token: 'squ_now' }));
+  });
+
+  it('masks the field of the next provider again, whatever the reveal stood at', async () => {
+    arrange(tokenState('github', 'GitHub'));
+    render(OnboardingView);
+    await fireEvent.click(screen.getByRole('button', { name: 'Reveal secret' }));
+    await fireEvent.input(screen.getByLabelText('Token'), { target: { value: 'ghp_typed' } });
+
+    readFinds(tokenState('sonar', 'SonarCloud'));
+
+    await waitFor(() => expect(screen.getByLabelText('Token')).toHaveAttribute('type', 'password'));
+    expect(screen.getByLabelText('Token')).toHaveValue('');
+  });
+
+  it('keeps what is typed while the same provider is read again', async () => {
+    arrange(tokenState('sonar', 'SonarCloud'));
+    render(OnboardingView);
+    const field = screen.getByLabelText('Token');
+    await fireEvent.input(field, { target: { value: 'squ_typed' } });
+
+    readFinds(tokenState('sonar', 'SonarCloud'));
+    await tick();
+
+    expect(screen.getByLabelText('Token')).toBe(field);
+    expect(field).toHaveValue('squ_typed');
+  });
+
+  it('closes the token entry of a failed provider when the state names another, and stores nothing of it', async () => {
+    arrange(failedState('github', 'GitHub'));
+    const store = vi.spyOn(apiClient, 'setCredential').mockResolvedValue(undefined);
+    stepSpy();
+    render(OnboardingView);
+    await fireEvent.click(screen.getByTestId('providers-failed-enter-token'));
+    await fireEvent.input(screen.getByTestId('credential-secret-input'), {
+      target: { value: 'ghp_typed' },
+    });
+
+    readFinds(failedState('sonar', 'SonarCloud'));
+    await waitFor(() =>
+      expect(screen.getByTestId('providers-failed')).toHaveTextContent('SonarCloud'),
+    );
+
+    // The entry of GitHub is gone with what was typed in it; SonarCloud's opens empty.
+    expect(screen.queryByTestId('credential-entry')).toBeNull();
+    await fireEvent.click(screen.getByTestId('providers-failed-enter-token'));
+    const field = screen.getByTestId('credential-secret-input');
+    expect(field).toHaveValue('');
+    await fireEvent.input(field, { target: { value: 'squ_now' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Store the secret' }));
+    await waitFor(() => expect(store).toHaveBeenCalledWith('sonar', 'squ_now'));
+    expect(store).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(store.mock.calls)).not.toContain('ghp_typed');
+  });
+
+  it('says that the token is stored although its entry closes at once', async () => {
+    arrange(failedState('sonar', 'SonarCloud'));
+    vi.spyOn(apiClient, 'setCredential').mockResolvedValue(undefined);
+    // The check that follows is still under way: the state stays for the moment.
+    vi.spyOn(apiClient, 'stepOnboarding').mockReturnValue(new Promise(() => {}));
+    render(OnboardingView);
+    const status = within(screen.getByTestId('providers-failed-stored')).getByRole('status');
+    expect(status).toHaveTextContent('');
+    await fireEvent.click(screen.getByTestId('providers-failed-enter-token'));
+    await fireEvent.input(screen.getByTestId('credential-secret-input'), {
+      target: { value: 'squ_now' },
+    });
+    await fireEvent.click(screen.getByRole('button', { name: 'Store the secret' }));
+
+    await waitFor(() => expect(screen.queryByTestId('credential-entry')).toBeNull());
+    expect(status).toHaveTextContent('Stored on this machine.');
   });
 });

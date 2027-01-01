@@ -67,7 +67,9 @@ async function allowMethods(
   request,
   { provider = false, model = '~/models/ggml-small.bin' } = {},
 ) {
-  expect((await request.post(`${MOCK_RUNTIME_URL}/mock/goto/roles.reconfigure`)).ok()).toBeTruthy();
+  expect(
+    (await request.post(`${MOCK_RUNTIME_URL}/mock/goto/roles.review@later`)).ok(),
+  ).toBeTruthy();
   await page.goto('/onboarding');
   await page.getByTestId('speech-choose').click();
   await page.getByTestId('speech-method-local-check').check();

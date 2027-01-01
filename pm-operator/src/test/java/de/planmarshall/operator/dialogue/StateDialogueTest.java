@@ -27,6 +27,8 @@ import java.io.PrintWriter;
 import java.io.StringReader;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -37,15 +39,19 @@ import java.util.stream.Stream;
 import org.jline.reader.LineReaderBuilder;
 import org.jline.terminal.impl.DumbTerminal;
 
+import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.onboarding.OnboardingAspect;
 import de.planmarshall.api.resource.ApiErrorCode;
+import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.AsciiOutput;
+import de.planmarshall.operator.OperatorContext;
 import de.planmarshall.operator.OperatorRefusedException;
 import de.planmarshall.operator.StartPrompt;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -70,11 +76,23 @@ class StateDialogueTest {
     private static final class FakeSource implements StateDialogue.Source {
 
         private final List<StateDialogue.Frame> frames;
+        private boolean later;
         private final List<String> sent = new ArrayList<>();
         private int index;
 
         FakeSource(StateDialogue.Frame... frames) {
             this.frames = List.of(frames);
+        }
+
+        /** @return this source, reporting its states as a later run of an aspect */
+        FakeSource later() {
+            later = true;
+            return this;
+        }
+
+        @Override
+        public boolean laterRun() {
+            return later;
         }
 
         @Override
@@ -246,17 +264,28 @@ class StateDialogueTest {
     }
 
     @Test
-    @DisplayName("names a provider check as step 7 of 8 where six steps are reported as done")
+    @DisplayName("names the consent of the provider check as step 7 of 8 where six steps are reported as done")
     void namesAProviderCheckAsTheProvidersStep() throws Exception {
         var frame = StateDialogue.fromJson("""
-                            {"state":"github.consent","completed_steps":6,
-                             "operator":{"state":{"state_id":"github.consent","kind":"operator_wait"},
-                               "facts":{"summary":"Check the GitHub CLI?"},
+                            {"state":"providers.verify-consent","completed_steps":6,
+                             "operator":{"state":{"state_id":"providers.verify-consent","kind":"operator_wait"},
+                               "facts":{"summary":"Check the providers with their tokens?","kind":"verify_providers"},
                                "links":[{"id":"no","method":"POST"},{"id":"yes","method":"POST","preselected":true}]}}
                             """, 8, false);
 
-        assertEquals("[7/8] Providers \u00b7 Check the GitHub CLI?",
+        assertEquals("[7/8] Providers \u00b7 Check the providers with their tokens?",
                             dialogue(new FakeSource(frame), "", new StringWriter()).stepLine(frame));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"github.consent", "github.check", "sonar.key"})
+    @DisplayName("names no step for a state of a family the engine's catalogue does not have")
+    void namesNoStepForAStateOfNoFamily(String stateId) throws Exception {
+        var frame = StateDialogue.fromJson("""
+                            {"state":"%s","completed_steps":6,"summary":"A state","links":{"yes":{"href":"/yes"}}}
+                            """.formatted(stateId), 8, false);
+
+        assertEquals("", dialogue(new FakeSource(frame), "", new StringWriter()).stepName(frame));
     }
 
     @Test
@@ -1016,12 +1045,12 @@ class StateDialogueTest {
     @DisplayName("the primary link is asked as {action}? [Enter], ? explains every state with its title, and a later run has no [1/1]")
     void frameTextsFollowTheDesign() throws Exception {
         var frame = StateDialogue.fromJson("""
-                            {"state":"language.reconfigure","operator":{"state":{"state_id":"language.reconfigure","kind":"operator_wait"},
+                            {"state":"language.choose","operator":{"state":{"state_id":"language.choose","kind":"operator_wait"},
                               "facts":{"summary":"The interface and model languages run again","interface":"en","model":"same"},
                               "links":[{"id":"back","rel":"abort","method":"POST"},
                                 {"id":"set","rel":"submit","method":"POST","preselected":true}]}}
                             """, 1, false);
-        var source = new RecordingSource(frame, completed());
+        var source = new RecordingSource(frame, completed()).later();
         var writer = new StringWriter();
         dialogue(source, "?\n\n", writer).run();
         var output = writer.toString();
@@ -1032,7 +1061,124 @@ class StateDialogueTest {
                             () -> assertTrue(output.contains("Change the languages again    Keys:"), output),
                             () -> assertTrue(output.contains("b) Back"), output),
                             () -> assertEquals("Language \u00b7 Change the languages again",
-                                                dialogue(new FakeSource(frame), "", new StringWriter()).stepLine(frame)));
+                                                dialogue(new FakeSource(frame).later(), "", new StringWriter()).stepLine(frame)));
+    }
+
+    @ParameterizedTest(name = "{0} draws {3} until {2} leads to {4}")
+    @CsvSource(delimiter = ';', value = {
+                        "change:language;language.choose;set;Change the languages again;auto.result",
+                        "change:store;store.choose;set;Change the credential store again;auto.result",
+                        "change:defaults;defaults.review;back;Change how plans run;settings.choose"})
+    @DisplayName("a change opened from the automatic run's result draws the later run's title until the run returns from it")
+    void aChangeOfTheResultDrawsTheLaterTitle(String change, String entered, String leaving, String title,
+                        String left, @TempDir Path home) throws Exception {
+        try (var fixture = RuntimeFixture.create()) {
+            answerLinksFromTheResult(fixture, Map.of(change, entered, leaving, left));
+            var context = new OperatorContext(fixture.environment(), home, true);
+            var source = new OnboardingSource(context.runtime(true), context.gate());
+            var dialogue = dialogue(source, "", new StringWriter());
+
+            var result = source.fetch();
+            var atTheResult = source.laterRun();
+            var changed = source.choose(change);
+            var inTheChange = source.laterRun();
+            var shown = dialogue.title(changed);
+            var returned = source.choose(leaving);
+
+            assertAll(
+                                () -> assertEquals("auto.result", result.stateId()),
+                                () -> assertFalse(atTheResult, "the result itself is of the first run"),
+                                () -> assertEquals(entered, changed.stateId()),
+                                () -> assertTrue(inTheChange),
+                                () -> assertEquals(title, shown),
+                                () -> assertEquals(left, returned.stateId()),
+                                () -> assertFalse(source.laterRun(), "the run returned from the change"));
+        }
+    }
+
+    @Test
+    @DisplayName("an aspect opened again from the settings a change of the result stepped out to is a later run as well")
+    void anAspectOpenedFromTheSettingsAfterAChangeDrawsTheLaterTitle(@TempDir Path home) throws Exception {
+        try (var fixture = RuntimeFixture.create()) {
+            answerLinksFromTheResult(fixture, Map.of("change:language", LANGUAGE, "back", "settings.choose",
+                                "reconfigure:language", LANGUAGE, "set", "settings.choose"));
+            var context = new OperatorContext(fixture.environment(), home, true);
+            var source = new OnboardingSource(context.runtime(true), context.gate());
+            var dialogue = dialogue(source, "", new StringWriter());
+            source.fetch();
+            source.choose("change:language");
+            source.choose("back");
+            var atTheSettings = source.laterRun();
+
+            var opened = source.choose("reconfigure:language");
+            var inTheAspect = source.laterRun();
+            var shown = dialogue.title(opened);
+            source.choose("set");
+
+            assertAll(
+                                () -> assertFalse(atTheSettings, "the settings are no aspect's run"),
+                                () -> assertTrue(inTheAspect),
+                                () -> assertEquals("Change the languages again", shown),
+                                () -> assertFalse(source.laterRun(), "the aspect returned to the settings"));
+        }
+    }
+
+    @ParameterizedTest(name = "facts {0}: a later run {1}")
+    @CsvSource(delimiter = ';', value = {
+                        "{\"aspect\":\"language\"};true;Change the languages again",
+                        "{\"aspect\":\" \"};false;Choose your languages",
+                        "{};false;Choose your languages"})
+    @DisplayName("a setup started again inside a change knows the later run by the aspect the state serves")
+    void aSetupStartedAgainInsideAChangeDrawsTheLaterTitle(String facts, boolean later, String title,
+                        @TempDir Path home) throws Exception {
+        try (var fixture = RuntimeFixture.create()) {
+            answerLinksFrom(fixture, LANGUAGE, facts, Map.of("set", "auto.result"));
+            var context = new OperatorContext(fixture.environment(), home, true);
+            var source = new OnboardingSource(context.runtime(true), context.gate());
+
+            var fetched = source.fetch();
+            var inTheAspect = source.laterRun();
+            var shown = dialogue(source, "", new StringWriter()).title(fetched);
+            source.choose("set");
+
+            assertAll(
+                                () -> assertEquals(later, inTheAspect),
+                                () -> assertEquals(title, shown),
+                                () -> assertFalse(source.laterRun(), "the result is of the first run"));
+        }
+    }
+
+    /**
+     * Lets the fixture's runtime stand in {@code auto.result} and answer each link with the state the
+     * map names for it.
+     *
+     * @param fixture the runtime fixture
+     * @param states  the state each link leads to
+     */
+    private static void answerLinksFromTheResult(RuntimeFixture fixture, Map<String, String> states)
+                        throws IOException {
+        answerLinksFrom(fixture, "auto.result", "{}", states);
+    }
+
+    /**
+     * @param fixture    the runtime fixture
+     * @param start      the state the runtime stands in
+     * @param startFacts the facts that state serves, as a JSON object
+     * @param states     the state each link leads to
+     */
+    private static void answerLinksFrom(RuntimeFixture fixture, String start, String startFacts,
+                        Map<String, String> states) throws IOException {
+        var self = ProcessHandle.current();
+        Files.createDirectories(fixture.paths().stateDir());
+        Files.writeString(fixture.paths().runtimeRecord(), "{\"pid\":" + self.pid()
+                            + ",\"start_instant\":\"" + self.info().startInstant().orElseThrow() + "\"}");
+        fixture.start((request, response) -> {
+            var body = request.bodyText().isBlank() ? null : JsonTree.asObject(JsonTree.parse(request.bodyText()));
+            var state = body == null ? start : states.get(JsonTree.string(body, "link"));
+            response.json(200, ("{\"state\":\"%1$s\",\"operator\":{\"state\":{\"state_id\":\"%1$s\","
+                                + "\"kind\":\"operator_wait\"},\"facts\":%2$s,\"links\":[]}}")
+                                .formatted(state, body == null ? startFacts : "{}"));
+        });
     }
 
     @Test
@@ -1288,12 +1434,24 @@ class StateDialogueTest {
     private static final class RecordingSource implements StateDialogue.Source {
 
         private final List<StateDialogue.Frame> frames;
+        private boolean later;
         private final List<String> sent = new ArrayList<>();
         private final List<Map<String, Object>> bodies = new ArrayList<>();
         private int index;
 
         RecordingSource(StateDialogue.Frame... frames) {
             this.frames = List.of(frames);
+        }
+
+        /** @return this source, reporting its states as a later run of an aspect */
+        RecordingSource later() {
+            later = true;
+            return this;
+        }
+
+        @Override
+        public boolean laterRun() {
+            return later;
         }
 
         @Override

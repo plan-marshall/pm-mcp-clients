@@ -161,6 +161,33 @@
   }
 
   /**
+   * Sends the value the conflict refused once more, as _Apply again_ asks. A value the runtime
+   * applied is the server's from then on: the field stops counting as changed, also where the
+   * value was the removal of the plan's own one, which the record answers with the inherited value
+   * and never with the empty one that was sent.
+   */
+  async function applyAgain(): Promise<void> {
+    if (!conflict || !settings) return;
+    const { aspect, wantedValue, revision } = conflict;
+    const revisionBefore = settings.revision;
+    const applied = await onApplyAgain({
+      aspect,
+      value: wantedValue === '' ? null : wantedValue,
+      revision,
+    });
+    if (applied !== true) return;
+    if (settings.revision === revisionBefore) {
+      // The record is read again after this answer: the reseed takes its value for the applied one.
+      seeded = { ...seeded, [aspect]: wantedValue };
+      appliedAspects = new Set([...appliedAspects, aspect]);
+    } else if (chosen[aspect] === wantedValue) {
+      // The record was read again before the answer, while the field still counted as pending: it
+      // shows the value now in force.
+      chosen = { ...chosen, [aspect]: seeded[aspect] ?? '' };
+    }
+  }
+
+  /**
    * Applies every changed field with the revision the dialogue's last applied answer carried, then
    * says it saved. The runtime answers each field on its own, so a conflict names the field it
    * belongs to.
@@ -272,12 +299,7 @@
           variant="primary"
           disabled={busy}
           data-testid="settings-conflict-apply-again"
-          onclick={() =>
-            onApplyAgain({
-              aspect: conflict.aspect,
-              value: conflict.wantedValue === '' ? null : conflict.wantedValue,
-              revision: conflict.revision,
-            })}
+          onclick={() => void applyAgain()}
         >
           {$t('control.settings.apply_again')}
         </Button>

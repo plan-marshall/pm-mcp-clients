@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
@@ -66,7 +67,9 @@ public class OperatorRefusedException extends IOException {
         /** A refusal of the API, with a code this client knows or a message beside an unknown one. */
         RUNTIME(null, List.of()),
         /** A condition found on this machine, or in the runtime's own answer, carrying no code. */
-        LOCAL("local", List.of(PART_CAUSE, PART_FIX)),
+        LOCAL("local", List.of()),
+        /** A refusal of the operator checks, which keeps the gate's sentence and its exit code. */
+        OPERATOR_CHECKS("local", List.of()),
         /** A 404 that names no code on a route the runtime does not know. */
         ROUTE_MISSING("route_missing", List.of(PART_TITLE, PART_CAUSE, PART_FIX)),
         /** A body that is no refusal this client can read: a page or a trace of another service. */
@@ -120,6 +123,9 @@ public class OperatorRefusedException extends IOException {
     private final @Nullable String reason;
     private final Kind kind;
     private final transient Map<String, String> arguments;
+    private final @Nullable String subjectKey;
+    private final transient Map<String, String> subjectParams;
+    private final int exitCode;
 
     /**
      * @param verb     the verb
@@ -138,6 +144,24 @@ public class OperatorRefusedException extends IOException {
         this.reason = parsed.reason();
         this.kind = parsed.kind();
         this.arguments = parsed.arguments();
+        this.subjectKey = null;
+        this.subjectParams = Map.of();
+        this.exitCode = PmOperator.EXIT_FAILURE;
+    }
+
+    private OperatorRefusedException(OperatorRefusedException refusal, String subjectKey,
+                        Map<String, String> subjectParams) {
+        this.verb = refusal.verb;
+        this.status = refusal.status;
+        this.code = refusal.code;
+        this.rawCode = refusal.rawCode;
+        this.serverMessage = refusal.serverMessage;
+        this.reason = refusal.reason;
+        this.kind = refusal.kind;
+        this.arguments = refusal.arguments();
+        this.subjectKey = subjectKey;
+        this.subjectParams = subjectParams;
+        this.exitCode = refusal.exitCode;
     }
 
     /**
@@ -145,14 +169,32 @@ public class OperatorRefusedException extends IOException {
      *                locale
      */
     public OperatorRefusedException(String message) {
+        this(message, Kind.LOCAL, PmOperator.EXIT_FAILURE);
+    }
+
+    /**
+     * A refusal of the operator checks, for a caller whose contract is an {@link IOException}: it
+     * keeps the gate's sentence, its exit code and its name in a machine-readable document
+     * ({@code 04-console.adoc}, the operator checks).
+     *
+     * @param refusal the gate's refusal
+     */
+    public OperatorRefusedException(OperatorSecurityException refusal) {
+        this(Objects.toString(refusal.getMessage(), ""), Kind.OPERATOR_CHECKS, refusal.exitCode());
+    }
+
+    private OperatorRefusedException(String message, Kind kind, int exitCode) {
         this.verb = null;
         this.status = 0;
         this.code = null;
         this.rawCode = null;
         this.serverMessage = TerminalSanitizer.sanitizeLine(message).strip();
         this.reason = null;
-        this.kind = Kind.LOCAL;
+        this.kind = kind;
         this.arguments = Map.of();
+        this.subjectKey = null;
+        this.subjectParams = Map.of();
+        this.exitCode = exitCode;
     }
 
     /**
@@ -184,6 +226,45 @@ public class OperatorRefusedException extends IOException {
         this.reason = null;
         this.kind = Kind.RUNTIME;
         this.arguments = Map.of();
+        this.subjectKey = null;
+        this.subjectParams = Map.of();
+        this.exitCode = PmOperator.EXIT_FAILURE;
+    }
+
+    /**
+     * Names what the request was about, so that a refusal which says "there is no such thing" names
+     * the thing, its kind and the command that lists its kind
+     * ({@code 03-dialogues.adoc#refusals}). Every other refusal keeps the texts of its own code.
+     *
+     * @param key    the catalogue key prefix of the subject's three texts ({@code .title},
+     *               {@code .cause}, {@code .fix})
+     * @param params the placeholder values of the three texts
+     * @return this refusal when it is no "not found" of the API, otherwise the same refusal with its
+     *         subject
+     */
+    public OperatorRefusedException about(String key, Map<String, String> params) {
+        if (code != ApiErrorCode.SCOPE_NOT_FOUND && code != ApiErrorCode.TARGET_NOT_FOUND) {
+            return this;
+        }
+        var clean = new LinkedHashMap<String, String>();
+        params.forEach((name, value) -> clean.put(name, TerminalSanitizer.sanitizeLine(value).strip()));
+        return new OperatorRefusedException(this, key, Map.copyOf(clean));
+    }
+
+    /**
+     * @return the catalogue key prefix of the subject's three texts, or {@code null} when the
+     *         refusal names no subject
+     */
+    @Nullable
+    String subjectKey() {
+        return subjectKey;
+    }
+
+    /**
+     * @return the placeholder values of the subject's texts, never {@code null}
+     */
+    Map<String, String> subjectParams() {
+        return subjectParams != null ? subjectParams : Map.of();
     }
 
     /**
@@ -196,8 +277,11 @@ public class OperatorRefusedException extends IOException {
      * @return the text a screen shows for this refusal, one line
      */
     public String message(@Nullable String locale) {
-        if (kind == Kind.LOCAL) {
+        if (kind == Kind.LOCAL || kind == Kind.OPERATOR_CHECKS) {
             return serverMessage != null ? serverMessage : "";
+        }
+        if (subjectKey != null) {
+            return MessageCatalogue.format(locale, subjectKey + PART_TITLE, subjectParams());
         }
         if (code != null) {
             return ErrorTexts.title(locale, code);
@@ -499,10 +583,11 @@ public class OperatorRefusedException extends IOException {
     }
 
     /**
-     * @return the process exit code of every refusal
+     * @return the process exit code of the refusal: the gate's for a refusal of the operator checks,
+     *         the code of a refusal for every other
      */
     public int exitCode() {
-        return PmOperator.EXIT_FAILURE;
+        return exitCode;
     }
 
     /**

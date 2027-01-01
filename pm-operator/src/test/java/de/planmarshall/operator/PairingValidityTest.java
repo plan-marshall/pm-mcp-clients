@@ -180,16 +180,17 @@ class PairingValidityTest {
     @Test
     @DisplayName("the ways in name web qr and web copy as verbs of the console, in en and de")
     void theWaysInNameWebQrForTheConsoleOnly() {
-        var english = MessageCatalogue.format("en", "operator.web.ways_in", Map.of());
-        var german = MessageCatalogue.format("de", "operator.web.ways_in", Map.of());
+        var english = MessageCatalogue.format("en", "operator.web.ways.qr", Map.of());
+        var german = MessageCatalogue.format("de", "operator.web.ways.qr", Map.of());
+        var shell = MessageCatalogue.format("en", "operator.web.ways.pair", Map.of());
 
         assertAll(
-                            () -> assertTrue(english.endsWith("In the console, web qr shows the QR code of the open code"
-                                                + " again, and web copy copies its URL (web copy ssh the ssh command)."), english),
-                            () -> assertEquals(1, ConsoleSession.count(english, "web qr"), english),
-                            () -> assertTrue(german.endsWith("In der Konsole zeigt web qr den QR-Code des offenen Codes noch"
-                                                + " einmal, und web copy kopiert seine URL (web copy ssh den ssh-Befehl)."), german),
-                            () -> assertEquals(1, ConsoleSession.count(german, "web qr"), german)
+                            () -> assertEquals("  web qr              the QR code of the open code again", english),
+                            () -> assertTrue(german.startsWith("  web qr  "), german),
+                            () -> assertEquals("  web copy [ssh]      copy the URL, or the ssh command",
+                                                MessageCatalogue.format("en", "operator.web.ways.copy", Map.of())),
+                            () -> assertEquals("  pm-operator web pair            issue a pairing code and print its QR code",
+                                                shell)
         );
     }
 

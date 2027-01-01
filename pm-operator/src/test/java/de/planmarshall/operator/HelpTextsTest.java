@@ -22,8 +22,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.regex.Pattern;
+
+import de.planmarshall.api.message.MessageCatalogue;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -40,10 +41,6 @@ import picocli.CommandLine.Model.OptionSpec;
  * What the help of every verb says (CR2-265, CR2-350): one sentence for {@code --no-input}, no
  * internal code, no description that only repeats the name, the allowed values where an option has a
  * closed or a listed set, and no level an aspect does not have.
- *
- * <p>The verbs of {@link #PENDING} are changed in other branches of PLAN-UI3-15 while this test is
- * written: their lines are listed in the landing as left for after the merge, and a name leaves this
- * set with the commit that repairs its help.
  */
 @DisplayName("the texts of the help")
 class HelpTextsTest {
@@ -53,11 +50,6 @@ class HelpTextsTest {
 
     /** A use-case or requirement id, which means nothing to the operator. */
     private static final Pattern INTERNAL_CODE = Pattern.compile("\\b(?:UC|CLI|PM)-[A-Z]+-[0-9]+");
-
-    /** The command classes whose help is left for after the merge, by the simple name of the outermost class. */
-    private static final Set<String> PENDING = Set.of("PlanCommand", "EpicCommand", "RuntimeCommand", "StatusCommand",
-                        "SystemCommand", "ReportsCommand", "QuestionsCommand", "NeedsCommand", "ProjectsCommand",
-                        "WebCommand");
 
     @TempDir
     Path tempDir;
@@ -79,23 +71,13 @@ class HelpTextsTest {
     }
 
     private static void collect(String path, CommandLine commandLine, List<Verb> verbs) {
-        if (!pending(commandLine)) {
-            verbs.add(new Verb(path, commandLine));
-        }
+        verbs.add(new Verb(path, commandLine));
         commandLine.getSubcommands().forEach((name, sub) -> {
             // An alias names the same command a second time.
             if (name.equals(sub.getCommandName())) {
                 collect(path + " " + name, sub, verbs);
             }
         });
-    }
-
-    private static boolean pending(CommandLine commandLine) {
-        Class<?> type = commandLine.getCommandSpec().userObject().getClass();
-        while (type.getEnclosingClass() != null) {
-            type = type.getEnclosingClass();
-        }
-        return PENDING.contains(type.getSimpleName());
     }
 
     private static String description(ArgSpec arg) {
@@ -114,6 +96,14 @@ class HelpTextsTest {
         var out = new StringWriter();
         commandLine.usage(new PrintWriter(out, true));
         return out.toString().replaceAll("\\s+", " ");
+    }
+
+    @Test
+    @DisplayName("plan --watch does not promise to follow the plan, which it prints once")
+    void planWatchPromisesNoRepetition() {
+        var text = description(root().getSubcommands().get("plan").getCommandSpec().findOption("--watch"));
+
+        assertEquals("Print the plan once into the scrollback; it is not followed yet", text);
     }
 
     @Test
@@ -163,6 +153,60 @@ class HelpTextsTest {
         assertEquals(List.of(), bare);
     }
 
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
+                        "operator.option.project|as `projects` shows it; . for the one of this folder, ? to choose",
+                        "epic.option.project|as `projects` shows it; . for the one of this folder, ? to choose",
+                        "operator.option.watch|until Ctrl+C",
+                        "operator.add.option.issue|as URL or number; repeat the option for several",
+                        "operator.add.option.copy|Excludes --move",
+                        "operator.add.option.move|Excludes --copy",
+                        "operator.add.option.entry|instead of starting a new one"})
+    @DisplayName("an option several verbs share is described by what it takes or does, never by its name in other words")
+    void sharedOptionsSayWhatTheyTake(String key, String expected) {
+        var texts = verbs().stream().flatMap(verb -> verb.commandLine().getCommandSpec().options().stream())
+                            .filter(option -> key.equals(option.descriptionKey())).map(HelpTextsTest::description).toList();
+
+        assertAll(
+                            () -> assertTrue(texts.size() > 1, "several verbs share the option: " + texts),
+                            () -> assertEquals(List.of(), texts.stream().filter(text -> !text.contains(expected)).toList()));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"en", "de"})
+    @DisplayName("a catalogue text that names every value of a closed set takes them from the set")
+    void closedSetsAreNotCopied(String language) {
+        var bundle = MessageCatalogue.resourceBundle(language);
+        var copied = new ArrayList<String>();
+        for (var verb : verbs()) {
+            for (var arg : verb.commandLine().getCommandSpec().args()) {
+                var key = arg.descriptionKey();
+                if (key != null && !key.isBlank() && arg.completionCandidates() != null) {
+                    var text = bundle.getString(key);
+                    var values = new ArrayList<String>();
+                    arg.completionCandidates().forEach(values::add);
+                    if (values.stream().allMatch(text::contains)) {
+                        copied.add(verb.path() + ": " + text);
+                    }
+                }
+            }
+        }
+
+        assertEquals(List.of(), copied);
+    }
+
+    @ParameterizedTest(name = "{0} {1}")
+    @CsvSource({"web devices, list, listener-off", "epic instruct, edit, rewrite"})
+    @DisplayName("the help shows the values of a set it takes from the code")
+    void closedSetsAreShown(String verb, String first, String last) {
+        var help = usage(verb.split(" "));
+
+        assertAll(
+                            () -> assertTrue(help.contains(first + ", "), help),
+                            () -> assertTrue(help.contains(last), help),
+                            () -> assertFalse(help.contains("COMPLETION-CANDIDATES"), help));
+    }
+
     @ParameterizedTest(name = "config {0}")
     @ValueSource(strings = {"harnesses", "credentials"})
     @DisplayName("an aspect with the machine level only offers no --project in its help, and still reads it to refuse it")
@@ -189,7 +233,7 @@ class HelpTextsTest {
                         "config credentials|--store|os or file",
                         "config show|--project|projects",
                         "roles show|<role>|roles list",
-                        "answer|--action|answer, waive, decline or withdraw",
+                        "answer|--action|answer, later or withdraw; for a waiver: waive, decline or later",
                         "project release|<projectId>|projects",
                         "cleanup|--yes|--delete and of --release --all",
                         "credentials rotate|<key>|as `config` lists it",

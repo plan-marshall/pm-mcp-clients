@@ -24,6 +24,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
 
 import de.planmarshall.api.message.MessageCatalogue;
@@ -118,6 +119,22 @@ class OperatorGateTest {
         }
 
         @Test
+        @DisplayName("a refused act of a view keeps the gate: exit code 4 and the code operator_checks (CC-085)")
+        void verifyActKeepsTheGate() {
+            var env = Map.of("CLAUDECODE", "1", "LANG", "en_US.UTF-8");
+            var gate = new OperatorGate(new OperatorContext(env, home, true));
+
+            var refusal = assertThrows(OperatorRefusedException.class, gate::verifyAct);
+
+            assertAll(
+                                () -> assertEquals(4, refusal.exitCode()),
+                                () -> assertEquals("operator_checks", RefusalRenderer.errorCode(refusal)),
+                                () -> assertEquals(List.of("\u2717 Operator acts are refused here: this terminal belongs to a"
+                                                                        + " coding agent (CLAUDECODE is set). Run pm-operator in a terminal of your own."),
+                                                    RefusalRenderer.linesOf("en", refusal)));
+        }
+
+        @Test
         @DisplayName("the English refusal names the act, the marker, and the way back")
         void englishRefusalText() {
             var env = Map.of("CLAUDECODE", "1", "LANG", "en_US.UTF-8");
@@ -138,7 +155,7 @@ class OperatorGateTest {
 
             var ex = assertThrows(OperatorSecurityException.class, gate::verify);
 
-            assertEquals("Operatorische Aktionen werden hier abgelehnt: Dieses Terminal gehört zu einem"
+            assertEquals("Hier werden keine Bedienhandlungen angenommen: Dieses Terminal gehört zu einem"
                                 + " Coding-Agenten (CLAUDECODE ist gesetzt). Führe pm-operator in einem eigenen"
                                 + " Terminal aus.", ex.getMessage());
         }
@@ -295,7 +312,8 @@ class OperatorGateTest {
 
             assertAll(
                                 () -> assertEquals(0, code),
-                                () -> assertEquals("runtime   not running", out.toString().strip())
+                                () -> assertEquals("runtime   not running\nThe runtime is not running. pm-operator runtime start"
+                                                    + " starts it.", out.toString().strip())
             );
         }
     }

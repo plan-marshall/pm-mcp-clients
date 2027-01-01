@@ -159,10 +159,7 @@ function shortText(date: Date, locale: Locale, distance: number): string {
  * @param now the instant "now" means, so a test can pin it
  * @returns `true` for a moment of today at or before `now`
  */
-export function isTodayClock(
-  iso: string | null | undefined,
-  now: Date = new Date(),
-): boolean {
+export function isTodayClock(iso: string | null | undefined, now: Date = new Date()): boolean {
   const date = parseInstant(iso);
   return date !== null && date.getTime() <= now.getTime() && dayDistance(now, date) === 0;
 }
@@ -371,12 +368,25 @@ export function formatSplit(
 }
 
 /**
- * Renders a byte count.
+ * Renders a share the runtime measured in per cent, with at most one decimal.
+ *
+ * @param percent the share, `4` for four per cent
+ * @param locale the interface locale, whose decimal sign the figure takes
+ * @returns `4 %`, `9.5 %` (`9,5 %` in German)
+ */
+export function formatPercent(percent: number, locale: Locale = 'en'): string {
+  const rounded = Math.round(percent * 10) / 10;
+  return `${decimalText(rounded, Number.isInteger(rounded) ? 0 : 1, locale)} %`;
+}
+
+/**
+ * Renders a byte count in the form of the interface language, as the tokens beside it are.
  *
  * @param bytes the exact count
- * @returns `512 B`, `2 KB`, `412 MB`, `1.7 GB`
+ * @param locale the interface locale, whose decimal sign the figure takes
+ * @returns `512 B`, `2 KB`, `412 MB`, `1.7 GB` (`1,7 GB` in German)
  */
-export function formatBytes(bytes: number): string {
+export function formatBytes(bytes: number, locale: Locale = 'en'): string {
   if (bytes < 1024) {
     return `${bytes} B`;
   }
@@ -393,8 +403,5 @@ export function formatBytes(bytes: number): string {
     return `${Math.round(gb)} GB`;
   }
   const rounded = Math.round(gb * 10) / 10;
-  if (rounded === Math.floor(rounded)) {
-    return `${rounded} GB`;
-  }
-  return `${rounded.toFixed(1)} GB`;
+  return `${decimalText(rounded, Number.isInteger(rounded) ? 0 : 1, locale)} GB`;
 }

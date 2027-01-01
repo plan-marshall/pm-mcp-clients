@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { tick, type Snippet } from 'svelte';
   import { t } from '../i18n';
   import Button from './Button.svelte';
   import Icon from './Icon.svelte';
@@ -9,7 +9,16 @@
     result?: WorkflowValidationResult | null;
     projectLabel?: string;
     outdated?: boolean;
+    /** Whether no project is enrolled, which is why a composition after three passed stages is not run. */
+    noProject?: boolean;
+    /** Whether the composed process is shown in the band. */
+    previewOpen?: boolean;
+    /** The composed process, drawn inside the band below its act. */
+    preview?: Snippet;
+    /** Shows or hides the composed process. */
     onPreview?: () => void;
+    /** Reports that the band was closed, so its owner hides what it opened in it. */
+    onClose?: () => void;
     onSelectLine?: (line: number) => void;
   }
 
@@ -17,7 +26,11 @@
     result = null,
     projectLabel = '',
     outdated = false,
+    noProject = false,
+    previewOpen = false,
+    preview,
     onPreview = () => {},
+    onClose = () => {},
     onSelectLine = (_line: number) => {},
   }: Props = $props();
 
@@ -46,16 +59,41 @@
     return '';
   }
 
-  /** @param status a stage's status @returns the visible word of a stage that did not run */
-  function statusNote(status: string): string {
-    return status === 'not_run' ? $t('designer.validate.not_run') : '';
+  /** Whether every stage before the composition passed, so only a missing project can keep it from running. */
+  const composableSoFar = $derived(
+    (result?.stages ?? [])
+      .filter((stage) => stage.name !== 'composition')
+      .every((stage) => stage.status === 'passed'),
+  );
+
+  /**
+   * @param stage a stage
+   * @returns the visible words of a stage that did not run: its reason where the band knows it (no
+   *   project is enrolled to compose against), else that it did not run after a failed stage
+   */
+  function statusNote(stage: { name: string; status: string }): string {
+    if (stage.status !== 'not_run') return '';
+    if (stage.name === 'composition' && noProject && composableSoFar) {
+      return $t('designer.validate.no_project');
+    }
+    return $t('designer.validate.not_run');
   }
 
   /** Closes the band and gives the focus back to its opener. */
   async function close(): Promise<void> {
     open = false;
+    onClose();
     await tick();
     toggleButton?.focus();
+  }
+
+  /** Opens the band, or closes it the one way there is, so Details leaves nothing open behind it. */
+  function toggle(): void {
+    if (open) {
+      void close();
+    } else {
+      open = true;
+    }
   }
 </script>
 
@@ -75,8 +113,8 @@
             <span class="validation__stage-name">
               {$t('designer.validate.stage', { stage: stage.name, project: scopeLabel })}
             </span>
-            {#if statusNote(stage.status)}
-              <span class="validation__stage-note">{statusNote(stage.status)}</span>
+            {#if statusNote(stage)}
+              <span class="validation__stage-note">{statusNote(stage)}</span>
             {/if}
           </li>
         {/each}
@@ -108,7 +146,7 @@
       <Button
         variant="ghost"
         size="sm"
-        onclick={() => (open = !open)}
+        onclick={toggle}
         aria-expanded={open}
         aria-controls="validation-body"
         bind:buttonElement={toggleButton}
@@ -124,14 +162,22 @@
       {#if !outdated && result.valid}
         <div class="validation__actions">
           {#if result.composed}
-            <Button variant="ghost" on:click={onPreview} data-testid="preview-button">
-              {$t('designer.preview.open')}
+            <Button
+              variant="ghost"
+              onclick={onPreview}
+              aria-expanded={previewOpen}
+              data-testid="preview-button"
+            >
+              {$t(previewOpen ? 'designer.preview.hide' : 'designer.preview.open')}
             </Button>
           {/if}
-          <Button variant="ghost" data-testid="validation-close" on:click={close}>
+          <Button variant="ghost" data-testid="validation-close" onclick={close}>
             {$t('common.action.close')}
           </Button>
         </div>
+        {#if result.composed && previewOpen && preview}
+          {@render preview()}
+        {/if}
       {:else if !result.valid}
         <ul class="validation__findings" data-testid="validation-findings">
           {#each result.findings as finding, index (index)}
@@ -155,13 +201,13 @@
           {/each}
         </ul>
         <div class="validation__actions">
-          <Button variant="ghost" data-testid="validation-close" on:click={close}>
+          <Button variant="ghost" data-testid="validation-close" onclick={close}>
             {$t('common.action.close')}
           </Button>
         </div>
       {:else}
         <div class="validation__actions">
-          <Button variant="ghost" data-testid="validation-close" on:click={close}>
+          <Button variant="ghost" data-testid="validation-close" onclick={close}>
             {$t('common.action.close')}
           </Button>
         </div>
@@ -177,6 +223,10 @@
     background-color: var(--color-bg-surface);
     padding: var(--space-2) var(--space-4);
     min-height: 2.5rem;
+    /* The opened band never takes more than half of the designer from the text it is about; what
+       does not fit scrolls inside it. */
+    max-block-size: 50%;
+    overflow-y: auto;
   }
 
   .validation__bar {
@@ -211,7 +261,7 @@
   }
 
   .validation__glyph {
-    font-weight: 700;
+    font-weight: var(--weight-semibold);
   }
 
   .validation__stage-note {
@@ -229,7 +279,7 @@
     gap: var(--space-2);
     color: var(--color-success);
     font-size: var(--text-sm);
-    font-weight: 500;
+    font-weight: var(--weight-medium);
   }
 
   .validation__outdated {
@@ -240,7 +290,7 @@
   .validation__summary {
     color: var(--color-danger);
     font-size: var(--text-sm);
-    font-weight: 500;
+    font-weight: var(--weight-medium);
   }
 
   .validation__body {

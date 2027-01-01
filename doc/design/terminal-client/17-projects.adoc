@@ -37,7 +37,7 @@ What the explorer and a project's onboarding show is link:../shared/project-expl
 
 * All are operator verbs and run in the console or as one shell command (xref:01-commands.adoc#command-tree[The Verbs]); `project add` is the direct verb of the onboarding of <<onboarding>>, its arguments the answers of `project.identity` to `project.enrol` (`--pilot` answers the pilot line of the identity). A missing answer is asked, and `--no-input` without a required answer stops with exit code `3`.
 * `--project ?` of every other verb shows the same list as the explorer, favourites first (xref:02-levels.adoc#addressing[Addressing a Level]).
-* `project release` and `project unenrol` are direct verbs (xref:01-commands.adoc#direct-verbs[A Direct Verb Runs a Sub-Workflow]): `--reason` answers the release's reason; `--yes` answers the confirmation, and without `--yes` the confirmation is always asked. `--no-input` without `--yes` stops with exit code `3`. `project release` with `--no-input` also requires `--reason`: without one it stops with exit code `3` (`operator.project.release.reason_required`) instead of asking interactively.
+* `project release` and `project unenrol` are direct verbs (xref:01-commands.adoc#direct-verbs[A Direct Verb Runs a Sub-Workflow]): `--reason` answers the release's reason; `--yes` answers the confirmation, and without `--yes` the confirmation is always asked. `--no-input` without `--yes` stops with exit code `3` and the line `Needs a choice: --yes` on stdout. `project release` with `--no-input` also requires `--reason`: without one it stops with exit code `3` and `Needs a choice: --reason` instead of asking interactively. `project` alone is a wrong line (exit `2`).
 
 [#explorer]
 == The Explorer, Full Screen

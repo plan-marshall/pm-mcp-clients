@@ -109,11 +109,6 @@
               hint={parameter.proposed ? $t('start.recipe.proposed') : undefined}
               onchange={(val) => onParameter(parameter.name, val)}
             />
-            {#if parameter.proposed}
-              <span data-testid={`proposed-${parameter.name}`} hidden
-                >{$t('start.recipe.proposed')}</span
-              >
-            {/if}
           </div>
         {:else}
           <Field label={parameter.name}>
@@ -200,12 +195,12 @@
   .recipe-ready {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3, 0.75rem);
+    gap: var(--space-3);
   }
 
   .recipe-ready__title {
     margin: 0;
-    font-size: var(--text-lg, 1.125rem);
+    font-size: var(--text-lg);
   }
 
   .recipe-ready__origin {
@@ -241,7 +236,7 @@
   }
 
   .recipe-ready__chosen dt {
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
   }
 
   .recipe-ready__sources {
@@ -256,24 +251,17 @@
   .recipe-ready__source {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-2, 0.5rem);
+    gap: var(--space-2);
     padding-block: var(--space-2);
     border-block-end: 1px solid var(--color-border);
     overflow-wrap: anywhere;
   }
 
-  .recipe-ready__sources li {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2, 0.5rem);
-    overflow-wrap: anywhere;
-  }
-
   .recipe-ready__source-kind {
-    font-weight: 600;
+    font-weight: var(--weight-semibold);
   }
 
   .recipe-ready__chosen dd {
-    margin: 0 0 var(--space-1, 0.25rem) 0;
+    margin: 0 0 var(--space-1) 0;
   }
 </style>

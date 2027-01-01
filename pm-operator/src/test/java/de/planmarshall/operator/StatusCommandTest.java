@@ -283,7 +283,7 @@ class StatusCommandTest {
         });
 
         int exitCode = execute("status", "--project", "prj-1");
-        var output = out.toString();
+        var output = TestText.unlinked(out.toString());
         var lines = output.lines().toList();
 
         assertAll(
@@ -476,7 +476,7 @@ class StatusCommandTest {
         assertAll(
                             () -> assertEquals(0, exitCode, err.toString()),
                             () -> assertTrue(row.contains("waiting for you \u00b7 1 h 28 min"), out.toString()),
-                            () -> assertTrue(details.contains("off track: "), out.toString()),
+                            () -> assertTrue(details.matches(".*off track: token.budget"), out.toString()),
                             () -> assertFalse(out.toString().contains("\u2026"), out.toString()));
     }
 

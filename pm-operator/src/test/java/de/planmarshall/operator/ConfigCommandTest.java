@@ -63,6 +63,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import picocli.CommandLine.Command;
@@ -133,6 +134,30 @@ class ConfigCommandTest {
                             () -> assertEquals(3, code),
                             () -> assertTrue(out.toString().contains("How this machine is set up"), out.toString()),
                             () -> assertTrue(out.toString().contains("Language"), out.toString())
+        );
+    }
+
+    @Test
+    @DisplayName("config --no-input prints the settings, asks for no entry and exits 0 (CR2-218)")
+    void bareConfigWithoutInputListsAndEnds() throws Exception {
+        fixture.start((request, response) -> {
+            if ("/api/v1/machine/settings".equals(request.target())) {
+                response.json(200, SETTINGS);
+            } else if ("/api/v1/config".equals(request.target())) {
+                response.json(200, "[" + PORT_VALUE + "," + FLAG_VALUE + "]");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = execute("config", "--no-input");
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(out.toString().contains("How this machine is set up"), out.toString()),
+                            () -> assertTrue(out.toString().contains("English, models English"), out.toString()),
+                            () -> assertEquals("", prompts()),
+                            () -> assertEquals("", err.toString())
         );
     }
 
@@ -210,6 +235,35 @@ class ConfigCommandTest {
         );
     }
 
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', textBlock = """
+                        models.allowed            | Allowed models
+                        providers.enabled         | Enabled providers
+                        roles.assigned            | Assigned roles
+                        cleanup.plans_after_days  | Archived plans (days)
+                        cleanup.remind_after_days | Ask me again (days)
+                        """)
+    @DisplayName("config show names a setting of an aspect by its label, not by its key (CR2-212)")
+    void configShowNamesASettingByItsLabel(String key, String label) throws Exception {
+        var value = Generators.letterStrings(4, 9).next();
+        fixture.start((request, response) -> {
+            if ("/api/v1/config".equals(request.target())) {
+                response.json(200, "[{\"key\":\"" + key + "\",\"value\":\"" + value
+                                    + "\",\"origin\":\"machine\",\"revision\":1}]");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = execute("config", "show");
+        var text = out.toString();
+        assertAll(
+                            () -> assertEquals(0, code, text + err),
+                            () -> assertTrue(text.lines().anyMatch(line -> line.startsWith("  " + label + "   " + value)), text),
+                            () -> assertFalse(text.contains(key), text)
+        );
+    }
+
     @Test
     @DisplayName("config show --machine is the explicit form of the read without a scope")
     void configShowMachineIsTheReadWithoutAScope() throws Exception {
@@ -251,7 +305,7 @@ class ConfigCommandTest {
         int code = execute("config", "show", "--machine", other, Generators.letterStrings(4, 12).next());
 
         assertAll(
-                            () -> assertEquals(1, code, out.toString()),
+                            () -> assertEquals(2, code, out.toString()),
                             () -> assertTrue(err.toString().contains("Name one level: --machine, --project or --plan."),
                                                 err.toString()),
                             () -> assertTrue(targets.stream().noneMatch(target -> target.startsWith("/api/v1/config")),
@@ -275,7 +329,7 @@ class ConfigCommandTest {
         int code = execute(("config " + line).replace("PORT", port).split(" "));
 
         assertAll(
-                            () -> assertEquals(1, code, out.toString()),
+                            () -> assertEquals(2, code, out.toString()),
                             () -> assertTrue(err.toString().contains("Name one level: --machine, --project or --plan."),
                                                 err.toString()),
                             () -> assertEquals(List.of(), targets));
@@ -640,7 +694,7 @@ class ConfigCommandTest {
 
         assertAll(
                             () -> assertEquals(PmOperator.EXIT_FAILURE, code, out.toString()),
-                            () -> assertTrue(err.toString().contains("✗ The runtime refused: refused"),
+                            () -> assertTrue(err.toString().contains("Its code is refused (status 500); this client does not know it."),
                                                 err.toString()),
                             () -> assertFalse(err.toString().contains("HTTP"), err.toString()),
                             () -> assertFalse(out.toString().contains("The runtime refused"), out.toString()),
@@ -1103,8 +1157,9 @@ class ConfigCommandTest {
         int code = execute("config", "cleanup", "--plans", "3", "--yes");
 
         assertAll(
-                            () -> assertEquals(1, code, out.toString()),
-                            () -> assertTrue(err.toString().contains("At least 7 days, or never."), err.toString()),
+                            () -> assertEquals(2, code, out.toString()),
+                            () -> assertTrue(err.toString().contains("--plans needs a number of days of at least 7, or never."),
+                                                err.toString()),
                             () -> assertEquals(0, writes.get(), "no duration is written"));
     }
 
@@ -1130,7 +1185,7 @@ class ConfigCommandTest {
                             body != null ? String.valueOf(body.get("value")) : "{}");
         assertAll(
                             () -> assertEquals(0, code, out.toString()),
-                            () -> assertTrue(out.toString().contains("Durations recorded"), out.toString()),
+                            () -> assertTrue(TestText.plain(out.toString()).contains("\u2713 Durations recorded"), out.toString()),
                             () -> assertEquals(60, recorded.plansAfterDays()),
                             () -> assertEquals(30, recorded.epicsAfterDays()),
                             () -> assertEquals(3, recorded.remindAfterDays()));
@@ -1161,7 +1216,9 @@ class ConfigCommandTest {
                             () -> assertEquals(0, code, out.toString()),
                             () -> assertTrue(target.get().contains("/project/cleanup.plans_after_days"),
                                                 target.get()),
-                            () -> assertTrue(written.get().contains("\"value\":60"), written.get()));
+                            () -> assertTrue(written.get().contains("\"value\":60"), written.get()),
+                            () -> assertTrue(TestText.plain(out.toString()).contains("\u2713 Durations recorded: Archived plans after 60 days."),
+                                                out.toString()));
     }
 
     @Test
@@ -1179,7 +1236,7 @@ class ConfigCommandTest {
             }
         });
 
-        int code = executeWithTyped("k\n", "config", "cleanup", "--project", "pm-mcp-clients", "--plans", "60", "--yes");
+        int code = executeWithTyped("\nk\n", "config", "cleanup", "--project", "pm-mcp-clients", "--plans", "60");
         var text = out.toString();
         assertAll(
                             () -> assertEquals(0, code, text),
@@ -1207,13 +1264,13 @@ class ConfigCommandTest {
             }
         });
 
-        int code = executeWithTyped("\n", "config", "cleanup", "--plans", "60", "--yes");
+        int code = executeWithTyped("\n\n", "config", "cleanup", "--plans", "60");
         var text = out.toString();
         assertAll(
                             () -> assertEquals(0, code, text),
                             () -> assertTrue(text.contains("Changed meanwhile: it is now 30. Yours was not applied."), text),
                             () -> assertFalse(text.contains("HTTP 409"), text),
-                            () -> assertTrue(text.contains("Durations recorded: Archived plans after 60 days."), text),
+                            () -> assertTrue(TestText.plain(text).contains("\u2713 Durations recorded: Archived plans after 60 days."), text),
                             () -> assertEquals(2, bodies.size(), bodies.toString()));
     }
 
@@ -1241,7 +1298,7 @@ class ConfigCommandTest {
             }
         });
 
-        int code = executeWithTyped("\n", "config", "cleanup", "--plans", "60", "--yes");
+        int code = executeWithTyped("\n\n", "config", "cleanup", "--plans", "60");
 
         var text = out.toString();
         var retry = bodies.size() > 1 ? bodies.get(1).replace("\\\"", "\"") : "";
@@ -1312,7 +1369,7 @@ class ConfigCommandTest {
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
                             () -> assertTrue(out.toString().contains("At least 7 days, or never."), out.toString()),
-                            () -> assertTrue(out.toString().contains("Durations recorded: Archived plans after 60 days."),
+                            () -> assertTrue(TestText.plain(out.toString()).contains("\u2713 Durations recorded: Archived plans after 60 days."),
                                                 out.toString()));
     }
 
@@ -1362,8 +1419,9 @@ class ConfigCommandTest {
         int code = execute("config", "cleanup", "--remind", "never", "--yes");
 
         assertAll(
-                            () -> assertEquals(1, code, out.toString()),
-                            () -> assertTrue(err.toString().contains("At least 1 day."), err.toString()),
+                            () -> assertEquals(2, code, out.toString()),
+                            () -> assertTrue(err.toString().contains("--remind needs a number of days of at least 1."),
+                                                err.toString()),
                             () -> assertFalse(err.toString().contains("1 days"), err.toString()),
                             () -> assertFalse(err.toString().contains("or never"), err.toString()));
     }
@@ -1427,7 +1485,7 @@ class ConfigCommandTest {
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
                             () -> assertEquals(60, recorded.plansAfterDays()),
-                            () -> assertTrue(out.toString().contains("Durations recorded: Archived plans after 60 days."),
+                            () -> assertTrue(TestText.plain(out.toString()).contains("\u2713 Durations recorded: Archived plans after 60 days."),
                                                 out.toString()));
     }
 
@@ -1725,8 +1783,8 @@ class ConfigCommandTest {
 
 
     @Test
-    @DisplayName("the overview shortens a long label and right-aligns a two-digit index")
-    void overviewShortensALongLabel() throws Exception {
+    @DisplayName("the overview keeps a long label whole and right-aligns a two-digit index")
+    void overviewKeepsALongLabelWhole() throws Exception {
         fixture.start((request, response) -> {
             if ("/api/v1/machine/settings".equals(request.target())) {
                 response.json(200, manyAspects());
@@ -1739,7 +1797,8 @@ class ConfigCommandTest {
         var text = out.toString();
 
         assertAll(
-                            () -> assertTrue(text.contains("\u2026"), text),
+                            () -> assertFalse(text.contains("\u2026"), text),
+                            () -> assertTrue(text.contains("a-very-long-credential-key-name"), text),
                             () -> assertTrue(text.contains("  10)"), text));
     }
 
@@ -2025,12 +2084,12 @@ class ConfigCommandTest {
                                   {"id":"done","rel":"next","method":"POST","href":"/api/v1/onboarding/settings/done","preselected":true}]}
                         """;
     private static final String LANGUAGE_RECONFIGURE = """
-                        {"state":{"state_id":"language.reconfigure","kind":"operator_wait","level":"machine"},
+                        {"state":{"state_id":"language.choose","kind":"operator_wait","level":"machine"},
                          "facts":{"summary":"The languages run again","aspect":"language","interface":"en","model":"same"},
                          "links":[{"id":"set","rel":"submit","method":"POST","href":"/api/v1/onboarding/language/set","preselected":true}]}
                         """;
     private static final String MODELS_RECONFIGURE = """
-                        {"state":{"state_id":"catalogue.reconfigure","kind":"operator_wait","level":"machine"},
+                        {"state":{"state_id":"catalogue.select","kind":"operator_wait","level":"machine"},
                          "facts":{"summary":"The models run again","aspect":"catalogue"},
                          "links":[{"id":"set","rel":"submit","method":"POST","href":"/api/v1/onboarding/catalogue/set","preselected":true}]}
                         """;

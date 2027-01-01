@@ -315,7 +315,29 @@ class PlanViewCommandTest {
                             () -> assertTrue(output.contains("  14:02:20  tool      bash ./mvnw test  failed · 4 KB"), output),
                             () -> assertTrue(output.contains("  14:03:02  changed   pm-relay/src/main/java/Transport.java"),
                                                 output),
-                            () -> assertTrue(output.contains("⚠ off track  repeating (5 of 5): shown"))
+                            () -> assertTrue(TestText.plain(output).contains("⚠ off track  repeating (5 of 5): shown"), output)
+        );
+    }
+
+    @Test
+    @DisplayName("paints the warning sign of an off-track worker in the attention role, the text stays plain")
+    void shouldPaintTheWarningSignOfAnOffTrackWorker() throws Exception {
+        serveActivity("TASK-003", ActivityKindsFixture.activity(
+                            "\"off_track\":{\"signal\":\"repeating\",\"action\":\"shown\",\"value\":5,\"threshold\":5}",
+                            ActivityKindsFixture.entry(1, "14:02:11", "harness", "text", "\"text\":\"Reading.\"")));
+        var env = new HashMap<>(fixture.environment());
+        env.put("TERM", "xterm-256color");
+        var context = new OperatorContext(env, tempDir, true, new ClientEnvironment("en", false, List.of(), Map.of()),
+                            null, null, UTC);
+
+        int code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err),
+                            "plan", "fix-relay", "--task", "TASK-003");
+        var output = out.toString();
+
+        assertAll(
+                            () -> assertEquals(0, code),
+                            () -> assertTrue(output.contains(
+                                                "  \u001b[33m\u26a0\u001b[0m off track  repeating (5 of 5): shown"), output)
         );
     }
 
@@ -518,7 +540,7 @@ class PlanViewCommandTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource(delimiter = '|', textBlock = """
                         en | %d older entries gave way | This harness reports no steps; only what the server saw is shown. | No activity entries yet.
-                        de | %d ältere Einträge sind entfallen | Dieser Harness meldet keine Schritte; gezeigt wird nur, was der Server gesehen hat. | Noch keine Aktivitätseinträge.
+                        de | %d ältere Einträge sind entfallen | Dieses Harness meldet keine Schritte; gezeigt wird nur, was der Server gesehen hat. | Noch keine Aktivitätseinträge.
                         """)
     @DisplayName("prints the notes the full-screen level draws: the gap, the harness without steps, no entries")
     void shouldPrintTheNotesOfTheLevel(String locale, String gap, String serverOnly, String empty) throws Exception {

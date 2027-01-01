@@ -17,6 +17,8 @@ import { get, writable } from 'svelte/store';
 import { decisionPathIn, MACHINE_ID } from '../api/decisionAddress';
 import {
   apiClient,
+  normaliseDisk,
+  type DiskState,
   type NeedsOperatorItem,
   type NeedsOperatorLocation,
   type NeedsOperatorPage,
@@ -41,11 +43,16 @@ export const ATTENTION_KINDS = Object.freeze([
   'setup',
   'credential',
   'cleanup_due',
+  'disk_short',
+  'kit_refused',
   'other',
 ] as const);
 
 /** One kind of what waits. */
 export type AttentionKind = (typeof ATTENTION_KINDS)[number];
+
+/** The id of the disks in the system view, which the act of a short disk opens. */
+export const SYSTEM_DISKS_ID = 'disks';
 
 /** The wire kind that is never an item of this list. */
 const NEVER_AN_ITEM = 'report';
@@ -72,6 +79,8 @@ export interface AttentionItem {
   blocks?: string | null;
   /** Of a decision its title as the runtime serves it, untrusted plain text; `null` or absent for none. */
   title?: string | null;
+  /** Of a `disk_short` the disk that is short; `null` or absent where the runtime names none. */
+  disk?: DiskState | null;
 }
 
 /** The state of the one list of what waits. */
@@ -166,7 +175,10 @@ function itemOf(item: NeedsOperatorItem): AttentionItem | null {
     since: item.since ?? null,
     blocks: item.blocks,
     // A blank title is none: the row then reads as it does for a runtime that serves no title.
-    ...(typeof item.title === 'string' && item.title.trim().length > 0 ? { title: item.title } : {}),
+    ...(typeof item.title === 'string' && item.title.trim().length > 0
+      ? { title: item.title }
+      : {}),
+    ...(kind === 'disk_short' ? { disk: normaliseDisk(item.disk) } : {}),
   };
 }
 
@@ -222,12 +234,16 @@ export function attentionDecisionOf(item: AttentionItem): string | null {
  * The runtime's own `link` names the place first, so a decision whose link names its decision
  * opens the decision and one that names its plan opens the plan. The machine's own items open
  * their own places: a due cleanup opens the cleanup job and a credential opens the settings'
- * providers. Only an item that names nothing opens the list itself.
+ * providers, and a short disk the disks of the system view. A refused kit item opens nothing: the
+ * app has no page of the kit yet, so its row says the command. Only an item that names nothing
+ * opens the list itself.
  *
  * @param item one item of the list
- * @returns the path of the place the act opens
+ * @returns the path of the place the act opens, or an empty string for an item without one
  */
 export function attentionTargetOf(item: AttentionItem): string {
+  if (item.kind === 'disk_short') return `/system#${SYSTEM_DISKS_ID}`;
+  if (item.kind === 'kit_refused') return '';
   const byLink = targetOfLink(item.link);
   if (byLink !== null) {
     return byLink;
@@ -236,6 +252,25 @@ export function attentionTargetOf(item: AttentionItem): string {
   if (item.epic?.id) return `/epics/${encodeURIComponent(item.epic.id)}`;
   if (item.project?.id) return `/projects/${encodeURIComponent(item.project.id)}`;
   return '/';
+}
+
+/**
+ * @param item one item of the list
+ * @returns the id of the refused kit item its link names, or an empty string for none
+ */
+export function attentionKitItemOf(item: AttentionItem): string {
+  return item.kind === 'kit_refused' ? (idIn(item.link, '/kit/items/') ?? '') : '';
+}
+
+/**
+ * The command of the terminal that performs an act the app has no page for.
+ *
+ * @param item one item of the list
+ * @returns the command, or `null` for an item whose act the app opens
+ */
+export function attentionCommandOf(item: AttentionItem): string | null {
+  if (item.kind !== 'kit_refused') return null;
+  return item.project?.id ? `kit --project ${item.project.id}` : 'kit';
 }
 
 /**
@@ -304,6 +339,11 @@ export function attentionKindMarkOf(
 export function attentionFallbackKeyOf(item: AttentionItem): string {
   if (item.kind === 'cleanup_due') return 'overview.needs.subject.cleanup';
   if (item.kind === 'credential') return 'overview.needs.credential';
+  if (item.kind === 'disk_short' && item.disk) {
+    return item.disk.projects.length > 0
+      ? 'overview.needs.subject.disk_projects'
+      : 'overview.needs.subject.disk_store';
+  }
   return `overview.needs.${item.kind}`;
 }
 
@@ -349,6 +389,10 @@ export function attentionActKeyOf(kind: AttentionKind): string {
       return 'overview.needs.act.credential';
     case 'cleanup_due':
       return 'overview.needs.act.cleanup_due';
+    case 'disk_short':
+      return 'overview.needs.act.disk_short';
+    case 'kit_refused':
+      return 'overview.needs.act.kit_refused';
     default:
       return 'overview.needs.act.open';
   }
@@ -505,13 +549,45 @@ export async function loadMoreAttention(): Promise<void> {
 
 /**
  * @param item one item of the list
+ * @returns what tells two short disks apart, which share kind and link: what lies on the disk; empty
+ *   for an item that names no disk
+ */
+function diskIdentityOf(item: AttentionItem): string {
+  if (!item.disk) return '';
+  const projects = item.disk.projects.map((project) => project.id);
+  return ['', item.disk.machine_store ? 'store' : '', ...projects].join('\u0000');
+}
+
+/**
+ * @param item a short disk that was in the list
+ * @param served the items the read served
+ * @returns whether one of them is the same disk: it holds the machine's store as well, or a project
+ *   of it. Which projects lie on a disk changes while it stays short. Where one of the two names no
+ *   disk they are taken for the same, so space that did not come back is never announced
+ */
+function isStillShort(item: AttentionItem, served: AttentionItem[]): boolean {
+  if (item.kind !== 'disk_short') return false;
+  const { disk } = item;
+  const projects = new Set(disk?.projects.map((project) => project.id));
+  return served.some(
+    ({ kind, disk: other }) =>
+      kind === item.kind &&
+      (!disk ||
+        !other ||
+        (disk.machine_store && other.machine_store) ||
+        other.projects.some((project) => projects.has(project.id))),
+  );
+}
+
+/**
+ * @param item one item of the list
  * @returns the identity its row keeps — its kind, its link, the objects it belongs to and its since
  *   — so a neighbour never takes the key of the item that left, and two items of one kind without a
  *   link stay apart
  */
 export function identityOf(item: AttentionItem): string {
   const where = [item.project?.id ?? '', item.epic?.id ?? '', item.plan?.id ?? ''].join('\u0000');
-  return `${item.kind}\u0000${item.link ?? ''}\u0000${where}\u0000${item.since ?? ''}`;
+  return `${item.kind}\u0000${item.link ?? ''}\u0000${where}${diskIdentityOf(item)}\u0000${item.since ?? ''}`;
 }
 
 /**
@@ -524,7 +600,7 @@ export function identityOf(item: AttentionItem): string {
  */
 function departureIdentityOf(item: AttentionItem): string {
   const where = [item.project?.id ?? '', item.epic?.id ?? '', item.plan?.id ?? ''].join('\u0000');
-  return `${item.kind}\u0000${item.link ?? ''}\u0000${where}`;
+  return `${item.kind}\u0000${item.link ?? ''}\u0000${where}${diskIdentityOf(item)}`;
 }
 
 /**
@@ -553,6 +629,7 @@ function leftOf(state: AttentionState, items: AttentionItem[]): AttentionKind | 
       remaining.set(identity, count - 1);
       continue;
     }
+    if (isStillShort(item, items)) continue;
     const decision = decisionPathIn(item.link);
     if (decision !== null && apiClient.takeLocalAnswer(decision)) {
       continue;

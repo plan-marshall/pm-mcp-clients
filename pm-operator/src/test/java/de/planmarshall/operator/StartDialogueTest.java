@@ -202,7 +202,7 @@ class StartDialogueTest {
         var outcome = runWithCode(StandardScenarios.START_SOURCES, null,
                             "plan", "add", "--project", PROJECT, "--by-others", "--no-input");
         assertAll(
-                            () -> assertEquals(1, outcome.code(), outcome.rendered()),
+                            () -> assertEquals(2, outcome.code(), outcome.rendered()),
                             () -> assertTrue(outcome.rendered().contains("--by-others"), outcome.rendered()),
                             () -> assertTrue(outcome.rendered().contains("--document"), outcome.rendered()));
     }
@@ -213,7 +213,7 @@ class StartDialogueTest {
         var outcome = runWithCode(StandardScenarios.START_SOURCES, null,
                             "plan", "add", "--project", PROJECT, "--document", "", "--by-others", "--no-input");
         assertAll(
-                            () -> assertEquals(1, outcome.code(), outcome.rendered()),
+                            () -> assertEquals(2, outcome.code(), outcome.rendered()),
                             () -> assertTrue(outcome.rendered().contains("--by-others"), outcome.rendered()));
     }
 
@@ -330,7 +330,8 @@ class StartDialogueTest {
         var drawn = new StringWriter();
         try (var screen = VirtualScreenTerminal.create(30, 12)) {
             screen.alsoWriteTo(drawn);
-            screen.type(Generators.letterStrings(2, 3).next() + "\n");
+            // Typed before the prompt stands, the terminal would echo a letter in front of the label.
+            screen.typeOnceShown(screen::rawOutput, "\u203a", Generators.letterStrings(2, 3).next() + "\n");
             var environment = Map.of("LANG", "en_US.UTF-8");
             var context = new OperatorContext(environment, Path.of("."), true, ClientEnvironment.capture(environment),
                                 screen::terminal, null);
@@ -952,7 +953,7 @@ class StartDialogueTest {
         var outcome = runSplit(StandardScenarios.START_SOURCES,
                             "plan", "add", "--project", PROJECT, "--copy", "--move", "--no-input");
         assertAll(
-                            () -> assertEquals(1, outcome.code(), outcome.toString()),
+                            () -> assertEquals(2, outcome.code(), outcome.toString()),
                             () -> assertRefusalOnStderr(outcome, "exclude each other"));
     }
 
@@ -964,9 +965,9 @@ class StartDialogueTest {
         var recipe = runSplit(StandardScenarios.START_SOURCES,
                             "recipe", "run", "code-review", "--project", PROJECT, "--copy", "--move", "--no-input");
         assertAll(
-                            () -> assertEquals(1, epic.code(), epic.toString()),
+                            () -> assertEquals(2, epic.code(), epic.toString()),
                             () -> assertRefusalOnStderr(epic, "exclude each other"),
-                            () -> assertEquals(1, recipe.code(), recipe.toString()),
+                            () -> assertEquals(2, recipe.code(), recipe.toString()),
                             () -> assertRefusalOnStderr(recipe, "exclude each other"));
     }
 

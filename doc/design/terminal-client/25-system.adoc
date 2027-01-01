@@ -33,7 +33,7 @@ What the system view shows and what the acts on the runtime do is link:../shared
   runtime upgrade --notes                         the release notes of the newest version known
 ----
 
-* *`system`* is a read, like `status`, and no operator verb: in the console it opens the full-screen view (<<full-screen>>), as a shell command, or where the full-screen view is not available, it prints the view once (<<print>>); `--watch` prints it again as figures change, as `status --watch` does: on the events `system.metrics`, `runtime.draining` and `runtime.drain_withdrawn` of the runtime's stream. After the first print it says that it watches and how it ends (`operator.watch.following`); it goes on until the runtime ends the stream (exit `0`) or `Ctrl+C` (exit `130`; inside the console `Ctrl+C` ends the watch and the console's prompt returns). A stream that cannot be opened is a refusal on stderr with exit `1`, never a silent end. `--window` and `--by` choose the models' window and grouping (default `hour` and `model`), `--project` one project.
+* *`system`* is a read, like `status`, and no operator verb: in the console it opens the full-screen view (<<full-screen>>), as a shell command, or where the full-screen view is not available, it prints the view once (<<print>>); `--watch` prints it again as figures change, as `status --watch` does: on the events `system.metrics`, `runtime.draining` and `runtime.drain_withdrawn` of the runtime's stream. After the first print it says that it watches and how it ends (`operator.watch.following`); it goes on until `Ctrl+C` (exit `130`; inside the console `Ctrl+C` ends the watch only). A stream that cannot be opened, or that is lost while it is followed, is a refusal on stderr with exit `1`, never a silent end. `--window` and `--by` choose the models' window and grouping (default `hour` and `model`), `--project` one project.
 * *`runtime stop|restart|upgrade`* are operator verbs: privileged requests of the operator's channel, refused without the operator checks (exit code `4`; xref:04-console.adoc#console-security[The Operator Checks]). Each shows its confirmation (`runtime.confirm-stop`, `runtime.confirm-upgrade`) as a dialogue; `--when-done` or `--now` answer its choice of when. With `--no-input` and no `--when-done` or `--now`, the verb stops at the choice with exit code `3`, as every direct verb (xref:01-commands.adoc#direct-verbs[A Direct Verb Runs a Sub-Workflow]). The confirmation asks nothing else, so there is no `--yes`: accepting it means answering its choice of when.
 * *`runtime upgrade --check`* asks the consent `check_updates` where it is not remembered (`runtime.update-consent`; `--consent check_updates` answers it for this run) and prints the answer (`runtime.check-update`); `runtime upgrade` without a version upgrades to the newest version known and checks first where none is.
 * *`drain`* is the signal of the specification: it signals the process recorded in `state/runtime.json` and sends no request to the runtime's API, so it works when the runtime does not answer; it asks nothing, runs without the operator checks, has no options, and cannot be withdrawn (`drain --withdraw` is a usage error, exit `2`). Without a record, or with one whose process is gone, it signals nothing, prints `operator.drain.not_running`, and exits `0`. A process is signalled only when the record carries a start instant and the process reports an equal one, to the second: otherwise — no start instant recorded, none reported by the process, or a different one — it signals nothing, prints `operator.drain.not_identifiable`, and exits `1`. Otherwise it prints `operator.drain.signalled` and waits for the exit, at most the drain timeout of `machine-config.json` plus the grace period plus `10` seconds (link:../../../../pm-mcp-core/doc/specification/timeouts/02-runtime-leases-operator-web.adoc#drain-timeout[Timeouts & Budgets, Drain Timeout]): the exit prints `operator.drain.ended`, the bound prints `operator.system.still_draining`, both with exit `0`. A drain ends with the last of what it waits for: its last step leaves draining for what follows it, which for the signal is the stop and the exit (link:../shared/system.adoc#draining[System, While It Stops]). A refusal of `runtime stop` because the runtime does not answer names it (`operator.system.not_answering`).
@@ -174,13 +174,15 @@ Stop the runtime?
                               goes on from its last committed state at the next start.
   k) keep it running
 ◐ Stopping when what runs is done · 2 left: execute task of fix-relay, build of fix-relay
-  runtime stop --now · runtime stop --withdraw
+  runtime stop --now        stops the running work now
+  runtime stop --withdraw   keeps it running
 pm [stopping] ›
 ----
 
 * `Enter` takes `1`, the drain, the preselection of link:../shared/system.adoc#stop[System, Stopping]; `k` (German `b`) sends nothing.
 * *In the console* the prompt returns at once with the state word `stopping`; the progress is a quiet line above the prompt each time what is left changes, and the line of the stop itself when it stops. *As a shell command* the verb returns when the runtime accepted the stop, exits `0`, and leaves the drain running in the runtime.
 * *Nothing runs*: the line says `Nothing runs.` and both choices are offered, because neither ends anything; `k` keeps it running.
+* *The ways on* stand one to a line with what each does, and only those that apply: `runtime stop --now` while the runtime drains, `runtime stop --withdraw` while the runtime says that the drain can be withdrawn (it is not offered for the drain of a signal). Where the runtime names no count yet, the line is the sentence `◐ Stopping when what runs is done.` After a stop now neither applies, and one line says how to go on: `◐ Stopping now. Start it again on this machine: pm-operator runtime start.` A restart now names no way either, and a restart when done names `runtime restart --now` only while the runtime drains: once it runs again the same command would start another restart. Where the status cannot be read after the act, no way is named: nothing says that one applies, and the runtime may have stopped already. As a shell command the ways are named as they are typed there (`pm-operator runtime stop --now`).
 
 [source,text]
 ----
@@ -200,7 +202,7 @@ pm ›
 ----
 
 * `runtime stop --withdraw` withdraws a drain the operator asked with `DELETE /api/v1/operator/runtime/stop` (link:../../../../pm-mcp-core/doc/specification/runtime-lifecycle/01-startup-recovery-drain.adoc#withdraw-drain[Runtime Lifecycle, Drain, Stop & Upgrade]) and prints `system.stopping.withdrawn`. The runtime refuses it `not_withdrawable`, the detail naming the line: for a drain of a signal it prints `The drain was started by a signal; it cannot be withdrawn.` (`operator.system.signal_drain`); too late, once the runtime has begun to stop, `system.stopping.too_late` (also for a refusal without a detail). Both exit `1`, since nothing was withdrawn; every other refusal is the refusal of the act.
-* *Stopped*: the console stays open, shows `✗ reconnecting`, and connects again by itself once the runtime runs, without starting it (link:../shared/system.adoc#stopped[System, Stopped, and Starting Again]); a verb that needs the runtime starts it and prints `Starting the runtime …` first.
+* *Stopped*: the console stays open, shows `✗ reconnecting`, and connects again by itself once the runtime runs, without starting it (link:../shared/system.adoc#stopped[System, Stopped, and Starting Again]); a verb that needs the runtime starts it and prints `Starting the runtime …` first. `runtime start` then says which runtime runs and since when, with the plans that run again; where the plans cannot be read the line ends with the moment (`✓ Runtime pm-mcpd 0.9.1 running since 14:13.`, `operator.system.running_since`), and where the status names no moment it is `✓ Runtime pm-mcpd 0.9.1 running.` The moment is the clock time where the runtime started today, and carries its day, as the views name a moment, where it started on an earlier day (`already running since yesterday 10:00`, `since 5 Oct, 10:00`).
 
 [#t-restart]
 == Restarting
@@ -248,9 +250,10 @@ Upgrade to 0.10.0?
   2) Upgrade now              Running tasks are withdrawn and jobs stopped. Everything
                               goes on from its last committed state at the next start.
   k) keep it running
-Upgrading to 0.10.0
+◐ Upgrading to 0.10.0
   ✓ fetched   ✓ verified   ✓ installed beside 0.9.1, links switched
-  ◐ waiting for what runs · 1 left: build of fix-relay              runtime upgrade --now
+  ◐ waiting for what runs · 1 left: build of fix-relay
+  runtime upgrade --now        shortens the wait
 pm [upgrading] ›
 ✓ Reconnected: pm-mcpd 0.10.0, restarted at 15:02.
 ▪ The runtime runs 0.10.0, this console 0.9.1. Leave it and open pm-operator again.
@@ -259,7 +262,7 @@ pm ›
 
 * The consent is the dialogue of every consent (xref:03-dialogues.adoc#consent[Dialogues, Consent]); remembered, it is not asked again, and the line `Consent remembered: check for a newer version` stands in its place.
 * `runtime upgrade --notes` prints the release notes of the version known, as plain text.
-* `runtime upgrade --withdraw` is accepted while the release is fetched and verified; once the links are switched it is refused with the reason, and `runtime upgrade --now` shortens the wait.
+* `runtime upgrade --withdraw` is accepted while the release is fetched and verified; once the links are switched it is refused with the reason, and `runtime upgrade --now` shortens the wait. The verb offers the one that applies: `runtime upgrade --withdraw   keeps 0.9.1 running` while the runtime says that the upgrade can be withdrawn (`upgrade_withdrawable`, in any step it names), which is before the links are switched, `runtime upgrade --now   shortens the wait` once the upgrade waits for what runs, and not after an upgrade now. The check list and the line of the wait stand where the runtime's status names the step of the upgrade (`upgrade_step`, `upgrade_withdrawable`); without it the title stands alone with both ways. Where the runtime names no count of what is left, the line of the wait is `◐ waiting for what runs` alone. A withdrawal ends with `✓ The upgrade was withdrawn; 0.9.1 keeps running.`
 * *An installation the runtime cannot upgrade*: `runtime upgrade` is refused with `system.upgrade.disabled` and prints the steps by hand of the specification.
 
 [source,text]
@@ -284,7 +287,7 @@ $ pm-operator runtime stop
 The runtime is not running; there is nothing to stop.
 ----
 
-* `system` never starts the runtime, as `status` does not; it exits `0`. `runtime stop` (with `--withdraw` too) never starts it either and exits `0` with its line; `runtime restart` without a runtime starts it (`Starting the runtime …`), as every other verb that needs the runtime does (link:../shared/system.adoc#channels[System, Who May]). A runtime that is alive but does not answer is not the same case: `runtime stop` names it (`operator.system.not_answering`) and exits `1`, because the stop was not performed.
+* `system` never starts the runtime, as `status` does not; it exits `0`. `status` prints its state line (`runtime   not running`) and below it the same line with the command that starts the runtime, written as it is typed where the person is; `status --json` carries the state alone. `runtime stop` (with `--withdraw` too) never starts it either and exits `0` with its line; `runtime restart` without a runtime starts it (`Starting the runtime …`), as every other verb that needs the runtime does (link:../shared/system.adoc#channels[System, Who May]). A runtime that is alive but does not answer is not the same case: `runtime stop` names it (`operator.system.not_answering`) and exits `1`, because the stop was not performed.
 
 [#texts]
 == Texts of the Terminal
@@ -342,6 +345,10 @@ The texts of the view and of the acts are those of link:../shared/system-texts.a
 |`operator.system.started`
 |Runtime pm-mcpd {version} running since {time}. {plans, plural, =0 {No plan running} one {# plan running again} other {# plans running again}}.
 |Runtime pm-mcpd {version} läuft seit {time}. {plans, plural, =0 {Kein Plan läuft} one {# Plan läuft wieder} other {# Pläne laufen wieder}}.
+
+|`operator.system.running_since`
+|Runtime pm-mcpd {version} running since {time}.
+|Runtime pm-mcpd {version} läuft seit {time}.
 
 |`operator.system.still_draining`
 |The runtime is still draining (PID {pid}).

@@ -21,9 +21,11 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.resource.ApiErrorCode;
+import de.planmarshall.operator.tui.Style;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -148,10 +150,8 @@ class RefusalRendererTest {
     void localRefusalIsNoUnknownCode() {
         var ex = new OperatorRefusedException(Generators.letterStrings(5, 12).next() + " unreachable");
         var lines = RefusalRenderer.linesOf("en", ex);
-        assertEquals(3, lines.size());
+        assertEquals(1, lines.size());
         assertFalse(lines.get(0).contains("The runtime refused"), lines.get(0));
-        assertFalse(lines.get(1).contains("code this client does not know"), lines.get(1));
-        assertFalse(lines.get(2).contains("Update the client"), lines.get(2));
     }
 
     @Test
@@ -226,8 +226,8 @@ class RefusalRendererTest {
 
         assertEquals(List.of(
                             "✗ The runtime refused: " + sentence,
-                            "The refusal carries a code this client does not know.",
-                            "→ Update the client and try again; if the refusal stays, look at the details."), lines);
+                            "The answer has the status 500 and names no code.",
+                            "→ pm-operator --version and pm-operator status show both versions; update the older one."), lines);
     }
 
     @Test
@@ -264,6 +264,86 @@ class RefusalRendererTest {
         }
     }
 
+    @Test
+    @DisplayName("internal_fault prints its three lines alone, whatever the body says beside the code (03-dialogues, Refusals)")
+    void internalFaultPrintsNoDetail() {
+        var detail = Generators.letterStrings(8, 20).next();
+
+        assertEquals(RefusalRenderer.renderLines("en", ApiErrorCode.INTERNAL_FAULT),
+                            RefusalRenderer.linesOf("en", refusalWithDetail(ApiErrorCode.INTERNAL_FAULT, detail)));
+    }
+
+    @Test
+    @DisplayName("another known code keeps the detail the runtime sent, between its cause and its fix")
+    void otherCodesKeepTheirDetail() {
+        var detail = Generators.letterStrings(8, 20).next();
+
+        var lines = RefusalRenderer.linesOf("en", refusalWithDetail(ApiErrorCode.SCOPE_NOT_FOUND, detail));
+
+        assertEquals(4, lines.size(), lines.toString());
+        assertEquals(detail, lines.get(2));
+    }
+
+    private static OperatorRefusedException refusalWithDetail(ApiErrorCode code, String detail) {
+        var json = "{\"error\":\"" + code.wire() + "\",\"message\":\"" + detail + "\"}";
+        return new OperatorRefusedException("plan",
+                            new HttpResponse(500, "application/json", json.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    @Test
+    @DisplayName("the arrow before a fix carries no colour, in the three-text form too (CR2-398)")
+    void fixLineIsNotPainted() {
+        var id = Generators.letterStrings(4, 10).next();
+        var written = new StringWriter();
+
+        RefusalRenderer.renderParts(new PrintWriter(written), "en", Style.enabled(),
+                            "operator.plan.not_found", Map.of("id", id));
+
+        var lines = written.toString().lines().toList();
+        assertEquals(3, lines.size(), written.toString());
+        assertTrue(lines.get(0).contains("\u001b["), lines.get(0));
+        assertTrue(lines.get(2).startsWith("\u2192 "), lines.get(2));
+        assertFalse(lines.get(2).contains("\u001b["), lines.get(2));
+    }
+
+    @Test
+    @DisplayName("a local refusal is its own line and nothing below it (CR2-216)")
+    void localRefusalIsOneLine() {
+        var text = Generators.letterStrings(5, 15).next();
+
+        var lines = RefusalRenderer.linesOf("en", new OperatorRefusedException(text));
+
+        assertEquals(List.of("\u2717 " + text), lines);
+    }
+
+    @Test
+    @DisplayName("a code this client does not know is printed as it is, with the status (CR2-272)")
+    void unknownCodeIsPrintedWithItsStatus() {
+        var code = "x_" + Generators.letterStrings(5, 15).next().toLowerCase(Locale.ROOT);
+        var refusal = new OperatorRefusedException("sweep", new HttpResponse(409, "application/json",
+                            ("{\"error\":\"" + code + "\"}").getBytes(StandardCharsets.UTF_8)));
+
+        assertEquals(List.of("\u2717 The runtime refused the request",
+                                                "Its code is " + code + " (status 409); this client does not know it.",
+                                                "\u2192 pm-operator --version and pm-operator status show both versions; update the older one."),
+                            RefusalRenderer.linesOf("en", refusal));
+        assertEquals(List.of("\u2717 Die Runtime hat die Anfrage abgelehnt",
+                                                "Ihr Code ist " + code + " (Status 409); dieser Client kennt ihn nicht.",
+                                                "\u2192 pm-operator --version und pm-operator status zeigen beide Versionen; aktualisiere die ältere."),
+                            RefusalRenderer.linesOf("de", refusal));
+    }
+
+    @Test
+    @DisplayName("a refusal without a code says so with the status (CR2-272)")
+    void uncodedRefusalNamesTheStatus() {
+        var refusal = new OperatorRefusedException("sweep", new HttpResponse(409, "application/json",
+                            "{}".getBytes(StandardCharsets.UTF_8)));
+
+        var lines = RefusalRenderer.linesOf("en", refusal);
+
+        assertEquals("The answer has the status 409 and names no code.", lines.get(1));
+    }
+
     private static void assertNoLeaks(List<String> lines) {
         for (var line : lines) {
             assertFalse(line.contains("HTTP "), "Should not leak HTTP status: " + line);
@@ -274,5 +354,48 @@ class RefusalRendererTest {
             assertFalse(line.contains("OperatorRefusedException"), "Should not leak exception class: " + line);
             assertFalse(line.contains("Exception"), "Should not leak exception name: " + line);
         }
+    }
+
+    @Test
+    @DisplayName("a known code prints the detail the runtime sent between the cause and the fix (CC-022)")
+    void knownCodeCarriesTheRuntimesDetail() {
+        var detail = Generators.letterStrings(8, 20).next();
+
+        var lines = RefusalRenderer.renderLines("en", ApiErrorCode.INVALID_ARGUMENTS, detail, Map.of());
+
+        assertEquals(List.of("✗ The request was not accepted",
+                            "A value or a field of the request does not fit what this act accepts.",
+                            detail,
+                            "→ Check the values you entered and start the act again."), lines);
+    }
+
+    @Test
+    @DisplayName("the detail of a refused request reaches stderr through the one handler (CC-022)")
+    void detailOfARefusedRequestIsPrinted() {
+        var detail = Generators.letterStrings(8, 20).next();
+        var err = new StringWriter();
+        var refusal = new OperatorRefusedException("config set", new HttpResponse(400, "application/json",
+                            ("{\"error\":\"invalid_arguments\",\"message\":\"" + detail + "\"}")
+                                                .getBytes(StandardCharsets.UTF_8)));
+
+        RefusalRenderer.render(new PrintWriter(err), "en", refusal);
+
+        assertTrue(err.toString().contains(detail), err.toString());
+    }
+
+    @Test
+    @DisplayName("an error document is one line on the console's writer, which breaks printed lines at its width")
+    void errorDocumentsAreNeverBroken() {
+        var message = String.join(" ", Stream.generate(Generators.letterStrings(4, 9)::next).limit(12).toList());
+        var err = new StringWriter();
+        var console = AsciiOutput.of(new PrintWriter(err), Map.of("LANG", "en_US.UTF-8"), () -> 30);
+
+        RefusalRenderer.renderJson(console, "en", new OperatorRefusedException(message));
+        RefusalRenderer.renderJsonFault(console, message);
+        RefusalRenderer.renderJsonOperatorChecks(console, message);
+
+        var documents = err.toString().lines().toList();
+        assertEquals(3, documents.size(), err.toString());
+        documents.forEach(document -> assertTrue(document.endsWith("\"message\":\"" + message + "\"}"), document));
     }
 }

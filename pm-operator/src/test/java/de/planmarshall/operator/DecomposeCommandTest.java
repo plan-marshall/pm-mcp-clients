@@ -604,11 +604,11 @@ class DecomposeCommandTest {
         var noPlanErr = err.toString();
 
         assertAll(
-                            () -> assertEquals(1, noWords),
+                            () -> assertEquals(2, noWords),
                             () -> assertTrue(noWordsErr.contains("What should change?"), noWordsErr),
                             () -> assertFalse(noWordsOut.contains("What should change?"), noWordsOut),
                             () -> assertFalse(noWordsErr.contains("--plan is required"), noWordsErr),
-                            () -> assertEquals(1, noPlan),
+                            () -> assertEquals(2, noPlan),
                             () -> assertTrue(noPlanErr.contains("--plan is required"), noPlanErr),
                             () -> assertFalse(noPlanOut.contains("--plan is required"), noPlanOut),
                             () -> assertFalse(noPlanErr.contains("What should change?"), noPlanErr)
@@ -632,8 +632,8 @@ class DecomposeCommandTest {
         assertAll(
                             () -> assertEquals(1, decompose),
                             () -> assertEquals(1, review),
-                            () -> assertTrue(decomposeError.contains("The runtime refused: internal"), decomposeError),
-                            () -> assertTrue(err.toString().contains("The runtime refused: internal"), err.toString())
+                            () -> assertTrue(decomposeError.contains("Its code is internal (status 500)"), decomposeError),
+                            () -> assertTrue(err.toString().contains("Its code is internal (status 500)"), err.toString())
         );
     }
 

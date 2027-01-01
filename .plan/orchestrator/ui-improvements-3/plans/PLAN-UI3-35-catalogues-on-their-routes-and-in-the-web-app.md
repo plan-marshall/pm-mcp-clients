@@ -36,7 +36,7 @@ Each catalogue file has its own revision and its records their own routes, a ref
    - Persona: plan-marshall:persona-implementer
    - Done when: against the mock, in a browser and in both languages: the tab opens from its address and from the page; a changed member shows its new level and what it overrides, and unset gives the lower value back; a member that decides about a host is never sent without its confirmation; a change against an old revision writes nothing and shows the value that stands; a refused file is rewritten only where `rewritable` is true and after the confirmation; the same for a project's level; typed text is guarded like in every form (evidence order: `test-first`).
 4. **The web listeners take no port**
-   - What: `pm-operator web enable` and `web disable` lose `--port` (#1062, `01-commands.adoc`; the requirement says the acts take no port option): a listener's port is a value of the configuration (`web.port`, `web.lan_port`), used the next time the listener opens. Both leave the provisional `PUT /api/v1/web` with its port for `PUT` and `DELETE /api/v1/web/listeners/{loopback|lan}`: `WebCommand`, `LanListenerOpening`, `EntryFlow` and the mock in one change.
+   - What: `pm-operator web enable` and `web disable` lose `--port` (#1062, `01-commands.adoc`; the requirement says the acts take no port option): a listener's port is a value of the configuration (`web.port`, `web.lan_port`), used the next time the listener opens. Both leave the provisional `PUT /api/v1/web` with its port for `PUT` and `DELETE /api/v1/web/listeners/{loopback|lan}`: `WebCommand`, `LanListenerOpening`, `EntryFlow` and the mock in one change. The devices go with them (left by PLAN-UI3-15, read at `a32afaee2`): a device is renamed with `PATCH` and all others are revoked with `?others` (`01-processes-and-transport.adoc:248`); the terminal sends `PUT` and `?scope=` (`WebCommand.java:542, 577`), the web app `PUT` for the name (`client.ts:4286`), and the mock takes only the contract's forms afterwards. The daemon serves only `PUT /api/v1/web` today (read at `96abd43`): the landing says that web access needs its next version.
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
    - Persona: plan-marshall:persona-implementer
    - Done when: `--port` is refused as an unknown option, no client sends a port or calls `/api/v1/web`, `config` sets both ports, and the help and the transcripts name no `--port` (evidence order: `test-first`).
@@ -51,7 +51,7 @@ Each catalogue file has its own revision and its records their own routes, a ref
 
 ## Standing Constraints
 
-- **Runner (the operator, 2026-12-30):** the runbook lane, `/plan-marshall:runbook-lane`; its contract governs setup, builds, gates, reviews, merge and landing. It does not say two things, so they stand here:
+- **Runner (the operator, 2026-12-30):** the runbook lane, `/plan-marshall-runbook-lane`; its contract governs setup, builds, gates, reviews, merge and landing. It does not say two things, so they stand here:
   - **More than one pull request.** Where this spec names several, or the count passes the limit below, each part is a pull request of its own that builds alone and passes every gate before it merges. The next one is a new branch from the `origin/main` that holds the one before, in the same worktree. The landing message is filed once, after the last part, and names every pull request. How to cut: `.claude/skills/land-spec/SKILL.md`, _Setup_, the passage on the limit of files.
   - **The browser suite.** Where `pm-web-app` or `pm-web-e2e` changed, `verify -Pe2e -pl pm-web-e2e -am` is a gate too, with the ports of this spec as goals (`-Dpm.mock.webPort=… -Dpm.web.port=…`): the build server drops environment variables.
 - **At most 90 changed files** in a pull request; the estimate is 60, one pull request. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
@@ -125,7 +125,7 @@ The unit test beside each named part belongs to it. New files are named in the d
 ## Hand-Off Command
 
 ```text
-/plan-marshall:runbook-lane plan=.plan/orchestrator/ui-improvements-3/plans/PLAN-UI3-35-catalogues-on-their-routes-and-in-the-web-app.md
+/plan-marshall-runbook-lane plan=.plan/orchestrator/ui-improvements-3/plans/PLAN-UI3-35-catalogues-on-their-routes-and-in-the-web-app.md
 ```
 
 ## Write-Boundary

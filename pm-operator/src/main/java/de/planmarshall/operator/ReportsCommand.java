@@ -29,10 +29,11 @@ import de.planmarshall.api.report.ReadReportsRequest;
 import de.planmarshall.api.report.ReadReportsResponse;
 import de.planmarshall.api.report.ReportItem;
 import de.planmarshall.api.report.ReportsPage;
+import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.operator.reports.ReportRoles;
+import de.planmarshall.operator.reports.ReportSubjects;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
-import de.planmarshall.operator.tui.TuiLayout;
 
 import picocli.CommandLine;
 import picocli.CommandLine.Command;
@@ -55,6 +56,7 @@ import picocli.CommandLine.Spec;
 public final class ReportsCommand implements Callable<Integer> {
 
     private static final String REPORTS_API = "/api/v1/reports/";
+    private static final String REPORT_NOT_FOUND = "operator.reports.not_found";
     private static final String READ_SUFFIX = "/read";
     private static final String EMPTY_JSON = "{}";
     private static final String GLYPH_CHECK = Glyphs.CHECK + " ";
@@ -62,6 +64,8 @@ public final class ReportsCommand implements Callable<Integer> {
     private static final String KEY_READ_DONE = "report.read.done";
     private static final int ID_WIDTH = 10;
     private static final int TARGET_WIDTH = 19;
+    /** The indentation of a report below an epic, the deepest of the list. */
+    private static final String EPIC_ROW_INDENT = "    ";
     private static final String STATUS = "status";
     private static final String VERB_PLAN = "plan";
     private static final String VERB_EPIC = "epic";
@@ -124,7 +128,8 @@ public final class ReportsCommand implements Callable<Integer> {
                             Map.of(KEY_COUNT, page.unreadCount()))));
 
         var projectGroups = groupReportsByProject(page.items(), locale);
-        var row = new RowPrint(locale, style, clock, columnsOf(page.items(), locale));
+        var unmeasured = new RowPrint(locale, style, clock, new Columns(ID_WIDTH, TARGET_WIDTH, 0));
+        var row = unmeasured.with(columnsOf(out, page.items(), unmeasured));
         for (var entry : projectGroups.entrySet()) {
             printProjectGroup(out, entry.getKey(), entry.getValue(), row);
         }
@@ -159,19 +164,43 @@ public final class ReportsCommand implements Callable<Integer> {
 
     /** What every row of one print shares. */
     private record RowPrint(String locale, Style style, Clock clock, Columns columns) {
+
+        RowPrint with(Columns measured) {
+            return new RowPrint(locale, style, clock, measured);
+        }
     }
 
-    private static Columns columnsOf(List<ReportItem> items, String locale) {
+    /**
+     * The columns of the list, measured as the writer writes them. The id and the name are as wide as
+     * their longest cell; the subject is the column that gives way: it is as wide as its longest cell
+     * and no wider than what the deepest indentation, the other columns and the longest time leave
+     * of the terminal, so one long subject moves its own row only.
+     */
+    private static Columns columnsOf(PrintWriter out, List<ReportItem> items, RowPrint row) {
+        var locale = row.locale();
         int id = ID_WIDTH;
         int target = TARGET_WIDTH;
         int subject = 0;
+        int time = 0;
         for (var item : items) {
             var name = resolveTargetName(item, locale);
-            id = Math.max(id, TuiLayout.displayWidth(ConsoleNotice.stripControlSequences(item.id())));
-            target = Math.max(target, TuiLayout.displayWidth(name));
-            subject = Math.max(subject, TuiLayout.displayWidth(subjectOf(item, name, locale)));
+            id = Math.max(id, AsciiOutput.cells(out, ConsoleNotice.stripControlSequences(item.id())));
+            target = Math.max(target, AsciiOutput.cells(out, name));
+            subject = Math.max(subject, AsciiOutput.cells(out, subjectOf(item, name, locale)));
+            time = Math.max(time, AsciiOutput.cells(out, timeOf(item, row)));
         }
-        return new Columns(id, target, subject);
+        int room = AsciiOutput.room(out) - EPIC_ROW_INDENT.length() - id - 1 - target - 1 - 2 - time;
+        return new Columns(id, target, Math.clamp(room, 0, subject));
+    }
+
+    private static String timeOf(ReportItem item, RowPrint row) {
+        var locale = row.locale();
+        var created = ConsoleNotice.stripControlSequences(item.localizedCreated(locale, row.clock()));
+        var sent = ConsoleNotice.stripControlSequences(item.localizedSent(locale, row.clock()));
+        return item.isSentLater() && !sent.equals(created)
+                            ? created + Glyphs.SEP + MessageCatalogue.format(locale, "report.list.sent_at",
+                            Map.of("time", sent))
+                            : created;
     }
 
     /**
@@ -185,16 +214,7 @@ public final class ReportsCommand implements Callable<Integer> {
      * @return the subject, the name said once
      */
     static String subjectOf(ReportItem item, String name, String locale) {
-        var subject = ConsoleNotice.stripControlSequences(item.localizedSubject(locale));
-        var repeated = name + " ";
-        if (!subject.startsWith(repeated) || subject.length() == repeated.length()) {
-            return subject;
-        }
-        // What is left begins the cell, so it begins with a capital as the drawn row does.
-        var rest = subject.substring(repeated.length());
-        int first = rest.codePointAt(0);
-        return new StringBuilder().appendCodePoint(Character.toUpperCase(first))
-                            .append(rest, Character.charCount(first), rest.length()).toString();
+        return ReportSubjects.withoutName(ConsoleNotice.stripControlSequences(item.localizedSubject(locale)), name);
     }
 
     private static void printProjectGroup(PrintWriter out, String projectName, List<ReportItem> projectItems,
@@ -220,7 +240,7 @@ public final class ReportsCommand implements Callable<Integer> {
             out.println(style.paint(Style.Role.PLACE,
                                 "  " + ConsoleNotice.stripControlSequences(epicEntry.getKey())));
             for (var item : epicEntry.getValue()) {
-                printReportItem(out, item, "    ", row);
+                printReportItem(out, item, EPIC_ROW_INDENT, row);
             }
         }
         for (var item : planItems) {
@@ -254,19 +274,15 @@ public final class ReportsCommand implements Callable<Integer> {
         var id = ConsoleNotice.stripControlSequences(item.id());
         var targetName = resolveTargetName(item, locale);
         var subject = subjectOf(item, targetName, locale);
-        var created = ConsoleNotice.stripControlSequences(item.localizedCreated(locale, row.clock()));
-        var sent = ConsoleNotice.stripControlSequences(item.localizedSent(locale, row.clock()));
-        var timeStr = item.isSentLater() && !sent.equals(created)
-                            ? created + Glyphs.SEP + MessageCatalogue.format(locale, "report.list.sent_at",
-                            Map.of("time", sent))
-                            : created;
+        var timeStr = timeOf(item, row);
 
         var subjectRole = ReportRoles.subjectRole(item);
-        var subjectCol = padded(subject, columns.subject());
+        var subjectCol = AsciiOutput.pad(out, subject, columns.subject());
         var styledSubject = subjectRole == null
                             ? subjectCol
                             : OperatorStyle.highlight(subjectCol, subject, subjectRole, style, 0);
-        out.println(indent + padded(id, columns.id()) + " " + padded(targetName, columns.target()) + " "
+        out.println(indent + AsciiOutput.pad(out, id, columns.id()) + " "
+                            + AsciiOutput.pad(out, targetName, columns.target()) + " "
                             + styledSubject + "  " + style.paint(Style.Role.MUTED, timeStr));
 
         var body = item.body() != null && !item.body().isBlank() ? ConsoleNotice.stripControlSequences(item.body()) : "";
@@ -285,13 +301,9 @@ public final class ReportsCommand implements Callable<Integer> {
         }
     }
 
-    private static String padded(String text, int width) {
-        return text + " ".repeat(Math.max(0, width - TuiLayout.displayWidth(text)));
-    }
-
     @Command(name = "read", description = "Marks reports read.")
     @OperatorVerb
-    static final class ReadCommand implements Callable<Integer> {
+    static final class ReadCommand implements Callable<Integer>, ChecksItsLine {
         @Spec
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
@@ -307,18 +319,23 @@ public final class ReportsCommand implements Callable<Integer> {
         }
 
         @Override
+        public void refuseTheLine() {
+            if (!all && reportIds.isEmpty()) {
+                // The line names nothing to mark.
+                throw Usage.refuse(spec, context.locale(), "operator.reports.ids_required", Map.of());
+            }
+            if (all && !reportIds.isEmpty()) {
+                // The ids would be passed over: every unread report is more than the line names.
+                throw Usage.refuse(spec, context.locale(), "operator.reports.ids_or_all", Map.of());
+            }
+        }
+
+        @Override
         public Integer call() throws IOException {
+            refuseTheLine();
             context.gate().verify();
             var out = spec.commandLine().getOut();
-            if (all) {
-                return readAll(out);
-            }
-            if (reportIds.isEmpty()) {
-                // A local refusal: no request was sent, and the one handler renders it on stderr.
-                throw new OperatorRefusedException(MessageCatalogue.format(context.clientEnvironment().locale(),
-                                    "operator.reports.ids_required", Map.of()));
-            }
-            return readByIds(out);
+            return all ? readAll(out) : readByIds(out);
         }
 
         private Integer readAll(PrintWriter out) throws IOException {
@@ -404,12 +421,9 @@ public final class ReportsCommand implements Callable<Integer> {
                 var refusal = new OperatorRefusedException("reports read", response);
                 var style = OperatorStyle.of(context);
                 if (response.status() == 404 && refusal.rawCode() == null && refusal.serverMessage() == null) {
-                    err.println(style.paint(Style.Role.DANGER,
-                                        MessageCatalogue.format(locale, "operator.reports.not_found",
-                                                            Map.of("id", id))));
-                    err.flush();
+                    RefusalRenderer.local(err, context, REPORT_NOT_FOUND, Map.of("id", id));
                 } else {
-                    RefusalRenderer.render(err, locale, refusal, style);
+                    RefusalRenderer.render(err, context, refusal, style);
                 }
             }
             if (marked > 0) {
@@ -447,7 +461,7 @@ public final class ReportsCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Report ID")
+        @Parameters(index = "0", description = "Id of the report, as `reports` lists it")
         String reportId = "";
 
         OpenCommand(OperatorContext context) {
@@ -467,12 +481,13 @@ public final class ReportsCommand implements Callable<Integer> {
             }
             if (response.status() == 404) {
                 var refusal = new OperatorRefusedException(VERB_OPEN, response);
-                if (refusal.rawCode() != null || refusal.serverMessage() != null) {
-                    return PlanCommand.refuseRead(err, locale, VERB_OPEN, response);
+                var notFound = refusal.code() == ApiErrorCode.SCOPE_NOT_FOUND
+                                    || refusal.code() == ApiErrorCode.TARGET_NOT_FOUND;
+                if (!notFound && (refusal.rawCode() != null || refusal.serverMessage() != null)) {
+                    return PlanCommand.refuseRead(err, context, VERB_OPEN, response);
                 }
-                err.println(MessageCatalogue.format(locale, "operator.reports.not_found",
-                                    Map.of("id", reportId)));
-                err.flush();
+                // A report the runtime does not hold is named, with the verb that lists the reports.
+                RefusalRenderer.local(err, context, REPORT_NOT_FOUND, Map.of("id", reportId));
                 return 1;
             }
             throw new OperatorRefusedException("reports open " + reportId, response);
@@ -495,9 +510,9 @@ public final class ReportsCommand implements Callable<Integer> {
             var refused = args.isEmpty() ? ConsoleNotice.stripControlSequences(detail.trim()) : refusedDetail(args);
             if (refused != null) {
                 // Every text of a report that reaches the terminal is stripped, the refused path too.
-                err.println(MessageCatalogue.format(locale, "operator.reports.open_refused",
+                err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.reports.open_refused",
                                     Map.of("id", ConsoleNotice.stripControlSequences(reportId),
-                                                        "verb", ConsoleNotice.stripControlSequences(refused))));
+                                                        "verb", ConsoleNotice.stripControlSequences(refused)))));
                 err.flush();
                 return 1;
             }

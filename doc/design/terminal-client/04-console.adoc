@@ -119,7 +119,7 @@ A notice is one line: `!`, the act verb the kind asks for, the id of a decision 
 |`cleanup`
 
 |`disk_short`
-|`! Show  machine · 3.1 GB free, 4 jobs wait  →  system`
+|`! Show  disk almost full  →  system` (`overview.needs.disk_short`): the event names the item and no disk, so the system view says which disk it is and how many jobs wait
 |`1 disk almost full` (`operator.console.badge.disk_short`)
 |`system`
 
@@ -473,8 +473,12 @@ The texts of the status block (`operator.console.status.*`), of the numbered lis
 |Zurück zu {step}.
 
 |`operator.console.connection.lost`
-|Lost the connection to the runtime ({reason}). Reconnecting …
-|Verbindung zur Runtime verloren ({reason}). Verbinde neu …
+|Lost the connection to the runtime ({reason}). Reconnecting … runtime start starts it if it has stopped.
+|Verbindung zur Runtime verloren ({reason}). Verbinde neu … runtime start startet sie, falls sie gestoppt ist.
+
+|`operator.console.needs_terminal`
+|The console needs an interactive terminal. pm-operator status prints the running work, pm-operator --help lists the verbs.
+|Die Konsole braucht ein interaktives Terminal. pm-operator status gibt die laufende Arbeit aus, pm-operator --help listet die Verben.
 
 |`operator.console.connection.back`
 |Reconnected: {version}, restarted at {time}. {questions, plural, =0 {No question open} one {# question open} other {# questions open}}, {plans, plural, one {# plan running} other {# plans running}}.

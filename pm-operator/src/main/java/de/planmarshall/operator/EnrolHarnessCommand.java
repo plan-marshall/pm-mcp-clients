@@ -11,7 +11,6 @@ package de.planmarshall.operator;
 
 import java.io.IOException;
 import java.io.PrintWriter;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
@@ -23,7 +22,6 @@ import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.resource.HarnessEnrolmentResource;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
 import de.planmarshall.operator.dialogue.LineReaders;
-import de.planmarshall.operator.tui.Glyphs;
 
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
@@ -53,15 +51,15 @@ public final class EnrolHarnessCommand implements Callable<Integer> {
     private static final String ERR_HARNESS_VERSION_UNSUPPORTED = "harness_version_unsupported";
     private static final String KEY_REASON = "reason";
 
-    private static final int LABEL_WIDTH = 12;
-    private static final int VALUE_WIDTH = 66;
+    /** The indentation of the recorded and the detected value below the name of what is compared. */
+    private static final String VALUE_INDENT = "  ";
 
     private final OperatorContext context;
 
     @Spec
     CommandSpec spec = CommandSpec.create();
 
-    @Parameters(index = "0", arity = "0..1",
+    @Parameters(index = "0", paramLabel = "<harness_id>",
                         description = "Harness client id: claude, opencode, codex, or antigravity")
     String client = "";
 
@@ -78,18 +76,17 @@ public final class EnrolHarnessCommand implements Callable<Integer> {
 
     @Override
     public Integer call() throws IOException {
+        var locale = context.clientEnvironment().locale();
+        var safeClient = OutputSafety.stripControlSequences(client);
+        // The harnesses are the machine's profiles, a set no parser knows: a word outside it is still
+        // a usage error, refused before the operator is checked (01-commands.adoc#exit-codes).
+        if (!HarnessDiscovery.isSupported(client, context.environment())) {
+            throw Usage.refuse(spec, locale, "enrolment.harness.unsupported_client",
+                                Map.of(HarnessEnrolmentResource.FIELD_CLIENT, safeClient));
+        }
         context.gate().verify();
         var out = spec.commandLine().getOut();
         var err = spec.commandLine().getErr();
-        var locale = context.clientEnvironment().locale();
-        var safeClient = OutputSafety.stripControlSequences(client);
-
-        if (!HarnessDiscovery.isSupported(client, context.environment())) {
-            err.println(MessageCatalogue.format(locale, "enrolment.harness.unsupported_client",
-                                Map.of(HarnessEnrolmentResource.FIELD_CLIENT, safeClient)));
-            err.flush();
-            return 2;
-        }
 
         HarnessDiscovery.Harness harness;
         try {
@@ -102,7 +99,7 @@ public final class EnrolHarnessCommand implements Callable<Integer> {
         } catch (HarnessDiscovery.HarnessProbeException e) {
             err.println(MessageCatalogue.format(locale, "enrolment.harness.probe_failed",
                                 Map.of(HarnessEnrolmentResource.FIELD_CLIENT, safeClient,
-                                                    KEY_REASON, OutputSafety.stripControlSequences(e.getMessage()))));
+                                                    KEY_REASON, e.reasonText(locale))));
             err.flush();
             return 1;
         }
@@ -113,9 +110,9 @@ public final class EnrolHarnessCommand implements Callable<Integer> {
         if (!yes) {
             if (noInput) {
                 out.println(MessageCatalogue.get(locale, "enrolment.harness.confirm"));
-                out.println("  " + MessageCatalogue.get(locale, "enrolment.harness.confirm_required"));
+                out.println(MessageCatalogue.format(locale, "operator.common.needs_choice", Map.of("option", "--yes")));
                 out.flush();
-                return 3;
+                return StartPrompt.EXIT_NOT_FINISHED;
             }
             if (!confirm(out, locale)) {
                 out.println(MessageCatalogue.get(locale, "enrolment.harness.declined"));
@@ -200,50 +197,39 @@ public final class EnrolHarnessCommand implements Callable<Integer> {
                         @Nullable HarnessEnrolmentResource recorded, HarnessDiscovery.Harness harness) {
         out.println(MessageCatalogue.format(locale, "enrolment.harness.title",
                             Map.of(HarnessEnrolmentResource.FIELD_CLIENT, client)));
-        var labels = List.of(
-                            MessageCatalogue.get(locale, "enrolment.harness.metric"),
-                            MessageCatalogue.get(locale, "enrolment.harness.path"),
-                            MessageCatalogue.get(locale, "enrolment.harness.version"),
-                            MessageCatalogue.get(locale, "enrolment.harness.sha256"));
-        // One width from the localized labels, so a language with a longer word keeps the columns
-        // apart; Java's format width is only a minimum, never a separator.
+        // Recorded above detected, for the path, the version and the digest: beside each other two
+        // digests are wider than any terminal, and a value that is cut cannot be compared.
         // The labels are measured as they are written: under LANG=C an umlaut is two letters.
-        var labelWidth = Math.max(LABEL_WIDTH,
-                            labels.stream().mapToInt(label -> AsciiOutput.cells(out, label)).max().orElse(LABEL_WIDTH) + 2);
-        printRow(out, labelWidth,
-                            MessageCatalogue.get(locale, "enrolment.harness.metric"),
-                            MessageCatalogue.get(locale, "enrolment.harness.recorded"),
-                            MessageCatalogue.get(locale, "enrolment.harness.detected"));
-        out.println("-".repeat(labelWidth + 2 * VALUE_WIDTH));
+        var recordedWord = MessageCatalogue.get(locale, "enrolment.harness.recorded");
+        var detectedWord = MessageCatalogue.get(locale, "enrolment.harness.detected");
+        var labelColumns = Math.max(AsciiOutput.cells(out, recordedWord), AsciiOutput.cells(out, detectedWord)) + 1;
+        var labels = new Labels(VALUE_INDENT + AsciiOutput.pad(out, recordedWord, labelColumns),
+                            VALUE_INDENT + AsciiOutput.pad(out, detectedWord, labelColumns));
 
         var notRecorded = MessageCatalogue.get(locale, "enrolment.harness.not_recorded");
-        var recordedPath = recorded != null ? recorded.executablePath() : notRecorded;
-        var recordedVersion = recorded != null ? recorded.version() : notRecorded;
-        var recordedDigest = recorded != null ? recorded.sha256Digest() : notRecorded;
-
-        printRow(out, labelWidth,
-                            MessageCatalogue.get(locale, "enrolment.harness.path"),
-                            fit(recordedPath), fit(harness.executable().toString()));
-        printRow(out, labelWidth,
-                            MessageCatalogue.get(locale, "enrolment.harness.version"),
-                            fit(recordedVersion), fit(harness.version()));
-        printRow(out, labelWidth,
-                            MessageCatalogue.get(locale, "enrolment.harness.sha256"),
-                            fit(recordedDigest), fit(harness.sha256Digest()));
+        printPair(out, labels, MessageCatalogue.get(locale, "enrolment.harness.path"),
+                            recorded != null ? recorded.executablePath() : notRecorded, harness.executable().toString());
+        printPair(out, labels, MessageCatalogue.get(locale, "enrolment.harness.version"),
+                            recorded != null ? recorded.version() : notRecorded, harness.version());
+        printPair(out, labels, MessageCatalogue.get(locale, "enrolment.harness.sha256"),
+                            recorded != null ? recorded.sha256Digest() : notRecorded, harness.sha256Digest());
         out.flush();
     }
 
-    /** One row of the comparison: the label and the recorded value fill their columns as they are written. */
-    private static void printRow(PrintWriter out, int labelWidth, String label, String recorded, String detected) {
-        out.println(AsciiOutput.pad(out, label, labelWidth) + AsciiOutput.pad(out, recorded, VALUE_WIDTH) + detected);
+    /** The two labels of a compared value, indented and padded to one width. */
+    private record Labels(String recorded, String detected) {
     }
 
-    private static String fit(@Nullable String value) {
-        var safe = OutputSafety.stripControlSequences(value == null ? "" : value);
-        if (safe.length() <= VALUE_WIDTH) {
-            return safe;
-        }
-        return safe.substring(0, VALUE_WIDTH - 1) + Glyphs.ELLIPSIS;
+    /** One compared value: its name, then the recorded and the detected value below each other, whole. */
+    private static void printPair(PrintWriter out, Labels labels, String name, @Nullable String recorded,
+                        @Nullable String detected) {
+        out.println(name);
+        out.println(labels.recorded() + safe(recorded));
+        out.println(labels.detected() + safe(detected));
+    }
+
+    private static String safe(@Nullable String value) {
+        return OutputSafety.stripControlSequences(value == null ? "" : value);
     }
 
     private boolean confirm(PrintWriter out, String locale) throws IOException {

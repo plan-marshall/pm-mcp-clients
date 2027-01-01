@@ -195,7 +195,7 @@ class CleanupCommandTest {
         PmOperatorTest.writeLiveRecord(fixture);
         int kept = Generators.integers(1, 99).next();
         int temp = Generators.integers(100, 999).next();
-        int rows = Generators.integers(100, 999).next();
+        int rows = Generators.integers(1, 9).next();
         var noJob = Map.<String, Object>of(
                             "open", false,
                             "next_check_at", "tomorrow 03:00",
@@ -215,15 +215,24 @@ class CleanupCommandTest {
 
         int code = execute("cleanup");
         var output = out.toString();
+        // The step and the count are columns as wide as their longest cell (CR2-044).
+        int countWidth = Math.max(String.valueOf(temp).length(), String.valueOf(rows).length());
         assertAll(
                             () -> assertEquals(0, code),
                             () -> assertTrue(output.contains("Cleanup · Nothing is due. The next check is tomorrow 03:00."), output),
                             () -> assertTrue(output.contains("Kept for good " + kept
                                                 + " (cleanup --kept) · durations 30 days, reminder 3 days"), output),
                             () -> assertTrue(output.contains("Removed by itself · last sweep today 03:00"), output),
-                            () -> assertTrue(output.contains(String.format("  %-37s %3d · 340 MB", "temporary files", temp)), output),
-                            () -> assertTrue(output.contains(String.format("  %-37s %3d%n", "old rows of the workspace", rows)), output)
+                            () -> assertTrue(output.contains(String.format("  %-25s  %s · 340 MB",
+                                                "temporary files", rightAligned(temp, countWidth))), output),
+                            () -> assertTrue(output.contains(String.format("  %-25s  %s%n",
+                                                "old rows of the workspace", rightAligned(rows, countWidth))), output)
         );
+    }
+
+    private static String rightAligned(int count, int width) {
+        var digits = String.valueOf(count);
+        return " ".repeat(width - digits.length()) + digits;
     }
 
     @Test
@@ -277,8 +286,9 @@ class CleanupCommandTest {
         var output = writer.toString();
         assertAll(
                             () -> assertTrue(output.startsWith("Removed by itself" + System.lineSeparator()), output),
-                            () -> assertTrue(output.contains(String.format("  %-37s %3d · last sweep today 03:00",
-                                                "stale locks and leases, fenced generations", count)), output),
+                            // The count column is as wide as its longest count, which is this one.
+                            () -> assertTrue(output.contains("  stale locks and leases, fenced generations  " + count
+                                                + " · last sweep today 03:00"), output),
                             () -> assertTrue(output.contains("retired lesson bodies") && output.contains("not run yet"), output)
         );
     }
@@ -371,7 +381,7 @@ class CleanupCommandTest {
         assertAll(
                             () -> assertEquals(1, code),
                             () -> assertEquals(0, puts.get()),
-                            () -> assertFalse(out.toString().contains("go back"), out.toString())
+                            () -> assertFalse(out.toString().contains("no longer kept"), out.toString())
         );
     }
 
@@ -399,7 +409,7 @@ class CleanupCommandTest {
         int code = execute("cleanup", "--release", "1");
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(TestText.plain(out.toString()).contains("✓ 1 item goes back to the cleanup; due at the next check where past its duration."),
+                            () -> assertTrue(TestText.plain(out.toString()).contains("✓ 1 item is no longer kept. The next check offers it if it is old enough."),
                                                 out.toString())
         );
     }
@@ -471,7 +481,7 @@ class CleanupCommandTest {
         int code = execute("cleanup", "--ignore");
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(TestText.plain(out.toString()).contains("✓ Nothing was deleted. 4 items are kept for good; cleanup --kept lists them, cleanup --release gives them back."))
+                            () -> assertTrue(TestText.plain(out.toString()).contains("✓ Nothing was deleted. 4 items are kept for good; cleanup --kept lists them, cleanup --release lets them go."))
         );
     }
 
@@ -739,12 +749,12 @@ class CleanupCommandTest {
 
         int code = execute("cleanup", "--release", "--all", "--yes");
         assertEquals(0, code);
-        assertTrue(TestText.plain(out.toString()).contains("✓ 1 item goes back to the cleanup; due at the next check where past its duration."),
+        assertTrue(TestText.plain(out.toString()).contains("✓ 1 item is no longer kept. The next check offers it if it is old enough."),
                             out.toString());
     }
 
     @Test
-    @DisplayName("cleanup --release --all on a terminal asks once: n sends nothing, y gives every item back")
+    @DisplayName("cleanup --release --all on a terminal asks once: n sends nothing, y lets every item go")
     void cleanupReleaseAllAsksOnce() throws Exception {
         PmOperatorTest.writeLiveRecord(fixture);
         var keptJson = """
@@ -770,11 +780,11 @@ class CleanupCommandTest {
 
         assertAll(
                             () -> assertEquals(0, refused),
-                            () -> assertTrue(refusedOutput.contains("Give all 2 kept items back to the cleanup?"), refusedOutput),
-                            () -> assertFalse(refusedOutput.contains("go back"), refusedOutput),
+                            () -> assertTrue(refusedOutput.contains("Let go of all 2 kept items?"), refusedOutput),
+                            () -> assertFalse(refusedOutput.contains("no longer kept"), refusedOutput),
                             () -> assertEquals(0, accepted),
                             () -> assertEquals(1, puts.get()),
-                            () -> assertTrue(TestText.plain(out.toString()).contains("✓ 2 items go back to the cleanup"), out.toString())
+                            () -> assertTrue(TestText.plain(out.toString()).contains("✓ 2 items are no longer kept"), out.toString())
         );
     }
 
@@ -1189,7 +1199,7 @@ class CleanupCommandTest {
     }
 
     @Test
-    @DisplayName("cleanup --release by kind word gives the named kept item back")
+    @DisplayName("cleanup --release by kind word lets the named kept item go")
     void cleanupReleaseByKindWord() throws Exception {
         PmOperatorTest.writeLiveRecord(fixture);
         var keptJson = """
@@ -1217,7 +1227,7 @@ class CleanupCommandTest {
                             () -> assertEquals(0, byId, err.toString()),
                             () -> assertEquals(List.of(JsonTree.write(Map.of("item_ids", List.of("token-usage"))),
                                                 JsonTree.write(Map.of("item_ids", List.of("old-sandbox")))), List.copyOf(sent)),
-                            () -> assertTrue(TestText.plain(out.toString()).contains("✓ 1 item goes back"), out.toString())
+                            () -> assertTrue(TestText.plain(out.toString()).contains("✓ 1 item is no longer kept"), out.toString())
         );
     }
 
@@ -1602,7 +1612,7 @@ class CleanupCommandTest {
 
             assertAll(
                                 () -> assertEquals(1, code),
-                                () -> assertFalse(out.toString().contains("go back"), out.toString())
+                                () -> assertFalse(out.toString().contains("no longer kept"), out.toString())
             );
         }
 
@@ -2217,7 +2227,33 @@ class CleanupCommandTest {
     }
 
     @Test
-    @DisplayName("the leave-out mark never pushes a line past 80 columns, and a long title is cut")
+    @DisplayName("the items of a job stand in columns as wide as their longest cell; no title is cut (CR2-044)")
+    void itemColumnsFollowTheirLongestCell() {
+        var longTitle = "a-title-far-longer-than-eighteen";
+        var items = List.of(
+                            new CleanupItemEntry("x", "plan", longTitle, "merged (#214)", "12 Sep", 88080384L, 6, 0, null),
+                            new CleanupItemEntry("y", "plan", "docs-typo", "no change", "11 Sep", 2097152L, 1, 0, null));
+        var project = new CleanupProjectItem("pm-mcp-clients", 2, 0, 7, 0, 90177536L, items, null);
+        var summary = new CleanupSummary(2, 0, 7, 0, 0, 90177536L, 0, "today 03:00", "tomorrow 03:00");
+        var job = new CleanupJob("cln-0007", CleanupJobState.OPEN, "today 03:00", summary, List.of(project), Map.of());
+        var context = new OperatorContext(fixture.environment(), tempDir, true,
+                            new ClientEnvironment("en", false, List.of(), Map.of()));
+        var writer = new StringWriter();
+
+        new CleanupCommand(context).printJob(new PrintWriter(writer), job, Set.of());
+
+        var lines = writer.toString().lines().toList();
+        var first = lines.stream().filter(line -> line.contains(longTitle)).findFirst().orElse("");
+        var second = lines.stream().filter(line -> line.contains("docs-typo")).findFirst().orElse("");
+        assertAll(
+                            () -> assertTrue(first.contains("merged (#214)"), writer.toString()),
+                            () -> assertEquals(first.indexOf("merged (#214)"), second.indexOf("no change"), writer.toString()),
+                            () -> assertEquals(first.indexOf("12 Sep"), second.indexOf("11 Sep"), writer.toString()),
+                            () -> assertEquals(first.length(), second.length(), "sizes and logs end in one column: " + writer));
+    }
+
+    @Test
+    @DisplayName("the leave-out mark never pushes a line past 80 columns, and a long title stays whole")
     void theMarkAndTheTitleFitTheWidth() {
         var item = new CleanupItemEntry("x", "plan", "a-title-far-longer-than-eighteen",
                             "merged (#214)", "12 Sep", 88080384L, 6, 0, null);
@@ -2230,7 +2266,10 @@ class CleanupCommandTest {
             var context = new OperatorContext(environment, tempDir, true,
                                 new ClientEnvironment(locale, false, List.of(), Map.of()));
             var writer = new StringWriter();
-            new CleanupCommand(context).printJob(new PrintWriter(writer), job, Set.of("x"));
+            // The one writer breaks the line at the width; the verb cuts nothing itself.
+            var printed = AsciiOutput.of(new PrintWriter(writer), environment, () -> 80);
+            new CleanupCommand(context).printJob(printed, job, Set.of("x"));
+            printed.flush();
             var output = writer.toString();
             assertAll(
                                 () -> assertTrue(output.contains("✎"), output),
@@ -2238,7 +2277,7 @@ class CleanupCommandTest {
                                                                         .filter(line -> line.stripLeading().matches("(?s)[0-9✎…].*"))
                                                                         .allMatch(line -> line.length() <= 80),
                                                     () -> "a line exceeds 80 columns: " + output),
-                                () -> assertFalse(output.contains("a-title-far-longer-than-eighteen"), output)
+                                () -> assertTrue(output.contains("a-title-far-longer-than-eighteen"), output)
             );
         }
     }

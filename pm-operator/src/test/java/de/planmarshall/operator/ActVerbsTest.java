@@ -24,6 +24,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import de.planmarshall.api.json.JsonTree;
@@ -426,6 +427,136 @@ class ActVerbsTest {
             assertAll(
                                 () -> assertEquals(1, code, shown()),
                                 () -> assertFalse(shown().contains("Reason"), shown()),
+                                () -> assertEquals(List.of(), posted())
+            );
+        }
+
+        @Test
+        @DisplayName("name the state and its acts when the runtime refuses an act the read still offered (CR2-117)")
+        void actRefusedAfterTheReadNamesTheState() throws Exception {
+            var reads = new AtomicInteger();
+            server = fixture.start((request, response) -> {
+                if (POST.equals(request.method())) {
+                    response.json(409, "{\"error\":\"act_not_available\"}");
+                } else if (request.target().endsWith("/actions")) {
+                    response.json(200, reads.getAndIncrement() == 0 ? planActions("paused", "", "start", "abandon")
+                                        : planActions("running", "", "pause", CANCEL, "chat"));
+                } else {
+                    response.json(404, "{\"error\":\"scope_not_found\"}");
+                }
+            });
+
+            int code = execute("plan", "start", plan);
+
+            assertAll(
+                                () -> assertEquals(1, code, shown()),
+                                () -> assertTrue(TestText.plain(err.toString()).contains(
+                                                    plan + " is running: pause, cancel, chat"), err.toString()),
+                                () -> assertFalse(err.toString().contains("This act is not possible now"), err.toString()),
+                                () -> assertFalse(err.toString().contains("Reload the view"), err.toString())
+            );
+        }
+
+        @Test
+        @DisplayName("name the plan that is gone when the read after a refused act finds none")
+        void planGoneAfterTheRefusedActIsNamed() throws Exception {
+            var reads = new AtomicInteger();
+            server = fixture.start((request, response) -> {
+                if (POST.equals(request.method())) {
+                    response.json(409, "{\"error\":\"act_not_available\"}");
+                } else if (request.target().endsWith("/actions") && reads.getAndIncrement() == 0) {
+                    response.json(200, planActions("paused", "", "start", "abandon"));
+                } else {
+                    response.json(404, "{\"error\":\"scope_not_found\"}");
+                }
+            });
+
+            int code = execute("plan", "start", plan);
+
+            assertAll(
+                                () -> assertEquals(1, code, shown()),
+                                () -> assertTrue(TestText.plain(err.toString()).contains("No plan called " + plan),
+                                                    err.toString()),
+                                () -> assertTrue(TestText.unwrapped(TestText.plain(err.toString())).contains(
+                                                    "list the plans with pm-operator plans or pm-operator needs."), err.toString()),
+                                () -> assertFalse(err.toString().contains("This entry does not exist"), err.toString())
+            );
+        }
+
+        @Test
+        @DisplayName("read the acts once more and no further when that read is refused as the act was")
+        void refusedReadAfterTheRefusedActIsNotReadAgain() throws Exception {
+            var reads = new AtomicInteger();
+            server = fixture.start((request, response) -> {
+                if (POST.equals(request.method()) || reads.getAndIncrement() > 0) {
+                    response.json(409, "{\"error\":\"act_not_available\"}");
+                } else {
+                    response.json(200, planActions("paused", "", "start", "abandon"));
+                }
+            });
+
+            int code = execute("plan", "start", plan);
+
+            assertAll(
+                                () -> assertEquals(1, code, shown()),
+                                () -> assertEquals(2, reads.get()),
+                                () -> assertTrue(err.toString().contains("This act is not possible now"), err.toString())
+            );
+        }
+
+        @Test
+        @DisplayName("pass a refusal of an act inside the chat as it is: the plan's acts are not read again and not listed")
+        void refusalInsideTheChatIsNotAnsweredWithThePlansActs() throws Exception {
+            var reads = new AtomicInteger();
+            var chat = """
+                                {"id":"C-1","subject":{"kind":"plan","id":"%s"},"role":{"name":"replan","model":"sonnet"},
+                                 "scope":"plan","state":"chat.read-back","context":{"knows":[],"as_of":"2026-10-16T10:00:00Z"},
+                                 "turns":[],
+                                 "proposal":{"turn_id":"T-3","reply_turn_id":"T-2","kind":"revision","summary":"%s",
+                                  "applies":{"key":"chat.applies.after_task","args":{"task_id":"TASK-4"}},
+                                  "before":"old","after":"new","state":"refused",
+                                  "finding":{"key":"chat.finding.check_failed","args":{"reason":"%s"}}}}
+                                """.formatted(plan, title, reason);
+            server = fixture.start((request, response) -> {
+                var path = request.target();
+                if (path.endsWith("/actions")) {
+                    reads.incrementAndGet();
+                    response.json(200, planActions("running", "", "chat", CANCEL));
+                } else if (path.endsWith("/chat")) {
+                    response.json(200, chat);
+                } else if (path.endsWith("/proposal/reject")) {
+                    response.json(409, "{\"error\":\"act_not_available\"}");
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            virtual.typeOnceShown(out::toString, "r) reject   q) leave   ?", "r\n");
+
+            int code = execute("plan", "chat", plan);
+
+            assertAll(
+                                () -> assertEquals(1, code, shown() + err),
+                                () -> assertEquals(1, reads.get(), "the acts of the plan are read once, before the chat"),
+                                () -> assertTrue(err.toString().contains("This act is not possible now"), err.toString()),
+                                () -> assertFalse((shown() + TestText.plain(err.toString())).contains(plan + " is running"),
+                                                    shown() + err)
+            );
+        }
+
+        @Test
+        @DisplayName("name the plan that does not exist and the commands that list the plans (CR2-117)")
+        void unknownPlanIsNamed() throws Exception {
+            serveNothing();
+
+            int code = execute("plan", "start", plan);
+
+            assertAll(
+                                () -> assertEquals(1, code, shown()),
+                                () -> assertTrue(TestText.plain(err.toString()).contains("No plan called " + plan),
+                                                    err.toString()),
+                                () -> assertTrue(TestText.unwrapped(TestText.plain(err.toString())).contains(
+                                                    "list the plans with pm-operator plans or pm-operator needs."), err.toString()),
+                                () -> assertFalse(err.toString().contains("This entry does not exist"), err.toString()),
                                 () -> assertEquals(List.of(), posted())
             );
         }

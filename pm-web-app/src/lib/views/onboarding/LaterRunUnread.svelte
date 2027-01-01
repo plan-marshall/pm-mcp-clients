@@ -17,7 +17,8 @@
   const translator = fromStore(t);
 
   const title = $derived(
-    headingTextsOf(view.state, view.field('summary'), translator.current, hasMessage).title,
+    headingTextsOf(view.state, view.field('summary'), translator.current, hasMessage, view.laterRun)
+      .title,
   );
 </script>
 

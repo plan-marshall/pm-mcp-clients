@@ -24,8 +24,11 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.Callable;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.MachineApiPaths;
 import de.planmarshall.api.config.AspectOwnedKeys;
 import de.planmarshall.api.config.ConfigCheckFinding;
 import de.planmarshall.api.config.ConfigCheckRequest;
@@ -52,6 +55,7 @@ import de.planmarshall.operator.tui.Style;
 
 import picocli.CommandLine;
 import picocli.CommandLine.Command;
+import picocli.CommandLine.Mixin;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.Parameters;
@@ -125,6 +129,7 @@ public final class ConfigCommand implements Callable<Integer> {
     private static final String SHOW_UNREADABLE = "operator.config.show.unreadable";
     private static final String CHECK_UNREADABLE = "operator.config.check.unreadable";
     static final String NO_SETTING = "operator.settings.no_setting";
+    private static final String CONFLICT_CHANGED = "common.conflict.changed";
     private static final String KEY = "key";
     private static final String COUNT = "count";
     private static final String KEEP_CURRENT = "operator.actions.key.keep_current";
@@ -142,6 +147,11 @@ public final class ConfigCommand implements Callable<Integer> {
     private static final String DOCUMENTS_LABEL = "operator.dialogue.label.documents";
     private static final String NO_EXPLANATION = "operator.dialogue.no_explanation";
     private static final String CONSENTS_NONE = "operator.consents.none";
+    private static final String CONSENTS_NEEDS_CHOICE = "operator.consents.needs_choice";
+    private static final String NO_CONSENT_ID = "common.consent.withdraw.no_id";
+    private static final String PROJECT_NAME = "project";
+    private static final String NEEDS_CHOICE = "operator.common.needs_choice";
+    private static final String OPTION = "option";
 
     /**
      * @param aspect an aspect of the machine onboarding
@@ -170,6 +180,10 @@ public final class ConfigCommand implements Callable<Integer> {
     @Spec
     CommandSpec spec = CommandSpec.create();
 
+    /** With it the list of settings is printed and no entry is asked for. */
+    @Option(names = "--no-input", description = "Never ask; print the settings and end")
+    boolean noInput;
+
     ConfigCommand(OperatorContext context) {
         this.context = Objects.requireNonNull(context, "context");
     }
@@ -182,7 +196,7 @@ public final class ConfigCommand implements Callable<Integer> {
         // cause on stderr.
         var settings = readSettingsQuiet();
         var items = settings != null ? itemsOf(locale, settings, devicesItem(locale)) : itemsOfValues(locale);
-        if (!context.isInteractiveTerminal() || items.isEmpty()) {
+        if (noInput || !context.isInteractiveTerminal() || items.isEmpty()) {
             printSettings(out, locale, items);
             out.flush();
             return 0;
@@ -497,8 +511,10 @@ public final class ConfigCommand implements Callable<Integer> {
         int indexWidth = String.valueOf(Math.max(items.size(), 1)).length();
         int labelWidth = 0;
         for (var item : items) {
-            labelWidth = Math.max(labelWidth, AsciiOutput.cells(out, shortened(item.label())));
+            labelWidth = Math.max(labelWidth, AsciiOutput.cells(out, item.label()));
         }
+        // No label is cut: the column ends at its limit, and a longer label moves only its own row.
+        labelWidth = Math.min(labelWidth, LABEL_COLUMN);
         int number = 1;
         @Nullable String group = null;
         for (var item : items) {
@@ -509,21 +525,9 @@ public final class ConfigCommand implements Callable<Integer> {
             }
             out.println(MessageCatalogue.format(locale, "operator.settings.row", Map.of(
                                 INDEX, rightAligned(String.valueOf(number++), indexWidth),
-                                "name", AsciiOutput.pad(out, shortened(item.label()), labelWidth),
+                                "name", AsciiOutput.pad(out, item.label(), labelWidth),
                                 VALUE, OperatorStyle.paintWarning(item.value(), style))));
         }
-    }
-
-    /**
-     * @param label a row's label
-     * @return the label, shortened to the label column so a long one never pushes the value column
-     *         past the screen's width
-     */
-    private static String shortened(String label) {
-        if (label.length() <= LABEL_COLUMN) {
-            return label;
-        }
-        return label.substring(0, LABEL_COLUMN - 1) + Glyphs.ELLIPSIS;
     }
 
     private static String rightAligned(String text, int width) {
@@ -651,7 +655,7 @@ public final class ConfigCommand implements Callable<Integer> {
                 return showText(locale, CHANGE, Map.of(COMMAND, words.toString()));
             }
             words.append("<project_id>");
-            return showText(locale, CHANGE_AT, Map.of(COMMAND, words.toString(), LEVEL, "project"));
+            return showText(locale, CHANGE_AT, Map.of(COMMAND, words.toString(), LEVEL, PROJECT_NAME));
         }
 
         /**
@@ -757,13 +761,18 @@ public final class ConfigCommand implements Callable<Integer> {
      * @param locale the interface locale
      * @param aspect the aspect that owns the key, or {@code null}
      * @param key    a configuration key
-     * @return the setting's label as the aspect's dialogue names it; the key itself where no aspect
-     *         owns it or the catalogue has no label for it
+     * @return the setting's label: the one the catalogue holds for the key, else the one the
+     *         aspect's dialogue names its field by; the key itself where no aspect owns it or the
+     *         catalogue has no label for it
      */
     private static String label(String locale, @Nullable String aspect, String key) {
         var safe = TerminalSanitizer.sanitizeLine(key);
         if (aspect == null) {
             return safe;
+        }
+        var own = "operator.config.show.label." + key;
+        if (MessageCatalogue.hasKey(locale, own)) {
+            return MessageCatalogue.format(locale, own, Map.of());
         }
         var field = "onboard.field." + key.substring(key.lastIndexOf('.') + 1);
         return MessageCatalogue.hasKey(locale, field) ? MessageCatalogue.format(locale, field, Map.of()) : safe;
@@ -924,7 +933,8 @@ public final class ConfigCommand implements Callable<Integer> {
         if (oneLevel(machine, project ? "" : null, plan ? "" : null)) {
             return null;
         }
-        return refuse(err, MessageCatalogue.format(context.clientEnvironment().locale(), ONE_LEVEL, Map.of()));
+        return Usage.print(err, context, level.commandSpec().commandLine(),
+                            MessageCatalogue.format(context.clientEnvironment().locale(), ONE_LEVEL, Map.of()));
     }
 
     /**
@@ -936,7 +946,7 @@ public final class ConfigCommand implements Callable<Integer> {
      * @return the exit code of a refusal
      */
     static int refuse(PrintWriter err, String line) {
-        err.println(line);
+        err.println(OperatorStyle.refused(line));
         err.flush();
         return PmOperator.EXIT_FAILURE;
     }
@@ -986,6 +996,20 @@ public final class ConfigCommand implements Callable<Integer> {
         }
     }
 
+    /** What a run does when another client changed the value it writes first. */
+    enum AtConflict {
+        /** Shows the current value and asks how to go on. */
+        ASK,
+        /** Shows the current value and stops: the run may not ask. */
+        STOP,
+        /** Shows the current value and applies the run's own once more: the line confirmed it. */
+        APPLY;
+
+        static AtConflict of(boolean noInput) {
+            return noInput ? STOP : ASK;
+        }
+    }
+
     /**
      * Sends one change against the revision the value was read with, and answers a {@code conflict}
      * as the design says: the current value, then apply yours again or keep it
@@ -1001,7 +1025,7 @@ public final class ConfigCommand implements Callable<Integer> {
      */
     static WriteOutcome writeWithRevision(OperatorContext context, Change change, boolean deletion,
                         @Nullable Object value, boolean noInput) throws IOException {
-        return writeWithRevision(context, change, deletion, value, noInput, false);
+        return writeWithRevision(context, change, deletion, value, AtConflict.of(noInput), false);
     }
 
     /**
@@ -1012,24 +1036,22 @@ public final class ConfigCommand implements Callable<Integer> {
      * @param change   the change's shared parts
      * @param deletion whether the change removes the value
      * @param value    the value to set, or {@code null} for a deletion
-     * @param noInput  whether the verb stops at a conflict instead of asking
+     * @param atConflict what the run does when another client changed the value first
      * @param done     whether the run wrote something before this change
      * @return the outcome of the change attempt
      * @throws IOException on transport failure
      */
     static WriteOutcome writeWithRevision(OperatorContext context, Change change, boolean deletion,
-                        @Nullable Object value, boolean noInput, boolean done) throws IOException {
+                        @Nullable Object value, AtConflict atConflict, boolean done) throws IOException {
         long revision;
         try {
             revision = revisionOf(change.locale(), context, change.readPath(), change.key());
         } catch (OperatorRefusedException refusal) {
-            RefusalRenderer.render(change.err(), change.locale(), refusal);
+            RefusalRenderer.render(change.err(), context, refusal);
             return WriteOutcome.FAILED;
         }
         var response = sendChange(context, deletion, change.writePath(), value, revision);
-        if (response.status() == 200 || response.status() == 204) {
-            change.out().println(OperatorStyle.done(change.doneLine(), OperatorStyle.of(context)));
-            change.out().flush();
+        if (applied(context, change, response)) {
             return WriteOutcome.APPLIED;
         }
         var conflict = response.status() == 409 ? conflictOf(response.bodyText()) : null;
@@ -1037,7 +1059,37 @@ public final class ConfigCommand implements Callable<Integer> {
             failed(change, new OperatorRefusedException(CONFIG_VERB, response));
             return WriteOutcome.FAILED;
         }
-        return resolveConflict(context, change, deletion, value, noInput, conflict, done);
+        if (atConflict == AtConflict.APPLY) {
+            return applyOver(context, change, deletion, value, conflict);
+        }
+        return resolveConflict(context, change, deletion, value, atConflict == AtConflict.STOP, conflict, done);
+    }
+
+    /** @return whether the runtime took the change, which is then printed as done */
+    private static boolean applied(OperatorContext context, Change change, HttpResponse response) {
+        if (response.status() != 200 && response.status() != 204) {
+            return false;
+        }
+        change.out().println(OperatorStyle.done(change.doneLine(), OperatorStyle.of(context)));
+        change.out().flush();
+        return true;
+    }
+
+    /**
+     * Applies the change once more over the value another client wrote, which is named: the line answered the
+     * conflict already ({@code --yes}). A second conflict is the runtime's refusal.
+     */
+    private static WriteOutcome applyOver(OperatorContext context, Change change, boolean deletion,
+                        @Nullable Object value, ConfigValueResource current) throws IOException {
+        change.out().println(MessageCatalogue.format(change.locale(), CONFLICT_CHANGED,
+                            Map.of(VALUE, renderedValue(change.locale(), current))));
+        change.out().flush();
+        var again = sendChange(context, deletion, change.writePath(), value, current.revision());
+        if (applied(context, change, again)) {
+            return WriteOutcome.APPLIED;
+        }
+        failed(change, new OperatorRefusedException(CONFIG_VERB, again));
+        return WriteOutcome.FAILED;
     }
 
     /**
@@ -1085,7 +1137,7 @@ public final class ConfigCommand implements Callable<Integer> {
             if (noInput) {
                 // The --no-input stop prints the state and the option that answers it on stdout,
                 // as `plan settings` does (01-commands.adoc#direct-verbs).
-                change.out().println(MessageCatalogue.format(change.locale(), "common.conflict.changed",
+                change.out().println(MessageCatalogue.format(change.locale(), CONFLICT_CHANGED,
                                     Map.of(VALUE, rendered)));
                 change.out().println(MessageCatalogue.format(change.locale(), "common.conflict.no_input",
                                     Map.of(VALUE, rendered)));
@@ -1094,7 +1146,7 @@ public final class ConfigCommand implements Callable<Integer> {
             }
             // A change another client overtook is refused: its line goes to stderr, not stdout.
             change.out().flush();
-            change.err().println(MessageCatalogue.format(change.locale(), "common.conflict.changed",
+            change.err().println(MessageCatalogue.format(change.locale(), CONFLICT_CHANGED,
                                 Map.of(VALUE, rendered)));
             change.err().flush();
             if (!context.isInteractiveTerminal()) {
@@ -1108,9 +1160,7 @@ public final class ConfigCommand implements Callable<Integer> {
                 return WriteOutcome.KEPT;
             }
             var retry = sendChange(context, deletion, change.writePath(), value, targetRevision);
-            if (retry.status() == 200 || retry.status() == 204) {
-                change.out().println(OperatorStyle.done(change.doneLine(), OperatorStyle.of(context)));
-                change.out().flush();
+            if (applied(context, change, retry)) {
                 return WriteOutcome.APPLIED;
             }
             if (retry.status() == 409) {
@@ -1247,7 +1297,7 @@ public final class ConfigCommand implements Callable<Integer> {
             var locale = context.clientEnvironment().locale();
             var out = spec.commandLine().getOut();
             if (!oneLevel(machine, project, plan)) {
-                return refuse(spec.commandLine().getErr(), MessageCatalogue.format(locale, ONE_LEVEL, Map.of()));
+                throw Usage.refuse(spec, locale, ONE_LEVEL, Map.of());
             }
             var path = OperatorUrlUtil.appendScope(CONFIG_PATH, project, plan);
             var response = context.runtime(true).send(HttpRequest.get(path));
@@ -1339,18 +1389,18 @@ public final class ConfigCommand implements Callable<Integer> {
                 return context.runtime(true).send(HttpRequest.json("POST", CHECK_PATH,
                                     new ConfigCheckRequest(resolved.toString()).toJson()));
             } catch (IOException e) {
-                err.println(MessageCatalogue.format(locale, CHECK_UNREADABLE,
+                err.println(OperatorStyle.refused(MessageCatalogue.format(locale, CHECK_UNREADABLE,
                                     Map.of(REASON, Objects.toString(e.getMessage(),
                                                         MessageCatalogue.format(locale,
                                                                             "operator.config.check.runtime_unreachable",
-                                                                            Map.of())))));
+                                                                            Map.of()))))));
                 err.flush();
                 return null;
             }
         }
 
         private static int cannotRun(PrintWriter err, String message) {
-            err.println(message);
+            err.println(OperatorStyle.refused(message));
             err.flush();
             return 2;
         }
@@ -1430,6 +1480,9 @@ public final class ConfigCommand implements Callable<Integer> {
 
         @Override
         public Integer call() throws IOException {
+            if (!oneLevel(machine, project, plan)) {
+                throw Usage.refuse(spec, context.locale(), ONE_LEVEL, Map.of());
+            }
             context.gate().verify();
             var locale = context.clientEnvironment().locale();
             var out = spec.commandLine().getOut();
@@ -1439,9 +1492,6 @@ public final class ConfigCommand implements Callable<Integer> {
             }
             if (plan != null && plan.isBlank()) {
                 return blankPlan(context, err);
-            }
-            if (!oneLevel(machine, project, plan)) {
-                return refuse(err, MessageCatalogue.format(locale, ONE_LEVEL, Map.of()));
             }
             var done = MessageCatalogue.format(locale, "operator.config.set_done",
                                 Map.of("key", key, VALUE, value));
@@ -1487,6 +1537,9 @@ public final class ConfigCommand implements Callable<Integer> {
 
         @Override
         public Integer call() throws IOException {
+            if (!oneLevel(machine, project, plan)) {
+                throw Usage.refuse(spec, context.locale(), ONE_LEVEL, Map.of());
+            }
             context.gate().verify();
             var locale = context.clientEnvironment().locale();
             var out = spec.commandLine().getOut();
@@ -1496,9 +1549,6 @@ public final class ConfigCommand implements Callable<Integer> {
             }
             if (plan != null && plan.isBlank()) {
                 return blankPlan(context, err);
-            }
-            if (!oneLevel(machine, project, plan)) {
-                return refuse(err, MessageCatalogue.format(locale, ONE_LEVEL, Map.of()));
             }
             var done = MessageCatalogue.format(locale, "operator.config.unset_done", Map.of("key", key));
             var change = new Change(out, err, locale,
@@ -1520,6 +1570,9 @@ public final class ConfigCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
+        @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
+        boolean noInput;
+
         @Option(names = "--interface", description = "Language of the interface: en or de")
         @Nullable
         String interfaceLocale;
@@ -1532,6 +1585,9 @@ public final class ConfigCommand implements Callable<Integer> {
         @Nullable
         String project;
 
+        @Mixin
+        CommonAnswers common = new CommonAnswers();
+
         LanguageCommand(OperatorContext context) {
             this.context = context;
         }
@@ -1543,13 +1599,13 @@ public final class ConfigCommand implements Callable<Integer> {
             if (interfaceLocale != null) facts.put("interface", interfaceLocale);
             if (modelLocale != null) facts.put("model", modelLocale);
             return ConfigAspectRun.run(context, spec.commandLine().getOut(), spec.commandLine().getErr(), LANGUAGE,
-                                project, ConfigAspectRun.Answers.of(facts));
+                                project, common.answers(facts, false, noInput).offering(spec));
         }
     }
 
     @Command(name = "harnesses", description = "Configures coding agent harnesses.")
     @OperatorVerb
-    static final class HarnessesCommand implements Callable<Integer> {
+    static final class HarnessesCommand implements Callable<Integer>, ChecksItsLine {
         @Spec
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
@@ -1589,11 +1645,16 @@ public final class ConfigCommand implements Callable<Integer> {
         }
 
         @Override
-        public Integer call() throws IOException {
-            context.gate().verify();
+        public void refuseTheLine() {
             if (project != null) {
-                return noProjectLevel(context, spec.commandLine().getErr(), HARNESSES);
+                throw noProjectLevel(context, spec, HARNESSES);
             }
+        }
+
+        @Override
+        public Integer call() throws IOException {
+            refuseTheLine();
+            context.gate().verify();
             var facts = new LinkedHashMap<String, String>();
             if (add != null && !add.isEmpty()) {
                 facts.put("add", String.join(",", add));
@@ -1603,7 +1664,7 @@ public final class ConfigCommand implements Callable<Integer> {
             }
             if (defaultHarness != null) facts.put("default", defaultHarness);
             var answers = new ConfigAspectRun.Answers(facts,
-                                consent != null ? consent : List.of(), noIcons, false, yes, noInput);
+                                consent != null ? consent : List.of(), noIcons, false, yes, noInput).offering(spec);
             return ConfigAspectRun.run(context, spec.commandLine().getOut(), spec.commandLine().getErr(), HARNESSES,
                                 answers);
         }
@@ -1616,6 +1677,9 @@ public final class ConfigCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
+        @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
+        boolean noInput;
+
         @Option(names = "--allow", description = "Model to allow, as <harness>:<model>, as `config models` lists them")
         @Nullable
         List<String> allow;
@@ -1626,6 +1690,9 @@ public final class ConfigCommand implements Callable<Integer> {
         @Option(names = "--project", description = "The project whose own level is shown and changed")
         @Nullable
         String project;
+
+        @Mixin
+        CommonAnswers common = new CommonAnswers();
 
         ModelsCommand(OperatorContext context) {
             this.context = context;
@@ -1638,7 +1705,7 @@ public final class ConfigCommand implements Callable<Integer> {
             if (allow != null && !allow.isEmpty()) {
                 facts.put("allow", String.join(",", allow));
             }
-            var answers = new ConfigAspectRun.Answers(facts, List.of(), false, noAdvice, false, false);
+            var answers = common.answers(facts, noAdvice, noInput).offering(spec);
             return ConfigAspectRun.run(context, spec.commandLine().getOut(), spec.commandLine().getErr(), MODELS,
                                 project, answers);
         }
@@ -1646,10 +1713,13 @@ public final class ConfigCommand implements Callable<Integer> {
 
     @Command(name = "roles", description = "Configures role assignments.")
     @OperatorVerb
-    static final class RolesCommand implements Callable<Integer> {
+    static final class RolesCommand implements Callable<Integer>, ChecksItsLine {
         @Spec
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
+
+        @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
+        boolean noInput;
 
         @Option(names = "--defaults", description = "Reset to default role assignments")
         boolean defaults;
@@ -1673,22 +1743,29 @@ public final class ConfigCommand implements Callable<Integer> {
         @Option(names = "--reset-all", description = "Reset all roles")
         boolean resetAll;
 
+        @Mixin
+        CommonAnswers common = new CommonAnswers();
+
         RolesCommand(OperatorContext context) {
             this.context = context;
         }
 
         @Override
+        public void refuseTheLine() {
+            refuseBesidePlan(context, spec, plan, project != null, defaults, set != null, reset != null, resetAll,
+                                common.given());
+        }
+
+        @Override
         public Integer call() throws IOException {
+            refuseTheLine();
             context.gate().verify();
             var out = spec.commandLine().getOut();
             if (plan != null) {
                 if (plan.isBlank()) {
                     return blankPlan(context, spec.commandLine().getErr());
                 }
-                if (defaults || set != null || reset != null || resetAll) {
-                    return exclusive(context, spec.commandLine().getErr());
-                }
-                return PlanSettingsDialogue.run(context, ActionSupport.prompt(context, spec, false), plan, ROLES);
+                return PlanSettingsDialogue.run(context, ActionSupport.prompt(context, spec, noInput), plan, ROLES);
             }
             var facts = new LinkedHashMap<String, String>();
             if (defaults) facts.put("defaults", "true");
@@ -1696,18 +1773,22 @@ public final class ConfigCommand implements Callable<Integer> {
             if (reset != null) facts.put("reset", reset);
             if (resetAll) facts.put("reset_all", "true");
             return ConfigAspectRun.run(context, out, spec.commandLine().getErr(), ROLES, project,
-                                ConfigAspectRun.Answers.of(facts));
+                                common.answers(facts, false, noInput).offering(spec));
         }
     }
 
     @Command(name = "credentials", description = "Configures credential storage.")
     @OperatorVerb
-    static final class CredentialsCommand implements Callable<Integer> {
+    static final class CredentialsCommand implements Callable<Integer>, ChecksItsLine {
         @Spec
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Option(names = "--store", description = "Credential store type: os or file")
+        @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
+        boolean noInput;
+
+        @Option(names = "--store", converter = ClosedSet.Stores.class, completionCandidates = ClosedSet.Stores.class,
+                            description = "Credential store type: os or file")
         @Nullable
         String store;
 
@@ -1716,29 +1797,40 @@ public final class ConfigCommand implements Callable<Integer> {
         @Nullable
         String project;
 
+        @Mixin
+        CommonAnswers common = new CommonAnswers();
+
         CredentialsCommand(OperatorContext context) {
             this.context = context;
         }
 
         @Override
-        public Integer call() throws IOException {
-            context.gate().verify();
+        public void refuseTheLine() {
             if (project != null) {
-                return noProjectLevel(context, spec.commandLine().getErr(), CREDENTIALS);
+                throw noProjectLevel(context, spec, CREDENTIALS);
             }
+        }
+
+        @Override
+        public Integer call() throws IOException {
+            refuseTheLine();
+            context.gate().verify();
             var facts = new LinkedHashMap<String, String>();
             if (store != null) facts.put("current", store);
             return ConfigAspectRun.run(context, spec.commandLine().getOut(), spec.commandLine().getErr(), CREDENTIALS,
-                                ConfigAspectRun.Answers.of(facts));
+                                common.answers(facts, false, noInput).offering(spec));
         }
     }
 
     @Command(name = "providers", description = "Configures external providers.")
     @OperatorVerb
-    static final class ProvidersCommand implements Callable<Integer> {
+    static final class ProvidersCommand implements Callable<Integer>, ChecksItsLine {
         @Spec
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
+
+        @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
+        boolean noInput;
 
         @Option(names = "--plan", description = "The plan whose own settings are shown and changed")
         @Nullable
@@ -1759,38 +1851,48 @@ public final class ConfigCommand implements Callable<Integer> {
         @Nullable
         String project;
 
+        @Mixin
+        CommonAnswers common = new CommonAnswers();
+
         ProvidersCommand(OperatorContext context) {
             this.context = context;
         }
 
         @Override
+        public void refuseTheLine() {
+            refuseBesidePlan(context, spec, plan, project != null, use != null, without != null, verify,
+                                common.given());
+        }
+
+        @Override
         public Integer call() throws IOException {
+            refuseTheLine();
             context.gate().verify();
             var out = spec.commandLine().getOut();
             if (plan != null) {
                 if (plan.isBlank()) {
                     return blankPlan(context, spec.commandLine().getErr());
                 }
-                if (use != null || without != null || verify) {
-                    return exclusive(context, spec.commandLine().getErr());
-                }
-                return PlanSettingsDialogue.run(context, ActionSupport.prompt(context, spec, false), plan, PROVIDERS);
+                return PlanSettingsDialogue.run(context, ActionSupport.prompt(context, spec, noInput), plan, PROVIDERS);
             }
             var facts = new LinkedHashMap<String, String>();
             if (use != null && !use.isEmpty()) facts.put("use", String.join(",", use));
             if (without != null && !without.isEmpty()) facts.put("without", String.join(",", without));
             if (verify) facts.put("verify", "true");
             return ConfigAspectRun.run(context, out, spec.commandLine().getErr(), PROVIDERS, project,
-                                ConfigAspectRun.Answers.of(facts));
+                                common.answers(facts, false, noInput).offering(spec));
         }
     }
 
     @Command(name = "plan-defaults", description = "Configures plan execution defaults.")
     @OperatorVerb
-    static final class PlanDefaultsCommand implements Callable<Integer> {
+    static final class PlanDefaultsCommand implements Callable<Integer>, ChecksItsLine {
         @Spec
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
+
+        @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
+        boolean noInput;
 
         @Option(names = "--plan", description = "The plan whose own settings are shown and changed")
         @Nullable
@@ -1816,32 +1918,36 @@ public final class ConfigCommand implements Callable<Integer> {
         @Nullable
         String posture;
 
-        @Option(names = "--yes", description = "Write the changes without the confirmation")
-        boolean yes;
+        @Mixin
+        CommonAnswers common = new CommonAnswers();
 
         PlanDefaultsCommand(OperatorContext context) {
             this.context = context;
         }
 
         @Override
+        public void refuseTheLine() {
+            refuseBesidePlan(context, spec, plan, project != null, landing != null, method != null, asking != null,
+                                posture != null, common.given());
+        }
+
+        @Override
         public Integer call() throws IOException {
+            refuseTheLine();
             context.gate().verify();
             var out = spec.commandLine().getOut();
             if (plan != null) {
                 if (plan.isBlank()) {
                     return blankPlan(context, spec.commandLine().getErr());
                 }
-                if (landing != null || method != null || asking != null || posture != null || yes) {
-                    return exclusive(context, spec.commandLine().getErr());
-                }
-                return PlanSettingsDialogue.run(context, ActionSupport.prompt(context, spec, false), plan, PLAN_DEFAULTS);
+                return PlanSettingsDialogue.run(context, ActionSupport.prompt(context, spec, noInput), plan, PLAN_DEFAULTS);
             }
             var facts = new LinkedHashMap<String, String>();
             if (landing != null) facts.put("landing", landing);
             if (method != null) facts.put("method", method);
             if (asking != null) facts.put("asking", asking);
             if (posture != null) facts.put("posture", posture);
-            var answers = new ConfigAspectRun.Answers(facts, List.of(), false, false, yes, false);
+            var answers = common.answers(facts, false, noInput).offering(spec);
             return ConfigAspectRun.run(context, out, spec.commandLine().getErr(), PLAN_DEFAULTS, project,
                                 answers);
         }
@@ -1851,15 +1957,14 @@ public final class ConfigCommand implements Callable<Integer> {
      * Refuses {@code --project} on an aspect whose only level is the machine, with the usage exit code.
      *
      * @param context the operator context
-     * @param err     the error output
+     * @param spec    the refusing verb
      * @param aspect  the aspect's verb name
-     * @return the usage exit code
+     * @return the usage error to throw
      */
-    private static int noProjectLevel(OperatorContext context, PrintWriter err, String aspect) {
-        err.println(MessageCatalogue.format(context.clientEnvironment().locale(),
-                            "operator.config.aspect_no_project_level", Map.of(ASPECT, aspect)));
-        err.flush();
-        return 2;
+    private static CommandLine.ParameterException noProjectLevel(OperatorContext context, CommandSpec spec,
+                        String aspect) {
+        return Usage.refuse(spec, context.clientEnvironment().locale(), "operator.config.aspect_no_project_level",
+                            Map.of(ASPECT, aspect));
     }
 
     @Command(name = "consents", description = "Lists the remembered consents to withdraw one.")
@@ -1868,6 +1973,9 @@ public final class ConfigCommand implements Callable<Integer> {
         @Spec
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
+
+        @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
+        boolean noInput;
 
         @Option(names = "--withdraw", description = "Withdraw the remembered consent of this kind, as `config consents` lists it")
         @Nullable
@@ -1882,11 +1990,17 @@ public final class ConfigCommand implements Callable<Integer> {
 
         @Override
         public Integer call() throws IOException {
+            if (withdraw != null && withdraw.isBlank()) {
+                throw Usage.refuse(spec, context.locale(), "operator.consents.withdraw_blank", Map.of());
+            }
             context.gate().verify();
             var out = spec.commandLine().getOut();
             var locale = context.clientEnvironment().locale();
             var settings = new ConfigCommand(context).readSettings();
             var consents = settings.consents();
+            if (consents.isEmpty() && withdraw != null) {
+                return withdrawByKind(out, locale, consents, withdraw.strip());
+            }
             if (consents.isEmpty()) {
                 out.println(MessageCatalogue.format(locale, CONSENTS_NONE, Map.of()));
                 out.flush();
@@ -1895,10 +2009,10 @@ public final class ConfigCommand implements Callable<Integer> {
             printConsents(out, locale, consents);
             out.println();
             out.println(MessageCatalogue.format(locale, "operator.consents.asked_again", Map.of()));
-            if (withdraw != null && !withdraw.isBlank()) {
-                return withdrawByKind(out, locale, settings, withdraw);
+            if (withdraw != null) {
+                return withdrawByKind(out, locale, consents, withdraw.strip());
             }
-            if (context.isInteractiveTerminal()) {
+            if (context.isInteractiveTerminal() && !noInput) {
                 interact(out, locale, settings);
             }
             out.flush();
@@ -1907,18 +2021,63 @@ public final class ConfigCommand implements Callable<Integer> {
 
         private void printConsents(PrintWriter out, String locale, List<ConsentRecord> consents) {
             out.println(MessageCatalogue.format(locale, "operator.consents.title", Map.of()));
-            int idx = 1;
+            printRows(out, locale, consents);
+        }
+
+        private void printRows(PrintWriter out, String locale, List<ConsentRecord> consents) {
+            // The title is a column as wide as its longest cell, so every kind starts at one position.
+            var titles = consents.stream().map(consent -> consentTitle(locale, consent)).toList();
+            int titleWidth = PrintedColumns.width(out, titles);
+            int idx = 0;
             for (var consent : consents) {
+                var title = AsciiOutput.pad(out, titles.get(idx++), titleWidth);
                 out.println(MessageCatalogue.format(locale, "operator.consents.row", Map.of(
-                                    INDEX, idx++, TITLE, MessageCatalogue.format(locale, consent.titleKey(), Map.of()),
-                                    "kind", consent.kind().wireValue())));
-                out.println(MessageCatalogue.format(locale, "operator.consents.row_detail", Map.of(
-                                    "when", grantedAt(consent, locale),
-                                    "where", consent.channel() != null
-                                                        ? TerminalSanitizer.sanitizeLine(consent.channel())
-                                                        : MessageCatalogue.format(locale, "operator.consents.channel_terminal",
-                                                        Map.of()))));
+                                    INDEX, idx, TITLE, title, "kind", TerminalSanitizer.sanitizeLine(consent.kind()))));
+                out.println(detailLine(locale, consent));
             }
+        }
+
+        /**
+         * @param locale  the interface locale
+         * @param consent a remembered consent
+         * @return the line below its title: the project of a kind that belongs to a project, the number
+         *         of scripts where the record names one, when it was given and where
+         */
+        private String detailLine(String locale, ConsentRecord consent) {
+            var arguments = new HashMap<String, Object>();
+            arguments.put("when", grantedAt(consent, locale));
+            arguments.put("where", consent.channel() != null
+                                ? TerminalSanitizer.sanitizeLine(consent.channel())
+                                : MessageCatalogue.format(locale, "operator.consents.channel_terminal", Map.of()));
+            var project = consent.project();
+            if (project == null) {
+                return MessageCatalogue.format(locale, "operator.consents.row_detail", arguments);
+            }
+            arguments.put(PROJECT_NAME, TerminalSanitizer.sanitizeLine(project));
+            var scripts = consent.scriptCount();
+            if (scripts == null) {
+                return MessageCatalogue.format(locale, "operator.consents.row_detail_project", arguments);
+            }
+            arguments.put(COUNT, scripts);
+            return MessageCatalogue.format(locale, "operator.consents.row_detail_scripts", arguments);
+        }
+
+        /**
+         * @param locale  the interface locale
+         * @param consent a remembered consent
+         * @return its kind's title, with the project of a kind that names one, or the wire name of a kind
+         *         this client does not know
+         */
+        private static String consentTitle(String locale, ConsentRecord consent) {
+            var key = consent.titleKey();
+            if (key == null) {
+                return TerminalSanitizer.sanitizeLine(consent.kind());
+            }
+            var project = consent.project();
+            // A title that needs a project the consent does not name is no title: the wire name stands.
+            return MessageCatalogue.formatIfComplete(locale, key,
+                                project != null ? Map.of(PROJECT_NAME, TerminalSanitizer.sanitizeLine(project)) : Map.of())
+                                .orElseGet(() -> TerminalSanitizer.sanitizeLine(consent.kind()));
         }
 
         private String grantedAt(ConsentRecord consent, String locale) {
@@ -1926,68 +2085,172 @@ public final class ConfigCommand implements Callable<Integer> {
             return moment == null ? "" : TerminalSanitizer.sanitizeLine(moment);
         }
 
-        private int withdrawByKind(PrintWriter out, String locale, MachineSettingsRecord settings, String kind)
+        /**
+         * Withdraws the consent of a kind ({@code --withdraw <kind>}). A kind is remembered once per
+         * project, so several entries can carry it: the withdrawal is the one entry's, never the
+         * kind's, and with several the operator says which.
+         *
+         * @param out      the output
+         * @param locale   the interface locale
+         * @param consents the remembered consents
+         * @param kind     the kind the operator named
+         * @return the exit code
+         * @throws IOException on I/O error
+         */
+        private int withdrawByKind(PrintWriter out, String locale, List<ConsentRecord> consents, String kind)
                             throws IOException {
-            for (var consent : settings.consents()) {
-                if (consent.kind().wireValue().equals(kind)) {
-                    return withdraw(out, locale, settings, consent);
-                }
+            // The name as it is remembered wins; another case names a consent only where it fits one name
+            // alone. A kind remembered for several projects is several entries: one of them is withdrawn.
+            var ofTheKind = consents.stream().filter(consent -> consent.kind().equals(kind)).toList();
+            var inAnotherCase = consents.stream().filter(consent -> consent.kind().equalsIgnoreCase(kind)).toList();
+            if (ofTheKind.isEmpty() && inAnotherCase.stream().map(ConsentRecord::kind).distinct().count() == 1) {
+                ofTheKind = inAnotherCase;
             }
+            if (ofTheKind.isEmpty()) {
+                out.flush();
+                return refuseTheKind(locale, kind, inAnotherCase);
+            }
+            if (ofTheKind.size() == 1) {
+                return withdraw(out, locale, ofTheKind.getFirst());
+            }
+            if (noInput) {
+                // Nothing may be asked, and no option of the verb says which entry is meant: the run
+                // stops at the choice, with the entries it is among (03-dialogues.adoc#no-input).
+                printChoice(out, locale, ofTheKind, kind);
+                out.println(MessageCatalogue.format(locale, CONSENTS_NEEDS_CHOICE, Map.of()));
+                out.flush();
+                return StartPrompt.EXIT_NOT_FINISHED;
+            }
+            return withdraw(out, locale, chooseAmong(out, locale, ofTheKind, kind));
+        }
+
+        /**
+         * The kinds are the runtime's, and a client may not know one: a word is no usage error, and that
+         * it names no remembered consent, or several names that differ in case alone, is a state.
+         *
+         * @param locale        the interface locale
+         * @param kind          the kind the operator named
+         * @param inAnotherCase the consents whose kind is the word in another case, of several names or none
+         * @return the exit code
+         */
+        private int refuseTheKind(String locale, String kind, List<ConsentRecord> inAnotherCase) {
+            var kinds = inAnotherCase.stream().map(ConsentRecord::kind).distinct()
+                                .map(TerminalSanitizer::sanitizeLine).toList();
+            return refuse(spec.commandLine().getErr(), MessageCatalogue.format(locale, kinds.isEmpty()
+                                                    ? "operator.consents.not_remembered" : "operator.consents.ambiguous",
+                                Map.of("kind", TerminalSanitizer.sanitizeLine(kind), "kinds", String.join(", ", kinds))));
+        }
+
+        /**
+         * Asks which of several entries of one kind is meant, by its number among them.
+         *
+         * @param out       the output
+         * @param locale    the interface locale
+         * @param ofTheKind the entries of the kind, more than one
+         * @param kind      the kind the operator named
+         * @return the entry chosen
+         * @throws IOException                    on I/O error
+         * @throws StartPrompt.StartLeftException when the question was left: nothing is withdrawn, and
+         *                                        the run ends as one that was not finished
+         */
+        private ConsentRecord chooseAmong(PrintWriter out, String locale, List<ConsentRecord> ofTheKind,
+                            String kind) throws IOException {
+            printChoice(out, locale, ofTheKind, kind);
+            try (var lease = context.openTerminal()) {
+                var answer = StartPrompt.on(context, out, lease.terminal(), locale).askOnce(
+                                    PromptKeys.of(locale).numbers(ofTheKind.size(),
+                                                        MessageCatalogue.format(locale, "operator.consents.withdraw_prompt", Map.of())),
+                                    CONSENTS_LABEL,
+                                    MessageCatalogue.format(locale, "operator.consents.explain_withdraw", Map.of()));
+                return ofTheKind.get(Integer.parseInt(answer) - 1);
+            }
+        }
+
+        private void printChoice(PrintWriter out, String locale, List<ConsentRecord> ofTheKind, String kind) {
+            out.println();
+            out.println(MessageCatalogue.format(locale, "operator.consents.which",
+                                Map.of(COUNT, ofTheKind.size(), "kind", TerminalSanitizer.sanitizeLine(kind))));
+            printRows(out, locale, ofTheKind);
             out.flush();
-            return refuse(spec.commandLine().getErr(),
-                                MessageCatalogue.format(locale, CONSENTS_NONE, Map.of()));
         }
 
         /** Whether a consent was withdrawn in this run: leaving the list then owes nothing. */
         private boolean withdrawn;
 
-        private int withdraw(PrintWriter out, String locale, MachineSettingsRecord settings, ConsentRecord consent)
-                            throws IOException {
-            var title = MessageCatalogue.format(locale, consent.titleKey(), Map.of());
+        /**
+         * Withdraws one entry, by the id the runtime names it by
+         * ({@code DELETE /api/v1/machine/consents/{consent_id}}): the same kind remembered for another
+         * project stays. An entry the runtime names no id for cannot be addressed and is refused here,
+         * and so is one whose id fills no path segment of its own ({@link MachineApiPaths#isConsentId}).
+         *
+         * @param out     the output
+         * @param locale  the interface locale
+         * @param consent the entry
+         * @return the exit code
+         * @throws IOException on I/O error
+         */
+        private int withdraw(PrintWriter out, String locale, ConsentRecord consent) throws IOException {
+            var id = consent.consentId();
+            if (id == null || !MachineApiPaths.isConsentId(id)) {
+                out.flush();
+                return refuse(spec.commandLine().getErr(), MessageCatalogue.format(locale, NO_CONSENT_ID, Map.of()));
+            }
+            var title = consentTitle(locale, consent);
             out.println(MessageCatalogue.format(locale, "operator.consents.withdraw_confirm", Map.of(TITLE, title)));
-            out.println(MessageCatalogue.format(locale, "operator.consents.withdraw_machine_wide", Map.of()));
-            out.println(MessageCatalogue.format(locale, "operator.consents.withdraw_explain",
-                                Map.of("step", consentStep(locale, consent.kind()))));
-            out.println(MessageCatalogue.format(locale, "operator.consents.withdraw_consequence", Map.of()));
+            var step = consentStep(locale, consent);
+            if (step != null) {
+                out.println(MessageCatalogue.format(locale, "operator.consents.withdraw_explain", Map.of("step", step)));
+            }
             out.flush();
+            if (!yes && noInput) {
+                // Nothing may be asked, and only --yes answers a confirmation (03-dialogues.adoc#no-input).
+                return needsYes(out, locale);
+            }
             if (!yes && context.isInteractiveTerminal() && !confirmWithdraw(out, locale)) {
                 return 0;
             }
-            var request = MachineSettingsUpdateRequest.withdrawConsent(consent.kind(), settings.revision());
-            var response = context.runtime(true).send(
-                                HttpRequest.json("PUT", MACHINE_SETTINGS_PATH, request.toJson()));
-            if (response.status() == 200) {
-                withdrawn = true;
-                out.println(MessageCatalogue.format(locale, "operator.consents.withdrawn", Map.of(COUNT, 1)));
+            var response = context.runtime(true).send(HttpRequest.delete(MachineApiPaths.consent(id)));
+            if (response.status() != 200) {
                 out.flush();
-                return 0;
+                throw new OperatorRefusedException(CONFIG_VERB, response);
             }
-            if (response.status() == 409) {
-                var current = "";
-                try {
-                    var result = MachineSettingsUpdateResult.fromJson(response.bodyText());
-                    current = result.currentValue() != null ? result.currentValue() : "";
-                } catch (IOException _) {
-                    // An unreadable conflict body names no value; the catalogue's fallback names it.
-                }
-                if (current.isBlank()) {
-                    current = MessageCatalogue.format(locale, "common.none", Map.of());
-                }
-                out.println(MessageCatalogue.format(locale, "operator.settings.kept",
-                                    Map.of(VALUE, TerminalSanitizer.sanitizeLine(current))));
-                out.flush();
-                return 0;
-            }
+            withdrawn = true;
+            out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.consents.withdrawn", Map.of(COUNT, 1)),
+                                OperatorStyle.of(context)));
             out.flush();
-            throw new OperatorRefusedException(CONFIG_VERB, response);
+            return 0;
+        }
+
+        /**
+         * @param locale  the interface locale
+         * @param consent the consent
+         * @return where the consent is asked again: the setup of its project for a kind of a project the
+         *         record names, otherwise the step its kind belongs to, or {@code null} for a kind no
+         *         step of the terminal asks, with or without a project
+         */
+        private static @Nullable String consentStep(String locale, ConsentRecord consent) {
+            // The kind decides whether a step asks it at all: a consent to update a project's skills
+            // names a project, and no setup asks it.
+            var step = consentStep(locale, consent.knownKind());
+            var project = consent.project();
+            if (step == null || project == null) {
+                return step;
+            }
+            return MessageCatalogue.format(locale, "operator.consents.step.project_named",
+                                Map.of(PROJECT_NAME, TerminalSanitizer.sanitizeLine(project)));
         }
 
         /**
          * @param locale the interface locale
          * @param kind   the consent kind
-         * @return the step the consent belongs to, numbered as the onboarding numbers its steps
+         * @return the step the consent belongs to, numbered as the onboarding numbers its steps, or
+         *         {@code null} for a kind no step of the terminal asks: a consent to updates, and a kind
+         *         this client does not know
          */
-        private static String consentStep(String locale, ConsentKind kind) {
+        private static @Nullable String consentStep(String locale, @Nullable ConsentKind kind) {
+            if (kind == null) {
+                return null;
+            }
             var aspect = switch (kind) {
                 case SCAN_HARNESSES, FETCH_ICONS, PROBE_HARNESS_LOGIN, VERIFY_HARNESS_PROFILE -> OnboardingAspect.HARNESSES;
                 case PROBE_HARNESS_MODELS, MODEL_ADVICE -> OnboardingAspect.MODELS;
@@ -2006,6 +2269,7 @@ public final class ConfigCommand implements Callable<Integer> {
                 case INSPECT_CHECKOUT, RUN_CHECKOUT_SCRIPTS, MODEL_COST -> MessageCatalogue.format(locale,
                                     "operator.consents.step.project", Map.of());
                 case AUTO_RUN -> MessageCatalogue.format(locale, "operator.consents.step.auto_run", Map.of());
+                case UPDATE_KIT_SKILL, UPDATE_KIT_SERVER, UPDATE_PROJECT_SKILL, CHECK_KIT_UPDATES, INSTALL_RELEASE -> null;
                 default -> MessageCatalogue.format(locale, "operator.consents.step.check_updates", Map.of());
             };
         }
@@ -2052,7 +2316,14 @@ public final class ConfigCommand implements Callable<Integer> {
                     if (answer == null) {
                         return;
                     }
-                    withdraw(out, locale, current, current.consents().get(Integer.parseInt(answer) - 1));
+                    var chosen = current.consents().get(Integer.parseInt(answer) - 1);
+                    if (!MachineApiPaths.isConsentId(chosen.consentId())) {
+                        // The runtime names no id for it, or none that addresses it: the list says so
+                        // and asks again.
+                        out.println(MessageCatalogue.format(locale, NO_CONSENT_ID, Map.of()));
+                        continue;
+                    }
+                    withdraw(out, locale, chosen);
                     current = new ConfigCommand(context).readSettings();
                 }
             }
@@ -2067,11 +2338,16 @@ public final class ConfigCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Option(names = "--mode", description = "Mode: copy, move, ask")
+        @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
+        boolean noInput;
+
+        @Option(names = "--mode", converter = ClosedSet.DocumentsModes.class,
+                            completionCandidates = ClosedSet.DocumentsModes.class, description = "Mode: copy, move, ask")
         @Nullable
         String mode;
 
-        @Option(names = {"-y", "--yes"}, description = "Apply again on a conflict with the current value")
+        @Option(names = {"-y", "--yes"},
+                            description = "Record the mode without the confirmation, and apply it again on a conflict")
         boolean yes;
 
         DocumentsCommand(OperatorContext context) {
@@ -2089,13 +2365,21 @@ public final class ConfigCommand implements Callable<Integer> {
             } catch (OperatorRefusedException refusal) {
                 // The line names what the refusal does not: the documents mode is a machine setting.
                 var err = spec.commandLine().getErr();
-                err.println(MessageCatalogue.format(locale, "operator.config.documents_unavailable",
-                                    Map.of(REASON, refusal.message(locale))));
+                err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.config.documents_unavailable",
+                                    Map.of(REASON, refusal.message(locale)))));
                 err.flush();
                 return refusal.exitCode();
             }
             var chosen = mode;
             printChoice(out, locale, settings.documentsMode());
+            if ((chosen == null || chosen.isBlank()) && noInput) {
+                // Nothing may be asked: the option that answers the choice is named (03-dialogues.adoc#no-input).
+                out.println(MessageCatalogue.format(locale, NEEDS_CHOICE,
+                                    Map.of(OPTION, "--mode " + Stream.of(DocumentsMode.values())
+                                                        .map(DocumentsMode::wireValue).collect(Collectors.joining("|")))));
+                out.flush();
+                return StartPrompt.EXIT_NOT_FINISHED;
+            }
             if (chosen == null || chosen.isBlank()) {
                 chosen = readChoice(out, locale, settings.documentsMode());
                 if (chosen == null) {
@@ -2103,6 +2387,10 @@ public final class ConfigCommand implements Callable<Integer> {
                     out.flush();
                     return 0;
                 }
+            }
+            if (!yes && noInput) {
+                // --mode answers the mode, not its confirmation: only --yes does (03-dialogues.adoc#no-input).
+                return needsYes(out, locale);
             }
             if (!yes && context.isInteractiveTerminal() && !confirmApply(out, locale, chosen)) {
                 out.println(MessageCatalogue.format(locale, "operator.config.documents_unchanged", Map.of()));
@@ -2192,9 +2480,9 @@ public final class ConfigCommand implements Callable<Integer> {
             var request = new MachineSettingsUpdateRequest("documents_mode", value, settings.revision());
             var response = context.runtime(true).send(HttpRequest.json("PUT", MACHINE_SETTINGS_PATH, request.toJson()));
             if (response.status() == 409) {
-                var conflict = MachineSettingsUpdateResult.fromJson(response.bodyText());
-                out.println(MessageCatalogue.format(locale, "web.settings.conflict.refused",
-                                    Map.of(VALUE, Objects.toString(conflict.currentValue(), ""))));
+                var conflict = conflictResult(response);
+                out.println(MessageCatalogue.format(locale, CONFLICT_CHANGED,
+                                    Map.of(VALUE, modeInWords(locale, conflict.currentValue()))));
                 out.flush();
                 if (yes || (context.isInteractiveTerminal() && confirmRetry(locale))) {
                     var retry = new MachineSettingsUpdateRequest("documents_mode", value, conflict.revision());
@@ -2206,7 +2494,8 @@ public final class ConfigCommand implements Callable<Integer> {
                 }
             }
             if (response.status() == 200 || response.status() == 204) {
-                out.println(MessageCatalogue.format(locale, "onboard.settings.documents.done", Map.of("mode", value)));
+                out.println(OperatorStyle.done(MessageCatalogue.format(locale, "onboard.settings.documents.done",
+                                    Map.of("mode", value)), OperatorStyle.of(context)));
                 out.flush();
                 return 0;
             }
@@ -2214,9 +2503,47 @@ public final class ConfigCommand implements Callable<Integer> {
             throw new OperatorRefusedException(CONFIG_VERB, response);
         }
 
+        /**
+         * @param conflict a {@code 409} answer to a write of the machine settings
+         * @return what it names
+         * @throws OperatorRefusedException the runtime's refusal, when the body cannot be read as a conflict
+         */
+        private static MachineSettingsUpdateResult conflictResult(HttpResponse conflict) throws OperatorRefusedException {
+            try {
+                return MachineSettingsUpdateResult.fromJson(conflict.bodyText());
+            } catch (IOException _) {
+                throw new OperatorRefusedException(CONFIG_VERB, conflict);
+            }
+        }
+
+        /** @return the mode as the choice names it, or the value as it came where it is no mode */
+        private static String modeInWords(String locale, @Nullable String wire) {
+            if (wire == null || wire.isBlank()) {
+                return MessageCatalogue.format(locale, "common.none", Map.of());
+            }
+            for (var candidate : DocumentsMode.values()) {
+                if (candidate.wireValue().equals(wire)) {
+                    return MessageCatalogue.format(locale, DOCUMENTS_TEXT_PREFIX + wire, Map.of());
+                }
+            }
+            return TerminalSanitizer.sanitizeLine(wire);
+        }
+
         private boolean confirmRetry(String locale) throws IOException {
             return applyAgain(context, spec.commandLine().getOut(), locale);
         }
+    }
+
+    /**
+     * Ends a run that may ask nothing at a confirmation the line did not give.
+     *
+     * @param out the verb's output
+     * @return the exit code of a run that stopped at a choice
+     */
+    private static int needsYes(PrintWriter out, String locale) {
+        out.println(MessageCatalogue.format(locale, NEEDS_CHOICE, Map.of(OPTION, "--yes")));
+        out.flush();
+        return StartPrompt.EXIT_NOT_FINISHED;
     }
 
     /**
@@ -2229,11 +2556,52 @@ public final class ConfigCommand implements Callable<Integer> {
     }
 
     /**
-     * @param err the verb's error output
-     * @return the exit code of a verb that combined {@code --plan} with other options
+     * Refuses {@code --project} and the options of a later run beside {@code --plan}, before the operator is
+     * checked: the plan's settings are changed in their own dialogue, which takes none of them. A blank plan names no plan and
+     * is refused for that ({@link #blankPlan}).
+     *
+     * @param spec  the verb
+     * @param plan  the plan the line names, or {@code null}
+     * @param given for {@code --project} and each option that answers a later run, whether the line carries it
+     * @throws CommandLine.ParameterException the usage error of the combination
      */
-    private static int exclusive(OperatorContext context, PrintWriter err) {
-        return refuse(err, MessageCatalogue.format(context.clientEnvironment().locale(),
-                            "operator.actions.plan_option_exclusive", Map.of()));
+    private static void refuseBesidePlan(OperatorContext context, CommandSpec spec, @Nullable String plan,
+                        boolean... given) {
+        if (plan == null || plan.isBlank()) {
+            return;
+        }
+        for (var option : given) {
+            if (option) {
+                throw Usage.refuse(spec, context.locale(), "operator.actions.plan_option_exclusive", Map.of());
+            }
+        }
+    }
+
+    /** The common options of an aspect verb ({@code 01-commands.adoc}: common). */
+    static final class CommonAnswers {
+
+        @Option(names = {"-y", "--yes"}, description = "Confirm the displayed change")
+        boolean yes;
+
+        @Option(names = "--consent",
+                            description = "Consent for this run only: the kind the stopped run names, such as scan_harnesses")
+        @Nullable
+        List<String> consent;
+
+        /** @return whether the line carries one of them */
+        boolean given() {
+            return yes || consent != null;
+        }
+
+        /**
+         * @param facts    the facts the verb answers a state with
+         * @param noAdvice whether the model advice consent is answered with no
+         * @param noInput  whether the run stops at a choice it was not given
+         * @return the answers the verb carries
+         */
+        ConfigAspectRun.Answers answers(Map<String, String> facts, boolean noAdvice, boolean noInput) {
+            return new ConfigAspectRun.Answers(facts, consent != null ? consent : List.of(), false, noAdvice, yes,
+                                noInput);
+        }
     }
 }

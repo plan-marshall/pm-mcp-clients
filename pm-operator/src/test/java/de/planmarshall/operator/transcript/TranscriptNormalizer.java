@@ -26,7 +26,7 @@ import de.planmarshall.api.message.MessageCatalogue;
 public final class TranscriptNormalizer {
 
     /** The catalogue row that carries the "last used" label in front of its value. */
-    private static final String LAST_USED_ROW = "operator.devices.row";
+    private static final String LAST_USED_ROW = "operator.devices.last_used";
 
     /** A value no locale renders, so the label in front of it can be read back. */
     private static final String LAST_USED_VALUE = "\u0000last-used\u0000";
@@ -137,9 +137,7 @@ public final class TranscriptNormalizer {
     static List<String> lastUsedLabels() {
         var labels = new LinkedHashSet<String>();
         for (var locale : MessageCatalogue.SUPPORTED_LOCALES) {
-            var row = MessageCatalogue.format(locale, LAST_USED_ROW, Map.of(
-                                "index", 1, "label", "label", "date", "date", "from", "from",
-                                "last_used", LAST_USED_VALUE));
+            var row = MessageCatalogue.format(locale, LAST_USED_ROW, Map.of("last_used", LAST_USED_VALUE));
             var value = row.indexOf(LAST_USED_VALUE);
             if (value > 0) {
                 var label = trailingWords(row.substring(0, value));

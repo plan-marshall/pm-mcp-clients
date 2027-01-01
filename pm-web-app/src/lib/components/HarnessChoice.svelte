@@ -19,6 +19,12 @@
    * (`14-machine-onboarding.adoc:301-307`): its id, name, path, version, whether it is found,
    * supported and worker-eligible, what it reports of its token usage and its missing figures, and
    * its default mark. No source publishes a `token_detail` field, so the screen reads none.
+   *
+   * A later run starts from what is enrolled (`machine-settings.adoc`, _The Harnesses Again_): an
+   * enrolled harness is ticked, one found since is offered unticked and named as new, an enrolled
+   * one no longer found is shown as missing, and the default and a harness that roles use are
+   * locked with the reason. The row says which it is with `enrolled` and `used_by_roles`, which no
+   * published contract names yet: a row without `enrolled` is ticked only where it is the default.
    */
   interface HarnessRow {
     harness_id: string;
@@ -37,12 +43,20 @@
     supported_versions?: string;
     /** The icon the runtime fetched from the maker, served by the runtime itself. */
     icon_url?: string;
+    /** Whether the harness is enrolled on this machine, in a later run. */
+    enrolled?: boolean;
+    /** How many roles use the harness, in a later run. */
+    used_by_roles?: number;
   }
 
   export let harnesses: readonly HarnessRow[] = [];
   export let busy = false;
   /** Why the act cannot be sent: the state offers no link for it. The act is then disabled with this reason. */
   export let notOffered: string | undefined = undefined;
+  /** Whether the choice is a later run: it then starts from what is enrolled. */
+  export let laterRun = false;
+  /** Opens the later run of the roles, where a harness is locked by the roles that use it. */
+  export let onReassign: (() => void) | undefined = undefined;
 
   /** The way back of a later run, at the start of the act's row. */
   export let wayBack: Snippet | undefined = undefined;
@@ -59,8 +73,57 @@
     return row.found && row.supported && row.worker_eligible;
   }
 
+  /**
+   * @param row the harness row
+   * @returns how many roles use the harness in a later run; a first run has none to keep
+   */
+  function rolesUsing(row: HarnessRow): number {
+    const count = laterRun ? Number(row.used_by_roles ?? 0) : 0;
+    return Number.isFinite(count) && count > 0 ? count : 0;
+  }
+
+  /**
+   * @param row the harness row
+   * @returns whether the row is an enrolled harness the scan no longer finds
+   */
+  function missing(row: HarnessRow): boolean {
+    return laterRun && row.enrolled === true && !row.found;
+  }
+
+  /**
+   * @param row the harness row
+   * @returns whether the row is the recorded default of a later run that the scan no longer finds:
+   *   it cannot be removed before another harness is the default
+   */
+  function goneDefault(row: HarnessRow): boolean {
+    return missing(row) && row.default === true;
+  }
+
+  /**
+   * @param row the harness row
+   * @returns whether the row can stand in the choice: a usable harness, one the roles keep, or the
+   *   default that is gone
+   */
+  function selectable(row: HarnessRow): boolean {
+    return eligible(row) || rolesUsing(row) > 0 || goneDefault(row);
+  }
+
+  /**
+   * @param row the harness row
+   * @returns whether the state proposes the row: every usable one in the first run, the enrolled
+   *   ones, the default and those the roles keep in a later run
+   */
+  function proposed(row: HarnessRow): boolean {
+    if (!laterRun) return eligible(row);
+    return (
+      rolesUsing(row) > 0 ||
+      goneDefault(row) ||
+      (eligible(row) && (row.enrolled === true || row.default === true))
+    );
+  }
+
   function initialSelection(list: readonly HarnessRow[]): { chosen: string[]; defaultId: string } {
-    const choosable = list.filter(eligible);
+    const choosable = list.filter(proposed);
     const recorded = list.find((h) => h.default && choosable.includes(h));
     return {
       chosen: choosable.map((h) => h.harness_id),
@@ -94,7 +157,9 @@
       a.found === b.found &&
       a.supported === b.supported &&
       a.worker_eligible === b.worker_eligible &&
-      Boolean(a.default) === Boolean(b.default)
+      Boolean(a.default) === Boolean(b.default) &&
+      a.enrolled === b.enrolled &&
+      rolesUsing(a) === rolesUsing(b)
     );
   }
 
@@ -113,9 +178,9 @@
     if (delta.added.length > 0 || delta.removed.length > 0 || choiceChanged) {
       const previous = prevHarnesses;
       prevHarnesses = harnesses;
-      const offered = harnesses.filter(eligible).map((h) => h.harness_id);
+      const offered = harnesses.filter(selectable).map((h) => h.harness_id);
       const untickedGone = previous.filter(
-        (h) => eligible(h) && !offered.includes(h.harness_id) && !chosen.includes(h.harness_id),
+        (h) => selectable(h) && !offered.includes(h.harness_id) && !chosen.includes(h.harness_id),
       );
       // One notice for a change the operator made, one for a choice the refreshed proposal withdrew.
       droppedEdits = untickedGone.map((h) => h.name);
@@ -123,8 +188,12 @@
         .filter((h) => chosen.includes(h.harness_id) && !offered.includes(h.harness_id))
         .map((h) => h.name);
       const kept = chosen.filter((id) => offered.includes(id));
-      const previouslyOffered = previous.filter(eligible).map((h) => h.harness_id);
-      const added = offered.filter((id) => !previouslyOffered.includes(id) && !kept.includes(id));
+      const previouslyOffered = previous.filter(selectable).map((h) => h.harness_id);
+      // A later run proposes what is enrolled: a harness found since arrives unticked.
+      const nowProposed = harnesses.filter(proposed).map((h) => h.harness_id);
+      const added = nowProposed.filter(
+        (id) => !previouslyOffered.includes(id) && !kept.includes(id),
+      );
       chosen = [...kept, ...added];
       const recordedId = harnesses.find(
         (h) => h.default && offered.includes(h.harness_id),
@@ -132,6 +201,25 @@
       if (!chosen.includes(defaultId)) defaultId = chosen[0] ?? '';
       if (!defaultTouched && recordedId && chosen.includes(recordedId)) defaultId = recordedId;
     }
+  }
+
+  /**
+   * Why a ticked row of a later run cannot be unticked: roles use the harness, or it is the
+   * default and no other harness has been made the default yet.
+   *
+   * @param row the harness row
+   * @param currentDefault the id of the harness chosen as the default
+   * @param ticked the ids of the ticked rows
+   * @returns `roles`, `default`, or `null` where the row is free
+   */
+  function lockOf(
+    row: HarnessRow,
+    currentDefault: string,
+    ticked: readonly string[],
+  ): 'roles' | 'default' | null {
+    if (!laterRun || !ticked.includes(row.harness_id)) return null;
+    if (rolesUsing(row) > 0) return 'roles';
+    return row.harness_id === currentDefault ? 'default' : null;
   }
 
   function rememberIconFailure(harnessId: string, path: string): void {
@@ -170,6 +258,7 @@
    * @returns the line under the row's name
    */
   function statusOf(row: HarnessRow, translate: typeof $t): string {
+    if (missing(row)) return translate('onboard.harness.choose.missing');
     if (!row.found) return translate('onboard.harness.choose.not_found');
     if (!row.supported) {
       // A row without a version says "this version", never "version  is not supported".
@@ -257,14 +346,22 @@
 
     <ul class="choice-screen__list card-list">
       {#each harnesses as harness (harness.harness_id)}
-        {@const canChoose = eligible(harness)}
         {@const ticked = chosen.includes(harness.harness_id)}
+        {@const lock = lockOf(harness, defaultId, chosen)}
+        <!-- A ticked row that is gone can be given up once nothing locks it, and not taken back. -->
+        {@const canChoose = lock === null && (eligible(harness) || ticked)}
+        {@const describedBy = [
+          eligible(harness) ? '' : `${uid}-status-${harness.harness_id}`,
+          lock === null ? '' : `${uid}-lock-${harness.harness_id}`,
+        ]
+          .filter(Boolean)
+          .join(' ')}
         {@const titleId = `${uid}-name-${harness.harness_id}`}
         {@const iconPath = harnessIconPath(harness)}
         {@const iconFailed = failedIconPaths[harness.harness_id] === iconPath}
         <li
           class="choice-screen__row"
-          class:harness-row--off={!canChoose}
+          class:harness-row--off={!eligible(harness) && lock === null}
           data-harness={harness.harness_id}
         >
           <input
@@ -272,7 +369,7 @@
             checked={ticked}
             disabled={!canChoose}
             aria-label={harness.name}
-            aria-describedby={canChoose ? undefined : `${uid}-status-${harness.harness_id}`}
+            aria-describedby={describedBy || undefined}
             onchange={() => toggle(harness.harness_id)}
             data-testid={`harness-toggle-${harness.harness_id}`}
           />
@@ -304,9 +401,39 @@
             <span class="choice-screen__row-meta mono">{harness.path ?? ''}</span>
             <span
               class="choice-screen__row-meta"
-              class:harness-row__reason={!canChoose}
+              class:harness-row__reason={!eligible(harness)}
               id={`${uid}-status-${harness.harness_id}`}>{statusOf(harness, $t)}</span
             >
+            {#if laterRun && harness.found && harness.enrolled === false}
+              <span
+                class="choice-screen__row-meta"
+                data-testid={`harness-new-${harness.harness_id}`}
+                >{$t('onboard.harness.choose.new_since')}</span
+              >
+            {/if}
+            {#if lock !== null}
+              <span
+                class="choice-screen__row-meta harness-row__reason"
+                id={`${uid}-lock-${harness.harness_id}`}
+                data-testid={`harness-locked-${harness.harness_id}`}
+              >
+                {#if lock === 'roles'}
+                  {$t('web.settings.harnesses.used_by_roles', { count: rolesUsing(harness) })}
+                  {#if onReassign}
+                    <button
+                      type="button"
+                      class="harness-row__reassign"
+                      disabled={busy}
+                      onclick={() => onReassign?.()}
+                      data-testid={`harness-reassign-${harness.harness_id}`}
+                      >{$t('web.settings.harnesses.reassign')}</button
+                    >
+                  {/if}
+                {:else}
+                  {$t('web.settings.harnesses.default_locked')}
+                {/if}
+              </span>
+            {/if}
             {#if harness.found}
               <span class="choice-screen__row-meta">{harnessUsageText($t, harness)}</span>
             {/if}
@@ -422,6 +549,22 @@
 
   .harness-row__reason {
     color: var(--color-text-secondary);
+  }
+
+  /* The act that opens the roles that keep a harness: a link in the line of its reason. */
+  .harness-row__reassign {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  .harness-row__reassign:disabled {
+    cursor: default;
+    opacity: 0.65;
   }
 
   .harness-advanced__summary {

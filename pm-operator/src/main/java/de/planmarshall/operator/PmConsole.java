@@ -92,7 +92,7 @@ public final class PmConsole {
     private static final String UNKNOWN = "common.unknown";
     private static final String RESET_EVENT = "reset";
     private static final String STALE_UNREADABLE = "operator.needs.stale.unreadable";
-    private static final String REPORT_READ_EVENT = "report.read";
+    private static final Set<String> READING_EVENTS = Set.of("report.read", "report.unread");
     private static final long RESYNC_RETRY_MILLIS = 500L;
     private static final Set<String> ANSWER_VALUE_OPTIONS = Set.of("--words", "--note", "--reason", "--action", "--plan");
     private static final Set<String> PLAN_VALUE_OPTIONS = Set.of("--depth", "--task", "--activity", "--file");
@@ -206,7 +206,17 @@ public final class PmConsole {
      * @throws IOException on fatal console or terminal error
      */
     public int run() throws IOException {
+        // The console is open from here to its end, whatever ends it: a terminal that cannot be
+        // created or a reader that cannot be built leaves no context that still says "console".
         context.setConsoleActive(true);
+        try {
+            return runConsole();
+        } finally {
+            context.setConsoleActive(false);
+        }
+    }
+
+    private int runConsole() throws IOException {
         var terminal = context.createTerminal();
         var out = AsciiOutput.of(new PrintWriter(terminal.writer(), true),
                             context.clientEnvironment().buildEnvironment(),
@@ -292,7 +302,6 @@ public final class PmConsole {
         try {
             runRepl(out, reader, terminal);
         } finally {
-            context.setConsoleActive(false);
             stopAndJoin(sseThread, THREAD_JOIN_MILLIS);
             out.flush();
         }
@@ -542,7 +551,7 @@ public final class PmConsole {
             // leaving the dialogue sends nothing; the runtime keeps the state it reports, and the
             // badge still follows whatever the dialogue left behind
         } catch (OperatorRefusedException e) {
-            RefusalRenderer.render(out, locale, e, OperatorStyle.of(context, terminal));
+            RefusalRenderer.render(out, context, e, OperatorStyle.of(context, terminal));
             out.flush();
         } catch (IOException _) {
             out.println(MessageCatalogue.format(locale, "onboard.error.no_state", Map.of()));
@@ -634,7 +643,7 @@ public final class PmConsole {
             out.flush();
             return;
         }
-        if (OperatorActs.isAct(PmOperator.readLine(context, parseArgs(line))) && !checkAct(out, verb, terminal)) {
+        if (refusesAct(line, verb, out, terminal)) {
             return;
         }
         var resolved = resolveNumberedArgument(command, out, terminal);
@@ -939,6 +948,29 @@ public final class PmConsole {
     }
 
     /**
+     * Reads a line before anything of it runs. A wrong line of an act is a usage error, as it is for a verb
+     * run in the shell; a right one has to pass the operator checks.
+     *
+     * @param line     the typed line
+     * @param verb     the verb the operator typed
+     * @param out      the console's writer
+     * @param terminal the active console terminal
+     * @return whether the line is an act that was refused; the refusal is printed
+     */
+    private boolean refusesAct(String line, String verb, PrintWriter out, Terminal terminal) {
+        var args = parseArgs(line);
+        var parsed = PmOperator.readLine(context, args);
+        if (!OperatorActs.isAct(parsed)) {
+            return false;
+        }
+        if (PmOperator.refuseUsage(context, out, parsed, args.toArray(String[]::new)) != null) {
+            out.flush();
+            return true;
+        }
+        return !checkAct(out, verb, terminal);
+    }
+
+    /**
      * Checks the operator gate for one act the console is about to dispatch (PM-SEC-3). The console
      * is entered without the gate, so the act is where the refusal belongs: the operator reads why
      * the act is refused and the console stays open.
@@ -1074,7 +1106,7 @@ public final class PmConsole {
             refreshSetupBadge(locale(), terminal);
             return;
         }
-        var json = PmOperator.machineReadable(effective);
+        var json = PmOperator.machineReadable(context, effective);
         var hold = !json
                             && TuiScreenDriver.availability(context, terminal,
                             TuiLayout.needed(TuiLayout.View.OVERVIEW)).available();
@@ -1111,13 +1143,36 @@ public final class PmConsole {
      */
     private void handleWebCommand(String line, PrintWriter out, String[] parts, LineReader reader,
                         Terminal terminal) {
-        if (parts.length == 1) {
-            out.println(MessageCatalogue.format(locale(), "operator.web.ways_in", Map.of()));
-            out.flush();
-            return;
-        }
-        if (!webVerbs.run(line, out, terminal)) {
+        if (!runOwnWebVerb(line, out, parts, terminal)) {
             runOperatorVerb(line, out, reader, terminal);
+        }
+    }
+
+    /**
+     * Runs the console's own {@code web} commands with the console's terminal lent to the context, as
+     * a delegated verb runs: what they print is fitted to the size the terminal has now, its rows
+     * included, and not to the one the environment named when the process started.
+     *
+     * @return whether the line was one of the console's own
+     */
+    private boolean runOwnWebVerb(String line, PrintWriter out, String[] parts, Terminal terminal) {
+        context.useTerminal(terminal);
+        try {
+            if (parts.length == 1) {
+                webVerbs.showWaysIn(out);
+                return true;
+            }
+            return webVerbs.run(line, out, terminal);
+        } finally {
+            withdraw(terminal);
+        }
+    }
+
+    private void withdraw(Terminal terminal) {
+        try {
+            context.clearTerminal(terminal);
+        } catch (IllegalStateException _) {
+            // The scope was withdrawn already.
         }
     }
 
@@ -1451,7 +1506,7 @@ public final class PmConsole {
         var notices = noticesOf(locale, eventName, eventMap, style);
         printNotices(notices, eventMap, reader);
         if (resyncPending.get() || !notices.isEmpty() || changesWaitingItems(eventName)
-                            || REPORT_READ_EVENT.equals(eventName)
+                            || (eventName != null && READING_EVENTS.contains(eventName))
                             || NeedsOperatorNotices.isNeedsOperatorChanged(eventName, eventMap)
                             || isRuntimeLifecycleEvent(eventName)) {
             refreshBadges(reader.getTerminal());

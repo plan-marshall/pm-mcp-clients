@@ -24,8 +24,8 @@ What the cleanup offers, what its commands do, and what deleting leaves is link:
   cleanup --remind                          [op]  ask again after the reminder's days
   cleanup --ignore                          [op]  keep everything the job lists for good
   cleanup --kept                            [op]  the items kept for good
-  cleanup --release <item>... | --all [--yes]
-                                            [op]  give kept items back to the cleanup
+  cleanup --release <item>... | --release --all [--yes]
+                                            [op]  let kept items go
   config cleanup [--project <project_id>|.] [--plans|--epics|--logs <days>|never]
                  [--reports|--unenrolled <days>|never] [--remind <days>]
                                             [op]  the durations; a project's own for plans, epics, logs
@@ -34,6 +34,7 @@ What the cleanup offers, what its commands do, and what deleting leaves is link:
 ----
 
 * *`cleanup`* and *`--kept`* are the one verb: they print the open job, or that nothing is due with the next check, then the kept count and the residue figures. The whole verb is an operator act, refused without the operator checks (exit code `4`; xref:04-console.adoc#console-security[The Operator Checks]), because the listing is the face of the decision it leads to: in the console, without an option, it asks that decision after printing (<<t-job>>); as one shell command, where the checks pass, it prints and exits `0`.
+* *`--all`* belongs to `--release` alone: `cleanup --all` without it, `--release` without an item or `--all`, and two of the forms in one line are usage errors (exit code `2`; xref:01-commands.adoc#exit-codes[Exit Codes]).
 * *`--delete`, `--remind`, `--ignore`, `--release`* carry the decision of the same verb, so they are refused with it (exit code `4`). `--delete` shows its confirmation (`cleanup.confirm`) as a dialogue, `--yes` answers it; with `--no-input` and no `--yes` it stops at the confirmation with exit code `3` (xref:01-commands.adoc#direct-verbs[A Direct Verb Runs a Sub-Workflow]). `--remind` and `--ignore` ask nothing.
 * *An item* is named by its number in the last listing of this console, or by its kind and id: `plan:fix-relay`, `epic:relay-hardening`, `logs:relay-docs`, `reports:pm-mcp-clients`, `reports:machine`, `project:legacy-portal`. `--exclude` leaves the named items out of the delete and keeps them for good. `Tab` completes the ids of the open job.
 * *`config cleanup`* is the machine settings' part of the durations (link:../shared/cleanup.adoc#durations[Cleanup, How Long Work Is Kept]); with `--project`, the project's own value of plans, epics, and logs. Options answer the questions, as for every `config` verb (xref:08-transcripts-later.adoc#t-config-direct[Arguments as Answers]).
@@ -84,7 +85,7 @@ pm ›
 * `o` with a number opens a plan or an epic read-only as ended work opens it (`plan <plan_id>`, `epic <epic_id>`; xref:16-plan-view.adoc[The Plan View]); `q` there returns to the job with what was left out kept.
 * The confirmation is answered by `y` or `n`, never by `Enter` alone, as every confirmation that cannot be undone. `n` returns to the choice.
 * *Not all deleted*: `✗ 1 item could not be deleted and comes back in the next cleanup: the store of fix-relay is in use.` after the result line.
-* *While the runtime stops*: `d` is refused with `The runtime is stopping; nothing new starts.`; `r` and `i` are accepted.
+* *While the runtime stops*: `d` is refused with `✗ The runtime is stopping; nothing new starts.`; `r` and `i` are accepted.
 
 [#t-script]
 === As a Shell Command
@@ -111,7 +112,7 @@ $
 pm › cleanup --remind
 ✓ Nothing was deleted. The same items come back 16 Oct.
 pm › cleanup --ignore
-✓ Nothing was deleted. 20 items are kept for good; cleanup --kept lists them, cleanup --release gives them back.
+✓ Nothing was deleted. 20 items are kept for good; cleanup --kept lists them, cleanup --release lets them go.
 pm ›
 ----
 
@@ -119,7 +120,7 @@ pm ›
 * `--ignore` keeps every item of the job, whatever `--exclude` names; `--exclude` belongs to `--delete` alone and is refused with the others (`operator.cleanup.exclude_delete_only`).
 
 [#t-kept]
-== Kept for Good, Released
+== Kept for Good, Let Go
 
 [source,text]
 ----
@@ -130,14 +131,14 @@ Kept for good · 4
   3)   pm-mcp-clients › 3 read reports    ignored 2 Oct · the web app (iPad)
   4) ▪ old-sandbox                        ignored 2 Oct · the web app (iPad)
 pm › cleanup --release 1 4
-✓ 2 items go back to the cleanup; due at the next check where past its duration.
+✓ 2 items are no longer kept. The next check offers those that are old enough.
 pm › cleanup --release --all
-Give all 2 kept items back to the cleanup?  y) yes   n) no   ›  y
-✓ 2 items go back to the cleanup; due at the next check where past its duration.
+Let go of all 2 kept items?  y) yes   n) no   ›  y
+✓ 2 items are no longer kept. The next check offers those that are old enough.
 pm ›
 ----
 
-* Releasing deletes nothing; it is audited with the channel `cli`. `--all` asks once, `--yes` answers it.
+* Letting kept items go (`--release`) deletes nothing; it is audited with the channel `cli`. `--all` asks once, `--yes` answers it.
 * With nothing kept: `Nothing is kept for good.`
 
 [#t-none]
@@ -149,11 +150,11 @@ pm › cleanup
 Cleanup · Nothing is due. The next check is tomorrow 03:00.
 Kept for good 2 (cleanup --kept) · durations 30 days, reminder 3 days
 Removed by itself · last sweep today 03:00
-  temporary files                       214 · 340 MB
-  worker directories of ended jobs       18 · 1.2 GB
-  stale locks, fenced generations         3
-  old rows of the workspace             612
-  retired lesson bodies                   4
+  temporary files                   214 · 340 MB
+  worker directories of ended jobs   18 · 1.2 GB
+  stale locks, fenced generations     3
+  old rows of the workspace         612
+  retired lesson bodies               4
 pm ›
 ----
 
@@ -193,7 +194,7 @@ Cleanup · How long should ended work be kept?
   1) Archived plans        after 60 days
   …
 Record them? [Enter]   1-6) change a duration   q) leave   ?   › ⏎
-Durations recorded: Archived plans after 60 days.
+✓ Durations recorded: Archived plans after 60 days.
 pm › config cleanup --project pm-mcp-core
 Cleanup · project pm-mcp-core · How long should its ended work be kept?
   1) Archived plans        after 90 days   own
@@ -203,8 +204,8 @@ Keep them? [Enter]   1-3) change a duration   d) drop the project's own duration
 ----
 
 * The list is the operator wait `settings.cleanup-durations` of the machine settings (link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-10[UC-ONB-10]), one duration per kind and the postponement; `settings.record` records them. The values of the machine are kept in `machine-config.json` (`cleanup`); a project's own in its operator file. A value below the minimum is refused on its line (`At least 7 days, or never.`), and the line asks again.
-* `config cleanup --plans 60 --yes` answers as one shell command; `--project` with `--reports`, `--unenrolled`, or `--remind` is refused, since they are the machine's only (`operator.cleanup.machine_only`).
-* *Changed meanwhile*: refused with `conflict` and shown with its current value, as every setting of `config` (xref:08-transcripts-later.adoc#t-documents[The Documents Mode]).
+* `config cleanup --plans 60 --yes` answers as one shell command; `--project` with `--reports`, `--unenrolled`, or `--remind` is refused, since they are the machine's only (`operator.cleanup.machine_only`), and so is a value that is no number of days, a blank one among them: wrong lines, exit code `2`.
+* *Changed meanwhile*: refused with `conflict` and shown with its current value, as every setting of `config` (xref:08-transcripts-later.adoc#t-documents[The Documents Mode]). `--yes` applies every write of the run once more without the question, the return to the default included; a second conflict is the runtime's refusal, exit code `1`.
 * The same durations are line `16` of `config` (xref:08-transcripts-later.adoc#t-settings[The Machine Settings]) and line `9` of a project's ④ Own settings (xref:17-projects.adoc#onboarding[Onboarding a Project]).
 
 [#t-sweep]
@@ -214,9 +215,9 @@ Keep them? [Enter]   1-3) change a duration   d) drop the project's own duration
 ----
 $ pm-operator sweep
 The next automatic pass (tomorrow 03:00) would remove:
-  temporary files                        37 · 52 MB
-  worker directories of ended jobs        2 · 140 MB
-  old rows of the workspace              48
+  temporary files                   37 · 52 MB
+  worker directories of ended jobs   2 · 140 MB
+  old rows of the workspace         48
   Run it now: pm-operator sweep --apply
 $ pm-operator sweep --apply
 ✓ Removed 37 temporary files, 2 worker directories, 48 old rows; 192 MB freed.
@@ -322,12 +323,12 @@ The texts of the job, the kept list, the durations, and the residue are those of
 |✓ Es wurde nichts gelöscht. Dieselben Einträge kommen beim nächsten Durchlauf wieder.
 
 |`operator.cleanup.ignored.count`
-|✓ Nothing was deleted. {count} items are kept for good; cleanup --kept lists them, cleanup --release gives them back.
-|✓ Es wurde nichts gelöscht. {count} Einträge sind dauerhaft behalten; cleanup --kept listet sie, cleanup --release gibt sie wieder frei.
+|✓ Nothing was deleted. {count} items are kept for good; cleanup --kept lists them, cleanup --release lets them go.
+|✓ Es wurde nichts gelöscht. {count} Einträge sind dauerhaft behalten; cleanup --kept listet sie, cleanup --release lässt sie los.
 
 |`operator.cleanup.ignored.whole_job`
-|✓ Nothing was deleted. Everything the job lists is kept for good; cleanup --kept lists them, cleanup --release gives them back.
-|✓ Es wurde nichts gelöscht. Alles, was das Aufräumen listet, ist dauerhaft behalten; cleanup --kept listet es, cleanup --release gibt es wieder frei.
+|✓ Nothing was deleted. Everything the job lists is kept for good; cleanup --kept lists them, cleanup --release lets them go.
+|✓ Es wurde nichts gelöscht. Alles, was das Aufräumen listet, ist dauerhaft behalten; cleanup --kept listet es, cleanup --release lässt es los.
 
 |`operator.dialogue.label.cleanup`
 |the cleanup
@@ -354,8 +355,8 @@ The texts of the job, the kept list, the durations, and the residue are those of
 |Dauerhaft behalten {count} (cleanup --kept)
 
 |`operator.cleanup.ignored_hint`
-|cleanup --kept lists them, cleanup --release gives them back.
-|cleanup --kept listet sie, cleanup --release gibt sie wieder frei.
+|cleanup --kept lists them, cleanup --release lets them go.
+|cleanup --kept listet sie, cleanup --release lässt sie los.
 
 |`operator.cleanup.not_in_job`
 |{item} is no item of the open cleanup.

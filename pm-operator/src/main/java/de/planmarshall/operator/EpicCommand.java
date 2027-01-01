@@ -12,15 +12,10 @@ package de.planmarshall.operator;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.Enumeration;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.ResourceBundle;
 import java.util.concurrent.Callable;
 import org.jspecify.annotations.Nullable;
 
@@ -81,21 +76,20 @@ public final class EpicCommand implements Callable<Integer> {
     private static final String KEY_PROJECT = "project";
     private static final String KEY_TOKENS = "operator.epic.tokens";
     private static final String DOT_SEPARATOR = Glyphs.SEP;
-    private static final String FMT_LABEL_ROW = "  %-14s %s%n";
+    /** The cells of the label column of the printed epic. */
+    private static final int LABEL_COLUMN = 14;
 
     private final OperatorContext context;
 
     @Spec
     CommandSpec spec = CommandSpec.create();
 
-    @Parameters(index = "0", arity = "0..1", description = "Epic ID")
+    @Parameters(index = "0", arity = "0..1", descriptionKey = HelpTexts.EPIC_ID_KEY, description = HelpTexts.EPIC_ID)
     @Nullable
     String epicId;
 
-    @Option(names = "--all", description = "Show all details")
-    boolean all;
-
-    @Option(names = "--tokens", description = "Show the epic's tokens per plan and its own tasks")
+    @Option(names = "--tokens", descriptionKey = "epic.option.tokens",
+                        description = "Show the epic's tokens per plan and its own tasks")
     boolean tokens;
 
     @Option(names = "--json", descriptionKey = "operator.json.option.epic",
@@ -136,7 +130,8 @@ public final class EpicCommand implements Callable<Integer> {
     private void printNeeds(PrintWriter out, String locale, String epicId, HashSet<String> planIds) {
         var result = collectEpicNeeds(epicId, planIds);
         var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
-        for (var row : OverviewFormatting.printedNeedsRows(result.items(), 1, locale, context.clock(), ascii)) {
+        for (var row : OverviewFormatting.printedNeedsRows(result.items(), 1, locale, context.clock(),
+                            AsciiOutput.room(out) - 2, ascii)) {
             out.println("  " + row);
         }
         if (result.failedPage() > 0) {
@@ -291,8 +286,10 @@ public final class EpicCommand implements Callable<Integer> {
             return 0;
         }
         if (response.status() == 404) {
-            // The body decides what the 404 is, exactly as for plan <id>.
-            return PlanCommand.refuseRead(spec.commandLine().getErr(), context.locale(), KIND, response);
+            // The body decides what the 404 is, exactly as for plan <id>: an epic the runtime does
+            // not know is named, with the command that lists the epics.
+            throw new OperatorRefusedException(KIND, response).about("operator.epic.not_found",
+                                Map.of("id", epicId));
         }
         throw new OperatorRefusedException("epic " + epicId, response);
     }
@@ -389,7 +386,7 @@ public final class EpicCommand implements Callable<Integer> {
         printLandings(out, locale, epic, style);
         printRegisters(out, locale, epic, style);
         var tokensLabel = MessageCatalogue.format(locale, KEY_TOKENS, Map.of());
-        var tokensRow = String.format("  %s %s%n", tokensLabel,
+        var tokensRow = labelRow(out, tokensLabel,
                             EpicViewFormatting.tokensText(locale, epic.tokens(), planCount(epic)));
         out.print(OperatorStyle.highlight(tokensRow, tokensLabel, Style.Role.PLACE, style, 0));
         printEvents(out, locale, epic, style);
@@ -415,7 +412,8 @@ public final class EpicCommand implements Callable<Integer> {
                                     .append(" ".repeat(Math.max(1, 19 - statusWidth)))
                                     .append(OutputSafety.stripControlSequences(row.planId()));
                 if (row.pullRequestNumber() != null) {
-                    line.append("   ").append(style.paint(Style.Role.MUTED, "#" + row.pullRequestNumber()));
+                    line.append("   ").append(style.paint(Style.Role.MUTED,
+                                        OperatorStyle.link(context, row.pullRequestUrl(), "#" + row.pullRequestNumber())));
                 }
                 if (STAGED.equals(EpicViewFormatting.statusKey(row.status()))) {
                     line.append("   ").append(style.paint(Style.Role.MUTED,
@@ -426,10 +424,15 @@ public final class EpicCommand implements Callable<Integer> {
         }
     }
 
+    /** One row of a label and its value, with the end of the line. */
+    private static String labelRow(PrintWriter out, String label, String value) {
+        return "  " + AsciiOutput.pad(out, label, LABEL_COLUMN) + " " + value + System.lineSeparator();
+    }
+
     private void printSources(PrintWriter out, String locale, EpicResource epic, Style style) {
         if (!epic.sources().isEmpty()) {
             var label = MessageCatalogue.format(locale, "operator.epic.sources", Map.of());
-            var row = String.format(FMT_LABEL_ROW, label,
+            var row = labelRow(out, label,
                                 String.join(", ", epic.sources().stream()
                                                     .map(OutputSafety::stripControlSequences).toList()));
             out.print(OperatorStyle.highlight(row, label, Style.Role.PLACE, style, 0));
@@ -441,13 +444,14 @@ public final class EpicCommand implements Callable<Integer> {
             return;
         }
         var label = MessageCatalogue.format(locale, "operator.epic.landings", Map.of());
-        var header = String.format("  %-14s %d%n", label, epic.landings());
+        var header = labelRow(out, label, String.valueOf(epic.landings()));
         out.print(OperatorStyle.highlight(header, label, Style.Role.PLACE, style, 0));
         for (var workstream : epic.workstreams()) {
             for (var row : workstream.rows()) {
                 if (row.pullRequestNumber() != null) {
                     out.println("    " + OutputSafety.stripControlSequences(row.planId()) + "   "
-                                        + style.paint(Style.Role.MUTED, "#" + row.pullRequestNumber()));
+                                        + style.paint(Style.Role.MUTED,
+                                        OperatorStyle.link(context, row.pullRequestUrl(), "#" + row.pullRequestNumber())));
                 }
             }
         }
@@ -455,7 +459,7 @@ public final class EpicCommand implements Callable<Integer> {
 
     private void printRegisters(PrintWriter out, String locale, EpicResource epic, Style style) {
         var findingsLabel = MessageCatalogue.format(locale, "operator.epic.findings", Map.of());
-        var findingsRow = String.format(FMT_LABEL_ROW, findingsLabel,
+        var findingsRow = labelRow(out, findingsLabel,
                             MessageCatalogue.format(locale, "operator.epic.findings_line", Map.of(
                                                 "counts", EpicViewFormatting.registerCounts(locale, epic.findings(), "findings"),
                                                 "epic", OutputSafety.stripControlSequences(epic.epicId()))));
@@ -467,7 +471,7 @@ public final class EpicCommand implements Callable<Integer> {
         }
         out.print(paintedFindings);
         var watchesLabel = MessageCatalogue.format(locale, "operator.epic.watches", Map.of());
-        var watchesRow = String.format(FMT_LABEL_ROW, watchesLabel,
+        var watchesRow = labelRow(out, watchesLabel,
                             MessageCatalogue.format(locale, "operator.epic.watches_line", Map.of(
                                                 "counts", EpicViewFormatting.registerCounts(locale, epic.watches(), "watches"),
                                                 "epic", OutputSafety.stripControlSequences(epic.epicId()))));
@@ -479,7 +483,7 @@ public final class EpicCommand implements Callable<Integer> {
             return;
         }
         var label = MessageCatalogue.format(locale, "operator.epic.events", Map.of());
-        var header = String.format(FMT_LABEL_ROW, label,
+        var header = labelRow(out, label,
                             MessageCatalogue.format(locale, "operator.actions.epic.events", Map.of()));
         out.print(OperatorStyle.highlight(header, label, Style.Role.PLACE, style, 0));
         int shown = 0;
@@ -682,7 +686,7 @@ public final class EpicCommand implements Callable<Integer> {
 
     @Command(name = "add", description = "Starts an epic from its sources or adopts one.")
     @OperatorVerb
-    static final class AddCommand implements Callable<Integer> {
+    static final class AddCommand implements Callable<Integer>, ChecksItsLine {
         @Spec
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
@@ -690,33 +694,42 @@ public final class EpicCommand implements Callable<Integer> {
         @Mixin
         ActionSupport.CommonAddOptions common = new ActionSupport.CommonAddOptions();
 
-        @Option(names = "--adopt", description = "Adopt an existing epic from the ledger")
+        @Option(names = "--adopt", descriptionKey = "epic.option.adopt",
+                            description = "Adopt an existing epic from the ledger")
         @Nullable
         String adopt;
 
-        @Option(names = "--document", description = "Input documents")
+        @Option(names = "--document", descriptionKey = "operator.add.option.document",
+                            description = HelpTexts.ADD_DOCUMENT)
         List<String> documents = new ArrayList<>();
 
-        @Option(names = "--by-others", description = "The documents are written by others")
+        @Option(names = "--by-others", descriptionKey = "operator.add.option.by_others",
+                            description = HelpTexts.ADD_BY_OTHERS)
         boolean byOthers;
 
-        @Option(names = "--issue", description = "Input issue URL or number")
+        @Option(names = "--issue", descriptionKey = "operator.add.option.issue",
+                            description = HelpTexts.ADD_ISSUE)
         List<String> issues = new ArrayList<>();
 
-        @Option(names = "--copy", description = "Copy input documents")
+        @Option(names = "--copy", descriptionKey = "operator.add.option.copy",
+                            description = HelpTexts.ADD_COPY)
         boolean copy;
 
-        @Option(names = "--move", description = "Move input documents")
+        @Option(names = "--move", descriptionKey = "operator.add.option.move",
+                            description = HelpTexts.ADD_MOVE)
         boolean move;
 
-        @Option(names = "--no-input", description = "Stop on missing required input")
+        @Option(names = "--no-input", descriptionKey = HelpTexts.NO_INPUT_KEY,
+                            description = HelpTexts.NO_INPUT)
         boolean noInput;
 
-        @Option(names = "--entry", description = "Continue starting an open entry")
+        @Option(names = "--entry", descriptionKey = "operator.add.option.entry",
+                            description = HelpTexts.ADD_ENTRY)
         @Nullable
         String entryId;
 
-        @Option(names = "--instruction", description = "The words of 'draft again' for the decomposition")
+        @Option(names = "--instruction", descriptionKey = "epic.option.instruction",
+                            description = "The words of 'draft again' for the decomposition")
         @Nullable
         String instruction;
 
@@ -725,7 +738,13 @@ public final class EpicCommand implements Callable<Integer> {
         }
 
         @Override
+        public void refuseTheLine() {
+            StartDialogue.refuseContradiction(context, spec, copy && move, byOthers, documents);
+        }
+
+        @Override
         public Integer call() throws IOException {
+            refuseTheLine();
             context.gate().verify();
             var answers = new StartAnswers()
                                 .withProject(common.project)
@@ -741,8 +760,7 @@ public final class EpicCommand implements Callable<Integer> {
             answers.noInput = noInput;
             answers.entryId = entryId;
             answers.instruction = instruction;
-            return StartDialogue.run(context, spec.commandLine().getOut(), spec.commandLine().getErr(),
-                                EntryKind.EPIC, answers);
+            return StartDialogue.run(context, spec, EntryKind.EPIC, answers);
         }
     }
 
@@ -750,100 +768,43 @@ public final class EpicCommand implements Callable<Integer> {
      * {@code epic next}: reads the epic and starts its next plan, asking whether to start it over
      * the scope when no plan is launchable and the scope is full or the count of running plans is unknown
      * (19-actions.adoc). It takes the one decision path of the menu's {@code next}; the flags answer
-     * the question, and the option descriptions come from the catalogue.
+     * the question, and the option descriptions come from the catalogue the root sets on every verb.
      */
     @Command(name = "next", description = "Advances or plans the next workstream/plan.")
     @OperatorVerb
     static final class NextCommand implements Callable<Integer> {
         private static final String OPTION_KEY = "control.epic.next.option.";
 
+        @Spec
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Epic ID")
+        @Parameters(index = "0", descriptionKey = HelpTexts.EPIC_ID_KEY, description = HelpTexts.EPIC_ID)
         String epicId = "";
 
         @Option(names = "--over-scope", descriptionKey = OPTION_KEY + "over_scope",
-                            description = "When the scope is full, answer yes")
+                            description = "When the scope is full, answer yes: start the next plan over it; "
+                                                + "the scope stays as it is")
         boolean overScope;
 
         @Option(names = "--no-over-scope", descriptionKey = OPTION_KEY + "no_over_scope",
-                            description = "When the scope is full, answer no")
+                            description = "When the scope is full, answer no: start no plan")
         boolean noOverScope;
 
         @Option(names = "--no-input", descriptionKey = OPTION_KEY + "no_input",
-                            description = "Ask nothing")
+                            description = "Never ask; without --over-scope or --no-over-scope, a full scope stops here")
         boolean noInput;
 
         NextCommand(OperatorContext context) {
             this.context = context;
         }
 
-        /**
-         * Takes the verb's specification and gives its options their descriptions from the catalogue,
-         * in the operator's locale.
-         *
-         * @param built the specification picocli built for the verb
-         */
-        @Spec
-        void bindSpec(CommandSpec built) {
-            this.spec = built;
-            built.resourceBundle(new CatalogueBundle(context.clientEnvironment().locale(), optionKeys()));
-        }
-
-        /**
-         * The catalogue keys of the option descriptions, read from the verb's {@code @Option}
-         * declarations, so an option added with a description key enters the catalogue bundle
-         * without a second list to keep in step.
-         *
-         * @return the description keys of the options, in declaration order
-         */
-        static List<String> optionKeys() {
-            return Arrays.stream(NextCommand.class.getDeclaredFields())
-                                .map(field -> field.getAnnotation(Option.class))
-                                .filter(Objects::nonNull)
-                                .map(Option::descriptionKey)
-                                .filter(key -> !key.isEmpty())
-                                .toList();
-        }
-
         @Override
         public Integer call() throws IOException {
+            ActionSupport.refuseBoth(context, spec, overScope, noOverScope, ActionSupport.FlagPair.OVER_SCOPE);
             context.gate().verify();
-            if (ActionSupport.contradicts(context, spec, overScope, noOverScope, ActionSupport.FlagPair.OVER_SCOPE)) {
-                return ActionSupport.EXIT_USAGE;
-            }
             return WorkActionDialogue.next(context, ActionSupport.prompt(context, spec, noInput), epicId,
                                 WorkActionDialogue.Answers.ofFlags(overScope, noOverScope));
-        }
-    }
-
-    /**
-     * The texts of a verb's options, read from the message catalogue in one locale, as the resource
-     * bundle picocli renders the help from. It is a plain {@link ResourceBundle}, not a
-     * {@link java.util.ListResourceBundle} that GraalVM would look up at run time.
-     */
-    static final class CatalogueBundle extends ResourceBundle {
-        private final Map<String, String> contents;
-
-        CatalogueBundle(String locale, List<String> keys) {
-            var values = new LinkedHashMap<String, String>();
-            for (var key : keys) {
-                if (MessageCatalogue.hasKey(locale, key)) {
-                    values.put(key, MessageCatalogue.format(locale, key, Map.of()));
-                }
-            }
-            contents = Map.copyOf(values);
-        }
-
-        @Override
-        protected Object handleGetObject(String key) {
-            return contents.get(key);
-        }
-
-        @Override
-        public Enumeration<String> getKeys() {
-            return Collections.enumeration(contents.keySet());
         }
     }
 
@@ -861,20 +822,24 @@ public final class EpicCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Epic ID")
+        @Parameters(index = "0", descriptionKey = HelpTexts.EPIC_ID_KEY, description = HelpTexts.EPIC_ID)
         String epicId = "";
 
-        @Parameters(index = "1", arity = "0..1", paramLabel = "on|off",
+        @Parameters(index = "1", arity = "0..1", paramLabel = "<on|off>", converter = ClosedSet.OnOff.class,
+                            completionCandidates = ClosedSet.OnOff.class,
+                            descriptionKey = "epic.parameter.auto_mode",
                             description = "Whether the epic starts its plans by itself")
         @Nullable
         String mode;
 
         @Option(names = "--common-files", paramLabel = "<n>",
+                            descriptionKey = "epic.option.common_files",
                             description = "How many files a plan may share with a running plan and still start")
         @Nullable
         Integer commonFiles;
 
         @Option(names = "--at-once", paramLabel = "<n>",
+                            descriptionKey = "epic.option.at_once",
                             description = "How many of the epic's plans may run at once, at least 1")
         @Nullable
         Integer atOnce;
@@ -885,13 +850,10 @@ public final class EpicCommand implements Callable<Integer> {
 
         @Override
         public Integer call() throws IOException {
-            context.gate().verify();
             if (!accepted()) {
-                var err = spec.commandLine().getErr();
-                err.println(MessageCatalogue.format(context.clientEnvironment().locale(), "operator.epic.auto_usage", Map.of()));
-                err.flush();
-                return ActionSupport.EXIT_USAGE;
+                throw Usage.refuse(spec, context.clientEnvironment().locale(), "operator.epic.auto_usage", Map.of());
             }
+            context.gate().verify();
             var prompt = ActionSupport.prompt(context, spec, true);
             var code = 0;
             if (mode != null) {
@@ -927,10 +889,11 @@ public final class EpicCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Epic ID")
+        @Parameters(index = "0", descriptionKey = HelpTexts.EPIC_ID_KEY, description = HelpTexts.EPIC_ID)
         String epicId = "";
 
-        @Option(names = "--no-input", description = "Ask nothing: archive when every check passes")
+        @Option(names = "--no-input", descriptionKey = "epic.option.no_input_archive",
+                            description = "Never ask; archive when every check passes")
         boolean noInput;
 
         ArchiveCommand(OperatorContext context) {
@@ -952,7 +915,7 @@ public final class EpicCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Epic ID")
+        @Parameters(index = "0", descriptionKey = HelpTexts.EPIC_ID_KEY, description = HelpTexts.EPIC_ID)
         String epicId = "";
 
         FindingsCommand(OperatorContext context) {
@@ -984,7 +947,7 @@ public final class EpicCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Epic ID")
+        @Parameters(index = "0", descriptionKey = HelpTexts.EPIC_ID_KEY, description = HelpTexts.EPIC_ID)
         String epicId = "";
 
         WatchesCommand(OperatorContext context) {
@@ -1015,10 +978,11 @@ public final class EpicCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Epic ID")
+        @Parameters(index = "0", descriptionKey = HelpTexts.EPIC_ID_KEY, description = HelpTexts.EPIC_ID)
         String epicId = "";
 
-        @Option(names = "--no-input", description = "Ask nothing")
+        @Option(names = "--no-input", descriptionKey = HelpTexts.NO_INPUT_CHAT_KEY,
+                            description = HelpTexts.NO_INPUT_CHAT)
         boolean noInput;
 
         ChatCommand(OperatorContext context) {
@@ -1041,10 +1005,12 @@ public final class EpicCommand implements Callable<Integer> {
         @Mixin
         ActionSupport.TerminationOptions options = new ActionSupport.TerminationOptions();
 
-        @Option(names = "--with-plans", description = "Cancel child plans as well")
+        @Option(names = "--with-plans", descriptionKey = "epic.option.with_plans",
+                            description = "Cancel child plans as well")
         boolean withPlans;
 
-        @Option(names = "--without-plans", description = "Leave child plans running")
+        @Option(names = "--without-plans", descriptionKey = "epic.option.without_plans",
+                            description = "Leave child plans running")
         boolean withoutPlans;
 
         CancelCommand(OperatorContext context) {
@@ -1053,10 +1019,8 @@ public final class EpicCommand implements Callable<Integer> {
 
         @Override
         public Integer call() throws IOException {
+            ActionSupport.refuseBoth(context, spec, withPlans, withoutPlans, ActionSupport.FlagPair.PLANS);
             context.gate().verify();
-            if (ActionSupport.contradicts(context, spec, withPlans, withoutPlans, ActionSupport.FlagPair.PLANS)) {
-                return ActionSupport.EXIT_USAGE;
-            }
             return WorkActionDialogue.verb(context, ActionSupport.prompt(context, spec, options.noInput), KIND, options.id,
                                 ActionSupport.CANCEL, WorkActionDialogue.Answers.ending(options.reason, null,
                                                     WorkActionDialogue.Answers.ofFlags(withPlans, withoutPlans)));

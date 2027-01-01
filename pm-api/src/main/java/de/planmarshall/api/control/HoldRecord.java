@@ -160,22 +160,13 @@ public record HoldRecord(
         if (holdId == null) {
             throw new JsonFormatException("Missing hold_id in HoldRecord");
         }
-        var subjectId = JsonTree.string(map, "subject_id");
-        if (subjectId == null) {
-            subjectId = JsonTree.string(map, KEY_PLAN_ID);
-        }
-        if (subjectId == null) {
-            subjectId = JsonTree.string(map, "epic_id");
-        }
-        if (subjectId == null) {
-            subjectId = holdId;
-        }
+        var subjectKind = JsonTree.string(map, "subject_kind");
+        var subjectId = subjectOf(map, subjectKind, holdId);
 
         var acts = readActs(map);
 
         var awaited = JsonTree.object(map, KEY_AWAITED);
         var attempts = JsonTree.integer(map, "attempts");
-        var subjectKind = JsonTree.string(map, "subject_kind");
         var cause = JsonTree.string(map, "cause");
 
         return new HoldRecord(
@@ -197,6 +188,26 @@ public record HoldRecord(
                 awaited != null ? AwaitedRecord.fromMap(awaited) : null,
                 JsonTree.string(map, KEY_PLAN_ID)
         );
+    }
+
+    /**
+     * Reads the subject of a hold written without {@code subject_id}. An epic's hold may carry the
+     * plan whose end ends it beside the epic ({@code plan_id}), so the epic is read first there;
+     * every other hold is the plan's where it names one.
+     */
+    private static String subjectOf(Map<String, Object> map, @Nullable String subjectKind, String holdId) {
+        var named = JsonTree.string(map, "subject_id");
+        if (named != null) {
+            return named;
+        }
+        var plan = JsonTree.string(map, KEY_PLAN_ID);
+        var epic = JsonTree.string(map, "epic_id");
+        var first = "epic".equals(subjectKind) ? epic : plan;
+        var second = "epic".equals(subjectKind) ? plan : epic;
+        if (first != null) {
+            return first;
+        }
+        return second != null ? second : holdId;
     }
 
     /**

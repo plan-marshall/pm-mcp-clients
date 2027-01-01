@@ -629,7 +629,12 @@
             "slots_total": 1,
             "queued": 0
           },
-          "locks_held": 3
+          "locks_held": 3,
+          "locks": [
+            { "kind": "plan", "title": "fix-relay", "project": "pm-mcp-clients", "since": "today 13:58" },
+            { "kind": "epic", "title": "relay-hardening", "project": "pm-mcp-clients", "since": "today 12:10" },
+            { "kind": "workspace", "title": "pm-mcp-core", "since": "today 13:40" }
+          ]
         },
         "models": [
           {
@@ -2636,7 +2641,12 @@
                   "slots_total": 1,
                   "queued": 0
                 },
-                "locks_held": 3
+                "locks_held": 3,
+                "locks": [
+                  { "kind": "plan", "title": "fix-relay", "project": "pm-mcp-clients", "since": "today 13:58" },
+                  { "kind": "epic", "title": "relay-hardening", "project": "pm-mcp-clients", "since": "today 12:10" },
+                  { "kind": "workspace", "title": "pm-mcp-core", "since": "today 13:40" }
+                ]
               },
               "models": [
                 {
@@ -2689,6 +2699,299 @@
               },
               "window": "hour"
             }
+          }
+        }
+      },
+      "links": {
+        "stop": {
+          "method": "POST",
+          "href": "/api/v1/operator/runtime/stop",
+          "next": "system.draining"
+        },
+        "upgrade": {
+          "method": "POST",
+          "href": "/api/v1/operator/runtime/upgrade",
+          "next": "system.restarting"
+        }
+      },
+      "events": [
+        {
+          "after_ms": 2000,
+          "event": "system.metrics",
+          "data": {
+            "event": "system.metrics",
+            "at": "2026-10-16T12:00:00Z",
+            "scope": {
+              "kind": "machine"
+            },
+            "metrics": {
+              "cpu_percent": 9.5,
+              "tasks_running": 5
+            }
+          }
+        }
+      ]
+    },
+    "system.updates": {
+      "representation": {
+        "scope": {
+          "kind": "workspace",
+          "project_id": "pm-mcp-clients"
+        },
+        "state": {
+          "state_id": "system.updates",
+          "kind": "operator_wait"
+        },
+        "links": [
+          {
+            "id": "stop",
+            "rel": "submit",
+            "method": "POST",
+            "href": "/api/v1/operator/runtime/stop",
+            "params": {},
+            "preselected": false
+          },
+          {
+            "id": "upgrade",
+            "rel": "submit",
+            "method": "POST",
+            "href": "/api/v1/operator/runtime/upgrade",
+            "params": {},
+            "preselected": false
+          }
+        ],
+        "facts": {
+          "lifecycle_state": "running",
+          "can_withdraw_stop": false,
+          "summary": "The runtime is running; it updates and upgrades by itself where that was allowed",
+          "runtime": {
+            "snapshot": {
+              "runtime": {
+                "version": "0.9.1",
+                "build": "2026-10-02 (a1b2c3d)",
+                "started_at": "today 08:14",
+                "uptime_seconds": 22320,
+                "heap_used_bytes": 432013312,
+                "heap_max_bytes": 1073741824,
+                "resident_memory_bytes": 713031680,
+                "cpu_percent": 4.0,
+                "machine_store_bytes": 2469606195,
+                "disk_free_bytes": 40802189312,
+                "measured_at": "13:40",
+                "socket_listener": true,
+                "loopback_listener": "127.0.0.1:7420",
+                "network_listener": "192.168.1.20:7421",
+                "paired_devices_count": 2,
+                "relays_behind_count": 0,
+                "newer_version": "0.10.0",
+                "newer_version_date": "2026-10-16",
+                "newer_version_checked_at": "today 08:14",
+                "release_notes_link": "/api/v1/system/release-notes?version=0.10.0",
+                "upgrade_supported": true
+              },
+              "work": {
+                "plans_by_state": {
+                  "running": 3,
+                  "waiting_for_you": 1,
+                  "held": 1,
+                  "paused": 2
+                },
+                "epics_by_state": {
+                  "running": 1,
+                  "waiting_for_you": 1
+                },
+                "tasks_running": 4,
+                "tasks_queued": 6,
+                "active_projects_count": 3,
+                "recovering_projects": []
+              },
+              "workers": [
+                {
+                  "role": "planner",
+                  "harness": "claude",
+                  "model": "opus-4.5",
+                  "state": "busy",
+                  "current_plan_title": "fix-relay"
+                },
+                {
+                  "role": "implementer",
+                  "harness": "claude",
+                  "model": "sonnet-4.5",
+                  "state": "busy",
+                  "current_plan_title": "relay-docs"
+                },
+                {
+                  "role": "implementer",
+                  "harness": "codex",
+                  "model": "gpt-5",
+                  "state": "idle"
+                },
+                {
+                  "role": "implementer",
+                  "harness": "claude",
+                  "model": "sonnet-4.5",
+                  "state": "busy",
+                  "current_plan_title": "token-usage"
+                },
+                {
+                  "role": "reviewer",
+                  "harness": "claude",
+                  "model": "sonnet-4.5",
+                  "state": "idle"
+                }
+              ],
+              "jobs": {
+                "build": {
+                  "slots_used": 1,
+                  "slots_total": 2,
+                  "queued": 1
+                },
+                "test": {
+                  "slots_used": 0,
+                  "slots_total": 1,
+                  "queued": 0
+                },
+                "locks_held": 3,
+                "locks": [
+                  { "kind": "plan", "title": "fix-relay", "project": "pm-mcp-clients", "since": "today 13:58" },
+                  { "kind": "epic", "title": "relay-hardening", "project": "pm-mcp-clients", "since": "today 12:10" },
+                  { "kind": "workspace", "title": "pm-mcp-core", "since": "today 13:40" }
+                ]
+              },
+              "models": [
+                {
+                  "harness_and_model": "claude:opus-4.5",
+                  "role": "planner",
+                  "calls_count": 42,
+                  "tokens_total": 2020000,
+                  "tokens_in": 1900000,
+                  "tokens_out": 120000,
+                  "errors_count": 0,
+                  "retries_count": 1,
+                  "is_floor": false,
+                  "unmeasured_calls": 0
+                },
+                {
+                  "harness_and_model": "claude:sonnet-4.5",
+                  "role": "implementer",
+                  "calls_count": 118,
+                  "tokens_total": 3610000,
+                  "tokens_in": 3200000,
+                  "tokens_out": 410000,
+                  "errors_count": 0,
+                  "retries_count": 0,
+                  "is_floor": false,
+                  "unmeasured_calls": 0
+                },
+                {
+                  "harness_and_model": "codex:gpt-5",
+                  "role": "implementer",
+                  "calls_count": 12,
+                  "tokens_total": 0,
+                  "tokens_in": 0,
+                  "tokens_out": 0,
+                  "errors_count": 1,
+                  "retries_count": 0,
+                  "is_floor": true,
+                  "unmeasured_calls": 12
+                }
+              ],
+              "cleanup": {
+                "plans_count": 12,
+                "epics_count": 2,
+                "logs_count": 40,
+                "reports_count": 5,
+                "projects_count": 1,
+                "freed_bytes": 1997956704,
+                "kept_for_good_count": 4,
+                "last_sweep_at": "today 03:00",
+                "next_check_at": "tomorrow 03:00"
+              },
+              "window": "hour"
+            },
+            "consents": [
+              {
+                "kind": "check_updates",
+                "status": "remembered",
+                "remember": true,
+                "granted_at": "2026-10-12T09:00:00Z",
+                "channel": "terminal"
+              },
+              {
+                "kind": "update_kit_skill",
+                "status": "remembered",
+                "remember": true,
+                "granted_at": "2026-10-13T10:30:00Z",
+                "channel": "Firefox on mbp-oliver"
+              },
+              {
+                "kind": "update_project_skill",
+                "status": "remembered",
+                "remember": true,
+                "granted_at": "2026-10-13T10:32:00Z",
+                "channel": "Firefox on mbp-oliver",
+                "project": "api-sheriff"
+              },
+              {
+                "kind": "sync_calendar",
+                "status": "remembered",
+                "remember": true,
+                "granted_at": "2026-10-14T08:00:00Z",
+                "channel": "terminal"
+              }
+            ],
+            "reports": [
+              {
+                "id": "rep-0162",
+                "kind": "system.upgraded",
+                "subject": "The upgrade to 0.10.0 failed: the release is not attested",
+                "subject_params": {
+                  "result": "failed",
+                  "version": "0.10.0",
+                  "reason": "the release is not attested"
+                },
+                "created_at": "2026-10-16T12:10:00Z",
+                "sent_at": "2026-10-16T12:10:00Z",
+                "detail": "/api/v1/system"
+              },
+              {
+                "id": "rep-0161",
+                "kind": "system.upgraded",
+                "subject": "PM-MCP upgraded to 0.9.1",
+                "subject_params": {
+                  "result": "upgraded",
+                  "version": "0.9.1"
+                },
+                "created_at": "2026-10-16T08:14:00Z",
+                "sent_at": "2026-10-16T08:14:00Z",
+                "detail": "/api/v1/system"
+              },
+              {
+                "id": "rep-0160",
+                "kind": "kit.updated",
+                "subject": "Fancy MCP updated to 1.04",
+                "subject_params": {
+                  "item": "Fancy MCP",
+                  "release": "1.04"
+                },
+                "created_at": "2026-10-15T03:00:00Z",
+                "sent_at": "2026-10-15T03:00:00Z"
+              },
+              {
+                "id": "rep-0131",
+                "from": {
+                  "project_id": "pm-mcp-core"
+                },
+                "kind": "project.onboarded",
+                "subject": "pm-mcp-core is onboarded",
+                "subject_params": {
+                  "project": "pm-mcp-core"
+                },
+                "created_at": "2026-10-15T18:40:00Z",
+                "sent_at": "2026-10-15T18:40:00Z",
+                "detail": "/api/v1/projects/pm-mcp-core"
+              }
+            ]
           }
         }
       },
@@ -2914,7 +3217,7 @@
         ],
         "facts": {
           "lifecycle_state": "upgrading",
-          "step": "preparing",
+          "step": "verifying",
           "target_version": "0.10.0",
           "summary": "The runtime restarts into 0.10.0"
         }
@@ -2988,6 +3291,294 @@
         }
       ]
     },
+    "system.disk-short": {
+      "representation": {
+        "scope": {
+          "kind": "workspace",
+          "project_id": "pm-mcp-clients"
+        },
+        "state": {
+          "state_id": "system.disk-short"
+        },
+        "facts": {
+          "lifecycle_state": "running",
+          "can_withdraw_stop": false,
+          "summary": "The disk of a project is short of space: jobs wait for it, and a kit item was refused",
+          "runtime": {
+            "routes": {
+              "GET /api/v1/machine/needs-operator": {
+                "items": [
+                  {
+                    "kind": "disk_short",
+                    "link": "/api/v1/system",
+                    "since": "2026-10-16T15:18:00Z",
+                    "blocks": "task",
+                    "disk": {
+                      "machine_store": false,
+                      "projects": [
+                        {
+                          "id": "pm-mcp-core",
+                          "title": "pm-mcp-core"
+                        }
+                      ],
+                      "free_bytes": 3328599654,
+                      "short": true,
+                      "jobs_waiting": 4
+                    }
+                  },
+                  {
+                    "kind": "cleanup_due",
+                    "link": "/api/v1/system/cleanup",
+                    "since": "2026-10-15T08:00:00Z",
+                    "blocks": "nothing"
+                  },
+                  {
+                    "kind": "held",
+                    "link": "/api/v1/plans/fix-relay",
+                    "project": {
+                      "id": "pm-mcp-clients",
+                      "title": "pm-mcp-clients"
+                    },
+                    "epic": {
+                      "id": "relay-hardening",
+                      "title": "Relay Hardening"
+                    },
+                    "plan": {
+                      "id": "fix-relay",
+                      "title": "Fix Relay Transport"
+                    },
+                    "since": "2026-10-16T14:35:00Z",
+                    "blocks": "plan"
+                  },
+                  {
+                    "kind": "kit_refused",
+                    "link": "/api/v1/kit/items/github",
+                    "since": "2026-10-16T15:12:00Z",
+                    "blocks": "nothing"
+                  }
+                ]
+              },
+              "GET /api/v1/machine": {
+                "name": "mock-machine",
+                "onboarded": true,
+                "needs_operator": {
+                  "count": 3,
+                  "items": [
+                    {
+                      "kind": "cleanup_due",
+                      "link": "/api/v1/system/cleanup"
+                    },
+                    {
+                      "kind": "disk_short",
+                      "link": "/api/v1/system"
+                    },
+                    {
+                      "kind": "kit_refused",
+                      "link": "/api/v1/kit/items/github"
+                    }
+                  ]
+                }
+              }
+            },
+            "disks": [
+              {
+                "machine_store": true,
+                "projects": [
+                  {
+                    "id": "pm-mcp-clients",
+                    "title": "pm-mcp-clients"
+                  },
+                  {
+                    "id": "plan-marshall",
+                    "title": "plan-marshall"
+                  }
+                ],
+                "free_bytes": 40802189312,
+                "short": false,
+                "jobs_waiting": 0
+              },
+              {
+                "machine_store": false,
+                "projects": [
+                  {
+                    "id": "pm-mcp-core",
+                    "title": "pm-mcp-core"
+                  }
+                ],
+                "free_bytes": 3328599654,
+                "short": true,
+                "jobs_waiting": 4
+              }
+            ]
+          }
+        },
+        "links": []
+      },
+      "links": {},
+      "events": [
+        {
+          "after_ms": 100,
+          "event": "needs_operator.changed",
+          "data": {
+            "event": "needs_operator.changed",
+            "at": "2026-10-16T15:20:00Z",
+            "scope": {
+              "kind": "machine"
+            },
+            "kind": "machine",
+            "id": "machine",
+            "needs_operator": {
+              "count": 3,
+              "items": [
+                {
+                  "kind": "cleanup_due",
+                  "link": "/api/v1/system/cleanup"
+                },
+                {
+                  "kind": "disk_short",
+                  "link": "/api/v1/system"
+                },
+                {
+                  "kind": "kit_refused",
+                  "link": "/api/v1/kit/items/github"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "system.disk-recovered": {
+      "representation": {
+        "scope": {
+          "kind": "workspace",
+          "project_id": "pm-mcp-clients"
+        },
+        "state": {
+          "state_id": "system.disk-recovered"
+        },
+        "facts": {
+          "lifecycle_state": "running",
+          "can_withdraw_stop": false,
+          "summary": "There is space on the disk again: its item left the list by itself",
+          "runtime": {
+            "routes": {
+              "GET /api/v1/machine/needs-operator": {
+                "items": [
+                  {
+                    "kind": "cleanup_due",
+                    "link": "/api/v1/system/cleanup",
+                    "since": "2026-10-15T08:00:00Z",
+                    "blocks": "nothing"
+                  },
+                  {
+                    "kind": "held",
+                    "link": "/api/v1/plans/fix-relay",
+                    "project": {
+                      "id": "pm-mcp-clients",
+                      "title": "pm-mcp-clients"
+                    },
+                    "epic": {
+                      "id": "relay-hardening",
+                      "title": "Relay Hardening"
+                    },
+                    "plan": {
+                      "id": "fix-relay",
+                      "title": "Fix Relay Transport"
+                    },
+                    "since": "2026-10-16T14:35:00Z",
+                    "blocks": "plan"
+                  },
+                  {
+                    "kind": "kit_refused",
+                    "link": "/api/v1/kit/items/github",
+                    "since": "2026-10-16T15:12:00Z",
+                    "blocks": "nothing"
+                  }
+                ]
+              },
+              "GET /api/v1/machine": {
+                "name": "mock-machine",
+                "onboarded": true,
+                "needs_operator": {
+                  "count": 2,
+                  "items": [
+                    {
+                      "kind": "cleanup_due",
+                      "link": "/api/v1/system/cleanup"
+                    },
+                    {
+                      "kind": "kit_refused",
+                      "link": "/api/v1/kit/items/github"
+                    }
+                  ]
+                }
+              }
+            },
+            "disks": [
+              {
+                "machine_store": true,
+                "projects": [
+                  {
+                    "id": "pm-mcp-clients",
+                    "title": "pm-mcp-clients"
+                  },
+                  {
+                    "id": "plan-marshall",
+                    "title": "plan-marshall"
+                  }
+                ],
+                "free_bytes": 40802189312,
+                "short": false,
+                "jobs_waiting": 0
+              },
+              {
+                "machine_store": false,
+                "projects": [
+                  {
+                    "id": "pm-mcp-core",
+                    "title": "pm-mcp-core"
+                  }
+                ],
+                "free_bytes": 55834574848,
+                "short": false,
+                "jobs_waiting": 0
+              }
+            ]
+          }
+        },
+        "links": []
+      },
+      "links": {},
+      "events": [
+        {
+          "after_ms": 100,
+          "event": "needs_operator.changed",
+          "data": {
+            "event": "needs_operator.changed",
+            "at": "2026-10-16T15:20:00Z",
+            "scope": {
+              "kind": "machine"
+            },
+            "kind": "machine",
+            "id": "machine",
+            "needs_operator": {
+              "count": 2,
+              "items": [
+                {
+                  "kind": "cleanup_due",
+                  "link": "/api/v1/system/cleanup"
+                },
+                {
+                  "kind": "kit_refused",
+                  "link": "/api/v1/kit/items/github"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
     "cleanup.idle": {
       "representation": {
         "scope": {
@@ -3022,31 +3613,31 @@
           "kept_count": 4,
           "residue": [
             {
-              "step": "temporary_files",
+              "step": "temp",
               "count": 214,
               "bytes": 356515840,
               "last_run": "today 03:00"
             },
             {
-              "step": "worker_directories",
+              "step": "workers",
               "count": 18,
               "bytes": 1288490188,
               "last_run": "today 03:00"
             },
             {
-              "step": "stale_locks",
+              "step": "locks",
               "count": 3,
               "bytes": 0,
               "last_run": "today 03:00"
             },
             {
-              "step": "old_workspace_rows",
+              "step": "rows",
               "count": 612,
               "bytes": 0,
               "last_run": "today 03:00"
             },
             {
-              "step": "retired_lessons",
+              "step": "lessons",
               "count": 4,
               "bytes": 0,
               "last_run": "today 03:00"
@@ -3317,6 +3908,7 @@
           "kept": [
             {
               "item_id": "token-usage",
+              "project_id": "pm-mcp-core",
               "kind": "plan",
               "label": "token-usage",
               "reason": "exclude",
@@ -3325,6 +3917,7 @@
             },
             {
               "item_id": "relay-auth",
+              "project_id": "pm-mcp-clients",
               "kind": "epic",
               "label": "relay-auth",
               "reason": "ignore",
@@ -3333,6 +3926,7 @@
             },
             {
               "item_id": "reports-pm-mcp-clients",
+              "project_id": "pm-mcp-clients",
               "kind": "read_reports",
               "label": "3 read reports",
               "reason": "ignore",
@@ -3373,31 +3967,31 @@
         "facts": {
           "residue": [
             {
-              "step": "temporary_files",
+              "step": "temp",
               "count": 214,
               "bytes": 356515840,
               "last_run": "today 03:00"
             },
             {
-              "step": "worker_directories",
+              "step": "workers",
               "count": 18,
               "bytes": 1288490188,
               "last_run": "today 03:00"
             },
             {
-              "step": "stale_locks",
+              "step": "locks",
               "count": 3,
               "bytes": 0,
               "last_run": "today 03:00"
             },
             {
-              "step": "old_workspace_rows",
+              "step": "rows",
               "count": 612,
               "bytes": 0,
               "last_run": "today 03:00"
             },
             {
-              "step": "retired_lessons",
+              "step": "lessons",
               "count": 4,
               "bytes": 0,
               "last_run": "today 03:00"

@@ -55,6 +55,10 @@ export interface StatusResponse {
   /** The lifecycle, as the mock and the tests write it. */
   lifecycle_state?: string;
   draining_by?: string;
+  /** `false` while a drain cannot be withdrawn: a signal's or the service manager's. */
+  drain_withdrawable?: boolean;
+  /** The same under the name the mock writes; the contract reads both. */
+  can_withdraw?: boolean;
   drain_remaining_count?: number;
   drain_remaining_items?: string[];
   machine?: {
@@ -150,6 +154,47 @@ export interface NeedsOperatorItem {
    * never rendered. Absent for every other kind.
    */
   title?: string | null;
+  /** Of a `disk_short` the disk that is short, where the runtime names it. */
+  disk?: DiskState | null;
+}
+
+/**
+ * One disk the runtime works on (`DiskState`), named by what lies on it: the machine store, enrolled
+ * projects, or both.
+ */
+export interface DiskState {
+  /** Whether the machine store lies on it. */
+  machine_store: boolean;
+  /** The enrolled projects on it. */
+  projects: NeedsOperatorLocation[];
+  /** Its free space in bytes. */
+  free_bytes: number;
+  /** Whether it is short of space, so that jobs wait for it. */
+  short: boolean;
+  /** How many jobs wait for space on it. */
+  jobs_waiting: number;
+}
+
+/**
+ * Reads one disk as the runtime sent it.
+ *
+ * @param raw the disk
+ * @returns the disk, or `null` for a value that names no free space
+ */
+export function normaliseDisk(raw: unknown): DiskState | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const disk = raw as Record<string, unknown>;
+  if (typeof disk['free_bytes'] !== 'number') return null;
+  const projects = Array.isArray(disk['projects']) ? disk['projects'] : [];
+  return {
+    machine_store: disk['machine_store'] === true,
+    projects: projects.filter(
+      (one): one is NeedsOperatorLocation => typeof one?.id === 'string' && one.id !== '',
+    ),
+    free_bytes: disk['free_bytes'],
+    short: disk['short'] === true,
+    jobs_waiting: typeof disk['jobs_waiting'] === 'number' ? disk['jobs_waiting'] : 0,
+  };
 }
 
 /** One page of the list of what waits (`GET /api/v1/machine/needs-operator`). */
@@ -1693,8 +1738,9 @@ export interface RuntimeMetrics {
   version: string;
   build_date?: string;
   git_commit?: string;
+  /** When the runtime started: an instant, or the text the runtime wrote for it. */
+  started_at?: string;
   uptime_seconds?: number;
-  uptime_formatted?: string;
   memory_used_bytes?: number;
   memory_max_bytes?: number;
   memory_resident_bytes?: number;
@@ -1702,6 +1748,8 @@ export interface RuntimeMetrics {
   cpu_measured?: boolean;
   machine_store_bytes?: number;
   disk_free_bytes?: number;
+  /** The disks the runtime works on, that of the machine store among them; empty where it names none. */
+  disks?: DiskState[];
   disk_measured_at?: string;
   socket_listener?: boolean;
   loopback_address?: string | null;
@@ -1736,6 +1784,11 @@ export interface WorkerMetric {
   model: string;
   state: string;
   current_plan_title?: string | null;
+  /**
+   * The usage limit the worker's harness waits on, with the instant it resets; absent while it
+   * waits on none. The text is the harness's own and is not shown.
+   */
+  usage_limit?: { harness: string; resets_at: string; text?: string } | null;
 }
 
 export interface ModelMetric {
@@ -1763,6 +1816,18 @@ export interface CleanupSummary {
   next_check_at?: string;
 }
 
+/** One lock of the job runtime with what holds it. */
+export interface SystemLock {
+  /** What holds it: `plan`, `epic` or `workspace`; a later runtime may send more. */
+  kind: string;
+  /** The holder's name: the plan's or epic's title, or the project of a workspace. */
+  title: string;
+  /** The project of a plan or an epic. */
+  project?: string;
+  /** Since when it is held: an instant, or the text the runtime wrote for it. */
+  since?: string;
+}
+
 /** The windows the system view offers. */
 export type SystemWindow = 'hour' | 'today' | '7d';
 
@@ -1774,6 +1839,8 @@ export interface SystemSnapshot {
     build?: { slots_used: number; slots_total: number; queued?: number };
     test?: { slots_used: number; slots_total: number; queued?: number };
     locks_held?: number;
+    /** The locks with what holds each, where the runtime names the holders. */
+    locks?: SystemLock[];
   };
   models: ModelMetric[];
   cleanup: CleanupSummary;
@@ -1789,6 +1856,14 @@ export interface CleanupItemEntry {
   ended_at?: string;
   freed_bytes: number;
   detail?: string;
+  /** How a plan or an epic ended, as the runtime names it. */
+  outcome?: string;
+  /** Until when the plan of a row of logs is kept, or before when read reports were read. */
+  kept_until?: string;
+  /** The logs that go with the item: a plan's own, or those of a row of logs. */
+  logs_count?: number;
+  /** The read reports a row of reports stands for. */
+  read_reports_count?: number;
 }
 
 export interface CleanupProjectItem {
@@ -1807,6 +1882,8 @@ export interface CleanupKeptItem {
   why: string;
   kept_at: string;
   who: string;
+  /** The project the item belongs to; only the mock serves it, and an item of the machine has none. */
+  project_id?: string;
 }
 
 /** The kept list as the runtime sends it: a bare array or an `items` wrapper. */
@@ -1815,8 +1892,12 @@ type CleanupKeptResponse =
 
 export interface CleanupResidue {
   step: string;
-  last_sweep_at?: string;
-  items_removed?: number;
+  /** What the step removed when it last ran. */
+  count: number;
+  /** The space that freed; zero where the step frees none. */
+  bytes: number;
+  /** When the step last ran; absent for a step that has not run since the start. */
+  last_sweep?: string;
 }
 
 export interface CleanupDurations {
@@ -1835,7 +1916,10 @@ export interface CleanupJob {
   projects: CleanupProjectItem[];
   kept: CleanupKeptItem[];
   residue: CleanupResidue[];
-  durations: CleanupDurations;
+  /** The durations in force, or `null` where the runtime sent none with this answer. */
+  durations: CleanupDurations | null;
+  /** When the runtime checks next; it stands in the answer that carries no job. */
+  next_check_at?: string;
 }
 
 export interface MachineSettingsUpdateResult {
@@ -1944,6 +2028,12 @@ export interface MachineSettingsAspectSummary {
 }
 
 export interface ConsentRecord {
+  /**
+   * The id the runtime names this one record by, which its withdrawal is addressed to. A kind is
+   * remembered once per project, so the kind is no address; a record without an id cannot be
+   * withdrawn from this client.
+   */
+  consent_id?: string;
   kind: string;
   status: string;
   remember: boolean;
@@ -2456,8 +2546,8 @@ function normaliseRuntimeMetrics(raw: unknown): RuntimeMetrics {
     version: str('version') ?? '',
     build_date: str('build'),
     git_commit: str('git_commit'),
+    started_at: str('started_at'),
     uptime_seconds: num('uptime_seconds'),
-    uptime_formatted: str('uptime'),
     memory_used_bytes: num('heap_used_bytes'),
     memory_max_bytes: num('heap_max_bytes'),
     memory_resident_bytes: num('resident_memory_bytes'),
@@ -2465,6 +2555,9 @@ function normaliseRuntimeMetrics(raw: unknown): RuntimeMetrics {
     cpu_measured: runtime['cpu_measured'] === true || cpu !== undefined,
     machine_store_bytes: num('machine_store_bytes'),
     disk_free_bytes: num('disk_free_bytes'),
+    disks: (Array.isArray(runtime['disks']) ? runtime['disks'] : [])
+      .map(normaliseDisk)
+      .filter((disk) => disk !== null),
     disk_measured_at: str('measured_at'),
     socket_listener: runtime['socket_listener'] === true,
     loopback_address: returned('loopback_listener'),
@@ -2586,6 +2679,10 @@ function normaliseCleanupItem(raw: unknown): CleanupItemEntry {
     ended_at: text('ended_at'),
     freed_bytes: number('freed_bytes', 'size_bytes'),
     detail: text('detail') ?? text('outcome') ?? text('kept_until') ?? undefined,
+    outcome: text('outcome'),
+    kept_until: text('kept_until'),
+    logs_count: number('logs_count'),
+    read_reports_count: number('read_reports_count'),
   };
 }
 
@@ -2612,6 +2709,7 @@ function normaliseKeptItem(raw: unknown): CleanupKeptItem {
     why: typeof item['why'] === 'string' ? item['why'] : textOf(item['how']),
     kept_at: textOf(item['kept_at']),
     who: textOf(item['who']),
+    project_id: textOf(item['project_id']) || undefined,
   };
 }
 
@@ -2633,6 +2731,41 @@ function normaliseCleanupProject(raw: unknown): CleanupProjectItem {
 }
 
 /**
+ * @param raw one sweep step as the runtime sent it
+ * @returns the step under the names the cleanup view reads
+ */
+function normaliseCleanupResidue(raw: unknown): CleanupResidue {
+  const residue = (raw ?? {}) as Record<string, unknown>;
+  const number = (key: string): number =>
+    typeof residue[key] === 'number' ? (residue[key] as number) : 0;
+  return {
+    step: textOf(residue['step']),
+    count: number('count'),
+    bytes: number('bytes'),
+    last_sweep: textOf(residue['last_sweep']) || undefined,
+  };
+}
+
+/**
+ * @param raw the durations as the runtime sent them
+ * @returns the durations in force, or `null` where the answer carries none
+ */
+function normaliseCleanupDurations(raw: unknown): CleanupDurations | null {
+  if (raw === null || typeof raw !== 'object') return null;
+  const durations = raw as Record<string, unknown>;
+  const days = (key: string): number =>
+    typeof durations[key] === 'number' ? (durations[key] as number) : 0;
+  return {
+    plans_days: days('plans_after_days'),
+    epics_days: days('epics_after_days'),
+    logs_days: days('logs_after_days'),
+    reports_days: days('reports_after_days'),
+    unenrolled_days: days('unenrolled_after_days'),
+    remind_days: days('remind_after_days'),
+  };
+}
+
+/**
  * Normalises a cleanup job from the runtime's wire names.
  *
  * @param raw the job as the runtime sent it
@@ -2648,15 +2781,9 @@ function normaliseCleanupJob(raw: CleanupJob): CleanupJob {
     summary: normaliseCleanupSummary(job['summary']),
     projects: projectItems.map(normaliseCleanupProject),
     kept: kept.map(normaliseKeptItem),
-    residue: Array.isArray(job['residue']) ? (job['residue'] as CleanupResidue[]) : [],
-    durations: (job['durations'] as CleanupDurations) ?? {
-      plans_days: 0,
-      epics_days: 0,
-      logs_days: 0,
-      reports_days: 0,
-      unenrolled_days: 0,
-      remind_days: 0,
-    },
+    residue: (Array.isArray(job['residue']) ? job['residue'] : []).map(normaliseCleanupResidue),
+    durations: normaliseCleanupDurations(job['durations']),
+    next_check_at: typeof job['next_check_at'] === 'string' ? job['next_check_at'] : undefined,
   };
 }
 
@@ -3609,7 +3736,8 @@ export class ApiClient {
     link: string,
     body: Record<string, unknown> = {},
   ): Promise<OnboardingState> {
-    return this.request<OnboardingState>('POST', '/api/v1/onboarding/step', { link, ...body });
+    // The link is the act: a member of the body that is named `link` never replaces it.
+    return this.request<OnboardingState>('POST', '/api/v1/onboarding/step', { ...body, link });
   }
 
   public async startOnboardingAuto(): Promise<OnboardingState> {
@@ -3627,7 +3755,10 @@ export class ApiClient {
    * @returns the speech role
    */
   public async getMachineSpeech(): Promise<SpeechRole> {
-    const machine = await this.request<{ speech?: { methods?: unknown } }>('GET', '/api/v1/machine');
+    const machine = await this.request<{ speech?: { methods?: unknown } }>(
+      'GET',
+      '/api/v1/machine',
+    );
     const methods = machine?.speech?.methods;
     return { methods: Array.isArray(methods) ? (methods as SpeechMethodState[]) : [] };
   }
@@ -3698,11 +3829,18 @@ export class ApiClient {
     );
   }
 
-  public async withdrawConsent(
-    kind: string,
-    revision: number,
-  ): Promise<MachineSettingsUpdateResult> {
-    return this.updateMachineSetting(`consent:${kind}`, null, revision);
+  /**
+   * Withdraws one remembered consent: the record of that id and no other of its kind. A refusal
+   * reaches the caller with its code (`target_not_found` for an id the runtime does not hold, and
+   * for an id that addresses no single record, which is refused here before any request).
+   *
+   * @param consentId the id of the record, as the machine's settings name it
+   */
+  public async withdrawConsent(consentId: string): Promise<void> {
+    // An id that is empty, `.` or `..` is no segment of its own: the address would name the
+    // collection or its parent. No request is sent for it.
+    if (!addressesOneConsent(consentId)) throw new Error('target_not_found');
+    await this.send('DELETE', `/api/v1/machine/consents/${encodeURIComponent(consentId)}`);
   }
 
   /**
@@ -4238,8 +4376,21 @@ export class ApiClient {
     };
   }
 
-  public async markReportRead(reportId: string): Promise<void> {
-    await this.send('POST', `/api/v1/reports/${encodeURIComponent(reportId)}/read`, {});
+  /**
+   * Marks one report read.
+   *
+   * @param reportId the report
+   * @returns how many this act marked read, none where another device had read it before, and, where
+   *   the runtime names them, which
+   */
+  public async markReportRead(
+    reportId: string,
+  ): Promise<{ marked_count: number; report_ids?: string[] }> {
+    return this.request<{ marked_count: number; report_ids?: string[] }>(
+      'POST',
+      `/api/v1/reports/${encodeURIComponent(reportId)}/read`,
+      {},
+    );
   }
 
   public async getReport(reportId: string): Promise<ReportItem> {
@@ -4250,9 +4401,37 @@ export class ApiClient {
     return normaliseReportItem(data);
   }
 
-  public async markAllReportsRead(ids: string[]): Promise<{ marked_count: number }> {
+  /**
+   * Marks exactly the named reports read.
+   *
+   * @param ids the reports the list shows
+   * @returns how many this act marked read and, where the runtime names them, which: a report another
+   *   device had read before is not among them
+   */
+  public async markAllReportsRead(
+    ids: string[],
+  ): Promise<{ marked_count: number; report_ids?: string[] }> {
     const body = { report_ids: ids };
-    return this.request<{ marked_count: number }>('POST', '/api/v1/reports/read', body);
+    return this.request<{ marked_count: number; report_ids?: string[] }>(
+      'POST',
+      '/api/v1/reports/read',
+      body,
+    );
+  }
+
+  /**
+   * Takes the reading of exactly the named reports back, on every device.
+   *
+   * @param ids the reports to make unread again
+   * @returns the ids that are unread now; a report the cleanup deleted meanwhile is left out
+   */
+  public async markReportsUnread(ids: string[]): Promise<string[]> {
+    const answer = await this.request<{ report_ids?: unknown }>('POST', '/api/v1/reports/unread', {
+      report_ids: ids,
+    });
+    return Array.isArray(answer.report_ids)
+      ? answer.report_ids.filter((id): id is string => typeof id === 'string')
+      : [];
   }
 
   public async getPlanCompletion(planId: string): Promise<PlanCompletionReport> {
@@ -4377,9 +4556,13 @@ export class ApiClient {
     decision: AddressedDecision,
     words: string,
   ): Promise<DecisionInterpretation> {
-    return this.request<DecisionInterpretation>('POST', `${this.decisionPath(decision)}/interpret`, {
-      words,
-    });
+    return this.request<DecisionInterpretation>(
+      'POST',
+      `${this.decisionPath(decision)}/interpret`,
+      {
+        words,
+      },
+    );
   }
 
   /**
@@ -4438,14 +4621,26 @@ export class ApiClient {
     await this.send('DELETE', '/api/v1/runtime/stop', undefined, signal);
   }
 
+  /**
+   * Starts the upgrade the operator confirmed.
+   *
+   * @param version the version to upgrade to, where the caller names one
+   * @param when whether it waits for what runs or stops it now
+   * @param remember whether the operator chose _Don't ask again_: the runtime then remembers the
+   *                 consent `install_release` and upgrades by itself from then on (system.adoc,
+   *                 Confirming the Upgrade)
+   */
   public async upgradeRuntime(
     version?: string,
     when: 'drain' | 'now' = 'drain',
+    remember = false,
   ): Promise<{ status: string }> {
     const body: Record<string, unknown> = {
       when,
     };
     if (version) body['version'] = version;
+    // Only the choice is sent: without it the route remembers nothing.
+    if (remember) body['remember'] = true;
     return this.request<{ status: string }>('POST', '/api/v1/operator/runtime/upgrade', body);
   }
 
@@ -4488,8 +4683,17 @@ export class ApiClient {
     );
   }
 
-  public async remindCleanup(jobId: string): Promise<void> {
-    await this.send('POST', `/api/v1/system/cleanup/${encodeURIComponent(jobId)}/remind`, {});
+  /**
+   * @param jobId the job to ask about again later
+   * @returns when the runtime opens the job again, where its answer says so
+   */
+  public async remindCleanup(jobId: string): Promise<{ remind_at?: string }> {
+    const answer = await this.request<{ remind_at?: unknown } | null>(
+      'POST',
+      `/api/v1/system/cleanup/${encodeURIComponent(jobId)}/remind`,
+      {},
+    );
+    return typeof answer?.remind_at === 'string' ? { remind_at: answer.remind_at } : {};
   }
 
   public async ignoreCleanup(jobId: string): Promise<void> {
@@ -4785,9 +4989,16 @@ export class ApiClient {
    * @param cursor the position the page before ended on (`next_cursor`); the first page names none
    * @returns the page, with the position it ends on and whether entries follow it
    */
-  public async getTaskActivity(planId: string, taskId: string, cursor?: number): Promise<TaskActivity> {
+  public async getTaskActivity(
+    planId: string,
+    taskId: string,
+    cursor?: number,
+  ): Promise<TaskActivity> {
     const path = `/api/v1/plans/${encodeURIComponent(planId)}/tasks/${encodeURIComponent(taskId)}/activity`;
-    return this.request<TaskActivity>('GET', cursor === undefined ? path : `${path}?cursor=${cursor}`);
+    return this.request<TaskActivity>(
+      'GET',
+      cursor === undefined ? path : `${path}?cursor=${cursor}`,
+    );
   }
 
   public async getEpicProcess(epicId: string): Promise<EpicProcess> {
@@ -5626,7 +5837,8 @@ function splitSseFrames(buffer: string): { frames: string[]; rest: string } {
     const next = buffer[afterFirst];
     if (next === '\n' || next === '\r') {
       // A second ending follows at once: this is the blank line that ends a message.
-      const end = next === '\r' && buffer[afterFirst + 1] === '\n' ? afterFirst + 2 : afterFirst + 1;
+      const end =
+        next === '\r' && buffer[afterFirst + 1] === '\n' ? afterFirst + 2 : afterFirst + 1;
       frames.push(buffer.slice(start, index));
       start = end;
       index = end;
@@ -5720,3 +5932,17 @@ function handleSseMessage(
 }
 
 export const apiClient = new ApiClient();
+
+/**
+ * Whether an id addresses one remembered consent: a text that fills a path segment of its own. The
+ * empty text, `.` and `..` do not: the first names the collection, the others are resolved away by
+ * the address, so the request would reach another resource.
+ *
+ * @param consentId the id a record of the machine's settings names
+ * @returns whether a withdrawal can be addressed to it
+ */
+export function addressesOneConsent(consentId: unknown): consentId is string {
+  return (
+    typeof consentId === 'string' && consentId !== '' && consentId !== '.' && consentId !== '..'
+  );
+}

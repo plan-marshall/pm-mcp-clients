@@ -22,6 +22,10 @@ import de.planmarshall.api.json.JsonTree;
 
 /**
  * Representation of the runtime's lifecycle status, draining state, and update availability.
+ * While the runtime upgrades, {@code upgradeStep} is the step of the upgrade it is in, with the
+ * values of the event {@code runtime.upgrading} ({@code fetching}, {@code verifying},
+ * {@code unpacking}, {@code switching}, {@code draining}), and {@code upgradeWithdrawable} says
+ * whether the upgrade can still be withdrawn; outside an upgrade the step is {@code null}.
  */
 public record RuntimeStatus(
         String version,
@@ -36,7 +40,9 @@ public record RuntimeStatus(
         @Nullable String checkFailedReason,
         boolean upgradeSupported,
         @Nullable String upgradeUnsupportedReason,
-        @Nullable String lastUpgradeResult
+        @Nullable String lastUpgradeResult,
+        @Nullable String upgradeStep,
+        boolean upgradeWithdrawable
 ) {
     public RuntimeStatus {
         Objects.requireNonNull(version, KEY_VERSION);
@@ -46,6 +52,8 @@ public record RuntimeStatus(
 
     private static final String KEY_VERSION = "version";
     private static final String KEY_DRAIN_REMAINING_COUNT = "drain_remaining_count";
+    private static final String KEY_UPGRADE_STEP = "upgrade_step";
+    private static final String KEY_UPGRADE_WITHDRAWABLE = "upgrade_withdrawable";
 
     /**
      * Converts to JSON map.
@@ -80,6 +88,10 @@ public record RuntimeStatus(
         }
         if (lastUpgradeResult != null) {
             map.put("last_upgrade_result", lastUpgradeResult);
+        }
+        if (upgradeStep != null) {
+            map.put(KEY_UPGRADE_STEP, upgradeStep);
+            map.put(KEY_UPGRADE_WITHDRAWABLE, upgradeWithdrawable);
         }
         return map;
     }
@@ -129,6 +141,8 @@ public record RuntimeStatus(
         var upgradeSupported = !Boolean.FALSE.equals(map.get("upgrade_supported"));
         var upgradeUnsupportedReason = JsonTree.string(map, "upgrade_unsupported_reason");
         var lastUpgradeResult = JsonTree.string(map, "last_upgrade_result");
+        var upgradeStep = JsonTree.string(map, KEY_UPGRADE_STEP);
+        var upgradeWithdrawable = Boolean.TRUE.equals(map.get(KEY_UPGRADE_WITHDRAWABLE));
 
         return new RuntimeStatus(
                 version,
@@ -143,7 +157,9 @@ public record RuntimeStatus(
                 checkFailedReason,
                 upgradeSupported,
                 upgradeUnsupportedReason,
-                lastUpgradeResult
+                lastUpgradeResult,
+                upgradeStep,
+                upgradeWithdrawable
         );
     }
 

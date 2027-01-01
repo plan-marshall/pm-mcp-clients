@@ -427,10 +427,10 @@ class ReportsCommandTest {
     }
 
     @Test
-    @DisplayName("reports read without IDs or --all prints its local refusal on stderr and returns 1")
+    @DisplayName("reports read without IDs or --all is a usage error on stderr and returns 2")
     void reportsReadNoIds() {
         int code = execute("reports", "read");
-        assertEquals(1, code);
+        assertEquals(2, code);
         assertTrue(TestText.plain(err.toString()).contains("✗ Give the report ids, or --all."), err.toString());
         assertFalse(out.toString().contains("Give the report ids"), out.toString());
     }
@@ -451,7 +451,7 @@ class ReportsCommandTest {
         });
 
         int code = execute("reports", "read", presentId, missingId);
-        var refused = missingId + " is no report of this machine; reports lists the unread ones.";
+        var refused = missingId + " is no report of this machine; pm-operator reports lists the unread ones.";
         assertEquals(1, code, "a refused id makes the verb exit 1");
         assertTrue(err.toString().contains(refused), err.toString());
         assertFalse(out.toString().contains(refused), out.toString());
@@ -483,7 +483,7 @@ class ReportsCommandTest {
 
         int code = executeWithLocale("de", "reports", "read", id);
 
-        var refused = id + " ist kein Bericht dieser Maschine; reports listet die ungelesenen.";
+        var refused = id + " ist kein Bericht dieser Maschine; pm-operator reports listet die ungelesenen.";
         assertAll(
                             () -> assertEquals(1, code, err.toString()),
                             () -> assertTrue(err.toString().contains(refused), err.toString()),
@@ -654,7 +654,7 @@ class ReportsCommandTest {
 
         assertAll(
                             () -> assertEquals(1, code, out + err.toString()),
-                            () -> assertEquals("Report " + reportId + " names " + detail
+                            () -> assertEquals("\u2717 Report " + reportId + " names " + detail
                                                 + ", which reports open does not run.", err.toString().trim()),
                             () -> assertEquals(List.of("GET /api/v1/reports/" + reportId), requests));
     }
@@ -772,7 +772,7 @@ class ReportsCommandTest {
                             () -> assertEquals(1, stripped, first),
                             () -> assertFalse(first.contains("\u001b"), first),
                             () -> assertEquals(1, malformed, err.toString()),
-                            () -> assertEquals("Report " + reportId
+                            () -> assertEquals("\u2717 Report " + reportId
                                                 + " names /api/v1/plans/%zz, which reports open does not run.",
                                                 err.toString().trim()),
                             () -> assertTrue(requests.stream().noneMatch(request -> request.startsWith("POST")),
@@ -942,7 +942,7 @@ class ReportsCommandTest {
 
         int code = execute("reports", "open", missingId);
         assertEquals(1, code);
-        var line = missingId + " is no report of this machine; reports lists the unread ones.";
+        var line = missingId + " is no report of this machine; pm-operator reports lists the unread ones.";
         assertTrue(err.toString().contains(line), err.toString());
         assertFalse(out.toString().contains(line), out.toString());
     }

@@ -116,8 +116,8 @@ public final class CredentialsCommand implements Callable<Integer> {
 
     @Override
     public Integer call() {
-        spec.commandLine().usage(spec.commandLine().getOut());
-        return 0;
+        // A group verb without its sub-verb is a usage error: the usage on stderr, exit code 2.
+        return Usage.missingSubcommand(spec);
     }
 
     private String locale() {
@@ -148,9 +148,9 @@ public final class CredentialsCommand implements Callable<Integer> {
             return null;
         }
         var locale = locale();
-        err.println(MessageCatalogue.format(locale, "operator.credentials.status_failed",
+        err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.credentials.status_failed",
                             Map.of(KEY, key, REASON, new OperatorRefusedException(CREDENTIALS, response)
-                                                .message(locale))));
+                                                .message(locale)))));
         err.flush();
         statusFailed = true;
         return null;
@@ -376,9 +376,9 @@ public final class CredentialsCommand implements Callable<Integer> {
                         @Nullable String project, Terminal terminal) throws IOException {
         var locale = locale();
         if (response.status() != 200 && response.status() != 201 && response.status() != 204) {
-            err.println(MessageCatalogue.format(locale, FAILED,
+            err.println(OperatorStyle.refused(MessageCatalogue.format(locale, FAILED,
                                 Map.of(KEY, key, REASON, new OperatorRefusedException(CREDENTIALS, response)
-                                                    .message(locale))));
+                                                    .message(locale)))));
             err.flush();
             return PmOperator.EXIT_FAILURE;
         }
@@ -451,11 +451,11 @@ public final class CredentialsCommand implements Callable<Integer> {
         try {
             settings = new ConfigCommand(context).readSettingsQuiet();
         } catch (OperatorRefusedException e) {
-            RefusalRenderer.render(err, locale, e, OperatorStyle.of(context));
+            RefusalRenderer.render(err, context, e);
             return null;
         }
         return settings != null
-                            && settings.consents().stream().anyMatch(c -> c.kind() == ConsentKind.VERIFY_PROVIDERS);
+                            && settings.consents().stream().anyMatch(c -> c.knownKind() == ConsentKind.VERIFY_PROVIDERS);
     }
 
     private void printRememberedConsent(PrintWriter out, String locale) {
@@ -548,8 +548,8 @@ public final class CredentialsCommand implements Callable<Integer> {
                 return PmOperator.EXIT_FAILURE;
             }
             if (!isPresent(status)) {
-                return ConfigCommand.refuse(spec.commandLine().getErr(),
-                                    MessageCatalogue.format(command.locale(), NOT_PRESENT, Map.of(KEY, key)));
+                RefusalRenderer.local(spec.commandLine().getErr(), context, NOT_PRESENT, Map.of(KEY, key));
+                return PmOperator.EXIT_FAILURE;
             }
             command.printHeader(out, key, ROTATE, status);
             return command.store(out, spec.commandLine().getErr(), key, ROTATE, yes, status);
@@ -629,8 +629,8 @@ public final class CredentialsCommand implements Callable<Integer> {
                 return PmOperator.EXIT_FAILURE;
             }
             if (!isPresent(status)) {
-                return ConfigCommand.refuse(spec.commandLine().getErr(),
-                                    MessageCatalogue.format(command.locale(), NOT_PRESENT, Map.of(KEY, key)));
+                RefusalRenderer.local(spec.commandLine().getErr(), context, NOT_PRESENT, Map.of(KEY, key));
+                return PmOperator.EXIT_FAILURE;
             }
             out.println(MessageCatalogue.format(command.locale(), "operator.credentials.entry",
                                 Map.of()) + "  " + providerHint(status, command.locale()));
@@ -678,9 +678,9 @@ public final class CredentialsCommand implements Callable<Integer> {
             }
             var err = spec.commandLine().getErr();
             var locale = context.clientEnvironment().locale();
-            err.println(MessageCatalogue.format(locale, "operator.credentials.remove_failed",
+            err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.credentials.remove_failed",
                                 Map.of(KEY, key, REASON, new OperatorRefusedException(VERB_REMOVE, response)
-                                                    .message(locale))));
+                                                    .message(locale)))));
             err.flush();
             return PmOperator.EXIT_FAILURE;
         }
@@ -736,8 +736,8 @@ public final class CredentialsCommand implements Callable<Integer> {
                 return PmOperator.EXIT_FAILURE;
             }
             if (!isPresent(status)) {
-                return ConfigCommand.refuse(err,
-                                    MessageCatalogue.format(command.locale(), NOT_PRESENT, Map.of(KEY, key)));
+                RefusalRenderer.local(err, context, NOT_PRESENT, Map.of(KEY, key));
+                return PmOperator.EXIT_FAILURE;
             }
             try (var lease = context.openTerminal()) {
                 return command.verifyProviders(out, err, key, storeWire(status), command.projectScope,
@@ -753,7 +753,8 @@ public final class CredentialsCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Target store: os or file")
+        @Parameters(index = "0", paramLabel = "<store>", converter = ClosedSet.Stores.class,
+                            completionCandidates = ClosedSet.Stores.class, description = "Target store: os or file")
         String store = "";
 
         @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
@@ -766,16 +767,9 @@ public final class CredentialsCommand implements Callable<Integer> {
         @Override
         public Integer call() throws IOException {
             context.gate().verify();
-            if (!"os".equals(store) && !"file".equals(store)) {
-                var err = spec.commandLine().getErr();
-                err.println(MessageCatalogue.format(context.clientEnvironment().locale(),
-                                    "operator.credentials.migrate_usage", Map.of()));
-                err.flush();
-                return 2;
-            }
             var facts = new LinkedHashMap<String, String>();
             facts.put("current", store);
-            var answers = new ConfigAspectRun.Answers(facts, List.of(), false, false, false, noInput);
+            var answers = new ConfigAspectRun.Answers(facts, List.of(), false, false, false, noInput).offering(spec);
             var outcome = ConfigAspectRun.runFor(context, spec.commandLine().getOut(),
                                 spec.commandLine().getErr(), CREDENTIALS, answers);
             return outcome.exitCode();

@@ -287,14 +287,14 @@ class PmConsoleTest {
         assertAll(
                             () -> assertTrue(output.contains("Pr\u00fcft oder steuert Pl\u00e4ne."), output),
                             () -> assertTrue(output.contains("Startet einen Plan aus seinen Quellen."), output),
-                            () -> assertTrue(output.contains("H\u00e4lt einen laufenden Plan an."), output),
-                            () -> assertTrue(output.contains("Setzt einen angehaltenen Plan fort."), output),
+                            () -> assertTrue(output.contains("Pausiert einen laufenden Plan."), output),
+                            () -> assertTrue(output.contains("Setzt einen pausierten Plan fort."), output),
                             () -> assertTrue(output.contains("Zeigt die Befunde eines Plans an."), output),
                             () -> assertTrue(output.contains("Zeigt Beobachtungen und Listener eines Plans an."), output),
                             () -> assertTrue(output.contains("Bricht einen laufenden Plan ab."), output),
-                            () -> assertTrue(output.contains("Gibt einen angehaltenen Plan auf."), output),
-                            () -> assertTrue(output.contains("L\u00f6st, was einen Plan aufh\u00e4lt (UC-CTL-4)."), output),
-                            () -> assertTrue(output.contains("Zeigt oder \u00e4ndert die eigenen Einstellungen eines Plans (UC-CTL-5)."), output),
+                            () -> assertTrue(output.contains("Gibt einen pausierten Plan auf."), output),
+                            () -> assertTrue(output.contains("L\u00f6st, was einen Plan aufh\u00e4lt."), output),
+                            () -> assertTrue(output.contains("Zeigt oder \u00e4ndert die eigenen Einstellungen eines Plans."), output),
                             () -> assertTrue(output.contains("Chattet mit der Planungsrolle eines Plans."), output),
                             () -> assertTrue(output.contains("Gibt den Abschlussbericht eines Plans aus."), output),
                             () -> assertFalse(output.contains("Inspects or controls plans."), output),
@@ -864,6 +864,60 @@ class PmConsoleTest {
                             () -> assertTrue(output.contains("\u2717 Operator acts are refused here: web"), output),
                             () -> assertTrue(output.contains("\n! 0 need you"), output)
         );
+    }
+
+    /** What a coding agent's console prints for one line, with every request it sent for a list or a change. */
+    private record AgentConsole(String output, List<String> requests) {
+    }
+
+    private AgentConsole agentConsole(String line) throws IOException {
+        var server = fixture.start((_, response) -> response.json(200, "{\"status\":\"ready\",\"onboarded\":true}"));
+        var environment = new HashMap<>(fixture.environment());
+        environment.put("CLAUDECODE", "1");
+        environment.put("LANG", "en_US.UTF-8");
+        var input = new ByteArrayInputStream((line + "\nexit\n").getBytes(StandardCharsets.UTF_8));
+        var outStream = new ByteArrayOutputStream();
+        var context = new OperatorContext(environment, tempDir, true, ClientEnvironment.capture(environment),
+                            () -> new DumbTerminal("dumb", "dumb", input, outStream, StandardCharsets.UTF_8), null);
+
+        new PmConsole(context).run();
+
+        return new AgentConsole(TestText.plain(outStream.toString(StandardCharsets.UTF_8)).replaceAll("\\s+", " "),
+                            server.requests().stream()
+                                                .filter(request -> !"GET".equals(request.method())
+                                                                    || request.target().startsWith("/api/v1/projects"))
+                                                .map(request -> request.method() + " " + request.target()).toList());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', textBlock = """
+                        cleanup --delete --remind           | Give one of --delete, --remind, --ignore, --kept or --release.
+                        plan add --copy --move              | --copy and --move exclude each other
+                        plan add --project ? --copy --move  | --copy and --move exclude each other
+                        answer 1 2 --words mine             | Give an option or --words, not both.
+                        config set k v --machine --plan P-1 | Name one level: --machine, --project or --plan.
+                        plan pause P-1 --frobnicate         | --frobnicate is not an option for plan pause.
+                        """)
+    @DisplayName("a wrong line of an act is a usage error in the console too, before the operator checks refuse the act")
+    void wrongLineOfAnActComesBeforeTheChecks(String line, String expected) throws Exception {
+        var console = agentConsole(line);
+
+        assertAll(
+                            () -> assertTrue(console.output().contains("\u2717 " + expected), console.output()),
+                            () -> assertFalse(console.output().contains("Operator acts are refused here"), console.output()),
+                            () -> assertEquals(List.of(), console.requests()));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"cleanup --delete", "plan add", "plan add --project ?", "web pair", "config set k v"})
+    @DisplayName("a right line of an act still meets the operator checks in the console, and nothing is sent")
+    void rightLineOfAnActMeetsTheChecks(String line) throws Exception {
+        var console = agentConsole(line);
+
+        assertAll(
+                            () -> assertTrue(console.output().contains("\u2717 Operator acts are refused here: "
+                                                + line.split(" ")[0]), console.output()),
+                            () -> assertEquals(List.of(), console.requests()));
     }
 
     @ParameterizedTest

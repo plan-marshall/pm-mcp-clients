@@ -11,19 +11,25 @@ package de.planmarshall.operator;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.config.AspectOwnedKeys;
+import de.planmarshall.api.config.ConfigValueResource;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.dialogue.AspectRunSource;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
 import de.planmarshall.operator.dialogue.LineReaders;
 import de.planmarshall.operator.dialogue.StateDialogue;
+
+import picocli.CommandLine.Model.CommandSpec;
 
 /**
  * One aspect of the machine's onboarding as a later run: the verb {@code config <aspect>} walks the
@@ -45,6 +51,9 @@ final class ConfigAspectRun {
     /** The store step names its fact {@code current}; the operator types {@code --store}. */
     private static final String STORE_FACT = "current";
     private static final String STORE_OPTION = "store";
+    /** The options that answer no fact of a state: the level, the consents, how the run asks, and the help. */
+    private static final Set<String> NO_FACT_OPTIONS = Set.of("--project", "--plan", "--no-input", "--consent",
+                        "--no-icons", "--no-advice", "--help");
 
     /**
      * The answers a verb carries before the run asks.
@@ -55,13 +64,70 @@ final class ConfigAspectRun {
      * @param noAdvice whether the model advice consent is answered with no
      * @param yes      whether a displayed change is confirmed
      * @param noInput  whether the run stops at a state it may not be asked about
+     * @param options  the options the verb takes as they are typed, by the fact each one answers; empty
+     *                 for a verb that named none
      */
     record Answers(Map<String, String> facts, List<String> consents, boolean noIcons, boolean noAdvice,
-    boolean yes, boolean noInput) {
+    boolean yes, boolean noInput, Map<String, String> options) {
 
         Answers {
             facts = Map.copyOf(Objects.requireNonNull(facts, "facts"));
             consents = List.copyOf(Objects.requireNonNull(consents, "consents"));
+            Objects.requireNonNull(options, "options");
+        }
+
+        Answers(Map<String, String> facts, List<String> consents, boolean noIcons, boolean noAdvice, boolean yes,
+                            boolean noInput) {
+            this(facts, consents, noIcons, noAdvice, yes, noInput, Map.of());
+        }
+
+        /**
+         * Names the options of the verb, so a run that stops at a state of the aspect can say which of
+         * them answer it ({@code 03-dialogues.adoc#no-input}). They are read from what the verb
+         * registers, never written a second time.
+         *
+         * @param verb the verb's command
+         * @return these answers with the verb's options
+         */
+        Answers offering(CommandSpec verb) {
+            var offered = new LinkedHashMap<String, String>();
+            for (var option : verb.options()) {
+                var name = option.longestName();
+                if (!option.hidden() && !NO_FACT_OPTIONS.contains(name)) {
+                    offered.put(factOf(name), name);
+                }
+            }
+            if (verb.findOption(AspectRunSource.CONSENT_OPTION) != null) {
+                offered.put(AspectRunSource.CONSENT_OPTION, AspectRunSource.CONSENT_OPTION);
+            }
+            // The verb itself, for a state none of its options answers: it asks when it may.
+            offered.put(AspectRunSource.VERB_COMMAND, commandOf(verb));
+            return new Answers(facts, consents, noIcons, noAdvice, yes, noInput, offered);
+        }
+
+        /**
+         * @param verb the verb's command
+         * @return the verb as it is typed again: its name with the arguments it cannot run without,
+         *         as the line gave them ({@code credentials migrate os})
+         */
+        private static String commandOf(CommandSpec verb) {
+            var command = new StringBuilder(verb.qualifiedName());
+            for (var parameter : verb.positionalParameters()) {
+                if (parameter.required()) {
+                    parameter.originalStringValues()
+                                        .forEach(typed -> command.append(' ').append(TerminalSanitizer.sanitizeLine(typed)));
+                }
+            }
+            return command.toString();
+        }
+
+        /**
+         * @param option an option of a verb as it is typed
+         * @return the fact of a state it answers, the reverse of the option a fact is named by
+         */
+        private static String factOf(String option) {
+            var name = option.substring(VALUE_FLAG.length());
+            return STORE_OPTION.equals(name) ? STORE_FACT : name.replace('-', '_');
         }
 
         /**
@@ -69,7 +135,16 @@ final class ConfigAspectRun {
          * @return the answers of a verb that carries only facts
          */
         static Answers of(Map<String, String> facts) {
-            return new Answers(facts, List.of(), false, false, false, false);
+            return of(facts, false);
+        }
+
+        /**
+         * @param facts   the facts the verb answers a state with
+         * @param noInput whether the run stops at a state it may not be asked about
+         * @return the answers of a verb that carries only facts and may be told never to ask
+         */
+        static Answers of(Map<String, String> facts, boolean noInput) {
+            return new Answers(facts, List.of(), false, false, false, noInput);
         }
     }
 
@@ -201,9 +276,17 @@ final class ConfigAspectRun {
         return new ConfigAspectRun(context, out, err, project, answers).execute(aspect, terminal);
     }
 
+    /** @return the verb's options, its own command line written for the place the person is in */
+    private Map<String, String> optionsHere() {
+        var options = new LinkedHashMap<>(answers.options());
+        options.computeIfPresent(AspectRunSource.VERB_COMMAND, (_, command) -> CommandWords.here(context, command));
+        return options;
+    }
+
     private Outcome execute(String aspect, @Nullable Terminal terminal) throws IOException {
         var source = new AspectRunSource(context.runtime(true), context.gate(),
-                            new AspectRunSource.Scope(AspectRunSource.reconfigureLink(aspect), locale, project),
+                            new AspectRunSource.Scope(AspectRunSource.reconfigureLink(aspect), locale, project,
+                                                optionsHere()),
                             answers.facts(), answers.consents(),
                             new AspectRunSource.Flags(answers.noIcons(), answers.noAdvice(), answers.yes(),
                                                 answers.noInput()));
@@ -236,11 +319,11 @@ final class ConfigAspectRun {
             out.flush();
             return outcome(source, left.exitCode(), true);
         } catch (OperatorRefusedException e) {
-            RefusalRenderer.render(err, locale, e);
+            RefusalRenderer.render(err, context, e);
             err.flush();
             return outcome(source, PmOperator.EXIT_FAILURE);
         } catch (IOException _) {
-            err.println(MessageCatalogue.format(locale, "operator.config.aspect_failed", Map.of(ASPECT, aspect)));
+            err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.config.aspect_failed", Map.of(ASPECT, aspect))));
             err.flush();
             return outcome(source, PmOperator.EXIT_FAILURE);
         }
@@ -249,6 +332,32 @@ final class ConfigAspectRun {
         out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.config.aspect_done", Map.of(ASPECT, aspect)), OperatorStyle.of(context)));
         out.flush();
         return outcome(source, 0);
+    }
+
+    /**
+     * Prints the effective values of the aspect, each column as wide as its longest cell
+     * ({@code 08-transcripts-later.adoc}): key, value, level, and the argument that set the value.
+     */
+    private void printValues(AspectRunSource source, String aspect, List<ConfigValueResource> values) {
+        var rows = new ArrayList<List<String>>();
+        for (var value : values) {
+            if (!AspectOwnedKeys.owningAspect(value.key()).map(aspect::equals).orElse(false)) {
+                continue;
+            }
+            var row = new ArrayList<>(List.of(value.key(), ConfigCommand.renderedValue(locale, value),
+                                ConfigCommand.levelText(locale, value.origin())));
+            var field = fieldOf(value.key());
+            if (field != null && answers.facts().containsKey(field) && source.usedField(field)) {
+                row.add(MessageCatalogue.format(locale, "operator.config.aspect_value_changed",
+                                    Map.of("argument", VALUE_FLAG + field + " " + answers.facts().get(field))));
+            }
+            rows.add(row);
+        }
+        for (var row : PrintedColumns.padded(out, rows)) {
+            var line = MessageCatalogue.format(locale, "operator.config.aspect_value", Map.of(
+                                "key", row.get(0), "value", row.get(1), "origin", row.get(2)));
+            out.println(row.size() > 3 ? line + "   " + row.get(3) : line);
+        }
     }
 
     /**
@@ -270,21 +379,7 @@ final class ConfigAspectRun {
             var configPath = OperatorUrlUtil.appendScope(ConfigCommand.CONFIG_PATH, project, null);
             var response = context.runtime(true).send(HttpRequest.get(configPath));
             if (response.status() == 200) {
-                for (var value : ConfigCommand.parseValues(response.bodyText())) {
-                    if (!AspectOwnedKeys.owningAspect(value.key()).map(aspect::equals).orElse(false)) {
-                        continue;
-                    }
-                    var line = MessageCatalogue.format(locale, "operator.config.aspect_value", Map.of(
-                                        "key", value.key(),
-                                        "value", ConfigCommand.renderedValue(locale, value),
-                                        "origin", ConfigCommand.levelText(locale, value.origin())));
-                    var field = fieldOf(value.key());
-                    if (field != null && answers.facts().containsKey(field) && source.usedField(field)) {
-                        line += "   " + MessageCatalogue.format(locale, "operator.config.aspect_value_changed",
-                                            Map.of("argument", VALUE_FLAG + field + " " + answers.facts().get(field)));
-                    }
-                    out.println(line);
-                }
+                printValues(source, aspect, ConfigCommand.parseValues(response.bodyText()));
             }
         } catch (IOException _) {
             // The values line is informational; a runtime that cannot read them changes no result.

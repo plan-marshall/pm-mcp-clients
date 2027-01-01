@@ -17,12 +17,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import picocli.CommandLine;
 
 /**
  * The German help of {@code pm-operator}: the command's description, the standard help options the
@@ -111,8 +118,111 @@ class GermanHelpTest {
                             () -> assertFalse(help.contains("Operator command line"), help));
     }
 
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"web", "runtime", "epic"})
+    @DisplayName("every option and parameter of web, runtime and epic and of their sub-verbs has a German text (R3-m6)")
+    void optionsOfTheSubVerbsAreGerman(String group) {
+        var german = PmOperator.rootCommandLine(context(), new PrintWriter(new StringWriter(), true),
+                            new PrintWriter(new StringWriter(), true)).getSubcommands().get(group);
+        var english = PmOperator.rootCommandLine(context("en_US.UTF-8"), new PrintWriter(new StringWriter(), true),
+                            new PrintWriter(new StringWriter(), true)).getSubcommands().get(group);
+
+        var untranslated = new ArrayList<String>();
+        addUntranslated(untranslated, group, german, english);
+        german.getSubcommands().forEach((name, verb) -> addUntranslated(untranslated, group + " " + name, verb,
+                            english.getSubcommands().get(name)));
+
+        assertEquals(List.of(), untranslated);
+    }
+
+    private static void addUntranslated(List<String> untranslated, String verb, CommandLine german, CommandLine english) {
+        var englishArgs = english.getCommandSpec().args();
+        var germanArgs = german.getCommandSpec().args();
+        for (int index = 0; index < germanArgs.size(); index++) {
+            var arg = germanArgs.get(index);
+            var text = String.join(" ", arg.description());
+            if (!arg.hidden() && text.equals(String.join(" ", englishArgs.get(index).description()))) {
+                untranslated.add(verb + " " + arg.paramLabel() + ": " + text);
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("an option several verbs share has its German text in every one of them")
+    void sharedOptionsAreGerman() {
+        var english = optionsByKey(context("en_US.UTF-8"));
+        var german = optionsByKey(context());
+
+        var untranslated = new ArrayList<String>();
+        german.forEach((key, texts) -> {
+            var englishTexts = english.get(key);
+            for (int index = 0; index < texts.size(); index++) {
+                if (texts.size() > 1 && texts.get(index).equals(englishTexts.get(index))) {
+                    untranslated.add(key + ": " + texts.get(index));
+                }
+            }
+        });
+
+        assertAll(
+                            () -> assertTrue(german.getOrDefault(HelpTexts.PROJECT_OPTION_KEY, List.of()).size() > 1, german.toString()),
+                            () -> assertTrue(german.getOrDefault(HelpTexts.WATCH_VIEW_KEY, List.of()).size() > 1, german.toString()),
+                            () -> assertEquals(List.of(), untranslated));
+    }
+
+    /** @return the descriptions of every option of every verb that names a catalogue key, by that key */
+    private static Map<String, List<String>> optionsByKey(OperatorContext context) {
+        var texts = new TreeMap<String, List<String>>();
+        collect(PmOperator.rootCommandLine(context, new PrintWriter(new StringWriter(), true),
+                            new PrintWriter(new StringWriter(), true)), texts);
+        return texts;
+    }
+
+    private static void collect(CommandLine verb, Map<String, List<String>> texts) {
+        for (var option : verb.getCommandSpec().options()) {
+            if (option.descriptionKey() != null && !option.descriptionKey().isBlank()) {
+                texts.computeIfAbsent(option.descriptionKey(), _ -> new ArrayList<>())
+                                    .add(String.join(" ", option.description()));
+            }
+        }
+        verb.getSubcommands().values().forEach(sub -> collect(sub, texts));
+    }
+
+    @Test
+    @DisplayName("every option and parameter of the sub-verbs of plan has a German text (CR2-118)")
+    void optionsOfThePlanVerbsAreGerman() {
+        var german = PmOperator.rootCommandLine(context(), new PrintWriter(new StringWriter(), true),
+                            new PrintWriter(new StringWriter(), true)).getSubcommands().get("plan");
+        var english = PmOperator.rootCommandLine(context("en_US.UTF-8"), new PrintWriter(new StringWriter(), true),
+                            new PrintWriter(new StringWriter(), true)).getSubcommands().get("plan");
+
+        var untranslated = new ArrayList<String>();
+        german.getSubcommands().forEach((name, verb) -> {
+            var englishArgs = english.getSubcommands().get(name).getCommandSpec().args();
+            var germanArgs = verb.getCommandSpec().args();
+            for (int index = 0; index < germanArgs.size(); index++) {
+                var arg = germanArgs.get(index);
+                var text = String.join(" ", arg.description());
+                if (!arg.hidden() && text.equals(String.join(" ", englishArgs.get(index).description()))) {
+                    untranslated.add("plan " + name + " " + arg.paramLabel() + ": " + text);
+                }
+            }
+        });
+        var pause = german.getSubcommands().get("pause").getCommandSpec();
+
+        assertAll(
+                            () -> assertEquals(List.of(), untranslated),
+                            () -> assertEquals("Pausiert, wenn die laufende Aufgabe fertig ist",
+                                                String.join(" ", pause.findOption("--after-task").description())),
+                            () -> assertEquals("Fragt nie; h\u00e4lt bei der ersten Wahl an, die fehlt (Exit-Code 3)",
+                                                String.join(" ", pause.findOption("--no-input").description())));
+    }
+
     private OperatorContext context() {
-        var environment = new HashMap<>(Map.of("LANG", "de_DE.UTF-8", "PATH", "/usr/bin:/bin"));
+        return context("de_DE.UTF-8");
+    }
+
+    private OperatorContext context(String language) {
+        var environment = new HashMap<>(Map.of("LANG", language, "PATH", "/usr/bin:/bin"));
         return new OperatorContext(environment, tempDir, false, ClientEnvironment.capture(environment), null, null);
     }
 

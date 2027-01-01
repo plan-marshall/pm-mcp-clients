@@ -132,7 +132,7 @@ class RefusalStreamTest {
         assertEquals(1, execute("plan", id));
         assertTrue(err.toString().contains("\u2717"), err.toString());
         assertTrue(TestText.plain(err.toString()).contains("No plan called " + id), err.toString());
-        assertTrue(TestText.plain(err.toString()).contains("list the plans with plans or needs"), err.toString());
+        assertTrue(TestText.plain(err.toString()).contains("list the plans with pm-operator plans or pm-operator needs"), err.toString());
         assertFalse(out.toString().contains("\u2717"), out.toString());
     }
 
@@ -143,7 +143,7 @@ class RefusalStreamTest {
         var id = Generators.letterStrings(4, 10).next();
         assertEquals(1, execute("epic", id));
         assertTrue(err.toString().contains("\u2717"), err.toString());
-        assertTrue(err.toString().contains("No plan, epic, decision, report or entry carries this id."), err.toString());
+        assertTrue(TestText.plain(err.toString()).contains("No epic called " + id), err.toString());
         assertFalse(out.toString().contains("\u2717"), out.toString());
     }
 
@@ -238,7 +238,7 @@ class RefusalStreamTest {
         fixture.start((request, response) -> response.json(200, "{\"plan_id\":\"p\",\"revision\":1,\"values\":[]}"));
         var plan = Generators.letterStrings(4, 10).next();
 
-        assertEquals(1, execute("plan", "settings", plan, "--set", Generators.letterStrings(4, 10).next()));
+        assertEquals(2, execute("plan", "settings", plan, "--set", Generators.letterStrings(4, 10).next()));
         assertTrue(err.toString().contains("Give the value as --set aspect=value."), err.toString());
         assertFalse(out.toString().contains("Give the value"), out.toString());
     }
@@ -249,7 +249,7 @@ class RefusalStreamTest {
         PmOperatorTest.writeLiveRecord(fixture);
         fixture.start((request, response) -> response.send(500, null, ""));
 
-        assertEquals(1, execute("reports", "read"));
+        assertEquals(2, execute("reports", "read"));
         assertTrue(TestText.plain(err.toString()).contains("✗ Give the report ids, or --all."), err.toString());
         assertFalse(out.toString().contains("Give the report ids"), out.toString());
     }
@@ -267,7 +267,7 @@ class RefusalStreamTest {
     }
 
     /** The machine settings of a runtime that remembers one consent. */
-    private static final String SETTINGS_WITH_CONSENT = "{\"revision\":1,\"consents\":[{\"kind\":\"verify_providers\","
+    private static final String SETTINGS_WITH_CONSENT = "{\"revision\":1,\"consents\":[{\"consent_id\":\"con-verify\",\"kind\":\"verify_providers\","
                         + "\"status\":\"remembered\",\"remember\":true}]}";
 
     private static final String INTERNAL_FAULT_BODY = "{\"error\":\"internal_fault\"}";
@@ -402,7 +402,7 @@ class RefusalStreamTest {
     @ParameterizedTest(name = "in {0}: {1}")
     @CsvSource(delimiter = '|', value = {
                         "en | The harness was not enrolled",
-                        "de | Der Harness wurde nicht eingetragen"})
+                        "de | Das Harness wurde nicht eingetragen"})
     @DisplayName("enrol-harness declined at its confirmation is an answer: 0, and on stdout, in English and German")
     void enrolHarnessDeclinedIsAnAnswer(String locale, String expected) throws Exception {
         PmOperatorTest.writeLiveRecord(fixture);

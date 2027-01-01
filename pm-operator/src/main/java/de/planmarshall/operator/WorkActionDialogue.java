@@ -28,6 +28,7 @@ import de.planmarshall.api.control.PlanOutcome;
 import de.planmarshall.api.control.WorkActions;
 import de.planmarshall.api.control.WorkRow;
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.operator.actions.HoldActs;
 import de.planmarshall.operator.actions.WorkActionsClient;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
@@ -91,6 +92,8 @@ final class WorkActionDialogue {
     private final String kind;
     private final String id;
     private final Answers answers;
+    /** The refusal a dialogue this act opened let through, or {@code null}: it is no refusal of the act itself. */
+    private @Nullable OperatorRefusedException inside;
 
     private WorkActionDialogue(OperatorContext context, StartPrompt prompt, String kind, String id, Answers answers) {
         this.context = context;
@@ -206,7 +209,8 @@ final class WorkActionDialogue {
     static int landing(OperatorContext context, PrintWriter out, String projectId, String unit, String action)
                         throws IOException {
         var prompt = new StartPrompt(context, out, context.clientEnvironment().locale(), false);
-        var dialogue = new WorkActionDialogue(context, prompt, PLAN, unit, Answers.NONE);
+        // A landing beside the plans is neither a plan nor an epic: its refusal is thrown as the runtime sent it.
+        var dialogue = new WorkActionDialogue(context, prompt, LANDING, unit, Answers.NONE);
         return dialogue.guarded(action, () -> dialogue.sendLanding(projectId, unit, action));
     }
 
@@ -311,7 +315,52 @@ final class WorkActionDialogue {
                 throw left;
             }
             return left.leave(out, prompt.locale(), dialogueLabel(action));
+        } catch (OperatorRefusedException refusal) {
+            return refused(refusal);
         }
+    }
+
+    /**
+     * A refusal of the runtime is said with what the request was about. An act the state stopped
+     * offering between the read and the act is answered as an act that was never offered: the state
+     * and the acts it allows, read again. A subject the runtime does not know is named with the
+     * command that lists its kind ({@code 19-actions.adoc#plan}), also where it is that second read
+     * which no longer finds it. A refusal a dialogue of the act let through (see {@link #within})
+     * is not the act's and is thrown as it is. Every other refusal is thrown as it is, and a refusal of the second
+     * read is never answered with a third.
+     */
+    private int refused(OperatorRefusedException refusal) throws IOException {
+        if (refusal == inside || !PLAN.equals(kind) && !EPIC.equals(kind)) {
+            throw refusal;
+        }
+        if (refusal.code() != ApiErrorCode.ACT_NOT_AVAILABLE) {
+            throw aboutSubject(refusal);
+        }
+        WorkActions actions;
+        try {
+            actions = client.actions(kind, id);
+        } catch (OperatorRefusedException gone) {
+            throw aboutSubject(gone);
+        }
+        return notAllowed(actions);
+    }
+
+    /**
+     * Runs a dialogue the act opens. What that dialogue lets through is a refusal of an act of its
+     * own (a chat's proposal another device answered already), not of the act on the plan or the
+     * epic: it is marked, so that it passes as it is and the acts are not read again for it.
+     */
+    private int within(Step dialogue) throws IOException {
+        try {
+            return dialogue.run();
+        } catch (OperatorRefusedException refusal) {
+            inside = refusal;
+            throw refusal;
+        }
+    }
+
+    private OperatorRefusedException aboutSubject(OperatorRefusedException refusal) {
+        return refusal.about("operator." + kind + ".not_found", Map.of("id", id));
     }
 
     private int execute(String action, @Nullable EpicResource epic) throws IOException {
@@ -333,16 +382,16 @@ final class WorkActionDialogue {
             case "pause" -> pause(actions);
             case "start" -> start();
             case ACTION_CANCEL, ACTION_ABANDON -> EPIC.equals(kind) ? endEpic() : end(action, actions);
-            case "chat" -> chat();
-            case "settings" -> settings();
+            case "chat" -> within(this::chat);
+            case "settings" -> within(this::settings);
             case ACTION_NEXT -> next(epic);
             case ACTION_AUTO -> auto(epic);
             case ACTION_COMMON_FILES -> commonFiles(epic);
-            case "decompose" -> decompose(epic);
+            case "decompose" -> within(() -> decompose(epic));
             case "findings" ->
-                ReviewDialogue.run(context, prompt, id, ReviewDialogue.REGISTER_FINDINGS);
+                within(() -> ReviewDialogue.run(context, prompt, id, ReviewDialogue.REGISTER_FINDINGS));
             case "watches" ->
-                ReviewDialogue.run(context, prompt, id, ReviewDialogue.REGISTER_WATCHES);
+                within(() -> ReviewDialogue.run(context, prompt, id, ReviewDialogue.REGISTER_WATCHES));
             case ACTION_ARCHIVE -> archive();
             default -> notAllowed(actions);
         };

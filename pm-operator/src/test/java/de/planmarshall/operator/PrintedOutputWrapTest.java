@@ -15,17 +15,23 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import org.jline.terminal.Size;
+import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.TuiLayout;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 @DisplayName("the one writer of printed lines breaks a line between its words (CR2-298, CR2-264)")
 @EnableGeneratorController
@@ -249,5 +255,28 @@ class PrintedOutputWrapTest {
         assertAll(
                             () -> assertEquals(first + "\n" + second + "\n", plain.toString()),
                             () -> assertEquals(first + "\n" + second + "\n", utf8.toString()));
+    }
+
+    @Test
+    @DisplayName("a dialogue's writer wraps at the width of the terminal lent to the context, where COLUMNS names none (CR2-298)")
+    void aDialogueWrapsAtTheContextsWidth(@TempDir Path home) throws Exception {
+        var words = words(30);
+        var buffer = new StringWriter();
+        var context = new OperatorContext(Map.of("LANG", "en_US.UTF-8"), home, true);
+        try (var terminal = new DumbTerminal(new ByteArrayInputStream(new byte[0]), new ByteArrayOutputStream())) {
+            terminal.setSize(Size.of(40, 24));
+            context.useTerminal(terminal);
+            var prompt = new StartPrompt(context, new PrintWriter(buffer), "en", true);
+
+            prompt.raw(String.join(" ", words));
+            prompt.out().flush();
+            context.clearTerminal(terminal);
+        }
+
+        var rows = rows(buffer);
+        assertAll(
+                            () -> assertTrue(rows.size() > 1, buffer.toString()),
+                            () -> rows.forEach(row -> assertTrue(TuiLayout.displayWidth(row) <= 40, row)),
+                            () -> assertEquals(words, List.of(String.join(" ", rows).split(" "))));
     }
 }

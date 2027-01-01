@@ -118,10 +118,11 @@ test.describe('List separation at 1024 px', () => {
     expect(cards.some((rules) => rules.length > 1)).toBe(true);
     await expectSeparator(page, '.report-card:not(:last-child)');
 
-    // Table: a DataTable cell on System.
+    // Table: a DataTable on System. In a card of two columns the table is narrower than its
+    // columns need and stacks: the rule then closes the row, not each of its cells.
     await page.goto('/system');
     await expect(page.getByTestId('system-view')).toBeVisible();
-    await expectSeparator(page, '.data-table tbody td');
+    await expectSeparator(page, '.data-table[data-stack] tbody tr.data-table__row');
 
     // Horizontal sequence: the project onboarding step line.
     await page.goto('/projects/onboarding');

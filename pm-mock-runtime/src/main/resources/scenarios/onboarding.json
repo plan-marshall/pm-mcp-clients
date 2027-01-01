@@ -250,37 +250,37 @@
         "change:language": {
           "method": "POST",
           "href": "/api/v1/onboarding/settings/reconfigure/language",
-          "next": "language.reconfigure"
+          "next": "language.choose@later"
         },
         "change:harness": {
           "method": "POST",
           "href": "/api/v1/onboarding/settings/reconfigure/harnesses",
-          "next": "harness.reconfigure-consent"
+          "next": "harness.consent@later"
         },
         "change:catalogue": {
           "method": "POST",
           "href": "/api/v1/onboarding/settings/reconfigure/models",
-          "next": "catalogue.reconfigure"
+          "next": "catalogue.select@later"
         },
         "change:roles": {
           "method": "POST",
           "href": "/api/v1/onboarding/settings/reconfigure/roles",
-          "next": "roles.reconfigure"
+          "next": "roles.review@later"
         },
         "change:store": {
           "method": "POST",
           "href": "/api/v1/onboarding/settings/reconfigure/credentials",
-          "next": "store.reconfigure"
+          "next": "store.choose@later"
         },
         "change:providers": {
           "method": "POST",
           "href": "/api/v1/onboarding/settings/reconfigure/providers",
-          "next": "providers.reconfigure"
+          "next": "providers.select@later"
         },
         "change:defaults": {
           "method": "POST",
           "href": "/api/v1/onboarding/settings/reconfigure/plan-defaults",
-          "next": "defaults.reconfigure"
+          "next": "defaults.review@later"
         },
         "done": {
           "method": "POST",
@@ -844,7 +844,38 @@
           "level": "machine"
         },
         "facts": {
-          "summary": "Checking 2 harnesses"
+          "summary": "Checking 2 harnesses",
+          "harnesses": [
+            {
+              "harness_id": "claude",
+              "name": "Claude Code",
+              "default": true,
+              "ready": true,
+              "checks": [
+                {
+                  "check_id": "version",
+                  "result": "pass"
+                },
+                {
+                  "check_id": "login",
+                  "result": "pass"
+                }
+              ]
+            },
+            {
+              "harness_id": "opencode",
+              "name": "OpenCode",
+              "checks": [
+                {
+                  "check_id": "version",
+                  "result": "pass"
+                },
+                {
+                  "check_id": "login"
+                }
+              ]
+            }
+          ]
         },
         "links": []
       },
@@ -1322,7 +1353,112 @@
             "id": "known",
             "rel": "alt",
             "method": "POST",
-            "href": "/api/v1/onboarding/harness/add/known"
+            "href": "/api/v1/onboarding/harness/add/known",
+            "params": {
+              "executable": "text"
+            }
+          },
+          {
+            "id": "submit",
+            "rel": "submit",
+            "method": "POST",
+            "href": "/api/v1/onboarding/harness/add/submit",
+            "preselected": true,
+            "params": {
+              "executable": "text",
+              "name": "text",
+              "client_id": "text",
+              "start_from": "text",
+              "arguments": "text",
+              "mcp_config": "text",
+              "output": "text",
+              "usage": "text",
+              "version_probe": "text"
+            }
+          }
+        ]
+      },
+      "links": {
+        "back": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/harness/back",
+          "next": "harness.choose"
+        },
+        "known": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/harness/add/known",
+          "next": "harness.choose"
+        },
+        "submit": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/harness/add/submit",
+          "next": "harness.add-consent"
+        }
+      }
+    },
+    "harness.add@failed": {
+      "representation": {
+        "scope": {
+          "kind": "machine"
+        },
+        "state": {
+          "state_id": "harness.add",
+          "kind": "operator_wait",
+          "level": "machine"
+        },
+        "facts": {
+          "summary": "Add a harness",
+          "verification": {
+            "findings": [
+              {
+                "stage": "usage",
+                "finding": "no cache figures were reported",
+                "field": "usage",
+                "fix": "name the field that carries the cache figures"
+              }
+            ]
+          },
+          "executable": "/usr/local/bin/aider",
+          "name": "Aider",
+          "client_id": "aider",
+          "start_from": "opencode",
+          "profiles": [
+            {
+              "harness_id": "claude",
+              "name": "Claude Code"
+            },
+            {
+              "harness_id": "codex",
+              "name": "Codex"
+            },
+            {
+              "harness_id": "opencode",
+              "name": "OpenCode"
+            }
+          ],
+          "call": {
+            "arguments": "--message {prompt} --yes --no-pretty",
+            "mcp_config": "--mcp-config {mcp_config_file}",
+            "output": "json_lines",
+            "usage": "usage",
+            "version_probe": "--version"
+          }
+        },
+        "links": [
+          {
+            "id": "back",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/harness/back"
+          },
+          {
+            "id": "known",
+            "rel": "alt",
+            "method": "POST",
+            "href": "/api/v1/onboarding/harness/add/known",
+            "params": {
+              "executable": "text"
+            }
           },
           {
             "id": "submit",
@@ -1464,7 +1600,7 @@
         "edit": {
           "method": "POST",
           "href": "/api/v1/onboarding/harness/add/edit",
-          "next": "harness.add"
+          "next": "harness.add@failed"
         }
       }
     },
@@ -1888,6 +2024,33 @@
                 "why": "The default sits above what the checks need.",
                 "lower_tier": "Not qualified for the frontier tier.",
                 "steward": "reads only; a fast model suffices"
+              }
+            },
+            {
+              "role": "refine",
+              "class": "read_only",
+              "phase": "planning",
+              "harness_id": "claude",
+              "model_id": "opus-5.5",
+              "effort": "high",
+              "origin": "steward",
+              "default": {
+                "harness_id": "claude",
+                "model_id": "sonnet-5.5",
+                "effort": "medium"
+              },
+              "departure": {
+                "harness_id": "claude",
+                "model_id": "opus-5.5",
+                "effort": "high",
+                "reason": "refine loops back twice as often on sonnet-5.5."
+              },
+              "advisory": {
+                "does": "Asks until the request of a plan is clear enough to outline.",
+                "needs": "Judgement over an open request.",
+                "why": "The default loops back more often than the model above it.",
+                "lower_tier": "The standard tier asked twice as often in the qualification items.",
+                "steward": "refine loops back twice as often on sonnet-5.5."
               }
             },
             {
@@ -2532,18 +2695,6 @@
         },
         "links": [
           {
-            "id": "github",
-            "rel": "alt",
-            "method": "POST",
-            "href": "/api/v1/onboarding/providers/github"
-          },
-          {
-            "id": "sonar",
-            "rel": "alt",
-            "method": "POST",
-            "href": "/api/v1/onboarding/providers/sonar"
-          },
-          {
             "id": "set",
             "rel": "next",
             "method": "POST",
@@ -2556,159 +2707,10 @@
         ]
       },
       "links": {
-        "github": {
-          "method": "POST",
-          "href": "/api/v1/onboarding/providers/github",
-          "next": "github.consent"
-        },
-        "sonar": {
-          "method": "POST",
-          "href": "/api/v1/onboarding/providers/sonar",
-          "next": "sonar.key"
-        },
         "set": {
           "method": "POST",
           "href": "/api/v1/onboarding/providers/select",
           "next": "providers.credentials"
-        }
-      }
-    },
-    "github.consent": {
-      "representation": {
-        "scope": {
-          "kind": "machine"
-        },
-        "state": {
-          "state_id": "github.consent",
-          "kind": "operator_wait",
-          "level": "machine"
-        },
-        "facts": {
-          "summary": "Check the GitHub CLI?",
-          "kind": "verify_providers",
-          "runs": "gh auth status",
-          "never": "changes anything at the provider",
-          "tokens": "none"
-        },
-        "links": [
-          {
-            "id": "yes",
-            "rel": "next",
-            "method": "POST",
-            "href": "/api/v1/onboarding/providers/github/check",
-            "preselected": true
-          },
-          {
-            "id": "yes_remember",
-            "rel": "alt",
-            "method": "POST",
-            "href": "/api/v1/onboarding/providers/github/check"
-          },
-          {
-            "id": "no",
-            "rel": "alt",
-            "method": "POST",
-            "href": "/api/v1/onboarding/providers/github/decline"
-          }
-        ]
-      },
-      "links": {
-        "yes": {
-          "method": "POST",
-          "href": "/api/v1/onboarding/providers/github/check",
-          "next": "github.check"
-        },
-        "yes_remember": {
-          "method": "POST",
-          "href": "/api/v1/onboarding/providers/github/check",
-          "next": "github.check"
-        },
-        "no": {
-          "method": "POST",
-          "href": "/api/v1/onboarding/providers/github/decline",
-          "next": "providers.select"
-        }
-      }
-    },
-    "github.check": {
-      "representation": {
-        "scope": {
-          "kind": "machine"
-        },
-        "state": {
-          "state_id": "github.check",
-          "kind": "working",
-          "level": "machine"
-        },
-        "facts": {
-          "summary": "Checking the GitHub CLI",
-          "provider": "GitHub",
-          "ready": true
-        },
-        "links": []
-      },
-      "events": [
-        {
-          "after_ms": 100,
-          "event": "check.result",
-          "data": {
-            "event": "check.result",
-            "at": "2026-10-18T10:00:00Z",
-            "scope": {
-              "kind": "machine"
-            },
-            "check_id": "github",
-            "result": "pass"
-          }
-        }
-      ],
-      "auto": {
-        "after_ms": 250,
-        "next": "providers.select"
-      }
-    },
-    "sonar.key": {
-      "representation": {
-        "scope": {
-          "kind": "machine"
-        },
-        "state": {
-          "state_id": "sonar.key",
-          "kind": "operator_wait",
-          "level": "machine"
-        },
-        "facts": {
-          "summary": "SonarCloud needs a token",
-          "provider": "SonarCloud",
-          "provider_id": "sonar",
-          "loopback_only": true
-        },
-        "links": [
-          {
-            "id": "back",
-            "rel": "abort",
-            "method": "POST",
-            "href": "/api/v1/onboarding/providers/sonar/back"
-          },
-          {
-            "id": "set",
-            "rel": "submit",
-            "method": "POST",
-            "href": "/api/v1/onboarding/providers/sonar/key",
-            "preselected": true
-          }
-        ]
-      },
-      "links": {
-        "back": {
-          "method": "POST",
-          "href": "/api/v1/onboarding/providers/sonar/back",
-          "next": "providers.select"
-        },
-        "set": {
-          "method": "POST",
-          "href": "/api/v1/onboarding/providers/sonar/key",
-          "next": "providers.verify-consent"
         }
       }
     },
@@ -3263,52 +3265,52 @@
         "reconfigure:language": {
           "method": "POST",
           "href": "/api/v1/onboarding/settings/reconfigure/language",
-          "next": "language.reconfigure"
+          "next": "language.choose@later"
         },
         "reconfigure:harnesses": {
           "method": "POST",
           "href": "/api/v1/onboarding/settings/reconfigure/harnesses",
-          "next": "harness.reconfigure-consent"
+          "next": "harness.consent@later"
         },
         "reconfigure:models": {
           "method": "POST",
           "href": "/api/v1/onboarding/settings/reconfigure/models",
-          "next": "catalogue.reconfigure"
+          "next": "catalogue.select@later"
         },
         "reconfigure:roles": {
           "method": "POST",
           "href": "/api/v1/onboarding/settings/reconfigure/roles",
-          "next": "roles.reconfigure"
+          "next": "roles.review@later"
         },
         "reconfigure:steward": {
           "method": "POST",
           "href": "/api/v1/onboarding/settings/reconfigure/steward",
-          "next": "roles.reconfigure-consent"
+          "next": "roles.consent@later"
         },
         "reconfigure:credentials": {
           "method": "POST",
           "href": "/api/v1/onboarding/settings/reconfigure/credentials",
-          "next": "store.reconfigure"
+          "next": "store.choose@later"
         },
         "reconfigure:providers": {
           "method": "POST",
           "href": "/api/v1/onboarding/settings/reconfigure/providers",
-          "next": "providers.reconfigure"
+          "next": "providers.select@later"
         },
         "reconfigure:plan-defaults": {
           "method": "POST",
           "href": "/api/v1/onboarding/settings/reconfigure/plan-defaults",
-          "next": "defaults.reconfigure"
+          "next": "defaults.review@later"
         }
       }
     },
-    "language.reconfigure": {
+    "language.choose@later": {
       "representation": {
         "scope": {
           "kind": "machine"
         },
         "state": {
-          "state_id": "language.reconfigure",
+          "state_id": "language.choose",
           "kind": "operator_wait",
           "level": "machine"
         },
@@ -3351,17 +3353,18 @@
         }
       }
     },
-    "harness.reconfigure-consent": {
+    "harness.consent@later": {
       "representation": {
         "scope": {
           "kind": "machine"
         },
         "state": {
-          "state_id": "harness.reconfigure-consent",
+          "state_id": "harness.consent",
           "kind": "operator_wait",
           "level": "machine"
         },
         "facts": {
+          "aspect": "harness",
           "summary": "Look for harnesses on this machine again?",
           "kind": "scan_harnesses",
           "looks_for": "claude, opencode, codex, agy",
@@ -3402,17 +3405,17 @@
         "yes": {
           "method": "POST",
           "href": "/api/v1/onboarding/harness/scan",
-          "next": "harness.reconfigure"
+          "next": "harness.choose@later"
         },
         "yes_remember": {
           "method": "POST",
           "href": "/api/v1/onboarding/harness/scan",
-          "next": "harness.reconfigure"
+          "next": "harness.choose@later"
         },
         "no": {
           "method": "POST",
           "href": "/api/v1/onboarding/harness/decline",
-          "next": "harness.reconfigure"
+          "next": "harness.choose@later"
         },
         "settings": {
           "method": "GET",
@@ -3421,13 +3424,13 @@
         }
       }
     },
-    "harness.reconfigure": {
+    "harness.choose@later": {
       "representation": {
         "scope": {
           "kind": "machine"
         },
         "state": {
-          "state_id": "harness.reconfigure",
+          "state_id": "harness.choose",
           "kind": "operator_wait",
           "level": "machine"
         },
@@ -3447,7 +3450,8 @@
               "supported": true,
               "worker_eligible": true,
               "token_usage": "complete",
-              "default": true
+              "default": true,
+              "enrolled": true
             },
             {
               "harness_id": "opencode",
@@ -3457,7 +3461,19 @@
               "found": true,
               "supported": true,
               "worker_eligible": true,
-              "token_usage": "complete"
+              "token_usage": "complete",
+              "enrolled": true
+            },
+            {
+              "harness_id": "codex",
+              "name": "Codex",
+              "path": "/opt/homebrew/bin/codex",
+              "version": "0.40.0",
+              "found": true,
+              "supported": true,
+              "worker_eligible": true,
+              "token_usage": "not_reported",
+              "enrolled": false
             }
           ]
         },
@@ -3496,7 +3512,7 @@
         "recheck": {
           "method": "POST",
           "href": "/api/v1/onboarding/harness/rescan",
-          "next": "harness.reconfigure"
+          "next": "harness.choose@later"
         },
         "set": {
           "method": "POST",
@@ -3505,13 +3521,13 @@
         }
       }
     },
-    "catalogue.reconfigure": {
+    "catalogue.select@later": {
       "representation": {
         "scope": {
           "kind": "machine"
         },
         "state": {
-          "state_id": "catalogue.reconfigure",
+          "state_id": "catalogue.select",
           "kind": "operator_wait",
           "level": "machine"
         },
@@ -3580,13 +3596,13 @@
         }
       }
     },
-    "roles.reconfigure": {
+    "roles.review@later": {
       "representation": {
         "scope": {
           "kind": "machine"
         },
         "state": {
-          "state_id": "roles.reconfigure",
+          "state_id": "roles.review",
           "kind": "operator_wait",
           "level": "machine"
         },
@@ -3683,17 +3699,18 @@
         }
       }
     },
-    "roles.reconfigure-consent": {
+    "roles.consent@later": {
       "representation": {
         "scope": {
           "kind": "machine"
         },
         "state": {
-          "state_id": "roles.reconfigure-consent",
+          "state_id": "roles.consent",
           "kind": "operator_wait",
           "level": "machine"
         },
         "facts": {
+          "aspect": "roles",
           "summary": "May a model look at the role assignments?",
           "kind": "model_advice",
           "role": "steward",
@@ -3727,27 +3744,27 @@
         "yes": {
           "method": "POST",
           "href": "/api/v1/onboarding/roles/consent",
-          "next": "roles.proposed.reconfigure"
+          "next": "roles.review@later-proposed"
         },
         "yes_remember": {
           "method": "POST",
           "href": "/api/v1/onboarding/roles/consent",
-          "next": "roles.proposed.reconfigure"
+          "next": "roles.review@later-proposed"
         },
         "no": {
           "method": "POST",
           "href": "/api/v1/onboarding/roles/consent-decline",
-          "next": "roles.reconfigure"
+          "next": "roles.review@later"
         }
       }
     },
-    "roles.proposed.reconfigure": {
+    "roles.review@later-proposed": {
       "representation": {
         "scope": {
           "kind": "machine"
         },
         "state": {
-          "state_id": "roles.proposed.reconfigure",
+          "state_id": "roles.review",
           "kind": "operator_wait",
           "level": "machine"
         },
@@ -3844,13 +3861,13 @@
         }
       }
     },
-    "store.reconfigure": {
+    "store.choose@later": {
       "representation": {
         "scope": {
           "kind": "machine"
         },
         "state": {
-          "state_id": "store.reconfigure",
+          "state_id": "store.choose",
           "kind": "operator_wait",
           "level": "machine"
         },
@@ -4050,13 +4067,13 @@
         }
       }
     },
-    "providers.reconfigure": {
+    "providers.select@later": {
       "representation": {
         "scope": {
           "kind": "machine"
         },
         "state": {
-          "state_id": "providers.reconfigure",
+          "state_id": "providers.select",
           "kind": "operator_wait",
           "level": "machine"
         },
@@ -4128,13 +4145,13 @@
         }
       }
     },
-    "defaults.reconfigure": {
+    "defaults.review@later": {
       "representation": {
         "scope": {
           "kind": "machine"
         },
         "state": {
-          "state_id": "defaults.reconfigure",
+          "state_id": "defaults.review",
           "kind": "operator_wait",
           "level": "machine"
         },

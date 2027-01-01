@@ -126,6 +126,9 @@ function positionalDiff(left: string[], right: string[]): LineDiff {
   return { rows, added, removed };
 }
 
+/** The end of a line, as a file of any system writes it. */
+const LINE_END = /\r\n|\r|\n/;
+
 /**
  * Compares two texts line by line.
  *
@@ -139,8 +142,8 @@ function positionalDiff(left: string[], right: string[]): LineDiff {
  * @returns the aligned rows and the added and removed line counts
  */
 export function diffLines(before: string, after: string): LineDiff {
-  const left = before === '' ? [] : before.split('\n');
-  const right = after === '' ? [] : after.split('\n');
+  const left = before === '' ? [] : before.split(LINE_END);
+  const right = after === '' ? [] : after.split(LINE_END);
   if (left.length * right.length > 4_000_000) {
     return positionalDiff(left, right);
   }

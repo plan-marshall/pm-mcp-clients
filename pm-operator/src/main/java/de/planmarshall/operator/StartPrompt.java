@@ -85,8 +85,12 @@ public final class StartPrompt {
                         boolean noInput) {
         this.context = Objects.requireNonNull(context, "context");
         this.style = OperatorStyle.of(context);
-        this.out = AsciiOutput.of(Objects.requireNonNull(out, "out"), context.environment());
-        this.err = AsciiOutput.of(Objects.requireNonNull(err, "err"), context.environment());
+        // A writer that is not yet the printed one wraps at the context's width (the lent terminal,
+        // else the measured one, else COLUMNS): a shell exports no COLUMNS.
+        this.out = AsciiOutput.of(Objects.requireNonNull(out, "out"), context.environment(),
+                            context::printedColumns);
+        this.err = AsciiOutput.of(Objects.requireNonNull(err, "err"), context.environment(),
+                            context::printedColumns);
         this.locale = Objects.requireNonNull(locale, "locale");
         this.noInput = noInput;
     }
@@ -228,12 +232,15 @@ public final class StartPrompt {
     }
 
     /**
-     * Prints an already rendered line of a refusal that ends the dialogue, on the error writer.
+     * Prints an already rendered line of a refusal that ends the dialogue, on the error writer: the
+     * {@code ✗} line with its mark, in the danger role; a {@code →} line below it carries its fix and
+     * no colour ({@code 03-dialogues.adoc#refusals}).
      *
      * @param text the line
      */
     void refusalRaw(String text) {
-        err.println(style.paint(Style.Role.DANGER, text));
+        var fix = text.stripLeading().startsWith(Glyphs.ARROW_RIGHT);
+        err.println(fix ? text : style.paint(Style.Role.DANGER, OperatorStyle.refused(text)));
         err.flush();
     }
 

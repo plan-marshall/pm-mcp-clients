@@ -11,6 +11,7 @@ package de.planmarshall.operator.overview;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.io.Serial;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -664,15 +665,15 @@ public final class OverviewFullScreenApp {
         try {
             var response = read(runtime, HttpRequest.get(MachineApiPaths.NEEDS_OPERATOR));
             if (response.status() == 200) {
-                cachedNeedsOperator.set(NeedsOperatorPage.fromJson(response.bodyText()));
+                cachedNeedsOperator.set(parsed(response, NeedsOperatorPage::fromJson));
                 refuseNeeds(null);
                 return;
             }
             refuseNeeds(LoadRefusal.of(locale, response, NEEDS_LEVEL));
+        } catch (UnreadableAnswerException | IllegalArgumentException _) {
+            refuseNeeds(LoadRefusal.unreadable(locale, NEEDS_LEVEL));
         } catch (IOException _) {
             refuseNeeds(LoadRefusal.unreachable(locale, NEEDS_LEVEL));
-        } catch (IllegalArgumentException failure) {
-            refuseNeeds(LoadRefusal.of(locale, failure.getMessage(), NEEDS_LEVEL));
         }
     }
 
@@ -750,19 +751,42 @@ public final class OverviewFullScreenApp {
         T parse(String body) throws IOException;
     }
 
+    /** An answer that arrived and cannot be read, told from one that never came. */
+    private static final class UnreadableAnswerException extends IOException {
+        @Serial
+        private static final long serialVersionUID = 1L;
+
+        UnreadableAnswerException(Throwable cause) {
+            super(cause);
+        }
+    }
+
+    /**
+     * Reads the body of an answer that arrived: what fails here is the answer, never the way to it.
+     *
+     * @throws UnreadableAnswerException when the body is not what the parser reads
+     */
+    private static <T> T parsed(HttpResponse response, BodyParser<T> parser) throws UnreadableAnswerException {
+        try {
+            return parser.parse(response.bodyText());
+        } catch (IOException | IllegalArgumentException failure) {
+            throw new UnreadableAnswerException(failure);
+        }
+    }
+
     void fetchProjects(RuntimeClient runtime) {
         try {
             var response = read(runtime, HttpRequest.get("/api/v1/projects"));
             if (response.status() == 200) {
-                cachedProjects.set(ProjectOverviewResponse.fromJson(response.bodyText()));
+                cachedProjects.set(parsed(response, ProjectOverviewResponse::fromJson));
                 refuseProjects(null);
                 return;
             }
             refuseProjects(LoadRefusal.of(locale, response, PROJECTS_LEVEL));
+        } catch (UnreadableAnswerException | IllegalArgumentException _) {
+            refuseProjects(LoadRefusal.unreadable(locale, PROJECTS_LEVEL));
         } catch (IOException _) {
             refuseProjects(LoadRefusal.unreachable(locale, PROJECTS_LEVEL));
-        } catch (IllegalArgumentException failure) {
-            refuseProjects(LoadRefusal.of(locale, failure.getMessage(), PROJECTS_LEVEL));
         }
     }
 
@@ -773,15 +797,15 @@ public final class OverviewFullScreenApp {
                 keepExplorerRefusal(LoadRefusal.of(locale, response, EXPLORER_LEVEL));
                 return;
             }
-            var explorer = ProjectExplorer.fromJson(response.bodyText());
+            var explorer = parsed(response, ProjectExplorer::fromJson);
             refuseExplorer(null);
             // In one step with the sort it keeps: the operator may choose another one meanwhile.
             explorerLevel.updateAndGet(current -> new ProjectsExplorerLevel(explorer,
                                 current != null && current.byMostUsed(), null));
+        } catch (UnreadableAnswerException | IllegalArgumentException _) {
+            keepExplorerRefusal(LoadRefusal.unreadable(locale, EXPLORER_LEVEL));
         } catch (IOException _) {
             keepExplorerRefusal(LoadRefusal.unreachable(locale, EXPLORER_LEVEL));
-        } catch (IllegalArgumentException failure) {
-            keepExplorerRefusal(LoadRefusal.of(locale, failure.getMessage(), EXPLORER_LEVEL));
         }
     }
 
@@ -879,7 +903,7 @@ public final class OverviewFullScreenApp {
             var path = PROJECTS_API_PREFIX + OperatorUrlUtil.encodePathSegment(projectId);
             var response = runtime.send(HttpRequest.get(path));
             if (response.status() == 200) {
-                var detail = ProjectDetailResponse.fromJson(response.bodyText());
+                var detail = parsed(response, ProjectDetailResponse::fromJson);
                 currentProjectDetail.set(detail);
                 projectDetails.put(detail.projectId(), detail);
                 currentByEpic.set(byEpic);
@@ -889,6 +913,8 @@ public final class OverviewFullScreenApp {
                 return true;
             }
             statusMessage = LoadRefusal.of(locale, response, PROJECT_LEVEL).line();
+        } catch (UnreadableAnswerException _) {
+            statusMessage = LoadRefusal.unreadable(locale, PROJECT_LEVEL).line();
         } catch (IOException _) {
             statusMessage = LoadRefusal.unreachable(locale, PROJECT_LEVEL).line();
         }
@@ -1002,7 +1028,7 @@ public final class OverviewFullScreenApp {
             if (response.status() != 200) {
                 return LoadRefusal.of(locale, response, PLAN_LEVEL);
             }
-            var tree = ProcessTree.fromJson(response.bodyText());
+            var tree = parsed(response, ProcessTree::fromJson);
             var view = new PlanViewLevel(tree, ended, ascii, waitsForOf(planId), holdTextOf(planId, tree));
             currentPlanView.set(view);
             planViews.put(planId, view);
@@ -1010,10 +1036,10 @@ public final class OverviewFullScreenApp {
                                 view.breadcrumb(locale, null));
             stack.push(level, view.rows(locale), view.initialRowId());
             return null;
+        } catch (UnreadableAnswerException | IllegalArgumentException _) {
+            return LoadRefusal.unreadable(locale, PLAN_LEVEL);
         } catch (IOException _) {
             return LoadRefusal.unreachable(locale, PLAN_LEVEL);
-        } catch (IllegalArgumentException failure) {
-            return LoadRefusal.of(locale, failure.getMessage(), PLAN_LEVEL);
         }
     }
 
@@ -1279,7 +1305,7 @@ public final class OverviewFullScreenApp {
         // delegate.
         return consoleOut != null ? consoleOut
                             : AsciiOutput.of(new PrintWriter(System.out, true),
-                            context.clientEnvironment().buildEnvironment());
+                            context.clientEnvironment().buildEnvironment(), context::printedColumns);
     }
 
     /**
@@ -1893,7 +1919,7 @@ public final class OverviewFullScreenApp {
     }
 
     static boolean isReportEvent(String name) {
-        return "report.sent".equals(name) || "report.read".equals(name);
+        return "report.sent".equals(name) || "report.read".equals(name) || "report.unread".equals(name);
     }
 
     /**
@@ -3978,6 +4004,8 @@ public final class OverviewFullScreenApp {
             }
             try {
                 openChanges(context.runtime(true), view.planId());
+            } catch (UnreadableAnswerException _) {
+                statusMessage = LoadRefusal.unreadable(locale, PLAN_LEVEL).line();
             } catch (IOException _) {
                 statusMessage = LoadRefusal.unreachable(locale, PLAN_LEVEL).line();
             }
@@ -3989,7 +4017,7 @@ public final class OverviewFullScreenApp {
                 statusMessage = refusalOf(response);
                 return false;
             }
-            var answer = PlanChangesAnswer.fromJson(response.bodyText());
+            var answer = parsed(response, PlanChangesAnswer::fromJson);
             // The figures are the plan's, read now: a capture may have moved them since the plan
             // view was read (plan-view.adoc § Live).
             var changes = new ChangesLevel(planId, answer, PlanChangeSizes.sizeOf(runtime, planId));
@@ -4030,19 +4058,10 @@ public final class OverviewFullScreenApp {
                     answerReadAgainst = changes.answer();
                 }
                 try {
-                    var response = context.runtime(true)
-                                        .send(HttpRequest.get(PlanChangesRoutes.plan(changes.planId()).file(path)));
-                    if (response.status() == 404) {
-                        // A file the held list does not name: the status line must say which file.
-                        setStatus(MessageCatalogue.format(locale, "plan.changes.file_not_found",
-                                            Map.of("path", OutputSafety.stripControlSequences(path))));
+                    var file = readChangedFile(changes.planId(), path);
+                    if (file == null) {
                         return;
                     }
-                    if (response.status() != 200) {
-                        setStatus(refusalOf(response));
-                        return;
-                    }
-                    var file = PlanChangeFile.fromJson(response.bodyText());
                     final boolean applied;
                     final boolean moved;
                     synchronized (OverviewFullScreenApp.this) {
@@ -4056,12 +4075,34 @@ public final class OverviewFullScreenApp {
                         // Applied, or the list did not move and the file is simply not one of its rows.
                         return;
                     }
+                } catch (UnreadableAnswerException _) {
+                    setStatus(LoadRefusal.unreadable(locale, PLAN_LEVEL).line());
+                    return;
                 } catch (IOException _) {
                     setStatus(LoadRefusal.unreachable(locale, PLAN_LEVEL).line());
                     return;
                 }
             }
             setStatus(MessageCatalogue.format(locale, "plan.changes.overtaken", Map.of()));
+        }
+
+        /**
+         * @param planId the plan
+         * @param path   the changed file
+         * @return the file, or {@code null} for a refused read, which the status line names
+         * @throws IOException on transport failure, or for an answer that cannot be read
+         */
+        private @Nullable PlanChangeFile readChangedFile(String planId, String path) throws IOException {
+            var response = context.runtime(true).send(HttpRequest.get(PlanChangesRoutes.plan(planId).file(path)));
+            if (response.status() == 200) {
+                return parsed(response, PlanChangeFile::fromJson);
+            }
+            // A file the held list does not name: the status line must say which file.
+            setStatus(response.status() == 404
+                                ? MessageCatalogue.format(locale, "plan.changes.file_not_found",
+                                Map.of("path", OutputSafety.stripControlSequences(path)))
+                                : refusalOf(response));
+            return null;
         }
 
         /**
@@ -5116,7 +5157,8 @@ public final class OverviewFullScreenApp {
             boolean owned = driver == null && context.ownsTerminal(confirmTerminal);
             try {
                 var reader = LineReaders.on(confirmTerminal);
-                return new ChoicePrompt(reader, AsciiOutput.of(reader.getTerminal().writer(), context.environment()), locale,
+                return new ChoicePrompt(reader, AsciiOutput.of(reader.getTerminal().writer(), context.environment(),
+                                                        context::printedColumns), locale,
                                     "project.adding.abandon")
                                     .title(prompt)
                                     .leaveLabel(MessageCatalogue.format(locale, "operator.dialogue.label.act", Map.of()))

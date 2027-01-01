@@ -102,6 +102,27 @@ describe('FlowRail', () => {
     expect(screen.getByTestId('flow-rail-exits')).toContainElement(exit);
   });
 
+  it('marks the identifiers of a unit as its own words where the rail is told so', () => {
+    render(FlowRail, {
+      props: { nodes: nodes(), label: 'The flow of Finalize', identifiers: true },
+    });
+
+    const node = screen.getByTestId('rail-node-finalize.review');
+    expect(node.querySelector('.flow-rail__label')).toHaveAttribute('data-dsl-token', 'true');
+    expect(node.querySelector('.flow-rail__call-name')).toHaveAttribute('data-dsl-token', 'true');
+    expect(node.querySelector('.flow-rail__outcome')).toHaveAttribute('data-dsl-token', 'true');
+    expect(node.querySelector('.flow-rail__outcome')).toHaveAttribute('data-model-text', 'true');
+    // The accessible name of a call holds the identifier too.
+    expect(node.querySelector('.flow-rail__call')).toHaveAttribute('data-dsl-token', 'true');
+  });
+
+  it('marks no title of a plan as an identifier', () => {
+    render(FlowRail, { props: { nodes: nodes(), label: 'The flow of Finalize' } });
+
+    const node = screen.getByTestId('rail-node-finalize.review');
+    expect(node.querySelector('.flow-rail__label')).not.toHaveAttribute('data-dsl-token');
+  });
+
   it('marks a node with a finding by ✗ and the rule, never colour alone', () => {
     render(FlowRail, { props: { nodes: nodes(), label: 'The flow of Finalize' } });
 
@@ -356,5 +377,38 @@ describe('FlowRail', () => {
     await user.keyboard('o');
     expect(onOpenNode).toHaveBeenCalledTimes(1);
     expect(onOpenNode.mock.calls[0][0].id).toBe('execute');
+  });
+
+  it('opens the first unit a node calls with O, and leaves a modified O to the switch (WC-195)', async () => {
+    const user = userEvent.setup();
+    const onOpenCall = vi.fn();
+    render(FlowRail, {
+      props: {
+        nodes: [
+          {
+            id: 'finalize.review',
+            label: 'finalize.review',
+            calls: [
+              { name: 'epic', iconId: 'unit.epic' },
+              { name: 'git.commit_and_push', iconId: 'unit.git' },
+            ],
+            selectTestid: 'select-review',
+          },
+          { id: 'finalize.done', label: 'finalize.done', selectTestid: 'select-done' },
+        ],
+        label: 'The flow of Finalize',
+        onSelect: vi.fn(),
+        onOpenCall,
+      },
+    });
+
+    screen.getByTestId('select-done').focus();
+    await user.keyboard('o');
+    screen.getByTestId('select-review').focus();
+    await user.keyboard('{Alt>}o{/Alt}');
+    expect(onOpenCall).not.toHaveBeenCalled();
+
+    await user.keyboard('o');
+    expect(onOpenCall).toHaveBeenCalledExactlyOnceWith('epic');
   });
 });

@@ -66,9 +66,6 @@ import picocli.CommandLine.Spec;
 @SuppressWarnings("java:S1075")
 public final class AcceptEditCommand implements Callable<Integer> {
 
-    /** Exit code of a verb without its scope form. */
-    static final int EXIT_USAGE = 2;
-
     /** Exit code of a confirmation {@code --no-input} cannot give. */
     static final int EXIT_NEEDS_INPUT = 3;
 
@@ -94,13 +91,11 @@ public final class AcceptEditCommand implements Callable<Integer> {
     /**
      * The verb without its scope form is a usage error.
      *
-     * @return {@link #EXIT_USAGE}
+     * @return {@link picocli.CommandLine.ExitCode#USAGE}
      */
     @Override
     public Integer call() {
-        spec.commandLine().usage(spec.commandLine().getErr());
-        spec.commandLine().getErr().flush();
-        return EXIT_USAGE;
+        return Usage.missingSubcommand(spec);
     }
 
     /**
@@ -324,15 +319,14 @@ public final class AcceptEditCommand implements Callable<Integer> {
 
         var digestResponse = context.runtime(true).send(HttpRequest.get(target.digest()));
         if (digestResponse.status() == 404) {
-            err.println(MessageCatalogue.format(locale, "enrolment.accept.not_found", Map.of("path", shown)));
-            err.flush();
+            RefusalRenderer.local(err, context, "enrolment.accept.not_found", Map.of("path", shown));
             return PmOperator.EXIT_FAILURE;
         }
         if (digestResponse.status() != 200) {
             // The line names the store; its cause is the refusal's own text, never the HTTP status.
             var refusal = new OperatorRefusedException("accept-edit", digestResponse);
-            err.println(MessageCatalogue.format(locale, "enrolment.accept.failed",
-                                Map.of("path", shown, "reason", refusal.message(locale))));
+            err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "enrolment.accept.failed",
+                                Map.of("path", shown, "reason", refusal.message(locale)))));
             err.flush();
             return refusal.exitCode();
         }

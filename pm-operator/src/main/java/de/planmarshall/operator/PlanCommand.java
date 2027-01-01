@@ -133,8 +133,8 @@ public final class PlanCommand implements Callable<Integer> {
     private static final String KEY_STATE_ROW = "state";
     private static final String KEY_ASPECT = "aspect";
     private static final String PHASE = "phase";
-    private static final String NODE_ROW_WITH_INFO = "%s%s %s %-30s %s%n";
-    private static final String NODE_ROW = "%s%s %s %s%n";
+    /** The cells of the title column of the printed tree; a longer title moves only its own row. */
+    private static final int TITLE_COLUMN = 30;
     private static final String SETTINGS_SUFFIX = "/settings";
 
     private final OperatorContext context;
@@ -144,8 +144,8 @@ public final class PlanCommand implements Callable<Integer> {
     @Spec
     CommandSpec spec = CommandSpec.create();
 
-    @Parameters(index = "0", arity = "0..1", descriptionKey = "plan.parameter.plan_id",
-                        description = "Plan ID")
+    @Parameters(index = "0", arity = "0..1", descriptionKey = HelpTexts.PLAN_ID_KEY,
+                        description = HelpTexts.PLAN_ID)
     @Nullable
     String planId;
 
@@ -170,7 +170,7 @@ public final class PlanCommand implements Callable<Integer> {
                         description = "Show raw token components")
     boolean components;
 
-    @Option(names = "--watch", descriptionKey = "plan.option.watch", description = "Watch updates")
+    @Option(names = "--watch", descriptionKey = "plan.option.watch", description = HelpTexts.WATCH_PLAN)
     boolean watch;
 
     @Option(names = "--changes", descriptionKey = "plan.option.changes",
@@ -204,14 +204,14 @@ public final class PlanCommand implements Callable<Integer> {
      * {@code DecompositionSupport}, not here.
      *
      * @param err      the verb's error output
-     * @param locale   the operator's locale
+     * @param context  the operator context, which knows where the person is
      * @param verb     the verb that was attempted
      * @param response the runtime's answer
      * @return the exit code of a refusal
      */
-    static int refuseRead(PrintWriter err, @Nullable String locale, String verb, HttpResponse response) {
+    static int refuseRead(PrintWriter err, OperatorContext context, String verb, HttpResponse response) {
         var refusal = new OperatorRefusedException(verb, response);
-        RefusalRenderer.render(err, locale, refusal);
+        RefusalRenderer.render(err, context, refusal);
         return refusal.exitCode();
     }
 
@@ -244,9 +244,7 @@ public final class PlanCommand implements Callable<Integer> {
      * @return the exit code of a refusal
      */
     private static int refuse(PrintWriter err, String line) {
-        err.println(line);
-        err.flush();
-        return PmOperator.EXIT_FAILURE;
+        return ConfigCommand.refuse(err, line);
     }
 
     @Override
@@ -256,20 +254,18 @@ public final class PlanCommand implements Callable<Integer> {
         var locale = context.clientEnvironment().locale();
         if (json && watch) {
             // A watch is a stream of frames, never one document: the two cannot both be asked for.
-            throw new OperatorRefusedException(MessageCatalogue.format(locale,
-                                "operator.json.watch_conflict", Map.of()));
+            throw Usage.refuseDocument(spec, locale, "operator.json.watch_conflict", Map.of());
         }
         if (json && (changes || changesFile != null || (activity != null && !activity.isBlank()))) {
             // These select another read than the process tree: printing the tree instead would
             // answer a document the caller did not ask for.
-            throw new OperatorRefusedException(MessageCatalogue.format(locale,
-                                "operator.json.selector_conflict", Map.of()));
+            throw Usage.refuseDocument(spec, locale, "operator.json.selector_conflict", Map.of());
         }
         if (conflictingChangesFlag() != null) {
-            return refuse(err, MessageCatalogue.format(locale, "operator.plan.changes.conflict", Map.of()));
+            throw Usage.refuse(spec, locale, "operator.plan.changes.conflict", Map.of());
         }
         if (changesFile != null && changesFile.isBlank()) {
-            return refuse(err, MessageCatalogue.format(locale, "operator.plan.changes.file_blank", Map.of()));
+            throw Usage.refuse(spec, locale, "operator.plan.changes.file_blank", Map.of());
         }
         if (json) {
             return printJson(out);
@@ -334,12 +330,11 @@ public final class PlanCommand implements Callable<Integer> {
             var refusal = new OperatorRefusedException("plan", response);
             if (refusal.code() == ApiErrorCode.SCOPE_NOT_FOUND
                                 || "scope_not_found".equals(refusal.rawCode())) {
-                RefusalRenderer.renderParts(err, context.locale(), OperatorStyle.of(context),
-                                    "operator.plan.not_found",
+                RefusalRenderer.renderParts(err, context, "operator.plan.not_found",
                                     Map.of("id", TerminalSanitizer.sanitizeLine(planId == null ? "" : planId)));
                 return 1;
             }
-            return refuseRead(err, context.locale(), "plan", response);
+            return refuseRead(err, context, "plan", response);
         }
         throw new OperatorRefusedException("plan " + planId, response);
     }
@@ -365,7 +360,7 @@ public final class PlanCommand implements Callable<Integer> {
             return 0;
         }
         if (response.status() == 404) {
-            return refuseRead(err, context.locale(), "plan", response);
+            return refuseRead(err, context, "plan", response);
         }
         throw new OperatorRefusedException("plan activity " + planId + " " + activity, response);
     }
@@ -425,8 +420,14 @@ public final class PlanCommand implements Callable<Integer> {
      */
     private @Nullable Integer runFullScreen(PrintWriter out) throws IOException {
         if (planId == null || planId.isBlank() || print || all || depth != null || activity != null
-                            || tokens || components || watch || changes || changesFile != null
-                            || !context.isInteractiveTerminal()) {
+                            || tokens || components || watch || changes || changesFile != null) {
+            return null;
+        }
+        if (!context.isInteractiveTerminal()) {
+            // The view was asked for and cannot open: the reason is said once the plan was read, as
+            // `plans` and `projects` say it (15-overview.adoc, a view that cannot open).
+            pendingUnavailable = FullScreenAvailability.refused(FullScreenAvailability.Reason.NON_INTERACTIVE);
+            pendingUnavailableColumns = 0;
             return null;
         }
         Terminal terminal = null;
@@ -492,7 +493,8 @@ public final class PlanCommand implements Callable<Integer> {
         var locale = context.clientEnvironment().locale();
         var response = runtime.send(HttpRequest.get(PlanChangesRoutes.plan(planId).list()));
         if (response.status() == 404) {
-            RefusalRenderer.render(spec.commandLine().getErr(), locale, new OperatorRefusedException("plan changes", response));
+            RefusalRenderer.render(spec.commandLine().getErr(), context,
+                                new OperatorRefusedException("plan changes", response));
             return 1;
         }
         if (response.status() != 200) {
@@ -554,8 +556,8 @@ public final class PlanCommand implements Callable<Integer> {
 
     private int noSuchFile(String locale) {
         var err = spec.commandLine().getErr();
-        err.println(MessageCatalogue.format(locale, "plan.changes.file_not_found",
-                            Map.of("path", OutputSafety.stripControlSequences(changesFile))));
+        err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "plan.changes.file_not_found",
+                            Map.of("path", OutputSafety.stripControlSequences(changesFile)))));
         err.flush();
         return 1;
     }
@@ -672,7 +674,8 @@ public final class PlanCommand implements Callable<Integer> {
                             ? Map.<String, Object>of(KEY_SIGNAL, sig, KEY_VALUE, offTrack.value(),
                             "threshold", offTrack.threshold(), "action", action)
                             : Map.<String, Object>of(KEY_SIGNAL, sig, "action", action);
-        out.println("  " + MessageCatalogue.format(locale, key, args));
+        out.println("  " + OperatorStyle.paintWarning(MessageCatalogue.format(locale, key, args),
+                            OperatorStyle.of(context)));
     }
 
     /**
@@ -680,7 +683,7 @@ public final class PlanCommand implements Callable<Integer> {
      * @param locale the interface locale
      * @return the pull request part of the tree's head line, empty when the plan has none
      */
-    private static String pullRequestSuffix(ProcessTree tree, String locale) {
+    private static String pullRequestSuffix(OperatorContext context, ProcessTree tree, String locale) {
         var number = tree.pullRequestNumber();
         if (number == null) {
             return "";
@@ -688,7 +691,7 @@ public final class PlanCommand implements Callable<Integer> {
         var url = tree.pullRequestUrl();
         var urlPart = url != null ? " " + OutputSafety.stripControlSequences(url) : "";
         return Glyphs.SEP + MessageCatalogue.format(locale, "operator.plan.tree.pull_request",
-                            Map.of("number", number)) + urlPart;
+                            Map.of("number", OperatorStyle.link(context, url, String.valueOf(number)))) + urlPart;
     }
 
     private void printProcessTree(PrintWriter out, ProcessTree tree) {
@@ -707,7 +710,7 @@ public final class PlanCommand implements Callable<Integer> {
 
         var locale = context.clientEnvironment().locale();
         var durationStr = tree.durationSeconds() > 0 ? Glyphs.SEP + Display.duration(locale, tree.durationSeconds()) : "";
-        var prStr = pullRequestSuffix(tree, locale);
+        var prStr = pullRequestSuffix(context, tree, locale);
         out.printf("%s" + Glyphs.SEP + "%s" + Glyphs.SEP + "%s%s%s%n",
                             planStr,
                             OutputSafety.stripControlSequences(tree.currentPhase()),
@@ -717,25 +720,25 @@ public final class PlanCommand implements Callable<Integer> {
 
         if (!projectStr.isEmpty()) {
             if (epicStr != null && !epicStr.isEmpty()) {
-                out.printf("  %s" + Glyphs.SEP + "%s %-20s %s%n",
+                out.printf("  %s" + Glyphs.SEP + "%s %s %s%n",
                                     MessageCatalogue.format(locale, "operator.plan.tree.context",
                                                         Map.of(KEY_PROJECT, projectStr)),
                                     MessageCatalogue.format(locale, "common.kind.epic", Map.of()),
-                                    epicStr,
+                                    AsciiOutput.pad(out, epicStr, 20),
                                     MessageCatalogue.format(locale, "operator.plan.tree.hint_project_epic",
                                                         Map.of(KEY_PROJECT, projectStr, "epic", epicStr)));
             } else {
                 out.printf("  %s%s%n",
                                     MessageCatalogue.format(locale, "operator.plan.tree.context",
-                                                        Map.of(KEY_PROJECT, String.format("%-35s", projectStr))),
+                                                        Map.of(KEY_PROJECT, AsciiOutput.pad(out, projectStr, 35))),
                                     MessageCatalogue.format(locale, "operator.plan.tree.hint_project",
                                                         Map.of(KEY_PROJECT, projectStr)));
             }
         }
 
-        out.printf("  %s   %-25s %s%n",
+        out.printf("  %s   %s %s%n",
                             MessageCatalogue.format(locale, "operator.plan.tree.tokens_so_far", Map.of()),
-                            formatTokens(tree.tokensSoFar(), locale),
+                            AsciiOutput.pad(out, formatTokens(tree.tokensSoFar(), locale), 25),
                             MessageCatalogue.format(locale, "operator.plan.tree.tokens_hint",
                                                 Map.of("plan", planStr)));
 
@@ -862,11 +865,13 @@ public final class PlanCommand implements Callable<Integer> {
     private void renderNode(PrintWriter out, ProcessNode node, int level, TreeColumns columns) {
         var indent = "  ".repeat(level);
         var stateEnum = NodeState.fromValue(node.state());
-        var glyph = Glyphs.stateGlyph(stateEnum);
+        // The sign comes from the table the writer writes in, so the plain signs stay distinct
+        // (not in plan `.`, not taken `-`) and the cell is measured as written.
+        var glyph = Glyphs.stateGlyph(stateEnum, AsciiOutput.isConverting(out));
         var locale = context.clientEnvironment().locale();
 
         if (node.pruneReason() != null || stateEnum == NodeState.NOT_IN_PLAN) {
-            printNodeNotInPlan(out, locale, indent, glyph, node);
+            printNodeNotInPlan(out, locale, indent, signCell(out, null, glyph), node);
             return;
         }
 
@@ -880,7 +885,7 @@ public final class PlanCommand implements Callable<Integer> {
         }
         var titleCol = kindPrefix.isEmpty() ? title : kindPrefix + " " + title;
 
-        printRow(out, indent, paintState(OperatorStyle.stateRole(stateEnum.value()), glyph), stateCol,
+        printRow(out, indent, signCell(out, OperatorStyle.stateRole(stateEnum.value()), glyph), stateCol,
                             titleCol, nodeInfo(node, stateEnum, locale));
 
         if ((level + 1) <= maxDepth && !node.leafTasks().isEmpty()) {
@@ -942,8 +947,8 @@ public final class PlanCommand implements Callable<Integer> {
         var locale = context.clientEnvironment().locale();
         var taskIndent = "  ".repeat(level);
         for (var task : tasks) {
-            var taskGlyph = paintState(OperatorStyle.stateRole(task.status()),
-                                PlanViewLevel.taskGlyph(task.status()));
+            var taskGlyph = signCell(out, OperatorStyle.stateRole(task.status()),
+                                PlanViewLevel.taskGlyph(task.status(), AsciiOutput.isConverting(out)));
             var taskStateCol = AsciiOutput.pad(out, PlanViewFormatting.shortTaskState(locale, task.status()),
                                 stateWidth);
             var taskDesc = OutputSafety.stripControlSequences(task.taskId() + " (" + task.role() + ")");
@@ -968,8 +973,8 @@ public final class PlanCommand implements Callable<Integer> {
     private void printLeafJob(PrintWriter out, LeafJob job, int level, int stateWidth) {
         var locale = context.clientEnvironment().locale();
         var jobIndent = "  ".repeat(level);
-        var jobGlyph = paintState(OperatorStyle.stateRole(job.status()),
-                            PlanViewLevel.taskGlyph(job.status()));
+        var jobGlyph = signCell(out, OperatorStyle.stateRole(job.status()),
+                            PlanViewLevel.taskGlyph(job.status(), AsciiOutput.isConverting(out)));
         var jobStateCol = AsciiOutput.pad(out, PlanViewFormatting.shortTaskState(locale, job.status()), stateWidth);
         var jobDesc = MessageCatalogue.format(locale, "plan.node.kind.job", Map.of())
                             + OutputSafety.stripControlSequences(" (" + job.kind() + ")");
@@ -987,6 +992,22 @@ public final class PlanCommand implements Callable<Integer> {
         }
         printRow(out, jobIndent, jobGlyph, jobStateCol, jobDesc,
                             String.join(Glyphs.SEP, jobInfoParts));
+    }
+
+    /**
+     * @param out   the writer the row is printed on
+     * @param role  the colour role of the state, or {@code null}
+     * @param glyph the sign of the state, in the table the writer writes in
+     * @return the painted sign, padded to the widest sign of that table: the plain sign of a running
+     *         node takes two cells, and the rows of the other states stay in its column
+     */
+    private String signCell(PrintWriter out, Style.@Nullable Role role, String glyph) {
+        var converting = AsciiOutput.isConverting(out);
+        int width = 0;
+        for (var state : NodeState.values()) {
+            width = Math.max(width, AsciiOutput.cells(out, Glyphs.stateGlyph(state, converting)));
+        }
+        return paintState(role, glyph) + " ".repeat(Math.max(0, width - AsciiOutput.cells(out, glyph)));
     }
 
     /**
@@ -1008,11 +1029,8 @@ public final class PlanCommand implements Callable<Integer> {
 
     private static void printRow(PrintWriter out, String indent, String glyph, String stateCol, String titleCol,
                         String info) {
-        if (!info.isEmpty()) {
-            out.printf(NODE_ROW_WITH_INFO, indent, glyph, stateCol, titleCol, info);
-        } else {
-            out.printf(NODE_ROW, indent, glyph, stateCol, titleCol);
-        }
+        var row = indent + glyph + " " + stateCol + " ";
+        out.println(info.isEmpty() ? row + titleCol : row + AsciiOutput.pad(out, titleCol, TITLE_COLUMN) + " " + info);
     }
 
     static String formatTokens(ProcessTokens tokens, String locale) {
@@ -1074,7 +1092,7 @@ public final class PlanCommand implements Callable<Integer> {
 
     @Command(name = "add", description = "Starts a plan from its sources.")
     @OperatorVerb
-    static final class AddCommand implements Callable<Integer> {
+    static final class AddCommand implements Callable<Integer>, ChecksItsLine {
         @Spec
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
@@ -1082,36 +1100,46 @@ public final class PlanCommand implements Callable<Integer> {
         @Mixin
         ActionSupport.CommonAddOptions common = new ActionSupport.CommonAddOptions();
 
-        @Option(names = "--document", description = "Input documents")
+        @Option(names = "--document", descriptionKey = "operator.add.option.document",
+                            description = HelpTexts.ADD_DOCUMENT)
         List<String> documents = new ArrayList<>();
 
-        @Option(names = "--by-others", description = "The documents are written by others")
+        @Option(names = "--by-others", descriptionKey = "operator.add.option.by_others",
+                            description = HelpTexts.ADD_BY_OTHERS)
         boolean byOthers;
 
-        @Option(names = "--issue", description = "Input issue URL or number")
+        @Option(names = "--issue", descriptionKey = "operator.add.option.issue",
+                            description = HelpTexts.ADD_ISSUE)
         List<String> issues = new ArrayList<>();
 
-        @Option(names = "--lesson", description = "Input lesson ID")
+        @Option(names = "--lesson", descriptionKey = "plan.add.option.lesson",
+                            description = "Id of the lesson the plan starts from")
         @Nullable
         String lesson;
 
-        @Option(names = "--local-changes", description = "Include local changes as source")
+        @Option(names = "--local-changes", descriptionKey = "plan.add.option.local_changes",
+                            description = "Take the local changes as a source")
         boolean localChanges;
 
-        @Option(names = "--pull-request", description = "Pull request source")
+        @Option(names = "--pull-request", descriptionKey = "plan.add.option.pull_request",
+                            description = "The pull request the plan starts from, as URL or number")
         @Nullable
         String pullRequest;
 
-        @Option(names = "--copy", description = "Copy input documents")
+        @Option(names = "--copy", descriptionKey = "operator.add.option.copy",
+                            description = HelpTexts.ADD_COPY)
         boolean copy;
 
-        @Option(names = "--move", description = "Move input documents")
+        @Option(names = "--move", descriptionKey = "operator.add.option.move",
+                            description = HelpTexts.ADD_MOVE)
         boolean move;
 
-        @Option(names = "--no-input", description = "Stop on missing required input")
+        @Option(names = "--no-input", descriptionKey = HelpTexts.NO_INPUT_KEY,
+                            description = HelpTexts.NO_INPUT)
         boolean noInput;
 
-        @Option(names = "--entry", description = "Continue starting an open entry")
+        @Option(names = "--entry", descriptionKey = "operator.add.option.entry",
+                            description = HelpTexts.ADD_ENTRY)
         @Nullable
         String entryId;
 
@@ -1120,7 +1148,13 @@ public final class PlanCommand implements Callable<Integer> {
         }
 
         @Override
+        public void refuseTheLine() {
+            StartDialogue.refuseContradiction(context, spec, copy && move, byOthers, documents);
+        }
+
+        @Override
         public Integer call() throws IOException {
+            refuseTheLine();
             context.gate().verify();
             var answers = new StartAnswers()
                                 .withProject(common.project)
@@ -1137,8 +1171,7 @@ public final class PlanCommand implements Callable<Integer> {
             answers.move = move;
             answers.noInput = noInput;
             answers.entryId = entryId;
-            return StartDialogue.run(context, spec.commandLine().getOut(), spec.commandLine().getErr(),
-                                EntryKind.PLAN, answers);
+            return StartDialogue.run(context, spec, EntryKind.PLAN, answers);
         }
     }
 
@@ -1149,19 +1182,23 @@ public final class PlanCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Plan ID")
+        @Parameters(index = "0", descriptionKey = HelpTexts.PLAN_ID_KEY, description = HelpTexts.PLAN_ID)
         String planId = "";
 
-        @Option(names = "--now", description = "Pause immediately")
+        @Option(names = "--now", descriptionKey = "plan.pause.option.now",
+                            description = "Pause at once, without waiting for the running task")
         boolean now;
 
-        @Option(names = "--after-task", description = "Pause after current task")
+        @Option(names = "--after-task", descriptionKey = "plan.pause.option.after_task",
+                            description = "Pause when the running task is done")
         boolean afterTask;
 
-        @Option(names = "--after-phase", description = "Pause after current phase")
+        @Option(names = "--after-phase", descriptionKey = "plan.pause.option.after_phase",
+                            description = "Pause when the running phase is done")
         boolean afterPhase;
 
-        @Option(names = "--no-input", description = "Non-interactive mode")
+        @Option(names = "--no-input", descriptionKey = HelpTexts.NO_INPUT_KEY,
+                            description = HelpTexts.NO_INPUT)
         boolean noInput;
 
         PauseCommand(OperatorContext context) {
@@ -1170,11 +1207,9 @@ public final class PlanCommand implements Callable<Integer> {
 
         @Override
         public Integer call() throws IOException {
-            if (ActionSupport.contradicts(context, spec, now, afterTask, ActionSupport.FlagPair.NOW_OR_TASK)
-                                || ActionSupport.contradicts(context, spec, now, afterPhase, ActionSupport.FlagPair.NOW_OR_PHASE)
-                                || ActionSupport.contradicts(context, spec, afterTask, afterPhase, ActionSupport.FlagPair.TASK_OR_PHASE)) {
-                return ActionSupport.EXIT_USAGE;
-            }
+            ActionSupport.refuseBoth(context, spec, now, afterTask, ActionSupport.FlagPair.NOW_OR_TASK);
+            ActionSupport.refuseBoth(context, spec, now, afterPhase, ActionSupport.FlagPair.NOW_OR_PHASE);
+            ActionSupport.refuseBoth(context, spec, afterTask, afterPhase, ActionSupport.FlagPair.TASK_OR_PHASE);
             return WorkActionDialogue.verb(context, ActionSupport.prompt(context, spec, noInput), KIND, planId, "pause",
                                 WorkActionDialogue.Answers.pauseAt(point()));
         }
@@ -1198,7 +1233,7 @@ public final class PlanCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Plan ID")
+        @Parameters(index = "0", descriptionKey = HelpTexts.PLAN_ID_KEY, description = HelpTexts.PLAN_ID)
         String planId = "";
 
         StartCommand(OperatorContext context) {
@@ -1220,7 +1255,7 @@ public final class PlanCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Plan ID")
+        @Parameters(index = "0", descriptionKey = HelpTexts.PLAN_ID_KEY, description = HelpTexts.PLAN_ID)
         String planId = "";
 
         FindingsCommand(OperatorContext context) {
@@ -1249,7 +1284,7 @@ public final class PlanCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Plan ID")
+        @Parameters(index = "0", descriptionKey = HelpTexts.PLAN_ID_KEY, description = HelpTexts.PLAN_ID)
         String planId = "";
 
         WatchesCommand(OperatorContext context) {
@@ -1323,10 +1358,11 @@ public final class PlanCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Plan ID")
+        @Parameters(index = "0", descriptionKey = HelpTexts.PLAN_ID_KEY, description = HelpTexts.PLAN_ID)
         String planId = "";
 
-        @Option(names = "--no-input", description = "Ask nothing")
+        @Option(names = "--no-input", descriptionKey = HelpTexts.NO_INPUT_CHAT_KEY,
+                            description = HelpTexts.NO_INPUT_CHAT)
         boolean noInput;
 
         ChatCommand(OperatorContext context) {
@@ -1347,18 +1383,26 @@ public final class PlanCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Plan ID")
+        @Parameters(index = "0", descriptionKey = HelpTexts.PLAN_ID_KEY, description = HelpTexts.PLAN_ID)
         String planId = "";
 
-        @Option(names = "--tokens", description = "Show tokens breakdown")
+        @Option(names = "--tokens", descriptionKey = "plan.report.option.tokens",
+                            description = "Show the tokens by phase, role and model")
         boolean tokens;
 
-        @Option(names = "--components", description = "Show raw token components")
+        @Option(names = "--components", descriptionKey = "plan.option.components",
+                            description = "Show raw token components")
         boolean components;
 
-        private static final String FMT_14S = "  %-14s %s%n";
-        private static final String FMT_INDENT = "                 %s%n";
-        private static final String DETAIL_INDENT = "                   ";
+        /** The fewest cells of the label column, as the design draws it; a longer label widens it. */
+        private static final int LABEL_COLUMN = 14;
+        private static final String LABEL_DELIVERABLES = "report.completion.deliverables";
+        private static final String LABEL_TOKENS = "report.completion.tokens";
+        private static final List<String> LABEL_KEYS = List.of("report.completion.outcome",
+                            "report.completion.reason", "report.completion.ran", LABEL_DELIVERABLES,
+                            "report.completion.replanning", "report.completion.decisions",
+                            "report.completion.own_calls", "report.completion.change_map",
+                            LABEL_TOKENS, "report.completion.coverage", "report.completion.waste");
         private static final String NO_PAUSE = "none";
         private static final String KEY_STATE = "state";
 
@@ -1382,13 +1426,14 @@ public final class PlanCommand implements Callable<Integer> {
                     // Ignore unparseable 409 body
                 }
                 var err = spec.commandLine().getErr();
-                err.println(MessageCatalogue.format(context.locale(), "operator.reports.not_ended",
-                                    Map.of("plan", planId, KEY_STATE, stateWord(context.locale(), state))));
+                err.println(OperatorStyle.refused(MessageCatalogue.format(context.locale(), "operator.reports.not_ended",
+                                    Map.of("plan", planId, KEY_STATE, stateWord(context.locale(), state)))));
                 err.flush();
                 return 1;
             }
             if (response.status() == 404) {
-                RefusalRenderer.render(spec.commandLine().getErr(), context.locale(), new OperatorRefusedException("plan", response));
+                RefusalRenderer.render(spec.commandLine().getErr(), context,
+                                    new OperatorRefusedException("plan", response));
                 return 1;
             }
             if (response.status() == 200) {
@@ -1442,8 +1487,7 @@ public final class PlanCommand implements Callable<Integer> {
             out.flush();
         }
 
-        private static void printReportHeader(PrintWriter out, PlanCompletionReport report, String locale,
-                            Clock clock) {
+        private void printReportHeader(PrintWriter out, PlanCompletionReport report, String locale, Clock clock) {
             var headParts = new ArrayList<String>();
             headParts.add(ConsoleNotice.stripControlSequences(report.planId()));
             var reportTitle = MessageCatalogue.get(locale, "report.completion.open");
@@ -1453,7 +1497,7 @@ public final class PlanCommand implements Callable<Integer> {
             headParts.add(reportTitle);
             headParts.add(ConsoleNotice.stripControlSequences(PlanCompletionLevel.formatOutcome(locale, report.outcome())));
             if (report.pullRequestNumber() != null) {
-                headParts.add("#" + report.pullRequestNumber());
+                headParts.add(OperatorStyle.link(context, report.pullRequestUrl(), "#" + report.pullRequestNumber()));
             }
             var ended = PlanCompletionLevel.endedText(report, locale, clock);
             headParts.add(ended != null && !ended.isBlank()
@@ -1472,22 +1516,22 @@ public final class PlanCommand implements Callable<Integer> {
                                 : MessageCatalogue.format(locale, "report.completion.from", Map.of(KEY_PROJECT, project));
             var planRef = MessageCatalogue.format(locale, "report.completion.plan_ref", Map.of(
                                 "plan", ConsoleNotice.stripControlSequences(report.planId())));
-            out.printf("  %-50s %s%n", path, planRef);
+            out.println("  " + AsciiOutput.pad(out, path, 50) + " " + planRef);
 
             var outcomeDesc = report.terminalReason() != null ? report.terminalReason() : report.outcome();
-            out.printf(FMT_14S, text(locale, "report.completion.outcome"),
+            labelRow(out, locale, text(locale, "report.completion.outcome"),
                                 ConsoleNotice.stripControlSequences(outcomeDesc));
             if (report.pullRequestUrl() != null && !report.pullRequestUrl().isBlank()) {
-                out.printf(FMT_14S, "", ConsoleNotice.stripControlSequences(report.pullRequestUrl()));
+                labelRow(out, locale, "", ConsoleNotice.stripControlSequences(report.pullRequestUrl()));
             }
 
             var reason = report.reason() != null && !report.reason().isBlank()
                                 ? report.reason()
                                 : MessageCatalogue.format(locale, "common.none", Map.of());
-            out.printf(FMT_14S, text(locale, "report.completion.reason"), ConsoleNotice.stripControlSequences(reason));
+            labelRow(out, locale, text(locale, "report.completion.reason"), ConsoleNotice.stripControlSequences(reason));
 
             if (ran != null) {
-                out.printf(FMT_14S, text(locale, "report.completion.ran"), ran);
+                labelRow(out, locale, text(locale, "report.completion.ran"), ran);
             }
         }
 
@@ -1523,19 +1567,21 @@ public final class PlanCommand implements Callable<Integer> {
 
         private static void printDeliverables(PrintWriter out, List<DeliverableSummary> deliverables, String locale) {
             if (deliverables.isEmpty()) {
-                out.printf(FMT_14S, text(locale, "report.completion.deliverables"),
+                labelRow(out, locale, text(locale, LABEL_DELIVERABLES),
                                     // The report carries no phase the plan ended in, so none is named.
                                     MessageCatalogue.format(locale, "report.completion.deliverables_none_no_phase",
                                                         Map.of()));
             } else {
                 long doneCount = deliverables.stream().filter(d -> "done".equalsIgnoreCase(d.state())).count();
-                out.printf(FMT_14S, text(locale, "report.completion.deliverables"),
+                labelRow(out, locale, text(locale, LABEL_DELIVERABLES),
                                     MessageCatalogue.format(locale, "report.completion.deliverables_done", Map.of(
                                                         "done", doneCount,
                                                         KEY_TOTAL, deliverables.size())));
-                for (var deliv : deliverables) {
-                    var stateStr = Display.word(locale, "task", deliv.state());
-                    out.printf("                   %-5s %s%n", stateStr, ConsoleNotice.stripControlSequences(deliv.name()));
+                var states = deliverables.stream().map(deliv -> Display.word(locale, "task", deliv.state())).toList();
+                int stateWidth = Math.max(5, PrintedColumns.width(out, states));
+                for (int index = 0; index < deliverables.size(); index++) {
+                    out.println(detailIndent(out, locale) + AsciiOutput.pad(out, states.get(index), stateWidth) + " "
+                                        + ConsoleNotice.stripControlSequences(deliverables.get(index).name()));
                 }
             }
         }
@@ -1548,7 +1594,7 @@ public final class PlanCommand implements Callable<Integer> {
                                                         "trigger", ConsoleNotice.stripControlSequences(first.trigger()),
                                                         "time", ConsoleNotice.stripControlSequences(first.time()),
                                                         "change", ConsoleNotice.stripControlSequences(first.change())));
-                out.printf(FMT_14S, text(locale, "report.completion.replanning"), repSummary);
+                labelRow(out, locale, text(locale, "report.completion.replanning"), repSummary);
             }
         }
 
@@ -1556,7 +1602,8 @@ public final class PlanCommand implements Callable<Integer> {
             if (decisionRecords.isEmpty()) {
                 return;
             }
-            out.printf("  %-14s %d%n", text(locale, "report.completion.decisions"), decisionRecords.size());
+            labelRow(out, locale, text(locale, "report.completion.decisions"),
+                                String.valueOf(decisionRecords.size()));
             for (var d : decisionRecords) {
                 // A decision is its id and its question, and below them, indented to the question,
                 // the answer with who gave it and where (24-reports.adoc).
@@ -1564,8 +1611,8 @@ public final class PlanCommand implements Callable<Integer> {
                 var question = d.question() != null && !d.question().isBlank()
                                     ? " " + ConsoleNotice.stripControlSequences(d.question())
                                     : "";
-                out.println(DETAIL_INDENT + id + question);
-                out.println(DETAIL_INDENT + " ".repeat(TuiLayout.displayWidth(id) + 1)
+                out.println(detailIndent(out, locale) + id + question);
+                out.println(detailIndent(out, locale) + " ".repeat(AsciiOutput.cells(out, id) + 1)
                                     + PlanCompletionLevel.answerLine(d, locale));
             }
         }
@@ -1574,13 +1621,16 @@ public final class PlanCommand implements Callable<Integer> {
             if (ownCalls.isEmpty()) {
                 return;
             }
-            out.printf("  %-14s %d%n", text(locale, "report.completion.own_calls"), ownCalls.size());
+            labelRow(out, locale, text(locale, "report.completion.own_calls"), String.valueOf(ownCalls.size()));
+            int kindWidth = Math.max(19, PrintedColumns.width(out,
+                                ownCalls.stream().map(ownCall -> ownCallKind(ownCall.kind(), locale)).toList()));
+            var indent = detailIndent(out, locale);
             for (var ownCall : ownCalls) {
-                var kind = ownCallKind(ownCall.kind(), locale);
+                var kind = AsciiOutput.pad(out, ownCallKind(ownCall.kind(), locale), kindWidth);
                 var description = ConsoleNotice.stripControlSequences(ownCall.description());
                 var judgment = ownCallJudgment(ownCall, locale);
                 if (hasOwnCallDetails(ownCall)) {
-                    out.printf("                   %-19s %s%n", kind, description);
+                    out.println(indent + kind + " " + description);
                     var details = new ArrayList<String>();
                     if (ownCall.limit() != null && !ownCall.limit().isBlank()) {
                         details.add(MessageCatalogue.format(locale, "report.completion.own_call_limit",
@@ -1591,9 +1641,9 @@ public final class PlanCommand implements Callable<Integer> {
                                             Map.of("condition", ConsoleNotice.stripControlSequences(ownCall.endsWhen()))));
                     }
                     details.add(judgment);
-                    out.printf("                   %-19s %s%n", "", String.join(Glyphs.SEP, details));
+                    out.println(indent + " ".repeat(kindWidth) + " " + String.join(Glyphs.SEP, details));
                 } else {
-                    out.printf("                   %-19s %s" + Glyphs.SEP + "%s%n", kind, description, judgment);
+                    out.println(indent + kind + " " + description + Glyphs.SEP + judgment);
                 }
             }
         }
@@ -1634,9 +1684,9 @@ public final class PlanCommand implements Callable<Integer> {
                 value += Glyphs.SEP + MessageCatalogue.format(locale, "report.completion.change_map_cause",
                                     Map.of("cause", ConsoleNotice.stripControlSequences(changeMap.cause())));
             }
-            out.printf(FMT_14S, text(locale, "report.completion.change_map"), value);
+            labelRow(out, locale, text(locale, "report.completion.change_map"), value);
             for (var line : changeMap.diagram().split("\n", -1)) {
-                out.printf("                   %s%n", ConsoleNotice.stripControlSequences(line));
+                out.println(detailIndent(out, locale) + ConsoleNotice.stripControlSequences(line));
             }
         }
 
@@ -1644,22 +1694,22 @@ public final class PlanCommand implements Callable<Integer> {
             var totalSplit = TokenFormat.formatSplit(usage.total(), usage.input(), usage.output(), usage.floor(), locale);
             if (showTokens) {
                 // The total carries its label as every other row does (24-reports.adoc).
-                out.printf(FMT_14S, text(locale, "report.completion.tokens"), ran != null
+                labelRow(out, locale, text(locale, LABEL_TOKENS), ran != null
                                     ? MessageCatalogue.format(locale, "report.completion.tokens_value",
                                     Map.of(KEY_TOKENS, totalSplit, KEY_DURATION, ran))
                                     : totalSplit);
                 printTokensDetail(out, usage, planId, showComponents, locale);
             } else {
-                out.printf(FMT_14S, text(locale, "report.completion.tokens"), totalSplit + Glyphs.SEP + (ran != null ? ran : ""));
+                labelRow(out, locale, text(locale, LABEL_TOKENS), totalSplit + Glyphs.SEP + (ran != null ? ran : ""));
                 var covText = MessageCatalogue.format(locale, "report.completion.tokens_scope", Map.of(
                                     "workers", usage.workersCount(),
                                     "models", usage.modelsCount(),
                                     "coverage", MessageCatalogue.format(locale, "report.completion.tasks_measured", Map.of(
                                                         KEY_COUNT, usage.tasksMeasured(),
                                                         KEY_TOTAL, usage.tasksTotal()))));
-                out.printf(FMT_INDENT, covText);
+                valueRow(out, locale, covText);
                 var hint = MessageCatalogue.format(locale, "operator.reports.tokens_hint", Map.of("plan", planId));
-                out.printf(FMT_INDENT, hint);
+                valueRow(out, locale, hint);
             }
         }
 
@@ -1684,7 +1734,7 @@ public final class PlanCommand implements Callable<Integer> {
                                 + unmeasuredReason(usage.unmeasuredReason(), locale)
                                 : MessageCatalogue.format(locale, "report.tokens.all_measured",
                                 Map.of(KEY_TOTAL, usage.tasksTotal()));
-            out.printf(FMT_14S, text(locale, "report.completion.coverage"), coverage);
+            labelRow(out, locale, text(locale, "report.completion.coverage"), coverage);
 
             printBreakdown(out, "  " + text(locale, "report.completion.by_phase"), usage.byPhase(), 10, false, showComponents, locale);
             printBreakdown(out, "  " + text(locale, "report.completion.by_role"), usage.byRole(), 13, true, showComponents, locale);
@@ -1692,7 +1742,7 @@ public final class PlanCommand implements Callable<Integer> {
             printWaste(out, usage, locale);
 
             if (!showComponents) {
-                out.printf(FMT_INDENT, MessageCatalogue.format(locale, "operator.reports.components_hint",
+                valueRow(out, locale, MessageCatalogue.format(locale, "operator.reports.components_hint",
                                     Map.of("plan", planId)));
             }
         }
@@ -1702,27 +1752,59 @@ public final class PlanCommand implements Callable<Integer> {
                 return;
             }
             out.println(header);
+            var indent = " ".repeat(valueIndent(out, locale).length() - 2);
+            int width = Math.max(nameWidth, PrintedColumns.width(out,
+                                items.stream().map(item -> ConsoleNotice.stripControlSequences(item.name())).toList()));
+            int pinWidth = Math.max(26, PrintedColumns.width(out, items.stream().map(ReportCommand::formatPin).toList()));
             for (var item : items) {
                 var val = TokenFormat.formatSplit(item.total(), item.input(), item.output(), item.floor(), locale);
                 var unmeasuredItem = item.unmeasured() > 0
                                     ? "   " + MessageCatalogue.format(locale, "report.tokens.unmeasured",
                                     Map.of(KEY_COUNT, item.unmeasured()))
                                     : "";
-                var paddedName = padRight(ConsoleNotice.stripControlSequences(item.name()), nameWidth);
+                var paddedName = AsciiOutput.pad(out, ConsoleNotice.stripControlSequences(item.name()), width);
                 if (isRole) {
-                    var pin = formatPin(item);
-                    out.printf("               %s %-26s %s%s%n", paddedName, pin, val, unmeasuredItem);
+                    out.println(indent + paddedName + " " + AsciiOutput.pad(out, formatPin(item), pinWidth) + " " + val
+                                        + unmeasuredItem);
                 } else {
-                    out.printf("               %s %s%s%n", paddedName, val, unmeasuredItem);
+                    out.println(indent + paddedName + " " + val + unmeasuredItem);
                 }
                 if (showComponents && item.components() != null) {
-                    out.printf(FMT_INDENT, formatComponents(item.components(), locale));
+                    valueRow(out, locale, formatComponents(item.components(), locale));
                 }
             }
         }
 
-        private static String padRight(String s, int width) {
-            return padCell(s, width);
+        /**
+         * @return the cells of the label column: the design's, or those of the longest label of the
+         *         language as the writer writes it
+         */
+        private static int labelWidth(PrintWriter out, String locale) {
+            int width = LABEL_COLUMN;
+            for (var key : LABEL_KEYS) {
+                width = Math.max(width, AsciiOutput.cells(out, text(locale, key)));
+            }
+            return width;
+        }
+
+        /** Prints a row of the report: its label in the label column, then its value. */
+        private static void labelRow(PrintWriter out, String locale, String label, String value) {
+            out.println("  " + AsciiOutput.pad(out, label, labelWidth(out, locale)) + " " + value);
+        }
+
+        /** @return the blanks before a row that continues below the values */
+        private static String valueIndent(PrintWriter out, String locale) {
+            return " ".repeat(labelWidth(out, locale) + 3);
+        }
+
+        /** Prints a row that continues below the values. */
+        private static void valueRow(PrintWriter out, String locale, String value) {
+            out.println(valueIndent(out, locale) + value);
+        }
+
+        /** @return the blanks before a detail below a value: two cells behind the value column */
+        private static String detailIndent(PrintWriter out, String locale) {
+            return valueIndent(out, locale) + "  ";
         }
 
         /**
@@ -1746,7 +1828,7 @@ public final class PlanCommand implements Callable<Integer> {
             if (usage.totalWasteTokens() <= 0 && usage.wasteRecords().isEmpty()) {
                 return;
             }
-            out.printf(FMT_14S, text(locale, "report.completion.waste"),
+            labelRow(out, locale, text(locale, "report.completion.waste"),
                                 MessageCatalogue.format(locale, "report.tokens.waste_value", Map.of(
                                                     KEY_TOKENS, TokenFormat.formatTokens(usage.totalWasteTokens(), false, locale),
                                                     "share", usage.wasteSharePercent(),
@@ -1756,24 +1838,20 @@ public final class PlanCommand implements Callable<Integer> {
             int labelWidth = 0;
             int amountWidth = 0;
             for (var w : usage.wasteRecords()) {
-                labelWidth = Math.max(labelWidth, TuiLayout.displayWidth(wasteLabel(locale, w.wasteClass())));
+                labelWidth = Math.max(labelWidth, AsciiOutput.cells(out, wasteLabel(locale, w.wasteClass())));
                 amountWidth = Math.max(amountWidth,
-                                    TuiLayout.displayWidth(TokenFormat.formatTokens(w.tokens(), false, locale)));
+                                    AsciiOutput.cells(out, TokenFormat.formatTokens(w.tokens(), false, locale)));
             }
             for (var w : usage.wasteRecords()) {
                 var extra = w.causeSummary() != null
                                     ? ConsoleNotice.stripControlSequences(w.causeSummary())
                                     : MessageCatalogue.format(locale, "report.completion.tasks_count",
                                     Map.of(KEY_COUNT, w.tasksCount()));
-                out.println(DETAIL_INDENT.substring(2)
-                                    + padCell(wasteLabel(locale, w.wasteClass()), labelWidth) + "   "
-                                    + padCell(TokenFormat.formatTokens(w.tokens(), false, locale), amountWidth) + "   "
-                                    + extra);
+                out.println(valueIndent(out, locale)
+                                    + AsciiOutput.pad(out, wasteLabel(locale, w.wasteClass()), labelWidth) + "   "
+                                    + AsciiOutput.pad(out, TokenFormat.formatTokens(w.tokens(), false, locale), amountWidth)
+                                    + "   " + extra);
             }
-        }
-
-        private static String padCell(String cell, int width) {
-            return cell + " ".repeat(Math.max(0, width - TuiLayout.displayWidth(cell)));
         }
 
         private static String wasteLabel(String locale, @Nullable String wasteClass) {
@@ -1813,32 +1891,36 @@ public final class PlanCommand implements Callable<Integer> {
         }
     }
 
-    @Command(name = "resolve", description = "Resolves what holds a plan (UC-CTL-4).")
+    @Command(name = "resolve", description = "Resolves what holds a plan.")
     @OperatorVerb
     static final class ResolveCommand implements Callable<Integer> {
         @Spec
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Plan ID")
+        @Parameters(index = "0", descriptionKey = HelpTexts.PLAN_ID_KEY, description = HelpTexts.PLAN_ID)
         String planId = "";
 
-        @Parameters(index = "1", arity = "0..1", description = "Hold ID; needed only where several things hold the plan")
+        @Parameters(index = "1", arity = "0..1", descriptionKey = "plan.resolve.parameter.hold_id",
+                            description = "Which hold to resolve, by its id; needed only where several things hold the plan")
         @Nullable
         String holdId;
 
-        @Option(names = "--act", description = "The act that resolves the hold; asked when it is missing")
+        @Option(names = "--act", descriptionKey = "plan.resolve.option.act",
+                            description = "The act that resolves the hold, one of those the hold offers; asked when it is missing")
         @Nullable
         String act;
 
-        @Option(names = "--reason", description = "Reason for an act that ends the plan")
+        @Option(names = "--reason", descriptionKey = "plan.resolve.option.reason",
+                            description = "Reason for an act that ends the plan")
         @Nullable
         String reason;
 
         @Mixin
         ActionSupport.PullRequestOptions pullRequest = new ActionSupport.PullRequestOptions();
 
-        @Option(names = "--no-input", description = "Ask nothing: stop at the first choice not given")
+        @Option(names = "--no-input", descriptionKey = HelpTexts.NO_INPUT_KEY,
+                            description = HelpTexts.NO_INPUT)
         boolean noInput;
 
         ResolveCommand(OperatorContext context) {
@@ -1847,18 +1929,16 @@ public final class PlanCommand implements Callable<Integer> {
 
         @Override
         public Integer call() throws IOException {
+            ActionSupport.refuseBoth(context, spec, pullRequest.closePr, pullRequest.keepPr,
+                                ActionSupport.FlagPair.PULL_REQUEST);
             context.gate().verify();
-            if (ActionSupport.contradicts(context, spec, pullRequest.closePr, pullRequest.keepPr,
-                                ActionSupport.FlagPair.PULL_REQUEST)) {
-                return ActionSupport.EXIT_USAGE;
-            }
             return HoldDialogue.verb(context, ActionSupport.prompt(context, spec, noInput), planId, holdId, act,
                                 WorkActionDialogue.Answers.ending(reason,
                                                     WorkActionDialogue.Answers.ofFlags(pullRequest.closePr, pullRequest.keepPr), null));
         }
     }
 
-    @Command(name = "settings", description = "Shows or changes a plan's own settings values (UC-CTL-5).")
+    @Command(name = "settings", description = "Shows or changes a plan's own settings values.")
     @OperatorVerb
     @ReadVerb
     static final class SettingsCommand implements Callable<Integer> {
@@ -1866,21 +1946,25 @@ public final class PlanCommand implements Callable<Integer> {
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
 
-        @Parameters(index = "0", description = "Plan ID")
+        @Parameters(index = "0", descriptionKey = HelpTexts.PLAN_ID_KEY, description = HelpTexts.PLAN_ID)
         String planId = "";
 
-        @Option(names = "--set", description = "Set aspect=value in the plan's overrides")
+        @Option(names = "--set", descriptionKey = "plan.settings.option.set",
+                            description = "Set <aspect>=<value> as the plan's own value; `plan settings <id>` lists the aspects")
         @Nullable
         String set;
 
-        @Option(names = "--remove", description = "Remove the plan's own value of an aspect")
+        @Option(names = "--remove", descriptionKey = "plan.settings.option.remove",
+                            description = "Remove the plan's own value of an aspect, so the level above applies again")
         @Nullable
         String remove;
 
-        @Option(names = "--yes", description = "Apply again although another client changed the value first")
+        @Option(names = {"-y", "--yes"}, descriptionKey = "plan.settings.option.yes",
+                            description = "Apply again although another client changed the value first")
         boolean yes;
 
-        @Option(names = "--no-input", description = "Stop instead of asking on a conflict")
+        @Option(names = "--no-input", descriptionKey = HelpTexts.NO_INPUT_CONFLICT_KEY,
+                            description = HelpTexts.NO_INPUT_CONFLICT)
         boolean noInput;
 
         SettingsCommand(OperatorContext context) {
@@ -1889,6 +1973,15 @@ public final class PlanCommand implements Callable<Integer> {
 
         @Override
         public Integer call() throws IOException {
+            if (set != null && remove != null) {
+                // The runtime takes one aspect per write against one revision: two would be no single change.
+                throw Usage.refuse(spec, context.locale(), "operator.plan.settings.set_or_remove", Map.of());
+            }
+            if (set != null && set.indexOf('=') < 0) {
+                // The line itself shows it: a usage error before the operator is checked or the plan read.
+                throw Usage.refuse(spec, context.clientEnvironment().locale(),
+                                    "operator.plan.settings.value_required", Map.of());
+            }
             if (set != null || remove != null) {
                 context.gate().verify();
             }
@@ -1907,13 +2000,6 @@ public final class PlanCommand implements Callable<Integer> {
                 value = null;
             } else {
                 var eq = set.indexOf('=');
-                if (eq < 0) {
-                    var err = spec.commandLine().getErr();
-                    err.println(MessageCatalogue.format(context.clientEnvironment().locale(),
-                                        "operator.plan.settings.value_required", Map.of()));
-                    err.flush();
-                    return 1;
-                }
                 aspect = set.substring(0, eq).trim();
                 value = set.substring(eq + 1).trim();
             }
@@ -1963,7 +2049,7 @@ public final class PlanCommand implements Callable<Integer> {
                 // A change another client overtook is refused: its line goes to stderr.
                 out.flush();
                 var err = spec.commandLine().getErr();
-                err.println(MessageCatalogue.format(locale, "common.conflict.changed", Map.of(KEY_VALUE, current)));
+                err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "common.conflict.changed", Map.of(KEY_VALUE, current))));
                 err.flush();
                 return 1;
             }
@@ -2013,13 +2099,15 @@ public final class PlanCommand implements Callable<Integer> {
             out.flush();
             var err = spec.commandLine().getErr();
             var reason = choiceReason(aspect, value);
+            var coded = refusal != null && refusal.code() != null;
             if (reason != null) {
-                err.println(reason);
+                // The refusal's own three lines carry the mark where the runtime sent a code.
+                err.println(coded ? reason : OperatorStyle.refused(reason));
             }
-            if (refusal != null && refusal.code() != null) {
-                RefusalRenderer.render(err, context.locale(), refusal);
+            if (coded) {
+                RefusalRenderer.render(err, context, refusal);
             } else if (reason == null) {
-                err.println(neutralLine(aspect, value));
+                err.println(OperatorStyle.refused(neutralLine(aspect, value)));
             }
             err.flush();
             return 1;
@@ -2094,12 +2182,19 @@ public final class PlanCommand implements Callable<Integer> {
             var locale = context.locale();
             out.println(OperatorStyle.of(context).paint(Style.Role.PLACE,
                                 MessageCatalogue.format(locale, "control.settings.title", Map.of("plan", planId))));
+            var rows = new ArrayList<List<String>>();
             for (var entry : settings.values()) {
                 var value = entry.value();
-                out.printf("  %-18s %-28s %s%n",
-                                    SettingNames.aspect(locale, entry.aspect()),
+                rows.add(List.of(SettingNames.aspect(locale, entry.aspect()),
                                     value == null ? Glyphs.EM_DASH : SettingNames.value(locale, entry.aspect(), value),
-                                    MessageCatalogue.format(locale, "control.settings.origin", Map.of("origin", entry.origin())));
+                                    MessageCatalogue.format(locale, "control.settings.origin",
+                                                        Map.of("origin", entry.origin()))));
+            }
+            int aspectWidth = Math.max(18, PrintedColumns.width(out, rows.stream().map(List::getFirst).toList()));
+            int valueWidth = Math.max(28, PrintedColumns.width(out, rows.stream().map(row -> row.get(1)).toList()));
+            for (var row : rows) {
+                out.println("  " + AsciiOutput.pad(out, row.get(0), aspectWidth) + " "
+                                    + AsciiOutput.pad(out, row.get(1), valueWidth) + " " + row.get(2));
             }
             for (var command : changeCommands(settings)) {
                 out.println(MessageCatalogue.format(locale, "operator.plan.settings.change", Map.of("command", command)));

@@ -67,7 +67,7 @@ import picocli.CommandLine.Spec;
  */
 @Command(name = "status", description = "Shows the runtime status; never starts the runtime.")
 @ReadVerb
-final class StatusCommand implements Callable<Integer> {
+final class StatusCommand implements Callable<Integer>, ChecksItsLine {
 
     /** The option path the refusals of the ended read name. */
     private static final String ENDED_READ = "status --ended";
@@ -98,7 +98,13 @@ final class StatusCommand implements Callable<Integer> {
     private static final String KEY_COUNT = "count";
     private static final String VERB = "status";
 
+    /** The cells of the title column of the ended work; a longer title moves only its own row. */
+    private static final int ENDED_TITLE_COLUMN = 30;
+
     private final OperatorContext context;
+
+    /** The cells a row of the needs list may take on the writer the status is printed on. */
+    private int room = Integer.MAX_VALUE;
 
     @Spec
     CommandSpec spec = CommandSpec.create();
@@ -107,11 +113,13 @@ final class StatusCommand implements Callable<Integer> {
                         description = "Prints the status as JSON.")
     boolean json;
 
-    @Option(names = "--project", description = "Target project ID")
+    @Option(names = "--project", descriptionKey = HelpTexts.PROJECT_OPTION_KEY,
+                        description = HelpTexts.PROJECT_OPTION)
     @Nullable
     String project;
 
-    @Option(names = {"--by"}, description = "Group by ('plan' or 'epic')")
+    @Option(names = {"--by"}, converter = ClosedSet.Grouping.class, completionCandidates = ClosedSet.Grouping.class,
+                        description = "Group by ('plan' or 'epic')")
     @Nullable
     String by;
 
@@ -121,21 +129,29 @@ final class StatusCommand implements Callable<Integer> {
     @Option(names = "--ended", description = "Show ended work as a tree")
     boolean ended;
 
-    @Option(names = "--watch", description = "Watch status updates")
+    @Option(names = "--watch", descriptionKey = HelpTexts.WATCH_VIEW_KEY, description = HelpTexts.WATCH_VIEW)
     boolean watch;
 
     StatusCommand(OperatorContext context) {
         this.context = context;
     }
 
+    /**
+     * Refuses {@code --watch} beside {@code --json}: a watch is a stream of frames, never one
+     * document, so the two cannot both be asked for: a usage error, printed as the error document.
+     */
+    @Override
+    public void refuseTheLine() {
+        if (json && watch) {
+            throw Usage.refuseDocument(spec, context.clientEnvironment().locale(), "operator.json.watch_conflict",
+                                Map.of());
+        }
+    }
+
     @Override
     public Integer call() throws IOException {
         var out = spec.commandLine().getOut();
-        if (json && watch) {
-            // A watch is a stream of frames, never one document: the two cannot both be asked for.
-            throw new OperatorRefusedException(MessageCatalogue.format(context.clientEnvironment().locale(),
-                                "operator.json.watch_conflict", Map.of()));
-        }
+        refuseTheLine();
         var runtimeRecord = RuntimeRecord.read(context.paths().runtimeRecord());
         if (runtimeRecord.isEmpty() || !runtimeRecord.get().processAlive()) {
             return notRunning();
@@ -168,7 +184,7 @@ final class StatusCommand implements Callable<Integer> {
         }
 
         if (watch) {
-            return PrintedWatch.follow(context, out, "status --watch", PrintedWatch::changesStatus,
+            return PrintedWatch.follow(context, new PrintedWatch.Streams(out, spec.commandLine().getErr()), "status --watch", PrintedWatch::changesStatus,
                                 () -> printWhole(out, null));
         }
         printWhole(out, status);
@@ -192,6 +208,9 @@ final class StatusCommand implements Callable<Integer> {
                 throw new OperatorRefusedException(VERB, read);
             }
         }
+        // The tree is composed in a buffer; the column that gives way needs the width of the writer
+        // the rows are printed on.
+        room = AsciiOutput.room(out);
         var buffer = new StringWriter();
         renderStatus(new PrintWriter(buffer), shown);
         for (var line : buffer.toString().lines().toList()) {
@@ -223,7 +242,8 @@ final class StatusCommand implements Callable<Integer> {
             out.println(MessageCatalogue.format(locale, "operator.needs.title",
                                 Map.of(TOTAL, scoped ? items.size() : load.total())));
             var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
-            for (var row : OverviewFormatting.printedNeedsRows(items, 1, locale, context.clock(), ascii)) {
+            for (var row : OverviewFormatting.printedNeedsRows(items, 1, locale, context.clock(),
+                                room, ascii)) {
                 out.println(row);
             }
         }
@@ -510,6 +530,10 @@ final class StatusCommand implements Callable<Integer> {
     }
 
     private void renderEndedItems(PrintWriter out, List<EndedWorkItem> items, String locale) {
+        // The kind column is as wide as the longer of the two kind words, as the writer writes them.
+        int kindWidth = Math.max(4, PrintedColumns.width(out, List.of(
+                            MessageCatalogue.format(locale, KEY_KIND_EPIC, Map.of()),
+                            MessageCatalogue.format(locale, KEY_KIND_PLAN, Map.of()))));
         for (var item : items) {
             var kindKey = "epic".equalsIgnoreCase(item.kind()) ? KEY_KIND_EPIC : KEY_KIND_PLAN;
             var kind = MessageCatalogue.format(locale, kindKey, Map.of());
@@ -518,11 +542,13 @@ final class StatusCommand implements Callable<Integer> {
                                 ? MessageCatalogue.format(locale, "overview.ended.epic_end", Map.of("end", Objects.toString(item.terminalReason(), "ended")))
                                 : MessageCatalogue.format(locale, "overview.ended.outcome", Map.of("outcome", Objects.toString(item.outcome(), "ended")));
             var time = formatRelativeTime(locale, item.endedAt(), context.clock());
-            out.printf("  %-4s  %-30s   %s" + Glyphs.SEP + "%s%n", kind, title, outcome, time);
+            out.println("  " + AsciiOutput.pad(out, kind, kindWidth) + "  "
+                                + AsciiOutput.pad(out, title, ENDED_TITLE_COLUMN) + "   " + outcome + Glyphs.SEP + time);
 
             if (item.pullRequestNumber() != null) {
                 var prText = MessageCatalogue.format(locale, "operator.status.pull_request", Map.of(
-                                    "number", item.pullRequestNumber(),
+                                    "number", OperatorStyle.link(context, item.pullRequestUrl(),
+                                                        String.valueOf(item.pullRequestNumber())),
                                     "url", OutputSafety.stripControlSequences(Objects.toString(item.pullRequestUrl(), ""))
                 ));
                 out.printf("        %s%n", prText);
@@ -725,7 +751,7 @@ final class StatusCommand implements Callable<Integer> {
             facts.add(counts);
         }
         // A separator stands only before a fact that follows it.
-        out.printf("%s%s%n", needs > 0 ? "!    " : PLAN_INDENT, String.join(" " + Glyphs.DOT + " ", facts));
+        out.println((needs > 0 ? "!    " : PLAN_INDENT) + String.join(" " + Glyphs.DOT + " ", facts));
 
         if (detail == null) {
             return;
@@ -737,7 +763,7 @@ final class StatusCommand implements Callable<Integer> {
             renderProjectByPlan(out, detail, locale, columns, ascii);
         }
 
-        renderAlongsideLandings(out, detail.alongsideLandings(), locale, OperatorStyle.of(context));
+        renderAlongsideLandings(out, detail.alongsideLandings(), locale, OperatorStyle.of(context), ascii);
     }
 
     /**
@@ -840,11 +866,12 @@ final class StatusCommand implements Callable<Integer> {
         var number = plan.pullRequestNumber();
         if (number != null) {
             printPullRequest(out, baseIndent + "                       ", baseIndent + "        ",
-                                number, Objects.toString(plan.pullRequestUrl(), ""), locale);
+                                OperatorStyle.link(context, plan.pullRequestUrl(), String.valueOf(number)),
+                                Objects.toString(plan.pullRequestUrl(), ""), locale);
         }
     }
 
-    private static void printPullRequest(PrintWriter out, String labelIndent, String urlIndent, int number,
+    private static void printPullRequest(PrintWriter out, String labelIndent, String urlIndent, String number,
                         String url, String locale) {
         out.println(labelIndent + MessageCatalogue.format(locale, "operator.plan.tree.pull_request",
                             Map.of("number", number)));
@@ -936,7 +963,7 @@ final class StatusCommand implements Callable<Integer> {
     }
 
     static void renderAlongsideLandings(PrintWriter out, List<AlongsideLanding> landings, String locale) {
-        renderAlongsideLandings(out, landings, locale, new Style(false, false));
+        renderAlongsideLandings(out, landings, locale, new Style(false, false), false);
     }
 
     /**
@@ -944,9 +971,10 @@ final class StatusCommand implements Callable<Integer> {
      * @param landings the landings alongside the plans
      * @param locale   the interface locale
      * @param style    the roles the terminal allows
+     * @param ascii    whether the output alphabet is ASCII, in which the marker column is measured
      */
     static void renderAlongsideLandings(PrintWriter out, List<AlongsideLanding> landings, String locale,
-                        Style style) {
+                        Style style, boolean ascii) {
         if (landings.isEmpty()) {
             return;
         }
@@ -955,17 +983,15 @@ final class StatusCommand implements Callable<Integer> {
         var markers = new ArrayList<String>();
         var width = 20;
         for (var landing : landings) {
-            var marker = landingMarker(locale, landing);
+            var marker = printed(ascii, landingMarker(locale, landing));
             markers.add(marker);
-            texts.add(landingText(locale, landing));
+            texts.add(printed(ascii, landingText(locale, landing)));
             width = Math.max(width, TuiLayout.displayWidth(marker));
         }
-        var format = "     %-" + width + "s%s";
         for (var index = 0; index < texts.size(); index++) {
             var marker = markers.get(index);
-            var line = String.format(format, marker, texts.get(index));
-            out.printf("%s%n", OperatorStyle.highlight(line, marker.stripTrailing(), Style.Role.DANGER,
-                                style, 0));
+            var line = PLAN_INDENT + padStatusCell(marker, width) + texts.get(index);
+            out.println(OperatorStyle.highlight(line, marker.stripTrailing(), Style.Role.DANGER, style, 0));
         }
     }
 
@@ -1032,10 +1058,12 @@ final class StatusCommand implements Callable<Integer> {
 
     private int notRunning() {
         var out = spec.commandLine().getOut();
-        out.println(json
-                            ? NOT_RUNNING_JSON
-                            : MessageCatalogue.get(context.clientEnvironment().locale(),
-                            "operator.runtime.status_not_running"));
+        var locale = context.clientEnvironment().locale();
+        out.println(json ? NOT_RUNNING_JSON : MessageCatalogue.get(locale, "operator.runtime.status_not_running"));
+        if (!json) {
+            // The line that says how to get it back (25-system.adoc, the runtime is not running).
+            out.println(CommandWords.here(context, MessageCatalogue.get(locale, "operator.system.not_running")));
+        }
         out.flush();
         return 0;
     }

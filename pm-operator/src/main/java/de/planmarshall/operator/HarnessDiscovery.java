@@ -13,6 +13,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.Serial;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -22,6 +23,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
@@ -30,6 +32,7 @@ import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.host.HostDetection;
 import de.planmarshall.api.host.ProfileDocumentReader;
+import de.planmarshall.api.message.MessageCatalogue;
 
 /**
  * Discovers and probes the headless CLI of one of the client profiles the terminal client knows
@@ -95,8 +98,46 @@ final class HarnessDiscovery {
      * The version probe of a discovered executable failed.
      */
     static final class HarnessProbeException extends IOException {
-        HarnessProbeException(String message) {
+
+        @Serial
+        private static final long serialVersionUID = 1L;
+
+        /** Why a probe failed; each has its text in the catalogue ({@code enrolment.harness.probe.*}). */
+        enum Reason {
+            CHANGED, OUTPUT_OPEN, UNREADABLE, EXITED, TIMED_OUT, INTERRUPTED, NO_OUTPUT, NO_VERSION;
+
+            /** @return the catalogue key of the reason's text */
+            String key() {
+                return "enrolment.harness.probe." + name().toLowerCase(Locale.ROOT);
+            }
+        }
+
+        private final Reason reason;
+        private final int exitValue;
+
+        HarnessProbeException(Reason reason, String message) {
+            this(reason, message, 0);
+        }
+
+        HarnessProbeException(Reason reason, String message, int exitValue) {
             super(message);
+            this.reason = reason;
+            this.exitValue = exitValue;
+        }
+
+        /** @return why the probe failed */
+        Reason reason() {
+            return reason;
+        }
+
+        /**
+         * The reason as the operator reads it; the message stays the diagnostic text.
+         *
+         * @param locale the interface locale
+         * @return the catalogue's text of the reason
+         */
+        String reasonText(@Nullable String locale) {
+            return MessageCatalogue.format(locale, reason.key(), Map.of("code", exitValue));
         }
     }
 
@@ -147,7 +188,7 @@ final class HarnessDiscovery {
         var version = probeVersion(executable, probe.subList(1, probe.size()), environment);
         var after = sha256(executable);
         if (!before.equals(after)) {
-            throw new HarnessProbeException(
+            throw new HarnessProbeException(HarnessProbeException.Reason.CHANGED,
                                 "the executable of " + client + " changed while it was probed");
         }
         return new Harness(client, executable, version, after);
@@ -188,6 +229,11 @@ final class HarnessDiscovery {
             // an unresolvable entry is no candidate
             return null;
         }
+    }
+
+    /** @return the words every reason of a failed probe begins with */
+    private static String probeOf(Object executable) {
+        return "version probe of " + executable;
     }
 
     private static String sha256(Path executable) throws IOException {
@@ -245,16 +291,16 @@ final class HarnessDiscovery {
         boolean joined = awaitProbe(process, reader, executable);
         if (!joined) {
             process.destroyForcibly();
-            throw new HarnessProbeException(
-                                "version probe of " + executable + " left its output open");
+            throw new HarnessProbeException(HarnessProbeException.Reason.OUTPUT_OPEN,
+                                probeOf(executable) + " left its output open");
         }
         if (readFailure.get() != null) {
-            throw new HarnessProbeException("version probe of " + executable
+            throw new HarnessProbeException(HarnessProbeException.Reason.UNREADABLE, probeOf(executable)
                                 + " could not be read: " + readFailure.get().getMessage());
         }
         if (process.exitValue() != 0) {
-            throw new HarnessProbeException(
-                                "version probe of " + executable + " exited " + process.exitValue());
+            throw new HarnessProbeException(HarnessProbeException.Reason.EXITED,
+                                probeOf(executable) + " exited " + process.exitValue(), process.exitValue());
         }
         return versionOf(executable, output.toString(StandardCharsets.UTF_8));
     }
@@ -265,14 +311,16 @@ final class HarnessDiscovery {
             if (!process.waitFor(PROBE_TIMEOUT)) {
                 process.destroyForcibly();
                 process.waitFor(Duration.ofSeconds(1));
-                throw new HarnessProbeException("version probe of " + executable + " timed out");
+                throw new HarnessProbeException(HarnessProbeException.Reason.TIMED_OUT,
+                                    probeOf(executable) + " timed out");
             }
             reader.join(READER_TIMEOUT.toMillis());
             return !reader.isAlive();
         } catch (InterruptedException _) {
             Thread.currentThread().interrupt();
             process.destroyForcibly();
-            throw new HarnessProbeException("version probe of " + executable + " was interrupted");
+            throw new HarnessProbeException(HarnessProbeException.Reason.INTERRUPTED,
+                                probeOf(executable) + " was interrupted");
         } finally {
             if (process.isAlive()) {
                 process.destroyForcibly();
@@ -283,12 +331,14 @@ final class HarnessDiscovery {
     private static String versionOf(Path executable, String output) throws HarnessProbeException {
         var safe = OutputSafety.stripControlSequences(output).strip();
         if (safe.isEmpty()) {
-            throw new HarnessProbeException("version probe of " + executable + " reported no output");
+            throw new HarnessProbeException(HarnessProbeException.Reason.NO_OUTPUT,
+                                probeOf(executable) + " reported no output");
         }
         var matcher = dottedVersion(safe);
         var version = matcher != null ? matcher : safe.lines().findFirst().orElse("").strip();
         if (version.isEmpty()) {
-            throw new HarnessProbeException("version probe of " + executable + " reported no version");
+            throw new HarnessProbeException(HarnessProbeException.Reason.NO_VERSION,
+                                probeOf(executable) + " reported no version");
         }
         return version.length() > MAX_VERSION_LENGTH ? version.substring(0, MAX_VERSION_LENGTH) : version;
     }

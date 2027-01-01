@@ -158,7 +158,7 @@ export class ScenarioMockFetch {
           {
             error: link.error ?? 'mock_refused',
             message: `The scenario refuses ${method} ${path}`,
-            state: this.state,
+            state: this.state.replace(/@.*$/, ''),
           },
           link.status,
         );
@@ -181,7 +181,7 @@ export class ScenarioMockFetch {
       {
         error: 'mock_no_route',
         message: `No link of the state ${this.state} and no route answers ${method} ${path}`,
-        state: this.state,
+        state: this.state.replace(/@.*$/, ''),
         links: Object.keys(this.current.links ?? {}),
       },
       404,
