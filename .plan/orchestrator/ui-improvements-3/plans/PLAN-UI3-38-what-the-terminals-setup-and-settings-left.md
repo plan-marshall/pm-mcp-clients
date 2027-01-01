@@ -3,7 +3,7 @@
 epic: ui-improvements-3
 workstream: WS-06
 
-> Staged plan spec for the runbook lane, staged on 2027-01-01 from the landing of PLAN-UI3-18 (`landings/PLAN-UI3-18.md`), on the operator's rule for leftovers: PLAN-UI3-34, which changes these files next, is full.
+> Staged plan spec for `/land-spec`, staged on 2027-01-01 from the landing of PLAN-UI3-18 (`landings/PLAN-UI3-18.md`), on the operator's rule for leftovers: PLAN-UI3-34, which changes these files next, is full.
 > Sources: the landing record; the findings `CR2-NNN` in `.plan/archived-orchestrators/ui-improvements-2/reviews/`; `doc/design/terminal-client/03-dialogues.adoc`, `05-` to `08-transcripts-*.adoc`; core's `state-catalogue/15-project-onboarding.adoc` and `credentials-and-enrolment/01-provider-credentials.adoc`. Read at `b11a4b030`, core at `4d3f4aab5`; nothing was run.
 
 ## Objective
@@ -66,8 +66,7 @@ workstream: WS-06
 
 ## Standing Constraints
 
-- **Runner (the operator, 2026-12-30):** the runbook lane, `/plan-marshall-runbook-lane`; its contract governs setup, builds, gates, reviews, merge and landing. It does not say two things, so they stand here:
-  - **More than one pull request.** Where this spec names several, or the count passes the limit below, each part is a pull request of its own that builds alone and passes every gate before it merges. The next one is a new branch from the `origin/main` that holds the one before, in the same worktree. The landing message is filed once, after the last part, and names every pull request. How to cut: `.claude/skills/land-spec/SKILL.md`, _Setup_, the passage on the limit of files.
+- **Runner (the operator, 2027-01-01):** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
   - **The browser suite.** Where `pm-web-app` or `pm-web-e2e` changed, `verify -Pe2e -pl pm-web-e2e -am` is a gate too, with the ports of this spec as goals (`-Dpm.mock.webPort=… -Dpm.web.port=…`): the build server drops environment variables.
 - **At most 90 changed files** in a pull request; the estimate is 70, one pull request. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The lines named here are leads,** read at `b11a4b030`: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
@@ -142,7 +141,7 @@ The unit test beside each named part belongs to it.
 ## Hand-Off Command
 
 ```text
-/plan-marshall-runbook-lane plan=.plan/orchestrator/ui-improvements-3/plans/PLAN-UI3-38-what-the-terminals-setup-and-settings-left.md
+/land-spec .plan/orchestrator/ui-improvements-3/plans/PLAN-UI3-38-what-the-terminals-setup-and-settings-left.md
 ```
 
 ## Write-Boundary

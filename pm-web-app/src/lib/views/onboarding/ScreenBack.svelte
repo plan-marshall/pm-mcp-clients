@@ -1,11 +1,12 @@
 <script lang="ts">
   import Button from '../../components/Button.svelte';
-  import type { OnboardingScreenContext } from './screens';
+  import { isWayBackId, type OnboardingScreenContext } from './screens';
 
   /**
-   * The way back of a screen: the state's `back` link, as the button that stands at the start of
-   * the act's row (`WizardFooter`). A later run's way back is *Back to the settings*
-   * (`machine-settings.adoc`); a state that offers no way back draws nothing.
+   * The way back of a screen: the state's `back` link, or the implicit `step_out` of a later run,
+   * as the button that stands at the start of the act's row (`WizardFooter`). A later run's way
+   * back is *Back to the settings* (`machine-settings.adoc`); a state that offers no way back
+   * draws nothing.
    */
   interface Props {
     view: OnboardingScreenContext;
@@ -19,7 +20,7 @@
 
   let { view, links = view.links, label = view.linkLabel, testid }: Props = $props();
 
-  const backLinks = $derived(links.filter((link) => link.id === 'back'));
+  const backLinks = $derived(links.filter((link) => isWayBackId(link.id)));
 </script>
 
 {#each backLinks as link (link.id)}

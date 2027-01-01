@@ -17,7 +17,7 @@ Every finding of the web review and the agreed design of PLAN-43 is built in the
 |------|--------|-------|
 | PLAN-UI3-5-frame-first-call-and-lost-pages | shipped | The frame, the first call, and the pages without a target |
 | PLAN-UI3-6-columns-and-shared-controls | shipped | Narrow windows and the controls every page uses |
-| PLAN-UI3-7-plan-page-state-process-and-acts | staged | The page of a plan: its state, its process, its holds and its acts |
+| PLAN-UI3-7-plan-page-state-process-and-acts | shipped | The page of a plan: its state, its process, its holds and its acts |
 | PLAN-UI3-8-time-in-lists-epics-and-reports | staged | Where the time went: running work, epics, ended work and the report |
 | PLAN-UI3-9-decisions-reviews-and-chat | staged | Decisions, reviews and what waits |
 | PLAN-UI3-10-machine-setup-and-settings | shipped | Setting up the machine, and its settings |
@@ -30,8 +30,9 @@ Every finding of the web review and the agreed design of PLAN-43 is built in the
 | PLAN-UI3-28-plan-page-audit-and-changes-by-commit | staged | The page of a plan: the code audit's findings, and its changes by commit |
 | PLAN-UI3-30-chat-and-audit-of-lists-and-decisions | staged | The chat, and the code audit's findings in lists, reports and decisions |
 | PLAN-UI3-31-typed-text-stays-or-is-asked-about | running | Back and Forward ask, what was typed stays, and a later run of the setup can be left |
-| PLAN-UI3-37-designer-stop-and-cleanup-as-the-contract-says | staged | The designer, the stop and the cleanup do what the contract says |
+| PLAN-UI3-37-designer-stop-and-cleanup-as-the-contract-says | staged | The designer, the stop, the cleanup and the acts on a hold do what the contract says |
+| PLAN-UI3-39-the-route-of-a-plan-in-the-web-app | staged | The route of a plan, the time of its state, and what the dialogs of its acts left out |
 
 ## Sequencing and Surface Notes
 
-- Order: 5 and 6 first; 7, 9, 11 and 12 after 6; 10 after 5; 9 also after 29; 28 after 7; 8 after 9, 12 and 28; 30 after 8 and 9; 37 after 12; 24 after 28 and 37; 26 after 11; 27 after 10 and 26; 31 after 27; 13 last.
+- Order: 5 and 6 first; 7, 9, 11 and 12 after 6; 10 after 5; 9 also after 29; 39 after 16 and 37; 28 after 39; 8 after 9, 12 and 28; 30 after 8 and 9; 37 after 7 and 12; 24 after 28 and 37; 26 after 11; 27 after 10 and 26; 31 after 27; 13 last.

@@ -4200,10 +4200,13 @@
         },
         "links": [
           {
-            "id": "back",
+            "id": "step_out",
             "rel": "abort",
             "method": "POST",
-            "href": "/api/v1/onboarding/settings"
+            "href": "/api/v1/onboarding/settings",
+            "params": {
+              "reason": "text[1..2000]"
+            }
           },
           {
             "id": "set",
@@ -4219,7 +4222,7 @@
         ]
       },
       "links": {
-        "back": {
+        "step_out": {
           "method": "POST",
           "href": "/api/v1/onboarding/settings",
           "next": "settings.choose"
@@ -4272,10 +4275,13 @@
             "href": "/api/v1/onboarding/harness/decline"
           },
           {
-            "id": "settings",
-            "rel": "consult",
-            "method": "GET",
-            "href": "/api/v1/onboarding/settings"
+            "id": "step_out",
+            "rel": "abort",
+            "method": "POST",
+            "href": "/api/v1/onboarding/settings",
+            "params": {
+              "reason": "text[1..2000]"
+            }
           }
         ]
       },
@@ -4293,10 +4299,10 @@
         "no": {
           "method": "POST",
           "href": "/api/v1/onboarding/harness/decline",
-          "next": "harness.choose@later"
+          "next": "harness.consent@later"
         },
-        "settings": {
-          "method": "GET",
+        "step_out": {
+          "method": "POST",
           "href": "/api/v1/onboarding/settings",
           "next": "settings.choose"
         }
@@ -4357,10 +4363,13 @@
         },
         "links": [
           {
-            "id": "back",
+            "id": "step_out",
             "rel": "abort",
             "method": "POST",
-            "href": "/api/v1/onboarding/settings"
+            "href": "/api/v1/onboarding/settings",
+            "params": {
+              "reason": "text[1..2000]"
+            }
           },
           {
             "id": "recheck",
@@ -4382,7 +4391,7 @@
         ]
       },
       "links": {
-        "back": {
+        "step_out": {
           "method": "POST",
           "href": "/api/v1/onboarding/settings",
           "next": "settings.choose"
@@ -4444,10 +4453,13 @@
         },
         "links": [
           {
-            "id": "back",
+            "id": "step_out",
             "rel": "abort",
             "method": "POST",
-            "href": "/api/v1/onboarding/settings"
+            "href": "/api/v1/onboarding/settings",
+            "params": {
+              "reason": "text[1..2000]"
+            }
           },
           {
             "id": "set",
@@ -4462,7 +4474,7 @@
         ]
       },
       "links": {
-        "back": {
+        "step_out": {
           "method": "POST",
           "href": "/api/v1/onboarding/settings",
           "next": "settings.choose"
@@ -4536,10 +4548,13 @@
         },
         "links": [
           {
-            "id": "back",
+            "id": "step_out",
             "rel": "abort",
             "method": "POST",
-            "href": "/api/v1/onboarding/settings"
+            "href": "/api/v1/onboarding/settings",
+            "params": {
+              "reason": "text[1..2000]"
+            }
           },
           {
             "id": "speech",
@@ -4560,7 +4575,7 @@
         ]
       },
       "links": {
-        "back": {
+        "step_out": {
           "method": "POST",
           "href": "/api/v1/onboarding/settings",
           "next": "settings.choose"
@@ -4615,6 +4630,15 @@
             "rel": "alt",
             "method": "POST",
             "href": "/api/v1/onboarding/roles/consent-decline"
+          },
+          {
+            "id": "step_out",
+            "rel": "abort",
+            "method": "POST",
+            "href": "/api/v1/onboarding/settings",
+            "params": {
+              "reason": "text[1..2000]"
+            }
           }
         ]
       },
@@ -4633,6 +4657,11 @@
           "method": "POST",
           "href": "/api/v1/onboarding/roles/consent-decline",
           "next": "roles.review@later"
+        },
+        "step_out": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/settings",
+          "next": "settings.choose"
         }
       }
     },
@@ -4701,10 +4730,13 @@
         },
         "links": [
           {
-            "id": "back",
+            "id": "step_out",
             "rel": "abort",
             "method": "POST",
-            "href": "/api/v1/onboarding/settings"
+            "href": "/api/v1/onboarding/settings",
+            "params": {
+              "reason": "text[1..2000]"
+            }
           },
           {
             "id": "set",
@@ -4719,7 +4751,7 @@
         ]
       },
       "links": {
-        "back": {
+        "step_out": {
           "method": "POST",
           "href": "/api/v1/onboarding/settings",
           "next": "settings.choose"
@@ -4954,10 +4986,13 @@
         },
         "links": [
           {
-            "id": "back",
+            "id": "step_out",
             "rel": "abort",
             "method": "POST",
-            "href": "/api/v1/onboarding/settings"
+            "href": "/api/v1/onboarding/settings",
+            "params": {
+              "reason": "text[1..2000]"
+            }
           },
           {
             "id": "set",
@@ -4972,7 +5007,7 @@
         ]
       },
       "links": {
-        "back": {
+        "step_out": {
           "method": "POST",
           "href": "/api/v1/onboarding/settings",
           "next": "settings.choose"
@@ -5009,6 +5044,15 @@
             "href": "/api/v1/onboarding/store/back"
           },
           {
+            "id": "step_out",
+            "rel": "abort",
+            "method": "POST",
+            "href": "/api/v1/onboarding/settings",
+            "params": {
+              "reason": "text[1..2000]"
+            }
+          },
+          {
             "id": "move",
             "rel": "next",
             "method": "POST",
@@ -5022,6 +5066,11 @@
           "method": "POST",
           "href": "/api/v1/onboarding/store/back",
           "next": "store.choose@later"
+        },
+        "step_out": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/settings",
+          "next": "settings.choose"
         },
         "move": {
           "method": "POST",
@@ -5288,10 +5337,13 @@
         },
         "links": [
           {
-            "id": "back",
+            "id": "step_out",
             "rel": "abort",
             "method": "POST",
-            "href": "/api/v1/onboarding/settings"
+            "href": "/api/v1/onboarding/settings",
+            "params": {
+              "reason": "text[1..2000]"
+            }
           },
           {
             "id": "set",
@@ -5306,7 +5358,7 @@
         ]
       },
       "links": {
-        "back": {
+        "step_out": {
           "method": "POST",
           "href": "/api/v1/onboarding/settings",
           "next": "settings.choose"
@@ -5338,10 +5390,13 @@
         },
         "links": [
           {
-            "id": "back",
+            "id": "step_out",
             "rel": "abort",
             "method": "POST",
-            "href": "/api/v1/onboarding/settings"
+            "href": "/api/v1/onboarding/settings",
+            "params": {
+              "reason": "text[1..2000]"
+            }
           },
           {
             "id": "set",
@@ -5359,7 +5414,7 @@
         ]
       },
       "links": {
-        "back": {
+        "step_out": {
           "method": "POST",
           "href": "/api/v1/onboarding/settings",
           "next": "settings.choose"

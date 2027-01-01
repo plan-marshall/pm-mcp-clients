@@ -64,9 +64,15 @@ class StoreMoveTest {
     @DisplayName("a move taken back, and the choice left after it, changed nothing and says no more")
     void takenBack() {
         var left = confirmed("back").at("store.choose").answered("store.choose", Map.of("current", OS),
-                            Map.of("link", "back"));
+                            Map.of("link", "step_out"));
 
         assertEquals("No setting changed.", StoreMove.result("en", "store.choose", left));
+    }
+
+    @Test
+    @DisplayName("a run left at the confirmation changed nothing")
+    void leftAtTheConfirmation() {
+        assertEquals("No setting changed.", StoreMove.result("en", "store.confirm-move", confirmed("step_out")));
     }
 
     @Test

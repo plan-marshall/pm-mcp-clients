@@ -98,7 +98,12 @@ class SetupAndSettingsWalkTest {
                                 Walk.of("a move that is taken back is not said to have been made, nor that the tokens were there", SETTINGS, 0,
                                                     "credentials", "migrate", "file")
                                                     .at("Move 2 tokens? [Enter]", "b").at("Record this choice? [Enter]", "b")
-                                                    .shows("No setting changed.").without("Tokens moved", "already kept"));
+                                                    .shows("No setting changed.").without("Tokens moved", "already kept"),
+                                Walk.of("a run left at the confirmation returns to the settings and changed nothing", SETTINGS, 0,
+                                                    "credentials", "migrate", "file")
+                                                    .at("Move 2 tokens? [Enter]", "s")
+                                                    .shows("b) back", "s) back to the settings", "No setting changed.")
+                                                    .without("Tokens moved", "already kept", "Reason"));
         }
 
         @ParameterizedTest(name = "{0}")

@@ -584,6 +584,17 @@ export function ownActReasonKey(
 }
 
 /**
+ * Whether a link of a state stands as its way back at the start of the act's row: the first run's
+ * `back` or the implicit `step_out` of a later run's operator wait.
+ *
+ * @param id the link's id
+ * @returns whether it is a way-back link
+ */
+export function isWayBackId(id: string): boolean {
+  return id === 'back' || id === 'step_out';
+}
+
+/**
  * The link the runtime marks as the one to take by default: the entry of the state's operator
  * envelope (`operator.links[]`) that carries `preselected`. The order of the links says nothing
  * about it.

@@ -6,7 +6,7 @@
   import { keyedRows } from './keyedRows';
   import { listRole } from './listRole';
   import ScreenBack from './ScreenBack.svelte';
-  import { headingTextsOf, type ScreenProps } from './screens';
+  import { headingTextsOf, isWayBackId, type ScreenProps } from './screens';
 
   /**
    * A later run that carries what is recorded and no list to choose from: the page shows the
@@ -38,7 +38,7 @@
   const rows = $derived(keyedRows(values, (value) => value));
 
   /** The act that keeps the value: the link the runtime preselects, the way back apart. */
-  const keep = $derived(view.links.find((link) => link.isPrimary && link.id !== 'back'));
+  const keep = $derived(view.links.find((link) => link.isPrimary && !isWayBackId(link.id)));
 </script>
 
 <div class="state-card" data-testid="later-run-recorded">

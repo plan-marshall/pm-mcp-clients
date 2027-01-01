@@ -36,10 +36,13 @@ final class SeveralConsents {
 
     private final StateDialogue dialogue;
     private final List<Map<String, Object>> consents;
+    /** Whether the state offers the way out of a later run beside the answers. */
+    private final boolean leaves;
 
-    private SeveralConsents(StateDialogue dialogue, List<Map<String, Object>> consents) {
+    private SeveralConsents(StateDialogue dialogue, List<Map<String, Object>> consents, boolean leaves) {
         this.dialogue = dialogue;
         this.consents = consents;
+        this.leaves = leaves;
     }
 
     /**
@@ -66,7 +69,7 @@ final class SeveralConsents {
         }
         var links = frame.links().stream().map(StateDialogue.Link::id).toList();
         return consents.size() == 2 && links.containsAll(List.of(YES, NO, NO_ADVICE))
-                            ? new SeveralConsents(dialogue, consents) : null;
+                            ? new SeveralConsents(dialogue, consents, links.contains(StateDialogue.STEP_OUT)) : null;
     }
 
     /** @return each consent under its number, with what it runs and its own tokens */
@@ -97,20 +100,30 @@ final class SeveralConsents {
      */
     Answer ask(ChoicePrompt prompt) {
         var remembered = new ArrayList<String>();
-        if (NO.equals(ask(prompt, 0, "operator.dialogue.not_now", remembered))) {
-            return new Answer(NO, Map.of());
+        var used = ask(prompt, 0, "operator.dialogue.not_now", remembered);
+        if (NO.equals(used) || StateDialogue.STEP_OUT.equals(used)) {
+            return new Answer(used, Map.of());
         }
         var advice = ask(prompt, 1, "operator.dialogue.no_advice", remembered);
+        if (StateDialogue.STEP_OUT.equals(advice)) {
+            return new Answer(advice, Map.of());
+        }
         return new Answer(NO.equals(advice) ? NO_ADVICE : YES,
                             remembered.isEmpty() ? Map.of() : Map.of("remember", List.copyOf(remembered)));
     }
 
     private String ask(ChoicePrompt prompt, int index, String no, List<String> remembered) {
         var kind = text(consents.get(index), KIND);
-        var answer = prompt.askStateConsent(List.of(
-                                                new ChoicePrompt.StateChoice(YES, say("operator.dialogue.yes", Map.of()), null, false),
-                                                new ChoicePrompt.StateChoice(REMEMBER, say("operator.dialogue.yes_remember", Map.of()), null, false),
-                                                new ChoicePrompt.StateChoice(NO, say(no, Map.of()), null, false)),
+        var choices = new ArrayList<>(List.of(
+                            new ChoicePrompt.StateChoice(YES, say("operator.dialogue.yes", Map.of()), null, false),
+                            new ChoicePrompt.StateChoice(REMEMBER, say("operator.dialogue.yes_remember", Map.of()), null, false),
+                            new ChoicePrompt.StateChoice(NO, say(no, Map.of()), null, false)));
+        if (leaves) {
+            choices.add(new ChoicePrompt.StateChoice(StateDialogue.STEP_OUT,
+                                StateDialogue.inLowerCase(say("onboard.link.step_out", Map.of())),
+                                say("operator.key.back", Map.of()), false));
+        }
+        var answer = prompt.askStateConsent(choices,
                             index + 1 + "  " + say("onboard.catalogue.consent.ask." + kind, Map.of()));
         if (REMEMBER.equals(answer)) {
             remembered.add(kind);

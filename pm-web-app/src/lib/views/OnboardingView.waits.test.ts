@@ -282,7 +282,7 @@ describe('no sentence of the runtime stands under a heading of the catalogue (WR
 
   it.each([
     ['harness.probe-consent', 'Prüfen, ob die gewählten Harnesses angemeldet sind?'],
-    ['harness.blocked', 'Ein Harness ist nicht bereit'],
+    ['harness.blocked', 'opencode ist nicht bereit'],
     ['harness.add-consent', 'Das Harness ausführen, um diese Einstellungen zu prüfen?'],
     ['harness.verify-profile', 'Prüfe Aider'],
     ['store.consent', 'Den Speicher für Zugangsdaten mit einem Testeintrag prüfen?'],

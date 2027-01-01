@@ -21,6 +21,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 
 import org.junit.jupiter.api.DisplayName;
@@ -265,6 +266,147 @@ class LaterRunRecordsScenarioTest {
                     () -> assertEquals(200, second.status(), second.bodyText()),
                     () -> assertEquals("GitHub", providers.summary()),
                     () -> assertEquals("github", providers.current()));
+        }
+    }
+
+    @ParameterizedTest(name = "in {0}")
+    @ValueSource(strings = {StandardScenarios.ONBOARDING, StandardScenarios.FULLY_ONBOARDED})
+    @DisplayName("a variant a later run records as native comes back as native in the settings and in the next proposal")
+    void shouldKeepTheVariantOfARecordedProvider(String scenario) throws Exception {
+        try (var runtime = MockRuntime.start(scenario)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            runtime.goToState(PROVIDERS_LATER);
+            var saved = client.send(HttpRequest.json("POST", STEP,
+                    "{\"link\":\"set\",\"providers\":[{\"provider\":\"github\",\"variant\":\"native\"}]}")
+                    .withHeader(AUTHORIZATION, auth));
+            var settingsBody = client.send(HttpRequest.get(SETTINGS).withHeader(AUTHORIZATION, auth)).bodyText();
+            var settings = Objects.requireNonNull(JsonTree.asObject(JsonTree.parse(settingsBody)));
+            var providers = JsonTree.asArray(settings.get("aspects")).stream()
+                    .map(JsonTree::asObject)
+                    .filter(aspect -> "providers".equals(JsonTree.string(aspect, "aspect")))
+                    .findFirst().orElseThrow();
+            var values = Objects.requireNonNull(JsonTree.asObject(providers.get("values")));
+            var row = JsonTree.asArray(values.get("providers")).stream()
+                    .map(JsonTree::asObject)
+                    .filter(item -> "github".equals(JsonTree.string(item, "provider")))
+                    .findFirst().orElseThrow();
+
+            client.send(HttpRequest.json("POST", STEP, "{\"link\":\"reconfigure:providers\"}")
+                    .withHeader(AUTHORIZATION, auth));
+            var proposed = client.send(HttpRequest.get("/api/v1/onboarding/state")
+                    .withHeader(AUTHORIZATION, auth)).bodyText();
+            var proposedState = Objects.requireNonNull(JsonTree.asObject(JsonTree.parse(proposed)));
+            var proposedRows = JsonTree.asArray(proposedState.get("providers")).stream()
+                    .map(JsonTree::asObject)
+                    .filter(item -> "github".equals(JsonTree.string(item, "provider")))
+                    .findFirst().orElseThrow();
+
+            assertAll(
+                    () -> assertEquals(200, saved.status(), saved.bodyText()),
+                    () -> assertEquals("native", JsonTree.string(row, "variant"), settingsBody),
+                    () -> assertEquals("native", JsonTree.string(proposedRows, "variant"), proposed));
+        }
+    }
+
+    @ParameterizedTest(name = "in {0}")
+    @ValueSource(strings = {StandardScenarios.ONBOARDING, StandardScenarios.FULLY_ONBOARDED})
+    @DisplayName("a save without a check leaves an unchanged provider verified")
+    void shouldKeepAnUnchangedProviderVerifiedWithoutACheck(String scenario) throws Exception {
+        try (var runtime = MockRuntime.start(scenario)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            runtime.goToState(PROVIDERS_LATER);
+            client.send(HttpRequest.json("POST", STEP,
+                    "{\"link\":\"set\",\"providers\":[{\"provider\":\"github\",\"variant\":\"gh\"}],"
+                            + "\"verify\":\"true\"}")
+                    .withHeader(AUTHORIZATION, auth));
+            var verified = client.send(HttpRequest.get("/api/v1/config").withHeader(AUTHORIZATION, auth))
+                    .bodyText();
+
+            // The check ends in its result, which is left for the settings.
+            client.send(HttpRequest.json("POST", STEP, "{\"link\":\"done\"}")
+                    .withHeader(AUTHORIZATION, auth));
+            client.send(HttpRequest.json("POST", STEP, "{\"link\":\"reconfigure:providers\"}")
+                    .withHeader(AUTHORIZATION, auth));
+            var saved = client.send(HttpRequest.json("POST", STEP,
+                    "{\"link\":\"set\",\"providers\":[{\"provider\":\"github\",\"variant\":\"gh\"}],"
+                            + "\"verify\":\"false\"}")
+                    .withHeader(AUTHORIZATION, auth));
+            var after = client.send(HttpRequest.get("/api/v1/config").withHeader(AUTHORIZATION, auth))
+                    .bodyText();
+
+            assertAll(
+                    () -> assertTrue(verified.contains("github (verified)"), verified),
+                    () -> assertEquals(200, saved.status(), saved.bodyText()),
+                    () -> assertTrue(after.contains("github (verified)"), after));
+        }
+    }
+
+    @ParameterizedTest(name = "in {0}")
+    @ValueSource(strings = {StandardScenarios.ONBOARDING, StandardScenarios.FULLY_ONBOARDED})
+    @DisplayName("a second later run of the harnesses ticks what the first enrolled, and not what was removed")
+    void shouldProposeTheHarnessesOfTheFirstLaterRun(String scenario) throws Exception {
+        try (var runtime = MockRuntime.start(scenario)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            runtime.goToState("harness.choose@later");
+            var saved = client.send(HttpRequest.json("POST", STEP,
+                    JsonTree.write(Map.of("link", "set",
+                            "harnesses", List.of("claude", "codex"), "default", "codex")))
+                    .withHeader(AUTHORIZATION, auth));
+            client.send(HttpRequest.json("POST", STEP, "{\"link\":\"reconfigure:harnesses\"}")
+                    .withHeader(AUTHORIZATION, auth));
+            var consent = client.send(HttpRequest.json("POST", STEP, "{\"link\":\"yes\"}")
+                    .withHeader(AUTHORIZATION, auth));
+            var state = Objects.requireNonNull(JsonTree.asObject(JsonTree.parse(consent.bodyText())));
+            var rows = JsonTree.asArray(state.get("harnesses")).stream()
+                    .map(JsonTree::asObject)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toMap(
+                            row -> JsonTree.string(row, "harness_id"), row -> row));
+
+            assertAll(
+                    () -> assertEquals(200, saved.status(), saved.bodyText()),
+                    () -> assertEquals(200, consent.status(), consent.bodyText()),
+                    () -> assertEquals("harness.choose", JsonTree.string(state, "state"),
+                            consent.bodyText()),
+                    () -> assertEquals(Boolean.TRUE, rows.get("claude").get("enrolled"), consent.bodyText()),
+                    () -> assertEquals(Boolean.FALSE, rows.get("opencode").get("enrolled"), consent.bodyText()),
+                    () -> assertEquals(Boolean.TRUE, rows.get("codex").get("enrolled"), consent.bodyText()),
+                    () -> assertEquals(Boolean.TRUE, rows.get("codex").get("default"), consent.bodyText()),
+                    () -> assertEquals("codex", JsonTree.string(state, "default"), consent.bodyText()));
+        }
+    }
+
+    @ParameterizedTest(name = "in {0}")
+    @ValueSource(strings = {StandardScenarios.ONBOARDING, StandardScenarios.FULLY_ONBOARDED})
+    @DisplayName("a later run of the credential store proposes the store the first later run recorded")
+    void shouldProposeTheCredentialStoreOfTheFirstLaterRun(String scenario) throws Exception {
+        try (var runtime = MockRuntime.start(scenario)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            runtime.goToState("store.choose@later");
+            var saved = client.send(HttpRequest.json("POST", STEP,
+                    "{\"link\":\"set\",\"current\":\"file\"}")
+                    .withHeader(AUTHORIZATION, auth));
+            // Another store is recorded once the move of the tokens is confirmed.
+            client.send(HttpRequest.json("POST", STEP, "{\"link\":\"move\"}")
+                    .withHeader(AUTHORIZATION, auth));
+            OperatorInteractionScenarioTest.waitForState(runtime, "settings.choose");
+            var again = client.send(HttpRequest.json("POST", STEP,
+                    "{\"link\":\"reconfigure:credentials\"}")
+                    .withHeader(AUTHORIZATION, auth));
+            var state = Objects.requireNonNull(JsonTree.asObject(JsonTree.parse(again.bodyText())));
+
+            var operator = Objects.requireNonNull(JsonTree.asObject(state.get("operator")));
+            var facts = Objects.requireNonNull(JsonTree.asObject(operator.get("facts")));
+            assertAll(
+                    () -> assertEquals(200, saved.status(), saved.bodyText()),
+                    () -> assertEquals(200, again.status(), again.bodyText()),
+                    () -> assertEquals("store.choose", JsonTree.string(state, "state"), again.bodyText()),
+                    () -> assertEquals("file", JsonTree.string(state, "current"), again.bodyText()),
+                    () -> assertEquals("file", JsonTree.string(facts, "current"), again.bodyText()));
         }
     }
 

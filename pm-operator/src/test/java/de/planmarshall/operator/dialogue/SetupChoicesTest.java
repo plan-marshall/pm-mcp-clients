@@ -307,6 +307,26 @@ class SetupChoicesTest {
                                 () -> assertEquals(!"no".equals(link), screen.contains("2  Ask the steward?   y) yes"), screen));
         }
 
+        @ParameterizedTest
+        @ValueSource(strings = {"b\n", "y\nb\n"})
+        @DisplayName("in a later run either question is left by the way back to the settings, with the client's own reason")
+        void laterRunIsLeft(String typed) throws Exception {
+            var later = StateDialogue.fromJson("""
+                                {"state":"catalogue.consent","operator":{"state":{"state_id":"catalogue.consent","kind":"operator_wait"},
+                                  "facts":{"consents":[{"kind":"read_models"},{"kind":"model_advice"}]},
+                                  "links":[{"id":"step_out","rel":"abort","method":"POST","params":{"reason":"text[1..2000]"}},
+                                    {"id":"no","method":"POST"},{"id":"no_advice","method":"POST"},{"id":"yes","method":"POST"}]}}
+                                """, 1, false);
+            var source = new SetupScreens.Served(later, READY);
+
+            var screen = run(source, "en", typed);
+
+            assertAll(
+                                () -> assertEquals(List.of("step_out"), source.sent, screen),
+                                () -> assertEquals(List.of(Map.of("reason", "Left the settings without a change")), source.bodies),
+                                () -> assertTrue(screen.contains("b) back to the settings"), screen));
+        }
+
         @Test
         @DisplayName("each is remembered for itself")
         void eachIsRememberedForItself() throws Exception {

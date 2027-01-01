@@ -5,7 +5,7 @@
   import { t } from '../../i18n';
   import WizardFooter from '../../templates/WizardFooter.svelte';
   import ScreenBack from './ScreenBack.svelte';
-  import type { ScreenProps } from './screens';
+  import { isWayBackId, type ScreenProps } from './screens';
   import StateHeading from './StateHeading.svelte';
 
   /**
@@ -74,7 +74,7 @@
 
   /** The acts beside the entry in place: every link but the way back and the fix it stands for. */
   const acts = $derived(
-    view.links.filter((link) => link.id !== 'back' && !(credentialKey && link.id === FIX)),
+    view.links.filter((link) => !isWayBackId(link.id) && !(credentialKey && link.id === FIX)),
   );
 </script>
 

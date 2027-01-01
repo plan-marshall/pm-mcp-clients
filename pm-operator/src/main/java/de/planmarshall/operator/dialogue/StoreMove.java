@@ -28,6 +28,8 @@ public class StoreMove {
     static final String CHOOSE_STATE = "store.choose";
     static final String UNAVAILABLE_STATE = "store.unavailable";
     private static final String CURRENT = "current";
+    /** The link a later run is left by. */
+    private static final String STEP_OUT = "step_out";
     private static final String STORE_PREFIX = "store.";
     private static final String KEYS = "onboard.store.confirm-move.";
     /** The stores a token can be kept in, as the setup names them: its own choice has one link for each. */
@@ -95,6 +97,9 @@ public class StoreMove {
          */
         Run answered(String stateId, Map<String, Object> facts, Map<String, Object> body) {
             var link = String.valueOf(body.get("link"));
+            if (CONFIRM_STATE.equals(stateId) && STEP_OUT.equals(link)) {
+                return new Run(recorded, null, true, Map.of());
+            }
             if (CONFIRM_STATE.equals(stateId)) {
                 return new Run(recorded, chosen, false, "move".equals(link) ? facts : Map.of());
             }
@@ -102,7 +107,7 @@ public class StoreMove {
                 return this;
             }
             var current = text(facts.get(CURRENT));
-            return "back".equals(link) ? new Run(current, null, true, Map.of())
+            return STEP_OUT.equals(link) ? new Run(current, null, true, Map.of())
                                 : new Run(current, chosenStore(link, body, current), false, Map.of());
         }
 

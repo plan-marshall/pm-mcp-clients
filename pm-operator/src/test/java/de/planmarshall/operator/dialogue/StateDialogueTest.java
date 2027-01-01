@@ -1079,6 +1079,29 @@ class StateDialogueTest {
                                                 dialogue(new FakeSource(frame).later(), "", new StringWriter()).stepLine(frame)));
     }
 
+    @Test
+    @DisplayName("a step_out link sends the client's fixed reason without asking the person")
+    void stepOutCarriesTheFixedReason() throws Exception {
+        var frame = StateDialogue.fromJson("""
+                            {"state":"language.choose","operator":{"state":{"state_id":"language.choose","kind":"operator_wait"},
+                              "facts":{"summary":"Change the languages again","aspect":"language","interface":"en","model":"same"},
+                              "links":[{"id":"step_out","rel":"abort","method":"POST",
+                                  "params":{"reason":"text[1..2000]"}},
+                                {"id":"set","rel":"submit","method":"POST","preselected":true}]}}
+                            """, 1, false);
+        var source = new RecordingSource(frame, completed()).later();
+        var writer = new StringWriter();
+
+        dialogue(source, "b\n", writer).run();
+
+        var output = writer.toString();
+        assertAll(
+                            () -> assertEquals(List.of("step_out"), source.sent, output),
+                            () -> assertEquals("Left the settings without a change",
+                                                source.bodies.getFirst().get("reason"), output),
+                            () -> assertFalse(output.contains("Reason"), output));
+    }
+
     @ParameterizedTest(name = "{0} draws {3} until {2} leads to {4}")
     @CsvSource(delimiter = ';', value = {
                         "change:language;language.choose;set;Change the languages again;auto.result",

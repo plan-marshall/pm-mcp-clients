@@ -82,7 +82,10 @@ function ownState(
     links: Object.fromEntries(
       links.map((id) => [
         id,
-        { href: `/x/${id}`, next: id === 'back' ? 'settings.choose' : stateId },
+        {
+          href: `/x/${id}`,
+          next: id === 'back' || id === 'step_out' ? 'settings.choose' : stateId,
+        },
       ]),
     ),
     operator: { links: links.map((id) => ({ id, preselected: id === preselected })) },
@@ -265,6 +268,17 @@ describe('the move of the tokens to another store (store.confirm-move)', () => {
     );
     await fireEvent.click(screen.getByRole('button', { name: 'Move 3 tokens' }));
     await waitFor(() => expect(step).toHaveBeenCalledWith('move', {}));
+  });
+
+  it('offers the step back to the choice and the way out to the settings as two acts', async () => {
+    arrange(scenarioState('store.confirm-move@later'), true);
+    const step = stepSpy();
+
+    render(OnboardingView);
+
+    expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole('button', { name: 'Back to the settings' }));
+    await waitFor(() => expect(step).toHaveBeenCalledWith('step_out', { reason: 'Left the settings without a change' }));
   });
 
   it('says it in German', () => {
@@ -519,7 +533,7 @@ describe('a later run from the settings (the store, the providers, the models)',
   ] as [string, Record<string, unknown>][])(
     'says that the recorded values of %s could not be read, and offers only the way back (WR2-019, WR2-221)',
     async (stateId, facts) => {
-      arrange(ownState(stateId, facts, ['back', 'set'], 'set'), true);
+      arrange(ownState(stateId, facts, ['step_out', 'set'], 'set'), true);
       const step = stepSpy();
 
       render(OnboardingView);
@@ -535,13 +549,18 @@ describe('a later run from the settings (the store, the providers, the models)',
       const acts = within(screen.getByTestId('wizard-page-card')).getAllByRole('button');
       expect(acts.map((act) => act.textContent?.trim())).toEqual(['Back to the settings']);
       await fireEvent.click(acts[0]);
-      await waitFor(() => expect(step).toHaveBeenCalledWith('back', {}));
+      await waitFor(() =>
+        expect(step).toHaveBeenCalledWith(
+          'step_out',
+          expect.objectContaining({ reason: expect.any(String) }),
+        ),
+      );
     },
   );
 
   it('shows a recorded value that names one entry twice as two rows', () => {
     arrange(
-      ownState('catalogue.select', { allow: 'opus-5.5,opus-5.5' }, ['back', 'set'], 'set'),
+      ownState('catalogue.select', { allow: 'opus-5.5,opus-5.5' }, ['step_out', 'set'], 'set'),
       true,
     );
 
@@ -557,7 +576,7 @@ describe('a later run from the settings (the store, the providers, the models)',
 
   it('says it in German (WR2-221)', () => {
     speak('de');
-    arrange(ownState('providers.select', { providers: [] }, ['back', 'set'], 'set'), true);
+    arrange(ownState('providers.select', { providers: [] }, ['step_out', 'set'], 'set'), true);
 
     render(OnboardingView);
 
@@ -780,7 +799,7 @@ describe('the review of the providers screens (PLAN-UI3-10, onboarding lane)', (
   ] as [string, Record<string, unknown>, string[], string, Record<string, unknown>][])(
     'shows what %s records where the runtime serves the value and no list, and claims nothing (P9)',
     async (stateId, facts, rows, act, body) => {
-      arrange(ownState(stateId, facts, ['back', 'set'], 'set'), true);
+      arrange(ownState(stateId, facts, ['step_out', 'set'], 'set'), true);
       const step = stepSpy();
 
       render(OnboardingView);
@@ -809,7 +828,7 @@ describe('the review of the providers screens (PLAN-UI3-10, onboarding lane)', (
   ] as [string, Record<string, unknown>][])(
     'says of %s that nothing is recorded where the value is empty, and offers only the way back (P9)',
     (stateId, facts) => {
-      arrange(ownState(stateId, facts, ['back', 'set'], 'set'), true);
+      arrange(ownState(stateId, facts, ['step_out', 'set'], 'set'), true);
 
       render(OnboardingView);
 
@@ -827,7 +846,7 @@ describe('the review of the providers screens (PLAN-UI3-10, onboarding lane)', (
 
   it('says what is recorded in German (P9)', () => {
     speak('de');
-    arrange(ownState('store.choose', { current: 'file' }, ['back', 'set'], 'set'), true);
+    arrange(ownState('store.choose', { current: 'file' }, ['step_out', 'set'], 'set'), true);
 
     render(OnboardingView);
 
@@ -845,7 +864,7 @@ describe('the review of the providers screens (PLAN-UI3-10, onboarding lane)', (
     ['file', 'Dateien auf dieser Maschine', 'Die Tokens in Dateien auf dieser Maschine behalten'],
   ])('writes the recorded kind of store %s in German words', (kind, row, act) => {
     speak('de');
-    arrange(ownState('store.choose', { current: kind }, ['back', 'set'], 'set'), true);
+    arrange(ownState('store.choose', { current: kind }, ['step_out', 'set'], 'set'), true);
 
     render(OnboardingView);
 
@@ -948,6 +967,24 @@ describe('a token belongs to the provider it was typed for (PLAN-UI3-27)', () =>
       currentState: state as never,
     }));
   }
+
+  it('stands with the focus in the field of the second missing token (PLAN-UI3-31)', async () => {
+    arrange(tokenState('github', 'GitHub'));
+    const step = vi
+      .spyOn(apiClient, 'stepOnboarding')
+      .mockResolvedValue(tokenState('sonar', 'SonarCloud'));
+    render(OnboardingView);
+    const field = screen.getByLabelText('Token');
+    field.focus();
+    await fireEvent.input(field, { target: { value: 'ghp_first' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Store and check it' }));
+
+    await waitFor(() => expect(step).toHaveBeenCalledWith('set:github', { token: 'ghp_first' }));
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'SonarCloud needs a token' })).toBeInTheDocument(),
+    );
+    await waitFor(() => expect(screen.getByLabelText('Token')).toHaveFocus());
+  });
 
   it('empties the field and sends nothing when the state names another provider under a typed token', async () => {
     arrange(tokenState('github', 'GitHub'));

@@ -144,6 +144,12 @@ public final class StateDialogue {
     private static final String DONE = "done";
     private static final String ONBOARD_COMPLETED = "onboard.completed";
     private static final String LANGUAGE_CHOOSE = "language.choose";
+    /** The implicit link of a later run's operator wait that returns to the settings. */
+    static final String STEP_OUT = "step_out";
+    /** The catalogue key of the fixed reason a step out carries, because the link requires one. */
+    private static final String STEP_OUT_REASON_KEY = "onboard.step_out.reason";
+    /** The member of a step out body that carries the client's fixed reason. */
+    private static final String FIELD_REASON = "reason";
     private static final String PROJECT_COMPLETED = "project.completed";
     private static final String TOTAL_PARAM = "total";
 
@@ -879,7 +885,7 @@ public final class StateDialogue {
         var several = SeveralConsents.of(this, frame);
         if (several != null) {
             var answer = several.ask(prompt);
-            return new Chosen(linkById(frame, answer.link()), answer.value());
+            return new Chosen(linkById(frame, answer.link()), STEP_OUT.equals(answer.link()) ? stepOutBody() : answer.value());
         }
         var consent = isConsent(frame);
         var choices = consent ? null : marksOf(frame);
@@ -891,7 +897,8 @@ public final class StateDialogue {
                                 : prompt.askState(stateChoices(frame), null);
             var link = linkById(frame, id);
             if (!refusesUnknownType(link)) {
-                return new Chosen(link, consent ? SpeechDialogue.consentBody(frame) : readValues(prompt, link, frame));
+                return new Chosen(link, consent && !STEP_OUT.equals(link.id()) ? SpeechDialogue.consentBody(frame)
+                                    : readValues(prompt, link, frame));
             }
         }
     }
@@ -1149,7 +1156,15 @@ public final class StateDialogue {
         return readParams(prompt, link, frame);
     }
 
+    /** @return what goes with the way out of a later run: the client's fixed reason, which nobody is asked for */
+    private Map<String, Object> stepOutBody() {
+        return Map.of(FIELD_REASON, MessageCatalogue.format(locale, STEP_OUT_REASON_KEY, Map.of()));
+    }
+
     private static @Nullable String parameterOfUnknownType(Link link) {
+        if (STEP_OUT.equals(link.id())) {
+            return null;
+        }
         for (var entry : link.params().entrySet()) {
             if (ParamType.parse(entry.getValue()) == null) {
                 return entry.getKey();
@@ -1263,8 +1278,11 @@ public final class StateDialogue {
 
     private List<ChoicePrompt.StateChoice> stateChoices(Frame frame) {
         var choices = new ArrayList<ChoicePrompt.StateChoice>();
+        var hasBack = frame.links().stream().anyMatch(link -> "back".equals(link.id()));
         for (var link : frame.links()) {
-            var key = linkKey(link);
+            // Beside a way back of the state's own, the way out of a later run goes by the key of the settings.
+            var key = STEP_OUT.equals(link.id()) && hasBack
+                                ? MessageCatalogue.format(locale, "operator.key.settings", Map.of()) : linkKey(link);
             var row = rowOf(frame, link.id());
             if (row > 0) {
                 key = String.valueOf(row);
@@ -1302,7 +1320,12 @@ public final class StateDialogue {
             candidates.add(link.rel());
         }
         for (var candidate : candidates) {
-            var relation = "retry".equals(candidate) || "check_again".equals(candidate) ? "recheck" : candidate;
+            var relation = candidate;
+            if (STEP_OUT.equals(candidate)) {
+                relation = "back";
+            } else if ("retry".equals(candidate) || "check_again".equals(candidate)) {
+                relation = "recheck";
+            }
             var key = "operator.key." + relation;
             if (MessageCatalogue.hasKey(locale, key)) {
                 var text = MessageCatalogue.format(locale, key, Map.of());
@@ -1345,6 +1368,9 @@ public final class StateDialogue {
     private static final Set<String> LISTS_OF_LINKS = Set.of("auto.result", "settings.choose");
 
     private Map<String, Object> readParams(ChoicePrompt prompt, Link link, Frame frame) {
+        if (STEP_OUT.equals(link.id())) {
+            return stepOutBody();
+        }
         var values = new LinkedHashMap<String, Object>();
         for (var entry : link.params().entrySet()) {
             var result = askParam(prompt, frame, entry.getKey(), entry.getValue());

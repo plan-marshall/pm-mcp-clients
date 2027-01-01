@@ -12,7 +12,10 @@ package de.planmarshall.mock;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -132,6 +135,81 @@ class SetupStatesCatalogueTest {
                     assertEquals(MockRuntimeEngine.servedStateId(entry.getKey()), JsonTree.string(state, "state_id"),
                             entry.getKey());
                 }));
+    }
+
+    @ParameterizedTest(name = "in {0}")
+    @ValueSource(strings = {StandardScenarios.ONBOARDING, StandardScenarios.FULLY_ONBOARDED})
+    @DisplayName("offers the implicit step_out with reason on every later run's operator wait, and back only where the catalogue has it")
+    void shouldOfferStepOutOnEveryLaterRunState(String name) {
+        var states = ScenarioLoader.load(name).states();
+        var laterWrong = new TreeSet<String>();
+        for (var entry : states.entrySet()) {
+            if (!entry.getKey().contains("@later")) {
+                continue;
+            }
+            var representation = JsonTree.asObject(entry.getValue().representation());
+            var state = representation == null ? null : JsonTree.object(representation, "state");
+            if (state != null && "working".equals(JsonTree.string(state, "kind"))) {
+                continue;
+            }
+            var links = JsonTree.asArray(representation == null ? null : representation.get("links"));
+            if (links == null) {
+                laterWrong.add(entry.getKey() + ": no links");
+                continue;
+            }
+            var ids = new ArrayList<String>();
+            Map<String, Object> stepOut = null;
+            for (var item : links) {
+                var link = JsonTree.asObject(item);
+                if (link == null) {
+                    continue;
+                }
+                var id = JsonTree.string(link, "id");
+                if (id == null) {
+                    continue;
+                }
+                ids.add(id);
+                if ("step_out".equals(id)) {
+                    stepOut = link;
+                }
+            }
+            if (stepOut == null) {
+                laterWrong.add(entry.getKey() + ": no step_out");
+                continue;
+            }
+            if (!"abort".equals(JsonTree.string(stepOut, "rel"))) {
+                laterWrong.add(entry.getKey() + ": step_out rel");
+            }
+            var params = JsonTree.asObject(stepOut.get("params"));
+            if (params == null || !"text[1..2000]".equals(JsonTree.string(params, "reason"))) {
+                laterWrong.add(entry.getKey() + ": step_out reason grammar");
+            }
+            var declaresBack = "store.confirm-move".equals(MockRuntimeEngine.servedStateId(entry.getKey()));
+            if (ids.contains("back") != declaresBack || ids.contains("settings")) {
+                laterWrong.add(entry.getKey() + ": serves an invented way out beside step_out");
+            }
+        }
+        assertEquals(Set.of(), laterWrong, "later-run states without the catalogue's way out");
+    }
+
+    @ParameterizedTest(name = "in {0}")
+    @ValueSource(strings = {StandardScenarios.ONBOARDING, StandardScenarios.FULLY_ONBOARDED})
+    @DisplayName("offers no step_out on a state of the first run")
+    void shouldOfferNoStepOutOnAFirstRunState(String name) {
+        var firstRunWithStepOut = ScenarioLoader.load(name).states().entrySet().stream()
+                .filter(entry -> !entry.getKey().contains("@later"))
+                .filter(entry -> {
+                    var representation = JsonTree.asObject(entry.getValue().representation());
+                    var links = JsonTree.asArray(representation == null ? null : representation.get("links"));
+                    return links != null && links.stream()
+                            .map(JsonTree::asObject)
+                            .filter(Objects::nonNull)
+                            .anyMatch(link -> "step_out".equals(JsonTree.string(link, "id")));
+                })
+                .map(Map.Entry::getKey)
+                .toList();
+
+        assertEquals(List.of(), firstRunWithStepOut);
     }
 
     @Test
