@@ -9,9 +9,11 @@
  */
 package de.planmarshall.operator.overview;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
+import de.planmarshall.api.overview.NeedsOperatorItem;
 import de.planmarshall.api.overview.NeedsOperatorKind;
 
 /**
