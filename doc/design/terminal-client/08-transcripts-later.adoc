@@ -24,13 +24,15 @@ The first two run a verb as one shell command, as a script does, and so do `conf
 
 [source,text]
 ----
-$ pm-operator config plan-defaults --landing pull-request --yes
-Plans · How should plans run on this machine?
-  ✓ Landing   Pull request   (--landing pull-request)
+$ pm-operator config plan-defaults --landing main --yes
+Machine settings
+  ✓ Asking    Ask at key points   machine
+  ✓ Landing   main                machine   (--landing main)
+  ✓ Method    Test first          machine
 ✓ Plan defaults recorded
 ----
 
-* Each setting a run was given stands once, by its label and its new value, with the argument it came from; the last line says what was recorded (`operator.config.aspect_done.<aspect>`). A role that was set is named with its new assignment and the one it replaces.
+* Each setting of the aspect stands once, by its label, its value now and the level it comes from, and the one a run was given names its argument; the last line says what was recorded (`operator.config.aspect_done.<aspect>`). A role that was set is named with its new assignment and the one it replaces.
 * *A value the state does not offer* (an unknown model, role, provider, harness, language, landing or token kind) is refused before anything is sent: one line names the argument, the value and the values the state offers (`--landing does not take x; it takes files, main, pull-request.`, `operator.config.value_not_offered`). The state then asks; with `--no-input` the run ends with exit code `3`.
 
 [#t-config-no-input]
@@ -69,21 +71,20 @@ pm › config harnesses
   ✓  Looking for harnesses: 3 found
   ✓ Consent remembered: fetch the icons of the harnesses
   ✓ Icons fetched: 1
-Harnesses · Choose the harnesses to enrol
-    1) [x] Claude Code   2.4.1   ~/.local/bin/claude         ✓ supported   ★ default
-                                 tokens complete
-    2) [ ] Codex         0.32.0  /opt/homebrew/bin/codex     ✓ supported   new since the last run
-                                 tokens not reported
-    3) [x] OpenCode      —       /opt/homebrew/bin/opencode  missing: not found any more
-           used by 8 roles; reassign them first: pm-operator config roles
-
-Keep as it is? [Enter]   toggle: 1-3   d) set the default   a) add …   l) look again   q) leave   ?   › 3
-  3 cannot be removed: used by 8 roles; reassign them first: pm-operator config roles
-Keep as it is? [Enter]   toggle: 1-3   d) set the default   a) add …   l) look again   q) leave   ?   › 2 d
-    2) [x] Codex         0.32.0  /opt/homebrew/bin/codex     ✓ supported   new since the last run ✎
-  default   1) Claude Code ←   2) Codex   q) leave   ?   › 2
-    2) [x] Codex         0.32.0  /opt/homebrew/bin/codex     ✓ supported   ★ default ✎
-Check 1 harness, Codex the default? [Enter]   toggle: 1-3   d) set the default   a) add …   l) look again   q) leave   ?   › ⏎
+Harnesses · Change the harnesses again
+  Found harnesses
+  1) [x] Claude Code   Version 2.4.1   Path ~/.local/bin/claude   ✓ supported
+  ✓ can run workers   Tokens: complete
+  2) [x] OpenCode   Version 1.9.0   Path /opt/homebrew/bin/opencode   ✓
+  supported   ✓ can run workers   Tokens: complete
+  3) [ ] Codex   Version 0.40.0   Path /opt/homebrew/bin/codex   ✓ supported
+  ✓ can run workers   Tokens: not reported
+  default   4) Claude Code ←   5) OpenCode   6) Codex
+Record this choice? [Enter]   change: 1-6   b) back   l) check again   q) leave
+?   › 3 6
+  …
+Record this choice? [Enter]   change: 1-6   b) back   l) check again   q) leave
+?   › ⏎
   ✓ Consent remembered: check whether a harness is logged in
   Codex
     ✓  version 0.32.0 is supported (0.32 – 0.x)
@@ -232,12 +233,15 @@ Withdraw? [Enter]   k) keep it   q) leave   ?   › ⏎
 [source,text]
 ----
 pm › config documents
-Documents · How should documents be taken into a plan?
+How documents are taken into a plan
   1) Copy              they stay where they are; the copy is not kept in step
   2) Move              they leave where they are
   3) Ask each time ←   the default; Copy is preselected when asked
-
 Keep as it is? [Enter]   1-3   q) leave   ?   › 1
+How documents are taken into a plan
+  1) Copy ✎            they stay where they are; the copy is not kept in step
+  2) Move              they leave where they are
+  3) Ask each time ←   the default; Copy is preselected when asked
 Copy from now on? [Enter]   b) back   q) leave   ?   › ⏎
 ✓ Documents are copied into a plan; the start no longer asks.
 ----
