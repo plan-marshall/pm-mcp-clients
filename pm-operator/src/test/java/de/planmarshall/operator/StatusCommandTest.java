@@ -556,6 +556,21 @@ class StatusCommandTest {
                             () -> assertFalse(text.contains("started"), text));
     }
 
+    @Test
+    @DisplayName("plans --project names a project nobody enrolled instead of an idle machine (CR2-084)")
+    void unknownProjectIsNamed() throws Exception {
+        var project = Generators.letterStrings(4, 8).next();
+        fixture.start((_, response) -> response.json(200, "{\"projects\":[]}"));
+        var env = new HashMap<>(fixture.environment());
+        env.put("LANG", "en_US.UTF-8");
+        var context = new OperatorContext(env, tempDir, false, ClientEnvironment.capture(env),
+                            () -> new DumbTerminal(new ByteArrayInputStream(new byte[0]), new ByteArrayOutputStream()), null);
+
+        PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), "plans", "--project", project);
+
+        assertTrue(out.toString().contains("No project is enrolled as " + project + "."), out + err.toString());
+    }
+
     @ParameterizedTest(name = "{0}")
     @CsvSource(delimiter = '|', value = {"en|Nothing has ended yet.", "de|Noch ist nichts beendet."})
     @DisplayName("status --ended without a project and without ended work names no project (CR2-339)")
