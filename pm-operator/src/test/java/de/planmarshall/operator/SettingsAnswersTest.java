@@ -14,6 +14,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Map;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
@@ -215,5 +217,55 @@ class SettingsAnswersTest {
 
         var title = rendered.lines().filter(line -> !TestText.plain(line).isBlank()).findFirst().orElse("");
         assertTrue(title.contains("\u001b[1m") || title.contains("\u001b[1;"), title);
+    }
+
+    @Test
+    @DisplayName("CR2-209: a role that was given another model in the dialogue is named in the result")
+    void resultNamesTheRoleThatWasChosen() throws Exception {
+        var text = plain(run(EN, "e\n1\n1\n2\n4\n\n", "config", "roles"));
+
+        assertAll(
+                            () -> assertTrue(text.contains(
+                                                "  ✓ outline   Claude Code · sonnet-5.5 · high ← Claude Code · opus-5.5 · high"), text),
+                            () -> assertTrue(text.contains("✓ Roles recorded"), text));
+    }
+
+    @Test
+    @DisplayName("CR2-219: a later run of the models has a number for each, and the result names those that are left")
+    void laterRunHasNumbers() throws Exception {
+        var text = plain(run(EN, "1\n\n", "config", "models"));
+
+        assertAll(
+                            () -> assertTrue(text.contains("1) [x] opus-5.5   Claude Code"), text),
+                            () -> assertTrue(text.contains("toggle: 1-3"), text),
+                            () -> assertTrue(text.contains("1) [ ] opus-5.5   Claude Code ✎"), text),
+                            () -> assertTrue(text.lines().anyMatch(line -> line.startsWith("  ✓ ") && line.contains("sonnet-5.5")
+                                                && !line.contains("opus-5.5")), text));
+    }
+
+    @Test
+    @DisplayName("CR2-024: a kind GitHub does not accept is refused for its first token too")
+    void unknownKindOfANewEntryIsRefused() throws Exception {
+        var kind = "x" + Generators.letterStrings(4, 9).next();
+
+        var outcome = run(EN, "", "credentials", "set", "github-" + Generators.letterStrings(3, 6).next(), "--kind", kind);
+
+        var text = plain(outcome);
+        assertAll(
+                            () -> assertEquals(1, outcome.code(), text),
+                            () -> assertTrue(text.contains("--kind does not take " + kind + "; it takes fine-grained, classic."),
+                                                text),
+                            () -> assertFalse(text.contains("not shown while you type"), text));
+    }
+
+    @Test
+    @DisplayName("CR2-225: a failed check stands with its cause and what to do about it")
+    void failedCheckNamesCauseAndFix() {
+        var facts = Map.<String, Object>of("providers", List.of(Map.of("provider", "sonar", "name", "SonarCloud", "ready", false,
+                            "checks", List.of(Map.of("check", "token", "result", "failed", "cause", "token refused: 401",
+                                                "fix", "enter the token again")))));
+
+        assertEquals(List.of("  SonarCloud   ✗ not ready", "    ✗  token refused: 401", "       → enter the token again"),
+                            ProviderChecks.lines("en", facts, Clock.systemUTC()));
     }
 }

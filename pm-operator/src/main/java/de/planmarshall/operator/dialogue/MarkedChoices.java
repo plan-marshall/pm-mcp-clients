@@ -10,7 +10,6 @@
 package de.planmarshall.operator.dialogue;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -136,7 +135,7 @@ final class MarkedChoices {
         for (var name : SpeechDialogue.allowedNames(dialogue.locale(), frame)) {
             allowed.add(methods.get(names.indexOf(name)));
         }
-        add(SpeechDialogue.PARAM_METHODS, SpeechDialogue.PARAM_METHODS, "", true, false, methods, names, allowed);
+        add(SpeechDialogue.PARAM_METHODS, SpeechDialogue.PARAM_METHODS, "", true, false, new Offer(methods, names, allowed));
     }
 
     private void add(StateDialogue dialogue, String name, StateDialogue.ParamType type) {
@@ -146,15 +145,18 @@ final class MarkedChoices {
             return;
         }
         var field = field(name);
-        add(name, field, dialogue.choiceLabel(frame, field), type.list(), type.optional(), options,
+        add(name, field, dialogue.choiceLabel(frame, field), type.list(), type.optional(), new Offer(options,
                             options.stream().map(option -> dialogue.optionText(frame, name, option)).toList(),
-                            type.list() ? markedOfList(name, options) : markedOfOne(name, options));
+                            type.list() ? markedOfList(name, options) : markedOfOne(name, options)));
     }
 
-    private void add(String param, String field, String label, boolean list, boolean optional, List<String> options,
-                        List<String> words, Collection<String> marked) {
-        choices.add(new Choice(param, field, label, list, optional, count() + 1, options, words, Set.copyOf(marked),
-                            new LinkedHashSet<>(marked)));
+    /** The values of a parameter as they are sent and as they are shown, and those that are marked first. */
+    private record Offer(List<String> options, List<String> words, List<String> marked) {
+    }
+
+    private void add(String param, String field, String label, boolean list, boolean optional, Offer offer) {
+        choices.add(new Choice(param, field, label, list, optional, count() + 1, offer.options(), offer.words(),
+                            Set.copyOf(offer.marked()), new LinkedHashSet<>(offer.marked())));
     }
 
     /** The fact the values of a parameter stand in: its own, the one a first run names otherwise, the stores. */

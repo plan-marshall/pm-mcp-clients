@@ -12135,7 +12135,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return;
         }
         if (RoleAnswers.records(state, linkName)) {
-            roleAnswers.record(stateFacts(state), body);
+            roleAnswers.keep(stateFacts(state), body);
         }
         // A state that asks several consents names the ones to remember by their kind.
         if (body.get("remember") instanceof List<?> kinds) {

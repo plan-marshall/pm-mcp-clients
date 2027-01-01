@@ -9,12 +9,18 @@
  */
 package de.planmarshall.operator;
 
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.planmarshall.api.json.JsonTree;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.Arguments;
+import java.util.stream.Stream;
+import java.nio.charset.StandardCharsets;
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.IOException;
@@ -275,5 +281,189 @@ class AspectRunSourceTest {
                             () -> assertEquals(1, bodies.size(), bodies.toString()),
                             () -> assertTrue(bodies.getFirst().contains("\"link\":\"set\""), bodies.getFirst()),
                             () -> assertTrue(bodies.getFirst().contains("\"x\":\"1\""), bodies.getFirst()));
+    }
+
+    /** A state of a later run as the mock's own scenario serves it. */
+    private static String served(String scenario, String id) throws IOException {
+        try (var in = AspectRunSourceTest.class.getResourceAsStream("/scenarios/" + scenario + ".json")) {
+            var root = JsonTree.asObject(JsonTree.parse(new String(in.readAllBytes(), StandardCharsets.UTF_8)));
+            return JsonTree.write(JsonTree.object(JsonTree.asObject(JsonTree.object(root, "states").get(id)), "representation"));
+        }
+    }
+
+    /** Serves a run that stands in one state until its own link is taken, which ends it. */
+    private void serveOwnState(String own) throws IOException {
+        fixture.start((request, response) -> {
+            if ("/api/v1/onboarding/state".equals(request.target())) {
+                response.json(200, settingsChoose());
+            } else if ("/api/v1/onboarding/step".equals(request.target())) {
+                bodies.add(request.bodyText());
+                response.json(200, bodies.size() == 1 ? own : settingsChoose());
+            } else {
+                response.send(404, null, "");
+            }
+        });
+    }
+
+    private AspectRunSource run(Map<String, String> facts, List<String> consents, boolean noAdvice, boolean confirm)
+                        throws IOException {
+        var context = context();
+        return new AspectRunSource(context.runtime(true), context.gate(),
+                            new AspectRunSource.Scope("reconfigure:language", "en", null), facts, consents,
+                            new AspectRunSource.Flags(false, noAdvice, confirm, false));
+    }
+
+    static Stream<Arguments> refusedValues() {
+        var unknown = "x" + Generators.letterStrings(4, 9).next();
+        return Stream.of(
+                            Arguments.of("language.choose", Map.of("interface", unknown)),
+                            Arguments.of("language.choose", Map.of("interface", "en,de")),
+                            Arguments.of("language.choose", Map.of("interface", ",")),
+                            Arguments.of("language.choose", Map.of("model", unknown)),
+                            Arguments.of("language.choose", Map.of("model", "en-")),
+                            Arguments.of("language.choose", Map.of("model", "en-" + unknown)),
+                            Arguments.of("harness.choose", Map.of("add", unknown)),
+                            Arguments.of("harness.choose", Map.of("add", ",")),
+                            Arguments.of("harness.choose", Map.of("remove", unknown)),
+                            Arguments.of("harness.choose", Map.of("default", unknown)),
+                            Arguments.of("harness.choose", Map.of("default", "claude,opencode")),
+                            Arguments.of("harness.choose", Map.of("default", "claude", "remove", "claude")),
+                            Arguments.of("catalogue.select", Map.of("allow", "claude:" + unknown)),
+                            Arguments.of("catalogue.select", Map.of("allow", ",")),
+                            Arguments.of("roles.review", Map.of("set", "outline=claude:" + unknown)),
+                            Arguments.of("roles.review", Map.of("set", unknown + "=claude:opus-5.5")),
+                            Arguments.of("roles.review", Map.of("set", ",")),
+                            Arguments.of("roles.review", Map.of("reset", unknown)),
+                            Arguments.of("store.choose", Map.of("current", unknown)),
+                            Arguments.of("store.choose", Map.of("current", "os,file")),
+                            Arguments.of("providers.select", Map.of("use", unknown)),
+                            Arguments.of("providers.select", Map.of("without", unknown)),
+                            Arguments.of("defaults.review", Map.of("landing", unknown)),
+                            Arguments.of("defaults.review", Map.of("landing", "main,files")),
+                            Arguments.of("defaults.review", Map.of("method", unknown)),
+                            Arguments.of("defaults.review", Map.of("asking", unknown)),
+                            Arguments.of("defaults.review", Map.of("posture", "minimal,full")));
+    }
+
+    @ParameterizedTest(name = "{0} {1}")
+    @MethodSource("refusedValues")
+    @DisplayName("CR2-024: a value the state does not offer is refused, and nothing is sent")
+    void refusedValueSendsNothing(String state, Map<String, String> facts) throws Exception {
+        serveOwnState(served("fully-onboarded", state + "@later"));
+        var source = run(facts, List.of(), false, true);
+
+        var frame = source.fetch();
+
+        var refusal = source.refusal();
+        assertAll(
+                            () -> assertEquals(state, frame.stateId()),
+                            () -> assertTrue(refusal != null && refusal.contains(" does not take "), String.valueOf(refusal)),
+                            () -> assertEquals(1, bodies.size(), "only the way to the state was sent: " + bodies));
+    }
+
+    static Stream<Arguments> takenValues() {
+        return Stream.of(
+                            Arguments.of("language.choose", Map.of("model", "de-AT")),
+                            Arguments.of("language.choose", Map.of("model", "zh-Hans")),
+                            Arguments.of("harness.choose", Map.of("add", "codex", "default", "codex", "remove", "claude")),
+                            Arguments.of("catalogue.select", Map.of("allow", "claude:opus-5.5,opencode:qwen-coder-32b")),
+                            Arguments.of("roles.review", Map.of("set", "outline=claude:sonnet-5.5:high")),
+                            Arguments.of("defaults.review", Map.of("landing", "main", "posture", "unset")));
+    }
+
+    @ParameterizedTest(name = "{0} {1}")
+    @MethodSource("takenValues")
+    @DisplayName("a value the state offers is sent as it was typed")
+    void offeredValueIsSent(String state, Map<String, String> facts) throws Exception {
+        serveOwnState(served("fully-onboarded", state + "@later"));
+        var source = run(facts, List.of(), false, true);
+
+        source.fetch();
+
+        assertAll(
+                            () -> assertNull(source.refusal()),
+                            () -> assertEquals(2, bodies.size(), bodies.toString()),
+                            () -> facts.forEach((field, value) -> assertTrue(
+                                                bodies.get(1).contains("\"" + field + "\":\"" + value + "\""), bodies.get(1))));
+    }
+
+    @Test
+    @DisplayName("where one value is refused, the others stand as what Enter records")
+    void otherValuesStandAsTheProposal() throws Exception {
+        serveOwnState(served("fully-onboarded", "defaults.review@later"));
+        var source = run(Map.of("landing", "main", "posture", "x" + Generators.letterStrings(4, 9).next()), List.of(),
+                            false, false);
+
+        var frame = source.fetch();
+
+        assertAll(
+                            () -> assertEquals("landing.main", frame.facts().get("landing")),
+                            () -> assertEquals("posture.standard", frame.facts().get("posture")),
+                            () -> assertTrue(source.usedField("landing")),
+                            () -> assertFalse(source.usedField("posture")));
+    }
+
+    @Test
+    @DisplayName("after a refused value --yes never answers the state by itself, also when it is reached again")
+    void confirmationEndsWithARefusal() throws Exception {
+        serveAWayBackToTheOwnState("interface", "en");
+        var source = run(Map.of("interface", "x" + Generators.letterStrings(4, 9).next()), List.of(), false, true);
+
+        source.fetch();
+        source.choose("speech");
+        var again = source.choose("choose_another");
+
+        assertAll(
+                            () -> assertEquals("store.choose", again.stateId()),
+                            () -> assertEquals(3, bodies.size(), "the state is asked again: " + bodies));
+    }
+
+    @Test
+    @DisplayName("the consent to list the models is none to ask the steward, which costs tokens")
+    void oneConsentIsNotTwo() throws Exception {
+        serveOwnState(served("onboarding", "catalogue.consent"));
+
+        var frame = run(Map.of(), List.of("probe_harness_models"), false, false).fetch();
+
+        assertAll(
+                            () -> assertEquals("catalogue.consent", frame.stateId()),
+                            () -> assertEquals(1, bodies.size(), bodies.toString()));
+    }
+
+    @ParameterizedTest(name = "without the advice: {0}")
+    @ValueSource(booleans = {true, false})
+    @DisplayName("both consents of the models are answered by what the verb says of each")
+    void bothConsentsAreAnswered(boolean noAdvice) throws Exception {
+        serveOwnState(served("onboarding", "catalogue.consent"));
+
+        run(Map.of(), noAdvice ? List.of("probe_harness_models") : List.of("probe_harness_models", "model_advice"),
+                            noAdvice, false).fetch();
+
+        assertTrue(bodies.get(1).contains(noAdvice ? "\"link\":\"no_advice\"" : "\"link\":\"yes\""), bodies.get(1));
+    }
+
+    @Test
+    @DisplayName("--yes decides every departure that is displayed")
+    void confirmationDecidesTheDepartures() throws Exception {
+        serveOwnState(served("fully-onboarded", "roles.review@later-proposed"));
+
+        run(Map.of(), List.of(), false, true).fetch();
+
+        assertAll(
+                            () -> assertTrue(bodies.get(1).contains("\"departures\""), bodies.get(1)),
+                            () -> assertTrue(bodies.get(1).contains("\"decision\":\"accept\""), bodies.get(1)),
+                            () -> assertTrue(bodies.get(1).contains("\"role\":\"outline\""), bodies.get(1)));
+    }
+
+    @Test
+    @DisplayName("CR2-227: settings that cannot be reached say what to do about it")
+    void unreachableSettingsNameTheRemedy() throws Exception {
+        fixture.start((request, response) -> response.json(200,
+                            "{\"state\":{\"state_id\":\"onboard.completed\",\"kind\":\"completed\"},\"links\":[]}"));
+        var source = run(Map.of(), List.of(), false, false);
+
+        var refused = assertThrows(OperatorRefusedException.class, source::fetch);
+
+        assertTrue(refused.message("en").contains("pm-operator runtime upgrade"), refused.message("en"));
     }
 }

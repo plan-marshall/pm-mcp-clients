@@ -83,7 +83,7 @@ final class RoleAnswers {
      * @param facts the facts of the overview that was answered
      * @param body  the body of the step
      */
-    synchronized void record(@Nullable Map<String, Object> facts, Map<String, Object> body) {
+    synchronized void keep(@Nullable Map<String, Object> facts, Map<String, Object> body) {
         for (var row : rows(body, DEPARTURES)) {
             var role = JsonTree.string(row, ROLE);
             var accepted = ACCEPT.equals(JsonTree.string(row, DECISION));

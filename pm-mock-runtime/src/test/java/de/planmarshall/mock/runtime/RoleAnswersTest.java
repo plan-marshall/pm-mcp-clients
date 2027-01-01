@@ -55,7 +55,7 @@ class RoleAnswersTest {
 
         var change = new LinkedHashMap<String, Object>(assignment(changed));
         change.put("role", "screener");
-        answers.record(facts, Map.of("departures", List.of(Map.of("role", "qgate", "decision", "accept"),
+        answers.keep(facts, Map.of("departures", List.of(Map.of("role", "qgate", "decision", "accept"),
                 Map.of("role", "refine", "decision", "reject")), "roles", List.of(change)));
         var representation = new LinkedHashMap<Object, Object>(Map.of("facts", facts));
         answers.represent(STATE, representation);

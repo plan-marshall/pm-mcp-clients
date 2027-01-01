@@ -78,6 +78,14 @@ class SetupScreens {
     }
 
     static Map<String, StateDialogue.Frame> states() throws IOException {
+        return states(Map.of());
+    }
+
+    /**
+     * @param progress what the runtime says of the whole setup beside the state, as the steps that are done
+     * @return the states of the mock's scenario by their id
+     */
+    private static Map<String, StateDialogue.Frame> states(Map<String, Object> progress) throws IOException {
         try (var in = SetupScreens.class.getResourceAsStream(SCENARIO)) {
             assertNotNull(in, "the scenario is not on the test classpath");
             var root = JsonTree.asObject(JsonTree.parse(new String(in.readAllBytes(), StandardCharsets.UTF_8)));
@@ -86,8 +94,10 @@ class SetupScreens {
             for (var entry : JsonTree.object(root, "states").entrySet()) {
                 var representation = JsonTree.object(JsonTree.asObject(entry.getValue()), "representation");
                 if (representation != null) {
-                    frames.put(entry.getKey(), StateDialogue.fromJson(
-                                        JsonTree.write(Map.of("state", entry.getKey(), "operator", representation)), STEPS, false));
+                    var envelope = new LinkedHashMap<String, Object>(progress);
+                    envelope.put("state", entry.getKey());
+                    envelope.put("operator", representation);
+                    frames.put(entry.getKey(), StateDialogue.fromJson(JsonTree.write(envelope), STEPS, false));
                 }
             }
             return frames;
@@ -96,6 +106,13 @@ class SetupScreens {
 
     static StateDialogue.Frame state(String id) throws IOException {
         var frame = states().get(id);
+        assertNotNull(frame, "the mock serves " + id);
+        return frame;
+    }
+
+    /** A state as it is served once some steps of the setup are done. */
+    static StateDialogue.Frame stateAfter(String id, int completedSteps) throws IOException {
+        var frame = states(Map.of("completed_steps", completedSteps)).get(id);
         assertNotNull(frame, "the mock serves " + id);
         return frame;
     }

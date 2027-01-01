@@ -42,6 +42,10 @@ class OfferedValues {
     private static final String ROLE = "role";
     private static final String ENUM = "enum[";
     private static final Set<String> LANGUAGES = Set.of(Locale.getISOLanguages());
+    private static final Set<String> COUNTRIES = Set.of(Locale.getISOCountries());
+    private static final String ADD = "add";
+    private static final String REMOVE = "remove";
+    private static final String RESET = "reset";
     private static final List<String> EFFORTS = List.of("low", "medium", "high");
     /** The harnesses whose profiles are shipped: one that was not found yet is added by its id too. */
     private static final List<String> SHIPPED = List.of("claude", "opencode", "codex", "antigravity");
@@ -75,20 +79,28 @@ class OfferedValues {
         return parts(facts.getOrDefault(SET, "")).map(part -> part.split("=", 2)[0]).toList();
     }
 
+    /**
+     * @param facts the facts a verb answers states with
+     * @return the roles the verb decides itself: those it assigns and those it puts back
+     */
+    static List<String> decidedRoles(Map<String, String> facts) {
+        return Stream.concat(assignedRoles(facts).stream(), parts(facts.getOrDefault(RESET, ""))).toList();
+    }
+
     private static @Nullable Refused refused(StateDialogue.Frame frame, Map<String, String> facts, String field,
                         String value) {
         return switch (field) {
-            case "model" -> LANGUAGES.contains(value.split("-", 2)[0]) || "same".equals(value) ? null
+            case "model" -> isLanguage(value) || "same".equals(value) ? null
                                 : new Refused(field, value, List.of("same", "en", "de", "\u2026"));
-            case "add" -> unknown(field, value, Stream.concat(ids(frame, HARNESSES, HARNESS_ID, _ -> true).stream(),
+            case ADD -> unknownOfList(field, value, Stream.concat(ids(frame, HARNESSES, HARNESS_ID, _ -> true).stream(),
                                 SHIPPED.stream()).distinct().toList());
-            case "remove" -> unknown(field, value, enrolled(frame));
-            case "default" -> unknown(field, value, Stream.concat(enrolled(frame).stream(),
-                                parts(facts.getOrDefault("add", ""))).distinct().toList());
-            case "allow" -> unknown(field, value, models(frame));
-            case "reset" -> unknown(field, value, ids(frame, ROLES, ROLE, _ -> true));
-            case "use", "without" -> unknown(field, value, ids(frame, "providers", "provider", _ -> true));
-            case SET -> parts(value).map(part -> refusedAssignment(frame, part)).filter(Objects::nonNull)
+            case REMOVE -> unknownOfList(field, value, enrolled(frame));
+            case "default" -> unknown(field, value, remaining(frame, facts));
+            case "allow" -> unknownOfList(field, value, models(frame));
+            case RESET -> unknownOfList(field, value, ids(frame, ROLES, ROLE, _ -> true));
+            case "use", "without" -> unknownOfList(field, value, ids(frame, "providers", "provider", _ -> true));
+            case SET -> parts(value).findAny().isEmpty() ? refusedAssignment(frame, value)
+                                : parts(value).map(part -> refusedAssignment(frame, part)).filter(Objects::nonNull)
                                 .findFirst().orElse(null);
             default -> unknown(field, value, closed(frame, field));
         };
@@ -111,9 +123,31 @@ class OfferedValues {
                             : new Refused(SET, effort.substring(1), EFFORTS);
     }
 
+    /** One value is taken as it stands: a comma in it makes it another value, not two of them. */
     private static @Nullable Refused unknown(String field, String value, List<String> allowed) {
+        return allowed.isEmpty() || allowed.contains(value) ? null : new Refused(field, value, allowed);
+    }
+
+    private static @Nullable Refused unknownOfList(String field, String value, List<String> allowed) {
+        if (parts(value).findAny().isEmpty()) {
+            return unknown(field, value, allowed);
+        }
         return allowed.isEmpty() ? null : parts(value).filter(part -> !allowed.contains(part)).findFirst()
                             .map(part -> new Refused(field, part, allowed)).orElse(null);
+    }
+
+    /** A language alone or with its script or its country, as {@code de}, {@code zh-Hans} and {@code de-AT}. */
+    private static boolean isLanguage(String value) {
+        var parts = value.split("-", -1);
+        return LANGUAGES.contains(parts[0]) && Stream.of(parts).skip(1)
+                            .allMatch(part -> COUNTRIES.contains(part.toUpperCase(Locale.ROOT)) || part.matches("[A-Z][a-z]{3}"));
+    }
+
+    /** The harnesses that are enrolled once the verb has added and removed its own. */
+    private static List<String> remaining(StateDialogue.Frame frame, Map<String, String> facts) {
+        var removed = parts(facts.getOrDefault(REMOVE, "")).toList();
+        return Stream.concat(enrolled(frame).stream(), parts(facts.getOrDefault(ADD, ""))).distinct()
+                            .filter(harness -> !removed.contains(harness)).toList();
     }
 
     private static Stream<String> parts(String value) {

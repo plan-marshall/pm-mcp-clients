@@ -4363,11 +4363,21 @@
             "href": "/api/v1/onboarding/settings"
           },
           {
+            "id": "recheck",
+            "rel": "retry",
+            "method": "POST",
+            "href": "/api/v1/onboarding/harness/rescan"
+          },
+          {
             "id": "set",
             "rel": "submit",
             "method": "POST",
             "href": "/api/v1/onboarding/harness/set",
-            "preselected": true
+            "preselected": true,
+            "params": {
+              "harnesses": "list<text>",
+              "default": "text"
+            }
           }
         ]
       },
@@ -4376,6 +4386,11 @@
           "method": "POST",
           "href": "/api/v1/onboarding/settings",
           "next": "settings.choose"
+        },
+        "recheck": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/harness/rescan",
+          "next": "harness.choose@later"
         },
         "set": {
           "method": "POST",
@@ -4439,7 +4454,10 @@
             "rel": "submit",
             "method": "POST",
             "href": "/api/v1/onboarding/catalogue/set",
-            "preselected": true
+            "preselected": true,
+            "params": {
+              "models": "list<text>"
+            }
           }
         ]
       },
@@ -4940,7 +4958,10 @@
             "rel": "submit",
             "method": "POST",
             "href": "/api/v1/onboarding/store/set",
-            "preselected": true
+            "preselected": true,
+            "params": {
+              "current": "enum[os|file]"
+            }
           }
         ]
       },
@@ -5271,7 +5292,10 @@
             "rel": "submit",
             "method": "POST",
             "href": "/api/v1/onboarding/providers/set",
-            "preselected": true
+            "preselected": true,
+            "params": {
+              "providers": "list<text>", "verify": "enum[true|false]"
+            }
           }
         ]
       },
@@ -5318,7 +5342,13 @@
             "rel": "submit",
             "method": "POST",
             "href": "/api/v1/onboarding/defaults/set",
-            "preselected": true
+            "preselected": true,
+            "params": {
+              "landing": "text",
+              "method": "text",
+              "asking": "text",
+              "posture": "text?"
+            }
           }
         ]
       },

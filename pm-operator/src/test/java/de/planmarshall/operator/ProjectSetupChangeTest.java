@@ -14,6 +14,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.planmarshall.operator.tui.Style;
+import de.planmarshall.operator.dialogue.StateDialogue;
+import de.planmarshall.operator.dialogue.ChoicePrompt;
+import java.util.function.Function;
+import java.util.Map;
+import java.util.List;
+import java.util.ArrayList;
+import java.io.StringWriter;
+import java.io.StringReader;
+import java.io.PrintWriter;
+import java.io.BufferedReader;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -164,5 +175,44 @@ class ProjectSetupChangeTest {
         var text = plain(setup(EN, "q\n", OPEN));
 
         assertTrue(text.contains("Left [2/10] Identity of " + OPEN), text);
+    }
+
+    @Test
+    @DisplayName("a link that opens another step than the named one is said, and the setup does not go on")
+    void anotherStepThanTheNamedOneIsSaid() throws Exception {
+        var ready = new StateDialogue.Frame("project.completed", "completed", 0, 10, null, Map.of(),
+                            List.of(new StateDialogue.Link("aspect:finalize", "alt", false)));
+        var other = new StateDialogue.Frame("project.team-settings", "operator_wait", 5, 10, null, Map.of(),
+                            List.of(new StateDialogue.Link("set", "submit", true)));
+        var sent = new ArrayList<String>();
+        var source = new StateDialogue.Source() {
+            @Override
+            public StateDialogue.Frame fetch() {
+                return ready;
+            }
+
+            @Override
+            public StateDialogue.Frame choose(String linkId) {
+                sent.add(linkId);
+                return other;
+            }
+
+            @Override
+            public String projectId() {
+                return READY;
+            }
+        };
+        var screen = new StringWriter();
+        var out = new PrintWriter(screen, true);
+        Function<String, ChoicePrompt> prompts = id -> new ChoicePrompt(new BufferedReader(new StringReader("")), out, "en", id);
+
+        var opened = new ProjectSetupChange(source, out, "en", new Style(false, false), READY)
+                            .open("landing", prompts, new StateDialogue(source, out, "en", prompts));
+
+        assertAll(
+                            () -> assertEquals(3, opened.exitCode()),
+                            () -> assertEquals(List.of("aspect:finalize"), sent),
+                            () -> assertTrue(screen.toString().contains("not landing. Nothing was recorded."), screen.toString()),
+                            () -> assertTrue(screen.toString().contains("pm-operator project setup " + READY), screen.toString()));
     }
 }

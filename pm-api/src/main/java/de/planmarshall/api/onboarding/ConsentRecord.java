@@ -58,24 +58,6 @@ public record ConsentRecord(
     }
 
     /**
-     * A consent by its wire name that names no scripts.
-     *
-     * @param kind        the wire name of the consent kind
-     * @param status      the outcome of the consent state
-     * @param remember    {@code true} when {@code yes, and don't ask again} was chosen
-     * @param grantedAt   when the consent was given, ISO-8601, or {@code null} where unknown
-     * @param channel     the channel that gave it
-     * @param project     the project of a kind that belongs to a project, or {@code null}
-     * @param scriptCount the number of scripts a {@code run_checkout_scripts} covers, or {@code null}
-     * @param consentId   the id the runtime names the record by, or {@code null}
-     */
-    public ConsentRecord(String kind, ConsentStatus status, boolean remember, @Nullable String grantedAt,
-                         @Nullable String channel, @Nullable String project, @Nullable Integer scriptCount,
-                         @Nullable String consentId) {
-        this(kind, status, remember, grantedAt, channel, project, scriptCount, consentId, List.of());
-    }
-
-    /**
      * A consent of a kind of the contract.
      *
      * @param kind        the consent kind
@@ -88,7 +70,7 @@ public record ConsentRecord(
      */
     public ConsentRecord(ConsentKind kind, ConsentStatus status, boolean remember, @Nullable String grantedAt,
                          @Nullable String channel, @Nullable String project, @Nullable Integer scriptCount) {
-        this(kind.wireValue(), status, remember, grantedAt, channel, project, scriptCount, null);
+        this(kind.wireValue(), status, remember, grantedAt, channel, project, scriptCount, null, List.of());
     }
 
     /**
@@ -106,7 +88,7 @@ public record ConsentRecord(
     public ConsentRecord(ConsentKind kind, ConsentStatus status, boolean remember, @Nullable String grantedAt,
                          @Nullable String channel, @Nullable String project, @Nullable Integer scriptCount,
                          @Nullable String consentId) {
-        this(kind.wireValue(), status, remember, grantedAt, channel, project, scriptCount, consentId);
+        this(kind.wireValue(), status, remember, grantedAt, channel, project, scriptCount, consentId, List.of());
     }
 
     /**

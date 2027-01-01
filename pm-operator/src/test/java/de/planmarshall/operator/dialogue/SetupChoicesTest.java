@@ -456,4 +456,39 @@ class SetupChoicesTest {
                                 () -> assertFalse(screen.substring(screen.indexOf(bold) + bold.length()).contains("\u001b["), screen));
         }
     }
+
+    @Test
+    @DisplayName("a link whose type this client does not know is refused beside the choices, and the state asks again")
+    void unknownTypeBesideTheChoicesIsRefused() throws Exception {
+        var choice = SetupScreens.state("catalogue.select");
+        var links = new ArrayList<>(choice.links());
+        links.add(new StateDialogue.Link("import", "alt", false, Map.of("list", "blob")));
+        var source = new SetupScreens.Served(new StateDialogue.Frame(choice.stateId(), choice.kind(), choice.step(),
+                            choice.totalSteps(), choice.summary(), choice.facts(), links), SetupScreens.READY);
+
+        var screen = SetupScreens.run(source, "en", "import\n\n");
+
+        assertAll(
+                            () -> assertEquals(List.of("set"), source.sent, screen),
+                            () -> assertTrue(screen.contains("cannot be entered here"), screen));
+    }
+
+    @Test
+    @DisplayName("a role without a model is open no longer once its departure gives it one")
+    void departureClosesAnOpenRole() throws Exception {
+        var role = Map.of("role", "screener", "class", "no_tools", "origin", "unmet", "departure",
+                            Map.of("harness_id", "claude", "model_id", "sonnet-5.5", "effort", "low", "reason", "it is fast enough"));
+        var review = new StateDialogue.Frame("roles.review", "operator_wait", 5, SetupScreens.STEPS, null,
+                            Map.of("roles", List.of(role), "models", List.of(Map.of("harness_id", "claude", "model_id", "sonnet-5.5"))),
+                            List.of(new StateDialogue.Link("accept", "submit", true)));
+        var accepted = new SetupScreens.Served(review, SetupScreens.READY);
+        var rejected = new SetupScreens.Served(review, SetupScreens.READY);
+
+        SetupScreens.run(accepted, "en", "\n");
+        SetupScreens.run(rejected, "en", "1\n\n");
+
+        assertAll(
+                            () -> assertEquals(List.of("accept"), accepted.sent),
+                            () -> assertEquals(List.of(), rejected.sent));
+    }
 }

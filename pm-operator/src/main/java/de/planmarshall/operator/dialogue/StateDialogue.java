@@ -170,6 +170,8 @@ public final class StateDialogue {
     private static final String ROLES_FIELD = "roles";
     private static final String HARNESSES_FIELD = "harnesses";
     private static final String KNOWN_FIELD = "known";
+    private static final String NAMES = "names";
+    private static final String STORES = "stores";
     private static final String HARNESS_FIELD = "harness";
     private static final String FIGURES = "figures";
     private static final String SUPPORTED = "supported";
@@ -768,15 +770,15 @@ public final class StateDialogue {
 
     /** What a state that works recorded, in the words of the catalogue; {@code null} where it says none. */
     private @Nullable String recordedText(Frame frame) {
-        if (!(frame.facts().get("recorded") instanceof Map<?, ?> record)) {
+        if (!(frame.facts().get("recorded") instanceof Map<?, ?> noted)) {
             return null;
         }
         var arguments = new LinkedHashMap<String, Object>();
-        record.forEach((name, value) -> arguments.put(String.valueOf(name), value));
-        if (record.get(HARNESSES_FIELD) instanceof List<?> harnesses) {
-            arguments.put("names", recordedNames(harnesses));
+        noted.forEach((name, value) -> arguments.put(String.valueOf(name), value));
+        if (noted.get(HARNESSES_FIELD) instanceof List<?> harnesses) {
+            arguments.put(NAMES, recordedNames(harnesses));
         }
-        if (record.get(STEP_PROVIDERS) instanceof List<?> providers) {
+        if (noted.get(STEP_PROVIDERS) instanceof List<?> providers) {
             arguments.put(STEP_PROVIDERS, recordedNames(providers));
         }
         // The roles are written where they are validated; the catalogue keeps their sentence under the writing.
@@ -889,17 +891,25 @@ public final class StateDialogue {
             var id = consent ? prompt.askStateConsent(consentChoices(frame))
                                 : prompt.askState(stateChoices(frame), null);
             var link = linkById(frame, id);
-            var unknown = parameterOfUnknownType(link);
-            if (unknown == null) {
+            if (!refusesUnknownType(link)) {
                 return new Chosen(link, consent ? SpeechDialogue.consentBody(frame) : readValues(prompt, link, frame));
             }
-            // A client that does not know a type refuses the link instead of asking for a text: the
-            // type may mark a value nothing may show. The state is asked again, so another link or
-            // leaving stays possible.
-            out.println("  " + MessageCatalogue.format(locale, "operator.dialogue.unknown_type",
-                                Map.of("field", TerminalSanitizer.sanitizeLine(fieldLabel(unknown)))));
-            out.flush();
         }
+    }
+
+    /**
+     * A client that does not know a type refuses the link instead of asking for a text: the type may mark a
+     * value nothing may show. The state is asked again, so another link or leaving stays possible.
+     */
+    private boolean refusesUnknownType(Link link) {
+        var unknown = parameterOfUnknownType(link);
+        if (unknown == null) {
+            return false;
+        }
+        out.println("  " + MessageCatalogue.format(locale, "operator.dialogue.unknown_type",
+                            Map.of("field", TerminalSanitizer.sanitizeLine(fieldLabel(unknown)))));
+        out.flush();
+        return true;
     }
 
     /**
@@ -925,7 +935,9 @@ public final class StateDialogue {
             var key = typed;
             var link = frame.links().stream().filter(other -> !other.equals(primary) && key.equals(keyOf(frame, other)))
                                 .findFirst().orElseThrow();
-            return new Chosen(link, readValues(prompt, link, frame));
+            if (!refusesUnknownType(link)) {
+                return new Chosen(link, readValues(prompt, link, frame));
+            }
         }
     }
 
@@ -1069,7 +1081,9 @@ public final class StateDialogue {
                 adjustRoles(prompt, review);
             } else {
                 var link = frame.links().stream().filter(other -> typed.equals(linkKey(other))).findFirst().orElseThrow();
-                return new Chosen(link, readValues(prompt, link, frame));
+                if (!refusesUnknownType(link)) {
+                    return new Chosen(link, readValues(prompt, link, frame));
+                }
             }
         }
     }
@@ -1267,7 +1281,7 @@ public final class StateDialogue {
 
     /** The number of the store a link chooses, which is a row of the state's list; {@code 0} for any other link. */
     private static int rowOf(Frame frame, String linkId) {
-        if (frame.facts().get("stores") instanceof List<?> stores) {
+        if (frame.facts().get(STORES) instanceof List<?> stores) {
             for (var index = 0; index < stores.size(); index++) {
                 if (stores.get(index) instanceof Map<?, ?> store && linkId.equals(stringOf(store, "kind"))) {
                     return index + 1;
@@ -1907,12 +1921,34 @@ public final class StateDialogue {
      * @return the rendered content lines
      */
     List<String> content(Frame frame) {
-        if ("onboard.mode".equals(frame.stateId())) {
-            return modeContent(frame);
+        return switch (frame.stateId()) {
+            case "onboard.mode" -> modeContent(frame);
+            case ONBOARD_COMPLETED -> completedContent(frame);
+            case HARNESS_NONE -> noHarnessContent(frame);
+            case PROVIDERS_CREDENTIALS -> List.of(storedNote(frame));
+            default -> factContent(frame);
+        };
+    }
+
+    private List<String> noHarnessContent(Frame frame) {
+        var lines = new ArrayList<String>();
+        addSearched(lines, frame);
+        if (frame.facts().get(KNOWN_FIELD) instanceof List<?> known) {
+            lines.add(format("onboard.harness.none.install_one", Map.of()));
+            addKnown(lines, known);
         }
-        if (ONBOARD_COMPLETED.equals(frame.stateId())) {
-            return completedContent(frame);
-        }
+        return lines;
+    }
+
+    /** Where the token will lie: the title names the provider, and the note names the store. */
+    private String storedNote(Frame frame) {
+        return frame.facts().get(STORE_FIELD) instanceof String text && !text.isBlank()
+                            ? format("onboard.providers.credentials.stored_note",
+                            Map.of(STORE_FIELD, TerminalSanitizer.sanitizeLine(text)))
+                            : format("onboard.providers.credentials.stored_note_unnamed", Map.of());
+    }
+
+    private List<String> factContent(Frame frame) {
         var choices = marksOf(frame);
         if (SpeechDialogue.isChoice(frame)) {
             return SpeechDialogue.choiceContent(locale, frame, choices);
@@ -1925,27 +1961,8 @@ public final class StateDialogue {
         if (!hasTitle(frame) && frame.summary() != null && !frame.summary().isBlank()) {
             lines.add(TerminalSanitizer.sanitizeLine(frame.summary()));
         }
-        if (HARNESS_NONE.equals(frame.stateId())) {
-            addSearched(lines, frame);
-            if (frame.facts().get(KNOWN_FIELD) instanceof List<?> known) {
-                lines.add(format("onboard.harness.none.install_one", Map.of()));
-                addKnown(lines, known);
-            }
-            return lines;
-        }
         lines.addAll(SpeechDialogue.consentContent(locale, frame));
         lines.addAll(StoreMove.content(locale, frame));
-        if (PROVIDERS_CREDENTIALS.equals(frame.stateId())) {
-            var store = frame.facts().get(STORE_FIELD);
-            if (store instanceof String text && !text.isBlank()) {
-                lines.add(format("onboard.providers.credentials.stored_note",
-                                    Map.of(STORE_FIELD, TerminalSanitizer.sanitizeLine(text))));
-            } else {
-                lines.add(format("onboard.providers.credentials.stored_note_unnamed", Map.of()));
-            }
-            // The title names the provider and the note the store.
-            return lines;
-        }
         addFacts(lines, frame, choices);
         if (choices != null) {
             choices.choices().forEach(choice -> lines.addAll(choiceLines(frame, choice)));
@@ -1970,9 +1987,9 @@ public final class StateDialogue {
         }
         var clean = TerminalSanitizer.sanitizeLine(names);
         lines.add(frame.facts().get("in") instanceof String places && !places.isBlank()
-                            ? format("onboard.harness.none.searched_in", Map.of("names", clean, "places",
+                            ? format("onboard.harness.none.searched_in", Map.of(NAMES, clean, "places",
                             TerminalSanitizer.sanitizeLine(places)))
-                            : format("onboard.harness.none.searched", Map.of("names", clean)));
+                            : format("onboard.harness.none.searched", Map.of(NAMES, clean)));
     }
 
     private String knownNames(Frame frame) {
@@ -2068,7 +2085,7 @@ public final class StateDialogue {
         switch (field) {
             case HARNESSES_FIELD -> addHarnesses(lines, label, items);
             case ROLES_FIELD -> addRoles(lines, frame, label, items);
-            case "stores" -> addStores(lines, frame, items);
+            case STORES -> addStores(lines, frame, items);
             case "aspects" -> addAspects(lines, label, items);
             case "departures" -> addDepartures(lines, label, items);
             case "checks" -> addChecks(lines, label, items);
@@ -2350,7 +2367,7 @@ public final class StateDialogue {
             // The store that Enter takes: a first run offers each one as a link of its own.
             parts.add(Glyphs.ARROW_LEFT);
         }
-        lines.add(itemHeader("stores", kind, index, TerminalSanitizer.sanitizeLine(name))
+        lines.add(itemHeader(STORES, kind, index, TerminalSanitizer.sanitizeLine(name))
                             + (parts.isEmpty() ? "" : ITEM_GAP + String.join(ITEM_GAP, parts)));
         var why = "onboard.store.choose.why." + kind;
         if (MessageCatalogue.hasKey(locale, why)) {

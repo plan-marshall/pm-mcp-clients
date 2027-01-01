@@ -45,10 +45,11 @@ final class ProjectSetupChange {
     private static final String PROJECT = "project";
     private static final String STEP = "step";
     private static final String IDENTITY = "identity";
+    private static final String ARCHITECTURE_STEP = "architecture";
     private static final String OPERATOR_VALUES = ASPECT + "operator_values";
     private static final String FINALIZE = ASPECT + "finalize";
     private static final String QUALIFICATION = ASPECT + "qualification";
-    private static final String ARCHITECTURE = ASPECT + "architecture";
+    private static final String ARCHITECTURE = ASPECT + ARCHITECTURE_STEP;
     private static final String TEAM_SETTINGS = ASPECT + "team_settings";
 
     /** The steps the verb takes, in the order of the setup, and the link each is opened by. */
@@ -59,7 +60,7 @@ final class ProjectSetupChange {
                         RENAME, Set.of(IDENTITY, "done"),
                         OPERATOR_VALUES, Set.of("own"),
                         TEAM_SETTINGS, Set.of("team"),
-                        ARCHITECTURE, Set.of("architecture", "descriptions"),
+                        ARCHITECTURE, Set.of(ARCHITECTURE_STEP, "descriptions"),
                         FINALIZE, Set.of("landing"),
                         QUALIFICATION, Set.of("roles"));
 
@@ -194,7 +195,7 @@ final class ProjectSetupChange {
         links.put("own", OPERATOR_VALUES);
         links.put("kit", OPERATOR_VALUES);
         links.put("team", TEAM_SETTINGS);
-        links.put("architecture", ARCHITECTURE);
+        links.put(ARCHITECTURE_STEP, ARCHITECTURE);
         links.put("landing", FINALIZE);
         links.put("roles", QUALIFICATION);
         links.put("descriptions", ARCHITECTURE);

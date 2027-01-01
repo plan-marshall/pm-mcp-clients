@@ -84,6 +84,18 @@ class SetupScreensTest {
             assertTrue(printed > 150, "the states were read, lines: " + printed);
         }
 
+        @ParameterizedTest
+        @ValueSource(strings = {"en", "de"})
+        @DisplayName("no separator stands before two blanks")
+        void noDoubleBlank(String locale) throws Exception {
+            var doubled = new ArrayList<String>();
+            for (var id : states().keySet()) {
+                content(id, locale).stream().filter(line -> line.contains("\u00b7  ")).forEach(doubled::add);
+            }
+
+            assertEquals(List.of(), doubled);
+        }
+
         @Test
         @DisplayName("a model goes by its id and its harness by its name")
         void modelsGoByIdAndHarnessName() throws Exception {
@@ -278,7 +290,7 @@ class SetupScreensTest {
         @ValueSource(strings = {"wait.choose", "wait.check", "wait.moved", "settings.choose", "auto.result"})
         @DisplayName("CR2-246: a state outside the steps of the setup shows no counter")
         void stateWithoutAStepShowsNoCounter(String id) throws Exception {
-            var frame = state(id);
+            var frame = SetupScreens.stateAfter(id, 6);
 
             var line = dialogue(new SetupScreens.Served(frame), "en", "", new StringWriter()).stepLine(frame);
 

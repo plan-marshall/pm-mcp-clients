@@ -585,7 +585,12 @@ public final class CredentialsCommand implements Callable<Integer> {
 
     /** Refuses a kind the key's provider does not accept, before the token is asked for. */
     private boolean refusesKind(PrintWriter err, String key) throws IOException {
-        var accepted = entryKind == null || entryKind.isBlank() ? List.<String>of() : acceptedKinds(key);
+        if (entryKind == null || entryKind.isBlank()) {
+            return false;
+        }
+        var named = acceptedKinds(key);
+        // The settings name the kinds of an entry they have; GitHub's are the same for its first one.
+        var accepted = named.isEmpty() && key.startsWith("github") ? GITHUB_KINDS : named;
         if (accepted.isEmpty() || accepted.contains(entryKind)) {
             return false;
         }
