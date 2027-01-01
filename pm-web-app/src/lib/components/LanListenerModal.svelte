@@ -98,10 +98,10 @@
     error = '';
     try {
       await apiClient.turnOffLanListener();
-      // The act says it, also where the read after it fails.
-      lastEnabled = false;
       notice = $t('devices.listener_off.done');
       await load();
+      // Where that read failed, the act itself says how the listener stands.
+      if (status === null) lastEnabled = false;
       onChanged();
     } catch (err: unknown) {
       error = actFailureText(err, $t('web.settings.devices.listener_off_failed'));
