@@ -14,10 +14,8 @@ import { t } from '../i18n';
 import {
   adoptHistoryPosition,
   applyDeferredAddressWrite,
-  currentHistoryIndex,
   currentHistoryPosition,
   discardDeferredAddressWrite,
-  indexOfState,
   positionOfState,
   setAddressWriteGuard,
 } from '../navigation/history';
@@ -455,10 +453,10 @@ let replayAfterRestore = false;
 let restoreGoPending = false;
 /** The relative step the guard queued to restore the origin entry. */
 let restoreStepDelta = 0;
-/** The history index the queued restore step reaches when no other traversal runs before it. */
-let restoreStepExpectedIndex: number | null = null;
-/** The history index of the entry the restore last saw the browser on. */
-let restoreReachedIndex: number | null = null;
+/** The position the queued restore step reaches when no other traversal runs before it. */
+let restoreStepExpected: number | null = null;
+/** The position of the entry the restore last saw the browser on. */
+let restoreReached: number | null = null;
 /** The pending tick that takes one restore step once the browser's own traversals settled. */
 let restoreTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -470,8 +468,8 @@ function clearRestore(): void {
   }
   restoreGoPending = false;
   restoreStepDelta = 0;
-  restoreStepExpectedIndex = null;
-  restoreReachedIndex = null;
+  restoreStepExpected = null;
+  restoreReached = null;
 }
 
 /** Forgets the mounted guards and a leave being repeated, for a test that starts another page. */
@@ -575,12 +573,11 @@ export function passesLeaveGuards(repeat: () => void): boolean {
     if (!mounted.guard.shouldAsk()) continue;
     void mounted.guard.canLeave().then((leave) => {
       if (!leave) {
-        const atOrigin = restoringTo === null;
+        // Nobody leaves: the step is dropped, and a way back that is still under way goes on, so
+        // the address is the page's own again.
         pendingStepTarget = null;
-        restoringTo = null;
         replayAfterRestore = false;
-        clearRestore();
-        if (atOrigin) applyDeferredAddressWrite(currentHistoryPosition());
+        if (restoringTo === null) applyDeferredAddressWrite(currentHistoryPosition());
         return;
       }
       if (!mounted.guard.shouldAsk()) {
@@ -639,10 +636,10 @@ function takePendingBrowserStep(): void {
  * Starts restoring the origin entry from the entry the browser reached, letting the browser's own
  * queued traversals arrive first.
  *
- * @param reachedIndex the index of the entry the browser reached, or `null`
+ * @param reachedPosition the position of the entry the browser reached, or `null`
  */
-function startRestore(reachedIndex: number | null): void {
-  restoreReachedIndex = reachedIndex;
+function startRestore(reachedPosition: number | null): void {
+  restoreReached = reachedPosition;
   if (restoreTimer !== null) clearTimeout(restoreTimer);
   restoreTimer = setTimeout(runRestoreStep, 0);
 }
@@ -654,25 +651,24 @@ function startRestore(reachedIndex: number | null): void {
 function runRestoreStep(): void {
   restoreTimer = null;
   if (restoringTo === null || restoreGoPending) return;
-  const originIndex = currentHistoryIndex() ?? restoringTo;
-  const reachedIndex = restoreReachedIndex;
-  if (originIndex === null || reachedIndex === null) return;
-  const delta = originIndex - reachedIndex;
+  const reachedPosition = restoreReached;
+  if (reachedPosition === null) return;
+  const delta = restoringTo - reachedPosition;
   if (delta === 0) return;
   restoreGoPending = true;
   restoreStepDelta = delta;
-  restoreStepExpectedIndex = reachedIndex + delta;
+  restoreStepExpected = reachedPosition + delta;
   window.history.go(delta);
 }
 
 /**
  * Asks the mounted guards before the browser's Back or Forward takes a changed form away.
  *
- * Every app-written entry carries its position in `history.state`. A step whose target carries a
- * position is taken back by the difference of the positions, the app's own dialog asks through the
+ * Every entry the app showed carries its position in `history.state`, the one the page load opened
+ * on too. A step whose target carries a position is taken back by the difference of the positions, the app's own dialog asks through the
  * same guards and the same one question as every other leave, and _Leave_ takes the same step once.
  * A question whose form is saved while it stands goes on to the step, as on every other leave. No
- * question is asked for a form without changes, for a step to an entry the app did not write (no
+ * question is asked for a form without changes, for a step to an entry the app never showed (no
  * position, so nothing can be taken back) or for a step out of the app (the browser's own prompt
  * has it). While a browser-step question stands, a second step is taken back and its destination
  * kept, so the one question ends at the entry the later step led to; a step pressed during another
@@ -689,8 +685,8 @@ export function passesBrowserStep(event: PopStateEvent, adopt: () => void): bool
   const origin = currentHistoryPosition();
   if (restoringTo !== null && target === restoringTo) return finishRestore();
   if (takingStep) return adoptBrowserStep(target, adopt);
-  if (restoringTo !== null) return continueRestore(event, target, origin, adopt);
-  return passesNewBrowserStep(event, target, origin, adopt);
+  if (restoringTo !== null) return continueRestore(target, origin, adopt);
+  return passesNewBrowserStep(target, origin, adopt);
 }
 
 /** Ends a restore that reached its origin, replaying a Leave the operator confirmed meanwhile. */
@@ -725,9 +721,9 @@ function adoptBrowserStep(target: number | null, adopt: () => void): boolean {
  * @param origin the position of the entry the restore returns to
  */
 function rememberDestination(target: number | null, origin: number | null): void {
-  if (target === null) return;
+  // Without a question about a step there is no destination to keep: the way back just goes on.
+  if (target === null || pendingStepTarget === null) return;
   if (
-    pendingStepTarget === null ||
     origin === null ||
     Math.abs(target - origin) > Math.abs(pendingStepTarget - origin)
   ) {
@@ -738,31 +734,27 @@ function rememberDestination(target: number | null, origin: number | null): void
 /**
  * Continues a restore that passes an entry, or a further press of the operator during it.
  *
- * @param event the popstate event
  * @param target the position of the entry it reached, or `null`
  * @param origin the position of the entry the restore returns to
  * @param adopt takes the address into the app when no way back can be computed
  * @returns `true` when the entry was adopted
  */
 function continueRestore(
-  event: PopStateEvent,
   target: number | null,
   origin: number | null,
   adopt: () => void,
 ): boolean {
   rememberDestination(target, origin);
-  const originIndex = currentHistoryIndex() ?? origin;
-  const targetIndex = indexOfState(event.state) ?? target;
   if (restoreGoPending) {
-    if (targetIndex !== null && targetIndex !== restoreStepExpectedIndex) {
+    if (target !== null && target !== restoreStepExpected) {
       // A traversal the app did not queue ran before the restore step: the queued step runs from
       // this entry, so its landing moves with it and no second step is queued meanwhile.
-      restoreStepExpectedIndex = targetIndex + restoreStepDelta;
+      restoreStepExpected = target + restoreStepDelta;
       return false;
     }
-    if (targetIndex !== null) restoreGoPending = false;
+    if (target !== null) restoreGoPending = false;
   }
-  if (originIndex === null || targetIndex === null) {
+  if (target === null) {
     // The restore cannot compute a way back from this entry: adopt the entry the browser shows
     // instead, so nothing waits for a restore that cannot arrive.
     restoringTo = null;
@@ -770,21 +762,19 @@ function continueRestore(
     replayAfterRestore = false;
     return adoptBrowserStep(target, adopt);
   }
-  startRestore(targetIndex);
+  startRestore(target);
   return false;
 }
 
 /**
  * Handles a browser step no restore is running for.
  *
- * @param event the popstate event
  * @param target the position of the entry the browser moved to, or `null`
  * @param origin the position of the entry it left, or `null`
  * @param adopt takes the address into the app
  * @returns `true` when the address was adopted
  */
 function passesNewBrowserStep(
-  event: PopStateEvent,
   target: number | null,
   origin: number | null,
   adopt: () => void,
@@ -792,16 +782,15 @@ function passesNewBrowserStep(
   if (origin === null || target === null || target === origin) {
     return adoptBrowserStep(target, adopt);
   }
-  const targetIndex = indexOfState(event.state) ?? target;
   if (pendingStepTarget !== null) {
     pendingStepTarget = target;
     restoringTo = origin;
-    startRestore(targetIndex);
+    startRestore(target);
     return false;
   }
   if (leaveQuestionStands()) {
     restoringTo = origin;
-    startRestore(targetIndex);
+    startRestore(target);
     return false;
   }
   const repeatBrowserStep = (): void => {
@@ -813,6 +802,6 @@ function passesNewBrowserStep(
   if (passesLeaveGuards(repeatBrowserStep)) return adoptBrowserStep(target, adopt);
   pendingStepTarget = target;
   restoringTo = origin;
-  startRestore(targetIndex);
+  startRestore(target);
   return false;
 }

@@ -32,12 +32,11 @@ import {
   type RouteParams,
 } from '../routes';
 import {
-  APP_POSITION,
   currentAddress,
   intentFor,
+  markCurrentEntry,
   openedFromOutside,
   parentOf,
-  positionOfState,
   switchTab,
   writeAddress,
   type WriteIntent,
@@ -692,21 +691,7 @@ function dropCodeFragment(): void {
   } else {
     // The start point has no route of its own yet (PLAN-49 registers `/`): the fragment is dropped
     // and the entry the app leaves carries its mark.
-    const current =
-      typeof window.history.state === 'object' && window.history.state !== null
-        ? (window.history.state as Record<string, unknown>)
-        : {};
-    const position = positionOfState(window.history.state);
-    window.history.replaceState(
-      {
-        ...current,
-        path: window.location.pathname,
-        pmApp: true,
-        ...(position !== null ? { [APP_POSITION]: position } : {}),
-      },
-      '',
-      window.location.pathname,
-    );
+    markCurrentEntry(window.location.pathname);
   }
   runtimeStore.update((s) => ({ ...s, ...NO_PAIRING_FAILURE }));
 }

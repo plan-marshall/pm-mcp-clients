@@ -69,7 +69,11 @@ import {
 import { makeRuntimeState } from '../test/runtimeState';
 import { readRememberedPlace, writeRememberedPlace } from '../navigation/rememberedPlace';
 import { formatAddress } from '../routes';
-import { resetOpenedFromOutside } from '../navigation/history';
+import {
+  positionOfState,
+  resetHistoryPosition,
+  resetOpenedFromOutside,
+} from '../navigation/history';
 import { passesLeaveGuards, registerLeaveGuard } from '../forms';
 import { IDENTITY_MARK_EVENTS, PROJECT_REFRESH_EVENTS } from './refreshEvents';
 import { attentionStore, resetAttention } from './attention';
@@ -154,6 +158,19 @@ describe('the runtime store', () => {
     expect(redeemed).toBe(false);
     expect(pair).not.toHaveBeenCalled();
     expect(window.location.hash).toBe('');
+  });
+
+  it('gives the entry its position with the mark when the code leaves an address that is no page', async () => {
+    localStorage.setItem('pm_device_secret', 'pmw_still_valid');
+    window.history.replaceState(null, '', '/no/such/page#code=KXQB-MRTN');
+    resetHistoryPosition();
+    vi.spyOn(apiClient, 'getStatus').mockResolvedValue(PAIRED_STATUS);
+
+    await checkUrlHashForCode();
+
+    expect(`${window.location.pathname}${window.location.hash}`).toBe('/no/such/page');
+    expect(window.history.state).toMatchObject({ path: '/no/such/page', pmApp: true });
+    expect(positionOfState()).toBe(0);
   });
 
   it('redeems a code once that the start and the change of the address both see', async () => {

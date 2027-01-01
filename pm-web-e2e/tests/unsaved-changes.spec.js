@@ -158,11 +158,6 @@ test.describe('Back and Forward over a changed form of a project’s setup (PLAN
     await pair(page, request);
     await page.goto('/projects');
     await expect(page.getByTestId('project-explorer-view')).toBeVisible();
-    // Two app-written entries before the setup, so the step back has positions to compare.
-    await page.locator('.nav-rail').getByRole('link', { name: /Reports/i }).click();
-    await expect(page).toHaveURL(/\/reports/);
-    await page.locator('.nav-rail').getByRole('link', { name: /Projects/i }).click();
-    await expect(page).toHaveURL(/\/projects$/);
     await page.getByTestId('being-added-menu').click();
     await page.getByTestId('action-continue').click();
     await expect(page).toHaveURL(/\/projects\/onboarding\/ent-cui$/);
@@ -293,4 +288,143 @@ test.describe('a double Back with forward entries behind the changed form (PLAN-
     // Two presses back from the settings: projects, then reports.
     await expect(page).toHaveURL(/\/reports/);
   });
+});
+
+/** The text typed into the description of a start. */
+const DESCRIPTION = 'Add a Codeberg provider for issues';
+
+/**
+ * The three forms, each opened in the app from a page that was opened by its address, with what is
+ * typed into it. The entry a page load opened on is asked about like every other one.
+ */
+const FORMS = [
+  {
+    name: 'the start',
+    scenario: 'start',
+    /** Opens the project's page by its address, then the start from it. */
+    async open(page) {
+      await openProject(page, 'pm-mcp-clients');
+      const projectUrl = page.url();
+      await page.goto(projectUrl);
+      await expect(page.locator('.project-title')).toContainText('pm-mcp-clients');
+      await openStartSources(page);
+      return projectUrl;
+    },
+    async change(page) {
+      if (!(await page.getByTestId('description-input').isVisible())) {
+        await addSource(page, 'description');
+      }
+      await page.getByTestId('description-input').fill(DESCRIPTION);
+    },
+    shown: (page) => page.getByTestId('start-sources-step'),
+    field: (page) => page.getByTestId('description-input'),
+    value: DESCRIPTION,
+  },
+  {
+    name: 'a project’s setup',
+    scenario: 'projects-and-start',
+    async open(page) {
+      await page.goto('/projects');
+      await page.getByTestId('being-added-menu').click();
+      await page.getByTestId('action-continue').click();
+      await expect(page).toHaveURL(/\/projects\/onboarding\/ent-cui$/);
+      return page.url().replace('/onboarding/ent-cui', '');
+    },
+    change: (page) => page.getByTestId('project-identity-name').fill('cui-parent-edited'),
+    shown: (page) => page.getByTestId('project-identity-name'),
+    field: (page) => page.getByTestId('project-identity-name'),
+    value: 'cui-parent-edited',
+  },
+  {
+    name: 'the settings',
+    scenario: 'entry-device-lifecycle',
+    async open(page) {
+      await page.goto('/reports');
+      const reportsUrl = page.url();
+      await page
+        .locator('.nav-rail')
+        .getByRole('link', { name: /Settings/i })
+        .click();
+      await page.getByRole('tab', { name: 'Retention' }).click();
+      await expect(page).toHaveURL(/tab=retention$/);
+      return reportsUrl;
+    },
+    change: (page) => page.getByTestId('cleanup-days').fill('45'),
+    shown: (page) => page.getByTestId('cleanup-days'),
+    field: (page) => page.getByTestId('cleanup-days'),
+    value: '45',
+  },
+];
+
+/**
+ * Takes a step of the browser over a changed form twice: _Stay_ keeps text and address, and
+ * _Leave_ arrives. Each step is asked about once.
+ *
+ * @param page the Playwright page
+ * @param form the form, changed
+ * @param step `back` or `forward`
+ * @param target the address the step leads to
+ */
+async function askedAtStep(page, form, step, target) {
+  const question = page.getByTestId('unsaved-changes-dialog');
+  const formUrl = page.url();
+
+  await page.evaluate((way) => window.history[way](), step);
+  await expect(question).toHaveCount(1);
+  await expect(question).toContainText('Leave this page?');
+  await expect(page).toHaveURL(formUrl);
+  await page.getByTestId('confirm-dialog-cancel').click();
+  await expect(question).toHaveCount(0);
+  await expect(page).toHaveURL(formUrl);
+  await expect(form.field(page)).toHaveValue(form.value);
+
+  await page.evaluate((way) => window.history[way](), step);
+  await expect(question).toHaveCount(1);
+  await page.getByTestId('confirm-dialog-confirm').click();
+  await expect(page).toHaveURL(target);
+  await expect(question).toHaveCount(0);
+  await expect(form.field(page)).toHaveCount(0);
+}
+
+test.describe('the entry a page load opened on (PLAN-UI3-40)', () => {
+  for (const form of FORMS) {
+    test(`asks at Back from ${form.name} to the page that was opened by its address`, async ({
+      page,
+      request,
+    }) => {
+      await switchScenario(request, form.scenario);
+      await pair(page, request);
+      const openedOn = await form.open(page);
+      await expect(form.shown(page)).toBeVisible();
+      await form.change(page);
+
+      await askedAtStep(page, form, 'back', openedOn);
+    });
+
+    test(`asks at Forward over ${form.name} that was opened by its address`, async ({
+      page,
+      request,
+    }) => {
+      await switchScenario(request, form.scenario);
+      await pair(page, request);
+      await form.open(page);
+      await expect(form.shown(page)).toBeVisible();
+      const formUrl = page.url();
+      // The form's own address, as a bookmark opens it, then one page further and back again.
+      await page.goto(formUrl);
+      await expect(form.shown(page)).toBeVisible();
+      await page
+        .locator('.nav-rail')
+        .getByRole('link', { name: /System/i })
+        .click();
+      await expect(page).toHaveURL(/\/system/);
+      const further = page.url();
+      await page.evaluate(() => window.history.back());
+      await expect(page).toHaveURL(formUrl);
+      await expect(form.shown(page)).toBeVisible();
+      await form.change(page);
+
+      await askedAtStep(page, form, 'forward', further);
+    });
+  }
 });

@@ -26,6 +26,7 @@ import {
   RECONNECT_INTERVAL_MS,
   stopRuntimeRecovery,
   lifecycleFieldsOf,
+  openAddress,
 } from '../lib/stores/runtime';
 import { heldFigure, holdFigure } from '../lib/stores/heldFigure';
 import { attentionStore, resetAttention } from '../lib/stores/attention';
@@ -1660,6 +1661,33 @@ describe('the first call of a browser', () => {
 
       expect(`${window.location.pathname}${window.location.search}`).toBe('/settings?tab=access');
       expect(get(runtimeStore).objectTab).toBe('access');
+    } finally {
+      form.unmount();
+    }
+  });
+
+  it('writes the address of a change that came while a step of the browser was asked about', async () => {
+    localStorage.setItem('pm_theme', 'dark');
+    localStorage.setItem('pm_locale', 'en');
+    render(Layout, { props: { children: openView } });
+    await screen.findByTestId('opened-view');
+    openAddress({ route: 'reports' });
+    openAddress({ route: 'settings', tab: 'access' });
+    await waitFor(() => expect(window.location.search).toBe('?tab=access'));
+    const form = mountDirtyForm();
+    try {
+      window.history.back();
+      await waitFor(() => expect(form.asked()).toBe(true));
+      // The page changes by itself while the question stands, and nothing changes after it.
+      runtimeStore.update((state) => ({ ...state, objectTab: 'retention' }));
+      await tick();
+      await form.settle(false);
+
+      await waitFor(() =>
+        expect(`${window.location.pathname}${window.location.search}`).toBe(
+          '/settings?tab=retention',
+        ),
+      );
     } finally {
       form.unmount();
     }
