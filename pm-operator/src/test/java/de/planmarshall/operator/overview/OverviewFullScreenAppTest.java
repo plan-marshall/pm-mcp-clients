@@ -1857,7 +1857,6 @@ class OverviewFullScreenAppTest {
             await("the second entry", () -> entryTexts().equals(List.of(first, second)));
             assertTrue(keys.handle(TuiKeyAction.FIRST));
             var chosen = app.stack().selected().id();
-            var third = Generators.letterStrings(6, 12).next();
 
             send("activity", text(3, third));
 

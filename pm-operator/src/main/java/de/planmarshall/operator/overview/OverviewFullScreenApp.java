@@ -3487,7 +3487,8 @@ public final class OverviewFullScreenApp {
                 return true;
             }
             if (kind == TuiLevel.Kind.PLAN) {
-                return planOpenSelected(selectedId);
+                planOpenSelected(selectedId);
+                return true;
             }
             if (kind == TuiLevel.Kind.ENDED) {
                 openEndedSelected(selectedId);
@@ -3893,10 +3894,10 @@ public final class OverviewFullScreenApp {
             }
         }
 
-        private boolean planOpenSelected(String selectedId) {
+        private void planOpenSelected(String selectedId) {
             var view = currentPlanView.get();
             if (view == null) {
-                return true;
+                return;
             }
             var taskId = view.taskIdOf(selectedId);
             if (taskId != null) {
@@ -3905,18 +3906,17 @@ public final class OverviewFullScreenApp {
                 } catch (IOException _) {
                     // best effort
                 }
-                return true;
+                return;
             }
             var waitingPlan = view.waitingPlanOf(selectedId);
             if (waitingPlan != null) {
                 // A step that waits opens what waits: its hold first, else its decision.
                 openPlanWaitAct(waitingPlan);
-                return true;
+                return;
             }
             if (view.openRow(selectedId)) {
                 refreshPlanRows();
             }
-            return true;
         }
 
         private void openEndedSelected(String selectedId) {

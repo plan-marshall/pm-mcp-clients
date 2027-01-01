@@ -17,12 +17,12 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.display.Display;
@@ -725,23 +725,13 @@ List<ProjectDetailResponse> details, List<EndedWorkPage> endedPages) {
                 full.putIfAbsent(plan.planId(), plan);
             }
         }
-        var seen = new LinkedHashSet<String>();
-        var all = new ArrayList<PlannedRow>();
+        var all = new LinkedHashMap<String, PlannedRow>();
         for (var detail : details) {
-            for (var plan : detail.plans()) {
-                if (seen.add(plan.planId())) {
-                    all.add(new PlannedRow(plan, detail.mark()));
-                }
-            }
-            for (var epic : detail.epics()) {
-                for (var summary : epic.plans()) {
-                    if (seen.add(summary.planId())) {
-                        all.add(new PlannedRow(full.getOrDefault(summary.planId(), summary), detail.mark()));
-                    }
-                }
-            }
+            Stream.concat(detail.plans().stream(), detail.epics().stream().flatMap(epic -> epic.plans().stream()))
+                                .forEach(plan -> all.putIfAbsent(plan.planId(), new PlannedRow(
+                                                    full.getOrDefault(plan.planId(), plan), detail.mark())));
         }
-        return all;
+        return List.copyOf(all.values());
     }
 
     private List<TuiRow> runningPlans(String locale, Clock clock) {

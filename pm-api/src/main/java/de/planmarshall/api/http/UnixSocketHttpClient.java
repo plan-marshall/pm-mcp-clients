@@ -107,7 +107,8 @@ public record UnixSocketHttpClient(Path socket, @Nullable Duration answerLimit) 
                 Thread.sleep(limit);
                 connection.close();
             } catch (InterruptedException _) {
-                // the exchange was closed in time
+                // The exchange was closed in time: this thread ends here.
+                Thread.currentThread().interrupt();
             } catch (IOException _) {
                 // the read reports the broken connection
             }

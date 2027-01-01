@@ -271,7 +271,7 @@ public final class TuiViewStack {
         if (current < 0) {
             next = step > 0 ? 0 : size - 1;
         } else {
-            next = (int) Math.clamp((long) current + delta, 0, size - 1);
+            next = Math.clamp((long) current + delta, 0, size - 1);
             if (next == current) {
                 return;
             }
