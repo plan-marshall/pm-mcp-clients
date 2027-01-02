@@ -12581,7 +12581,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return;
         }
         if (STATE_MODELS_LATER.equals(state)) {
-            recordedChoices.recordModels(body, Objects.requireNonNullElse(stateFacts(state), Map.of()));
+            var declared = stateFacts(state);
+            recordedChoices.recordModels(body, declared == null ? Map.of() : declared);
         }
     }
 
