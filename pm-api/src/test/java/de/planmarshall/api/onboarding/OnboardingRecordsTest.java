@@ -280,7 +280,7 @@ class OnboardingRecordsTest {
             var recordedAt = Generators.nonBlankStrings().next();
             var channel = Generators.nonBlankStrings().next();
             var consent = new ConsentRecord(wireName, ConsentStatus.REMEMBERED, true, recordedAt, channel, null,
-                    null, null);
+                    null, null, List.of());
 
             var parsed = ConsentRecord.fromJson(consent.toJson());
 

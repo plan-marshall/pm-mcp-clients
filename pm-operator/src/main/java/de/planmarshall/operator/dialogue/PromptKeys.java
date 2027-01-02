@@ -161,7 +161,7 @@ public final class PromptKeys {
     public PromptKeys numbers(int count) {
         this.numbers = count;
         if (count > 0) {
-            var range = count == 1 ? "1" : "1-" + count;
+            var range = rangeOf(count);
             offers.add(new Offer(range, range));
         }
         return this;
@@ -177,10 +177,31 @@ public final class PromptKeys {
     public PromptKeys numbers(int count, String label) {
         this.numbers = count;
         if (count > 0) {
-            var range = count == 1 ? "1" : "1-" + count;
+            var range = rangeOf(count);
             offers.add(new Offer(range, part(range, label)));
         }
         return this;
+    }
+
+    /**
+     * Offers the numbers that stand before the values of the state, with the words that say what they do.
+     *
+     * @param count the number of values
+     * @param words what the numbers do, the numbers included
+     * @return these keys
+     */
+    public PromptKeys values(int count, String words) {
+        this.numbers = count;
+        offers.add(new Offer(rangeOf(count), words));
+        return this;
+    }
+
+    /**
+     * @param count a number of rows
+     * @return their numbers, as a prompt names them
+     */
+    static String rangeOf(int count) {
+        return count == 1 ? "1" : "1-" + count;
     }
 
     /**

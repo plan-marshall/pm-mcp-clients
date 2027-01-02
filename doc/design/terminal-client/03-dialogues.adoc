@@ -26,9 +26,9 @@ A state is printed as three parts, the counterpart of the web app's frame (link:
 Allow 4 models? [Enter]   toggle: 1-5   b) back   q) leave   ?               ← prompt line
 ----
 
-* *Step line*: `[n/8]`, the step's name, `·`, and the title of the state. A later run of one aspect has no counter (`Models · …`); a run on a project or a plan adds its level (`Models · project pm-mcp-clients · …`). Server states print no step line of their own: their progress lines follow the step line of their step. The title is the catalogue's title of the state, and in a later run of an aspect, which stands in the states of the first run, the later run's own title where the catalogue carries one (`onboard.<state>.title_later`, and `onboard.roles.review.title_later_proposed` where a role carries a departure); where that is unusable the runtime's summary stands as the title; the catalogue's untitled line stands last — one order for both clients (link:../web-app/onboarding.adoc#frame[Web App, Onboarding, Frame]).
+* *Step line*: `[n/8]`, the step's name, `·`, and the title of the state. A later run of one aspect has no counter (`Models · …`); a run on a project or a plan adds its level (`Models · project pm-mcp-clients · …`), and so does every step of a project's own setup, behind its counter (`[3/10] Identity · project cui-parent · …`). A state that stands outside the counted steps (`wait.*`, the machine settings) has no counter. The whole line has one weight, its title included. Server states print no step line of their own: their progress lines follow the step line of their step. The title is the catalogue's title of the state, and in a later run of an aspect, which stands in the states of the first run, the later run's own title where the catalogue carries one (`onboard.<state>.title_later`, and `onboard.roles.review.title_later_proposed` where a role carries a departure); where that is unusable the runtime's summary stands as the title; the catalogue's untitled line stands last — one order for both clients (link:../web-app/onboarding.adoc#frame[Web App, Onboarding, Frame]).
 * *Content*: indented by two spaces, at most 80 columns; a web table is a list with the same columns as fields (link:../web-app/README.adoc#principles[Web App, Principles]); a long value (a path, a digest) is shortened in the middle with `…` and shown in full by `?`.
-* *Prompt line*: the primary link as a question with `[Enter]`, then the other links with their keys, then the key that leaves (`q) leave`, German `v) verlassen`) and `?`, which are part of every prompt; a decision names `l) later` in its place. The prompt ends with `› ` where the operator types. Where `Enter` takes a link other than the first one named, that link carries the `[Enter]`; a prompt without an `[Enter]` has nothing on it. A field that takes one of several values marks the value `Enter` takes with `←`, as the values of a list are marked. Where no value is marked, the field says itself what `Enter` does: a list takes the marked values (`Take the marked ones? [Enter]`) or none (`Take none? [Enter]`), and a value that may stay open is passed by (`Skip? [Enter]`); a field that needs a value has no `[Enter]`. A prompt that takes text names its field and the same two keys: `Reason   q) leave   ?   › `; where its value may stay open it says so the same way (`Skip? [Enter]`). It wraps between its keys and never inside one.
+* *Prompt line*: the primary link as a question with `[Enter]`, then the other links with their keys, then the key that leaves (`q) leave`, German `v) verlassen`) and `?`, which are part of every prompt; a decision names `l) later` in its place. The prompt ends with `› ` where the operator types. The question before the `[Enter]` and the `[Enter]` itself are bold, and nothing else of the line is. What a key answers is written small (`b) back`), unless it is a name or begins with an abbreviation. Numbers the prompt takes are named with what they do: `other: 1-5` for a single choice, `toggle: 1-5` for a list, `change: 1-8` where a state has both. Where `Enter` takes a link other than the first one named, that link carries the `[Enter]`; a prompt without an `[Enter]` has nothing on it. A field that takes one of several values marks the value `Enter` takes with `←`, as the values of a list are marked. Where no value is marked, the field says itself what `Enter` does: a list takes the marked values (`Take the marked ones? [Enter]`) or none (`Take none? [Enter]`), and a value that may stay open is passed by (`Skip? [Enter]`); a field that needs a value has no `[Enter]`. A prompt that takes text names its field and the same two keys: `Reason   q) leave   ?   › `; where its value may stay open it says so the same way (`Skip? [Enter]`). It wraps between its keys and never inside one.
 * A new state is printed below the previous one, never over it: the scrollback is the transcript of the run. Only a check line and a progress line are rewritten in place while they run (<<checks>>).
 
 [#keys]
@@ -37,7 +37,7 @@ Allow 4 models? [Enter]   toggle: 1-5   b) back   q) leave   ?               ←
 Input is read by the console's line editor (JLine, xref:04-console.adoc#line-editor[Line Editor]): the operator types a key or numbers and presses `Enter`, with the usual editing of the line. A dialogue's answers never go into the history; only typed commands do.
 
 * *`Enter` alone* takes the primary link, which is the preselection: the proposal of the state as it stands.
-* *Numbers* pick from a list. In a single choice a number picks one item and is sent at once when the state has nothing else to decide; in a multiple choice (models, providers, review bots) numbers toggle items (`2 5`, ranges `3-7`) and the list is printed again until `Enter` accepts it. Where a state has several choices (the languages, the plan axes), their items are numbered across the whole state, so one line answers several (`2 5 8`).
+* *Numbers* pick from a list. In a single choice a number picks one item and is sent at once when the state has nothing else to decide; in a multiple choice (models, providers, review bots) numbers toggle items (`2 5`, ranges `3-7`) and the list is printed again until `Enter` accepts it. Where a state has several choices (the languages, the plan axes), their items are numbered across the whole state, so one line answers several (`2 5 8`). The items stand above the prompt at once, each with its number and its mark: `←` the proposal, `✎` what was changed, `[x]` in a list. Where the state has a list or several choices, a number changes the mark, the line is printed again and nothing is sent before `Enter`. `Enter` always records what is marked, also where the choice then asks a value of its own.
 * *Letters* take the other links. The key of a link relation is a text of the catalogue (`operator.key.<relation>`, xref:13-texts-operator.adoc#texts-operator-keys[Keys]), one letter, the mnemonic of its label in the interface language; within one language a relation has the same key in every state that offers it. Two relations share a key only when no state offers both: a test runs every state of the scenarios in every language and fails on a state that offers two links with the same key, or a key that is a digit or `?`. Where the runtime keys an option with a letter the dialogue uses too, the option has it: what the prompt draws in front of a choice takes that choice.
 * *`?`* prints what explains the state, never the list of its keys, which the prompt already shows (the text the web app shows under the title and behind _Why?_); `?<n>` prints the explanation of item `n` (the advisory of a role, the rationale of a recommended model, the full value of a shortened one).
 * *`q`* (German `v`) or `Ctrl+C` leaves the dialogue back to the console prompt and says so in one line on both ways (`Left <dialogue>. Nothing was sent.`; a review says that what was decided stays): nothing is sent, the state stays where it is, and the client prints where the dialogue stopped and how to continue it (<<resume>>). As one shell command, a dialogue left with `q` or at the end of the input ends with exit code `3`, and one left with `Ctrl+C` with `130` (xref:01-commands.adoc#exit-codes[Exit Codes]); an answer that lets nothing happen (_no_, _later_) is an answer and ends with `0`, and so does a chat that is left: it owes nothing, and leaving it is how it ends (xref:28-chat.adoc[The Chat]). Where a use case names _later_ for the onboarding (`harness.none`: the onboarding rests there and its next run resumes there), `q` is that answer, and the prompt names it `q) later`. A `Ctrl+C` in an action, a hold or a review that the full-screen view opens is the interrupt of the
@@ -90,11 +90,6 @@ This table names the keys for reading; their values are texts of the catalogue, 
 |`recheck` (look again, check again)
 |`harness.choose`, `harness.none`, `harness.blocked`, `store.unavailable`, `providers.failed`
 
-|`d`
-|`f`
-|`set_default` (the default harness)
-|`harness.choose`
-
 |`x`
 |`l`
 |`leave_out` (a harness whose check failed)
@@ -119,11 +114,6 @@ This table names the keys for reading; their values are texts of the catalogue, 
 |`s`
 |`ask_steward`
 |`roles.review`
-
-|`s`
-|`e`
-|`settings` (back to the settings: the way out of a later run, where the state has a way back of its own)
-|`store.confirm-move`
 
 |`v`
 |`d`
@@ -174,6 +164,26 @@ This table names the keys for reading; their values are texts of the catalogue, 
 |`e`, `p`, `l`, `f`
 |`add_epic`, `add_plan`, `running_work`, `continue_setup`
 |a project's actions in the explorer and the end of its onboarding (xref:17-projects.adoc[Projects])
+
+|`c`
+|`c`
+|`qr` (show the code to scan)
+|`entry.ssh-session`
+
+|`r`
+|`n`
+|`restart` (start the check again)
+|`wait.moved`
+
+|`s`
+|`e`
+|`settings` (open the machine settings; back to them, as the way out of a later run where the state has a way back of its own)
+|`onboard.completed`, `providers.verified`, the settings states that lead back, `store.confirm-move`
+
+|`u`, `w`, `d`
+|`m`, `w`, `d`
+|`known`, `withdraw`, `documents_mode`
+|`harness.add` (a known harness, by its path); `settings.withdraw`; `settings.choose`
 
 |`r`, `x`, `o`, `n`
 |`u`, `w`, `a`, `n`
@@ -242,11 +252,12 @@ A consent state is the shared pattern of both clients (link:../shared/consents.a
   niemals      liest andere Dateien, startet eine Sitzung, nutzt das Netzwerk
   Tokens       keine
 
-j) ja   m) ja, und merken   n) nicht jetzt   v) verlassen   ?   › ⏎
+j) ja   m) ja, und nicht wieder fragen   n) nicht jetzt   v) verlassen   ?   › ⏎
 Gib j, m oder n ein.
-j) ja   m) ja, und merken   n) nicht jetzt   v) verlassen   ?   › j
+j) ja   m) ja, und nicht wieder fragen   n) nicht jetzt   v) verlassen   ?   › j
 ----
 
+* *Two consents in one state* (`catalogue.consent`) are two questions, answered one after the other, each with its own `y`, `r` and `n`; the tokens stand with the consent they belong to, and one whose tokens are not known yet says so and never `none`.
 * *`n` to a required action* sends `no`: the state stays, the client prints `Nothing was done.` under the title, the prompt again, and the step does not move.
 * *`n` to an optional action* (`fetch_icons`, `model_advice`; the column _With no_ of link:../shared/consents.adoc#kinds[The Kinds]) sends `no` too, and the process goes on without it; the client prints what it goes on with in place of `Nothing was done.` (`Nothing was fetched; the web app shows monograms.`, xref:06-transcripts-steps-1-3.adoc#t-harness-icons[Icons]).
 * A `no` is never shown as an error (no `✗`, no colour of an error).

@@ -274,7 +274,7 @@ class ChoicePromptTest {
         var plain = createPrompt("?\n1\n", without, "en").title(title);
         plain.addChoice("now", "now");
         assertEquals("now", plain.ask().key());
-        assertTrue(without.toString().contains(title + "    Keys: 1, q, ?"), without.toString());
+        assertTrue(without.toString().contains("Nothing more is explained here"), without.toString());
 
         var with = new StringWriter();
         var explained = createPrompt("9\n\n?\n1\n", with, "en");
@@ -343,13 +343,13 @@ class ChoicePromptTest {
 
     @Test
     @DisplayName("rule 10b: a consent offers ? also without an explanation, and names its keys")
-    void consentWithoutExplanationNamesItsKeys() {
+    void consentWithoutExplanationSaysSo() {
         var out = new StringWriter();
         var prompt = createPrompt("?\ny\n", out, "en").title("End the plan?");
 
         assertTrue(prompt.askConsent());
         assertTrue(out.toString().contains("y) yes   n) no   q) leave   ?   \u203a "), out.toString());
-        assertTrue(out.toString().contains("End the plan?    Keys: y, n, q, ?"), out.toString());
+        assertTrue(out.toString().contains("Nothing more is explained here"), out.toString());
     }
 
     @Test
@@ -419,7 +419,7 @@ class ChoicePromptTest {
         var choices = List.of(new ChoicePrompt.StateChoice("yes", "ja", null, false),
                             new ChoicePrompt.StateChoice("no", "nein", null, false));
 
-        assertEquals("no", createPrompt("yes\nn\n", out, "de").askStateConsent("Erlauben?", choices), out.toString());
+        assertEquals("no", createPrompt("yes\nn\n", out, "de").askStateConsent(choices), out.toString());
     }
 
     @ParameterizedTest(name = "{0}: {1} remembers nothing")
@@ -442,7 +442,7 @@ class ChoicePromptTest {
         var choices = List.of(new ChoicePrompt.StateChoice("record", "Record this choice", null, true),
                             new ChoicePrompt.StateChoice("back", "Back", "b", false));
 
-        var chosen = createPrompt("1\n2\nb\n", out, "en").askState("Roles", choices, null);
+        var chosen = createPrompt("1\n2\nb\n", out, "en").askState(choices, null);
 
         assertAll(
                             () -> assertEquals("back", chosen, "neither number stands at an option: " + out),
@@ -753,16 +753,16 @@ class ChoicePromptTest {
                             new ChoicePrompt.StateChoice("later", "Later", null, false));
         var prompt = createPrompt("?\n9\nk\n", out, "en").keepKey("k) keep it running");
         assertThrows(ChoicePrompt.KeepException.class,
-                            () -> prompt.askState("Pick", choices, "k) keep it running"));
+                            () -> prompt.askState(choices, "k) keep it running"));
         var output = out.toString();
         assertAll(
-                            () -> assertTrue(output.contains("Pick    Keys:"), output),
+                            () -> assertTrue(output.contains("Nothing more is explained here"), output),
                             () -> assertTrue(output.contains("k"), output),
                             () -> assertTrue(output.contains("9 is not offered here"), output));
 
         var enterOut = new StringWriter();
         var noPrimary = createPrompt("\n1\n", enterOut, "en");
-        assertEquals("now", noPrimary.askState("Pick", choices, null));
+        assertEquals("now", noPrimary.askState(choices, null));
         assertTrue(enterOut.toString().contains("Enter does nothing here; type one of the keys."),
                             enterOut.toString());
     }
@@ -777,10 +777,11 @@ class ChoicePromptTest {
                             new ChoicePrompt.StateChoice("maybe", "Maybe", "m", false),
                             new ChoicePrompt.StateChoice("extra", "Extra", null, false));
 
-        assertEquals("maybe", prompt.askStateConsent("Allow?", choices));
+        assertEquals("maybe", prompt.askStateConsent(choices));
         var output = out.toString();
         assertAll(
-                            () -> assertTrue(output.contains("Allow?    Keys: y, n, m, extra"), output),
+                            () -> assertTrue(output.contains("Consent explained."), output),
+                            () -> assertFalse(output.contains("Keys:"), output),
                             () -> assertTrue(output.contains("m) Maybe"), output));
     }
 
@@ -793,7 +794,7 @@ class ChoicePromptTest {
                             "harness.consent");
         var choices = List.of(new ChoicePrompt.StateChoice("yes", "Yes", null, false));
         assertThrows(StartPrompt.MissingInputException.class,
-                            () -> prompt.askStateConsent("Allow?", choices));
+                            () -> prompt.askStateConsent(choices));
     }
 
     @Test

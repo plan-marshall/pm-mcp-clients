@@ -89,6 +89,9 @@ public final class CredentialsCommand implements Callable<Integer> {
     private static final String NOT_PRESENT = "operator.credentials.not_present";
     private static final String REASON = "reason";
     private static final String COUNT = "count";
+    private static final String KIND_OPTION = "--kind";
+    /** The kinds asked for where the runtime names none for the key. */
+    private static final List<String> GITHUB_KINDS = List.of("fine-grained", "classic");
     private static final String KIND_LABEL = "operator.credentials.kind";
     private static final String NO_EXPIRY = "operator.settings.tokens.no_expiry";
     private static final String TOKEN_EXPIRES = "operator.settings.tokens.expires";
@@ -465,7 +468,7 @@ public final class CredentialsCommand implements Callable<Integer> {
         try (var lease = context.openTerminal()) {
             var terminal = lease.terminal();
             if (!ROTATE.equals(mode) && (entryKind == null || entryKind.isBlank())) {
-                entryKind = askKind(terminal, out);
+                entryKind = askKind(terminal, out, acceptedKinds(key));
             }
             return readAndStore(out, err, new StoreRequest(key, mode, yes, locale), terminal);
         }
@@ -542,20 +545,63 @@ public final class CredentialsCommand implements Callable<Integer> {
      *
      * @param terminal the terminal to ask on
      * @param out      the verb's output
-     * @return {@code fine-grained} or {@code classic}
+     * @param accepted the kinds the provider accepts
+     * @return the chosen kind
      */
-    private String askKind(Terminal terminal, PrintWriter out) {
+    private String askKind(Terminal terminal, PrintWriter out, List<String> accepted) {
         var locale = locale();
-        var fineGrained = MessageCatalogue.format(locale, "operator.credentials.kind_fine_grained", Map.of());
-        var classic = MessageCatalogue.format(locale, "operator.credentials.kind_classic", Map.of());
+        var kinds = accepted.isEmpty() ? GITHUB_KINDS : accepted;
+        var keys = PromptKeys.of(locale);
+        for (var index = 0; index < kinds.size(); index++) {
+            keys.key(String.valueOf(index + 1), TerminalSanitizer.sanitizeLine(kinds.get(index)));
+        }
         var chosen = prompt(out, terminal)
                             .title(MessageCatalogue.format(locale, "operator.credentials.kind_prompt", Map.of()))
                             .explanation(MessageCatalogue.format(locale, "operator.credentials.kind_explain", Map.of()))
-                            .askKeys(PromptKeys.of(locale).key("1", fineGrained).key("2", classic), "--kind");
-        var first = "1".equals(chosen);
-        out.println(MessageCatalogue.format(locale, KIND_LABEL, Map.of()) + "  " + (first ? fineGrained : classic));
+                            .askKeys(keys, KIND_OPTION);
+        var kind = kinds.get(Integer.parseInt(chosen) - 1);
+        out.println(MessageCatalogue.format(locale, KIND_LABEL, Map.of()) + "  " + TerminalSanitizer.sanitizeLine(kind));
         out.flush();
-        return first ? "fine-grained" : "classic";
+        return kind;
+    }
+
+    /**
+     * @param key a credential key
+     * @return the kinds the machine settings name for the key's provider; none where they name none
+     * @throws IOException on transport failure
+     */
+    private List<String> acceptedKinds(String key) throws IOException {
+        var response = context.runtime(true).send(HttpRequest.get("/api/v1/machine/settings"));
+        if (response.status() != 200) {
+            return List.of();
+        }
+        var settings = JsonTree.asObject(JsonTree.parse(response.body()));
+        var entries = settings == null ? null : JsonTree.asArray(settings.get(CREDENTIALS));
+        for (var item : entries == null ? List.of() : entries) {
+            var entry = JsonTree.asObject(item);
+            if (entry != null && key.equals(JsonTree.string(entry, KEY))
+                                && entry.get("accepted_kinds") instanceof List<?> kinds) {
+                return kinds.stream().filter(String.class::isInstance).map(String.class::cast).toList();
+            }
+        }
+        return List.of();
+    }
+
+    /** Refuses a kind the key's provider does not accept, before the token is asked for. */
+    private boolean refusesKind(PrintWriter err, String key) throws IOException {
+        if (entryKind == null || entryKind.isBlank()) {
+            return false;
+        }
+        var named = acceptedKinds(key);
+        // The settings name the kinds of an entry they have; GitHub's are the same for its first one.
+        var accepted = named.isEmpty() && key.startsWith("github") ? GITHUB_KINDS : named;
+        if (accepted.isEmpty() || accepted.contains(entryKind)) {
+            return false;
+        }
+        ConfigCommand.refuse(err, MessageCatalogue.format(locale(), "operator.config.value_not_offered",
+                            Map.of("option", KIND_OPTION, "value", TerminalSanitizer.sanitizeLine(entryKind),
+                                                "allowed", String.join(", ", accepted))));
+        return true;
     }
 
     private ChoicePrompt prompt(PrintWriter out, Terminal terminal) {
@@ -626,6 +672,7 @@ public final class CredentialsCommand implements Callable<Integer> {
             return outcome.exitCode();
         }
         var reported = outcome.facts();
+        ProviderChecks.printed(locale, reported, context.clock(), OperatorStyle.of(context)).forEach(out::println);
         var failure = verificationFailure(outcome, reported, key, locale);
         if (failure != null) {
             return refusedVerify(err, locale, failure);
@@ -658,7 +705,7 @@ public final class CredentialsCommand implements Callable<Integer> {
         if ("providers.failed".equals(outcome.lastStateId())
                             || Boolean.TRUE.equals(reported.get("failed"))
                             || reported.containsKey("cause")) {
-            // A failed check is the verb's refusal: it goes to stderr with its cause, stdout carries none.
+            // A failed check is the verb's refusal: it goes to stderr with its cause; stdout has the single checks.
             // A check that names no cause still gets one: the catalogue's, never an empty reason.
             var cause = TerminalSanitizer.sanitize(Objects.toString(reported.get("cause"), "")).strip();
             return cause.isEmpty()
@@ -674,6 +721,10 @@ public final class CredentialsCommand implements Callable<Integer> {
                             && !Boolean.TRUE.equals(reported.get(VERIFIED))
                             && !Boolean.TRUE.equals(reported.get("ready"))) {
             return MessageCatalogue.format(locale, "operator.credentials.verify_no_result", Map.of());
+        }
+        if (ProviderChecks.anyNotReady(reported)) {
+            var cause = ProviderChecks.cause(reported);
+            return cause == null ? MessageCatalogue.format(locale, "operator.credentials.verify_no_cause", Map.of()) : cause;
         }
         return null;
     }
@@ -782,6 +833,9 @@ public final class CredentialsCommand implements Callable<Integer> {
             command.projectScope = project;
             var status = command.readStatus(spec.commandLine().getErr(), key);
             if (command.statusFailed) {
+                return PmOperator.EXIT_FAILURE;
+            }
+            if (command.refusesKind(spec.commandLine().getErr(), key)) {
                 return PmOperator.EXIT_FAILURE;
             }
             command.printHeader(out, key, "set", status);

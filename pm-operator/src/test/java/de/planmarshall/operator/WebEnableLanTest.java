@@ -132,7 +132,7 @@ class WebEnableLanTest {
                                                     + " the pairing page;"), result.out()),
                                 () -> assertTrue(result.out().contains("undo        pm-operator web devices listener-off;"),
                                                     result.out()),
-                                () -> assertTrue(result.screen().contains(PROMPT), result.screen()),
+                                () -> assertTrue(TestText.plain(result.screen()).contains(PROMPT), result.screen()),
                                 () -> assertTrue(result.out().contains(NOTHING_OPENED), result.out())
             );
         }

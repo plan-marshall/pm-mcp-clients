@@ -257,7 +257,7 @@ class Plan26PolishTextsTest {
                         format("en", "operator.devices.revoked", Map.of("label", "iPad", "id", "dev-1"))),
                 () -> assertEquals("Revoked 2 devices. No browser is paired; web pair issues a new code.",
                         format("en", "operator.devices.revoked_all", Map.of("count", 2))),
-                () -> assertEquals("1 consent withdrawn; it is asked again the next time.",
+                () -> assertEquals("1 consent withdrawn.",
                         format("en", "operator.consents.withdrawn", Map.of("count", 1))),
                 () -> assertEquals("The console needs no pairing and is not listed. Network listener: on.",
                         format("en", "operator.devices.console_not_listed",
