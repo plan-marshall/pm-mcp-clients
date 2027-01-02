@@ -305,7 +305,7 @@ class ControlScenarioTest {
                     base.description(), "control.rebaseline", base.pairingCode(), base.routes(), states);
 
             try (var runtime = MockRuntime.start(MockRuntimeConfig.builder().scenario(base.name())
-                    .initialScenario(scenario).timing(MockTiming.ORDERED).build())) {
+                         .initialScenario(scenario).timing(MockTiming.ORDERED).build())) {
                 var rebaseline = resolve(runtime, "fix-relay", "H-R1", "rebaseline");
 
                 assertAll("rebaseline clears the project's metadata holds and keeps the others",
