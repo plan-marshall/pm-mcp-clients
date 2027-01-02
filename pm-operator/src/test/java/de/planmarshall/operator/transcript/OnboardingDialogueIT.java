@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
+import java.io.IOException;
 import java.util.List;
 
 import de.planmarshall.mock.StandardScenarios;
@@ -146,7 +147,14 @@ class OnboardingDialogueIT {
             DialogueHarness.type(session, "n\n");
             assertTrue(session.leaveConsole(DialogueHarness.TIMEOUT), session.rawOutput());
             harness.assertAct("POST", "/api/v1/onboarding/step");
+            assertSent(harness, token);
         }
+    }
+
+    /** The token reached the runtime as it was typed; neither side is named by a failure. */
+    private static void assertSent(DialogueHarness harness, String token) throws IOException {
+        assertEquals(1, harness.acts().stream().filter(act -> act.body().contains("\"token\":\"" + token + "\"")).count(),
+                            "the typed token is in one act");
     }
 
     @Test
@@ -167,6 +175,7 @@ class OnboardingDialogueIT {
             assertTrue(session.awaitText("Check the providers with their tokens?", DialogueHarness.TIMEOUT),
                                 session.rawOutput().replace(token, "<token>"));
             assertFalse(session.rawOutput().contains(token), "the token was drawn");
+            assertSent(harness, token);
         }
     }
 

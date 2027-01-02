@@ -67,7 +67,7 @@ class DialogueWalkTest {
     private static final String CTRL_C = "\u0003";
     private static final String CTRL_D = "\u0004";
     /** How long the walk may take to end once its command is over. */
-    private static final Duration WORKER_END = Duration.ofSeconds(10);
+    private static final Duration WORKER_END = Duration.ofSeconds(20);
 
     /** One walk: the state, the command, the keys and what must and must not stand on the screen. */
     record Walk(String name, @Nullable String state, List<String> command, List<Step> steps, int code,
@@ -436,7 +436,9 @@ class DialogueWalkTest {
                         List<Step> steps, BooleanSupplier ended) {
         var from = 0;
         for (var step : steps) {
-            var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
+            // A walk ends with its text, not with this time: it bounds a command that never prints it. The first
+            // step waits for the start of the mock and of the command too, which takes seconds on a loaded machine.
+            var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
             var at = -1;
             while (at < 0) {
                 // Read before the look, so that the look after the command's end sees all that it printed.

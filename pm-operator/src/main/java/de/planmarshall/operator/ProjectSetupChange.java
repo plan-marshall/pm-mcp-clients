@@ -14,6 +14,7 @@ import java.io.PrintWriter;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
@@ -66,6 +67,8 @@ final class ProjectSetupChange {
     private final String locale;
     private final Style style;
     private final String projectId;
+    /** Whether the id is the one of an entry: a run whose project is not enrolled yet. */
+    private final boolean entry;
     /** Writes a command as it is typed where the person is: in the shell or in the console. */
     private final UnaryOperator<String> here;
 
@@ -106,13 +109,7 @@ final class ProjectSetupChange {
 
     private Opened openStep(String step, Function<String, ChoicePrompt> prompts, StateDialogue dialogue)
                         throws IOException {
-        var link = LINK_BY_STEP.get(step.toLowerCase(Locale.ROOT));
-        if (link == null) {
-            out.println(text("project.setup.unknown_step", Map.of(STEP, OutputSafety.stripControlSequences(step),
-                                "steps", String.join(", ", LINK_BY_STEP.keySet()))));
-            out.flush();
-            return new Opened(null, CommandLine.ExitCode.USAGE);
-        }
+        var link = Objects.requireNonNull(LINK_BY_STEP.get(step.toLowerCase(Locale.ROOT)), "the verb checks its line");
         var frame = source.fetch();
         if (opensAt(link, frame) && !COMPLETED.equals(frame.stateId())) {
             return new Opened(frame, null);
@@ -128,6 +125,21 @@ final class ProjectSetupChange {
                             : elsewhere("project.setup.opened_other", step, next, dialogue);
     }
 
+    /**
+     * Refuses a word that is no step of the setup.
+     *
+     * @param spec   the verb
+     * @param locale the interface locale
+     * @param step   the step as it was typed
+     * @throws CommandLine.ParameterException the usage error that names the steps
+     */
+    static void refuseUnknown(CommandLine.Model.CommandSpec spec, String locale, String step) {
+        if (!LINK_BY_STEP.containsKey(step.toLowerCase(Locale.ROOT))) {
+            throw Usage.refuse(spec, locale, "project.setup.unknown_step", Map.of(STEP, OutputSafety.stripControlSequences(step),
+                                "steps", String.join(", ", LINK_BY_STEP.keySet())));
+        }
+    }
+
     private static boolean opensAt(String link, StateDialogue.Frame frame) {
         return STEPS_BY_LINK.getOrDefault(link, Set.of()).contains(StateDialogue.projectStepOf(frame.stateId()));
     }
@@ -136,7 +148,7 @@ final class ProjectSetupChange {
         out.println(text(key, Map.of(PROJECT, OutputSafety.stripControlSequences(projectId), "title",
                             dialogue.title(frame), STEP, OutputSafety.stripControlSequences(step))));
         if (!COMPLETED.equals(frame.stateId())) {
-            out.println("  " + here.apply(text("project.setup.continue_here",
+            out.println("  " + here.apply(text(entry ? "project.setup.continue_entry" : "project.setup.continue_here",
                                 Map.of(PROJECT, OutputSafety.stripControlSequences(projectId)))));
         }
         out.flush();

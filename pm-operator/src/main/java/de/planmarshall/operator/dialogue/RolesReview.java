@@ -150,6 +150,22 @@ final class RolesReview {
         return replaced == null ? row : replaced;
     }
 
+    /**
+     * @param row a role of the overview as it is shown
+     * @return the key of the word for what the verb decided about it, or {@code null} where it decided nothing
+     */
+    static @Nullable String decidedByVerb(Map<?, ?> row) {
+        if (row.containsKey(ASSIGNED)) {
+            return "onboard.roles.origin.changed";
+        }
+        return row.containsKey(PUT_BACK) ? "onboard.roles.propose.rejected" : null;
+    }
+
+    /** @return the assignment the verb gave the role, or {@code null} where it gave none */
+    static @Nullable Map<?, ?> assignedByVerb(Map<?, ?> row) {
+        return row.get(ASSIGNED) instanceof Map<?, ?> assigned ? assigned : null;
+    }
+
     private static boolean departs(Map<String, Object> row) {
         return row.get(DEPARTURE) instanceof Map<?, ?>;
     }
@@ -354,6 +370,11 @@ final class RolesReview {
         }
     }
 
+    /** The models of the overview that can be given. */
+    private Stream<Map<String, Object>> models() {
+        return rowsOf(frame, "models").stream().filter(OfferedValues::isAvailable);
+    }
+
     /** @return the harnesses a role can be given, each of them with a model plans may use */
     List<String> harnessNames() {
         return harnesses().keySet().stream().toList();
@@ -361,7 +382,7 @@ final class RolesReview {
 
     private Map<String, String> harnesses() {
         var named = new LinkedHashMap<String, String>();
-        var ids = rowsOf(frame, "models").stream().map(row -> text(row, HARNESS_ID)).distinct().toList();
+        var ids = models().map(row -> text(row, HARNESS_ID)).distinct().toList();
         for (var id : ids) {
             var name = rowsOf(frame, "harnesses").stream().filter(row -> id.equals(text(row, HARNESS_ID)))
                                 .map(row -> text(row, NAME)).filter(value -> !value.isBlank()).findFirst().orElse(id);
@@ -376,7 +397,7 @@ final class RolesReview {
      */
     List<String> modelsOf(String harness) {
         var id = harnesses().get(harness);
-        return rowsOf(frame, "models").stream().filter(row -> text(row, HARNESS_ID).equals(id))
+        return models().filter(row -> text(row, HARNESS_ID).equals(id))
                             .map(row -> text(row, MODEL_ID)).toList();
     }
 

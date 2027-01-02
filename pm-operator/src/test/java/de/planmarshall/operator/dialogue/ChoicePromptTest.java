@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.planmarshall.operator.tui.TuiLayout;
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.BufferedReader;
@@ -908,5 +909,43 @@ class ChoicePromptTest {
         prompt.addChoice("x", "leave items out");
         prompt.addChoice("o", "open");
         return prompt;
+    }
+
+    @Test
+    @DisplayName("CC-129: an oversized part is broken by the cells its characters take")
+    void chunkCountsCells() {
+        var lines = ChoicePrompt.chunk("\u8a2d\u5b9a\u5b8c\u4e86\u8a2d\u5b9a", 5).lines().toList();
+
+        assertEquals(List.of("\u8a2d\u5b9a", "\u5b8c\u4e86", "\u8a2d\u5b9a"), lines);
+    }
+
+    @Test
+    @DisplayName("CC-129: the consequences stand in one column behind labels of wide characters")
+    void consequencesStandInOneColumn() {
+        var out = new StringWriter();
+        var prompt = createPrompt("1\n", out, "en");
+        prompt.addChoice("wide", "\u8a2d\u5b9a\u5b8c\u4e86\u8a2d\u5b9a\u5b8c\u4e86\u8a2d\u5b9a\u5b8c\u4e86\u8a2d\u5b9a", "first consequence", null, false);
+        prompt.addChoice("plain", "plain", "second consequence", null, false);
+
+        prompt.ask();
+
+        var columns = out.toString().lines().filter(line -> line.contains("consequence"))
+                            .map(line -> TuiLayout.displayWidth(line.substring(0, line.indexOf(line.contains("first") ? "first" : "second"))))
+                            .distinct().toList();
+        assertEquals(1, columns.size(), out.toString());
+    }
+
+    @Test
+    @DisplayName("CC-129: a row of the bar takes no more cells than the terminal has")
+    void keyedBarCountsCells() {
+        var out = new StringWriter();
+        var prompt = createPrompt("a\n", out, "en").keyed();
+        for (var key : List.of("a", "b", "c", "d")) {
+            prompt.addChoice(key, "\u8a2d\u5b9a\u5b8c\u4e86\u8a2d\u5b9a\u5b8c\u4e86\u8a2d\u5b9a\u5b8c", null, key, false);
+        }
+
+        prompt.ask();
+
+        assertTrue(out.toString().lines().allMatch(line -> TuiLayout.displayWidth(line) <= 80), out.toString());
     }
 }

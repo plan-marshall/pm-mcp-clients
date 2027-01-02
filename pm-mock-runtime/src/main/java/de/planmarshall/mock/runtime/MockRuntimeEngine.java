@@ -1108,6 +1108,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     /** The step of the upgrade that runs, with the values of the event {@code runtime.upgrading}. */
     private volatile @Nullable String upgradeStep;
+    private static final Pattern LANGUAGE_TAG = Pattern.compile("[a-z]{2}(?:-[A-Za-z0-9]{2,4}){0,2}");
     private volatile int lanListenerPort = DEFAULT_LAN_PORT;
     private volatile int webPort = 7420;
     private volatile @Nullable String currentPairingCode;
@@ -12453,7 +12454,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 // interface language.
                 nextModel = LANGUAGE_CODE_SAME;
             } else {
-                nextModel = isSupportedLanguage(chosenModel) ? chosenModel : null;
+                nextModel = isLanguageTag(chosenModel) ? chosenModel : null;
             }
             if (nextModel != null && !nextModel.equals(machineLanguageModel)) {
                 machineLanguageModel = nextModel;
@@ -12959,6 +12960,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @param code a language code
      * @return {@code true} for a code the machine can record
      */
+    /** Models write in any language, as {@code es-419}; only the interface has the languages of the catalogue. */
+    private static boolean isLanguageTag(@Nullable String code) {
+        return code != null && LANGUAGE_TAG.matcher(code).matches();
+    }
+
     private static boolean isSupportedLanguage(@Nullable String code) {
         return LANGUAGE_CODE_GERMAN.equals(code) || LANGUAGE_CODE_ENGLISH.equals(code);
     }
@@ -13039,6 +13045,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      */
     private Map<String, Object> machineConfigValues() {
         var values = new LinkedHashMap<String, Object>();
+        values.put("web.lan_port", lanListenerPort);
         values.put(SpeechRole.CONFIG_KEY_METHODS,
                 speechRegistry.role().allowed().stream().map(SpeechMethod::wireValue).toList());
         synchronized (onboardingLock) {
@@ -13229,7 +13236,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @return the language's own name
      */
     private static String languageName(String code) {
-        return LANGUAGE_CODE_GERMAN.equals(code) ? "Deutsch" : "English";
+        return switch (code) {
+            case LANGUAGE_CODE_GERMAN -> "Deutsch";
+            case LANGUAGE_CODE_ENGLISH -> "English";
+            default -> code;
+        };
     }
 
     /**
@@ -13335,7 +13346,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             applyDocumentsMode(value);
         } else if (KEY_LANGUAGE_INTERFACE.equals(key) && isSupportedLanguage(value)) {
             machineLanguageInterface = Objects.requireNonNull(value);
-        } else if (KEY_LANGUAGE_MODEL.equals(key) && (isSupportedLanguage(value) || choiceSame(value))) {
+        } else if (KEY_LANGUAGE_MODEL.equals(key) && (isLanguageTag(value) || choiceSame(value))) {
             machineLanguageModel = Objects.requireNonNull(value);
         } else if (KEY_CLEANUP_DURATIONS.equals(key) && value != null) {
             return applyCleanupDurations(value);

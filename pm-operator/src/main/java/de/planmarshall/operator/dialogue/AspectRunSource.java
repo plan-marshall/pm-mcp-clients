@@ -60,6 +60,8 @@ public final class AspectRunSource implements StateDialogue.Source {
     private static final String SPEECH_STATES = "roles.speech";
     /** The links that leave a state of the speech role without an answer to record. */
     private static final Set<String> WITHOUT_RECORD = Set.of("back", "no", STEP_OUT_LINK, SETTINGS_LINK);
+    /** The links that give a consent for the next time too. */
+    private static final Set<String> REMEMBERING = Set.of("yes_remember", "remember");
     private static final String RECONFIGURE_PREFIX = "reconfigure:";
     private static final String KIND = "kind";
     private static final String FETCH_ICONS = "fetch_icons";
@@ -119,6 +121,12 @@ public final class AspectRunSource implements StateDialogue.Source {
     private boolean steppedOut;
     /** Whether the run answered a state of the speech role, which is recorded by itself before the run ends. */
     private boolean speechAnswered;
+    /** Whether the run sent a token, which is stored whatever becomes of the run. */
+    private boolean tokenStored;
+    /** Whether the run gave a consent that is remembered, which holds whatever becomes of the run. */
+    private boolean consentRemembered;
+    /** Whether the overview of the roles was begun with what the verb gave, and was not recorded yet. */
+    private boolean rolesBegun;
     /**
      * The run's own state: the first state after the aspect's link that asks for no consent and whose
      * preselected link sends its values. The engine has no state of a later run's own, so the state's
@@ -271,11 +279,17 @@ public final class AspectRunSource implements StateDialogue.Source {
     }
 
     /**
-     * @return whether the run was left by its way out with nothing recorded; a speech role answered on the way
-     *         is recorded, whatever becomes of the run
+     * @return the key of the line that says what a run that was left by its way out changed nevertheless, or
+     *         {@code null} where it was not left, or a speech role answered on the way was recorded
      */
-    public boolean leftUnchanged() {
-        return steppedOut && !speechAnswered;
+    public @Nullable String leftWith() {
+        if (!steppedOut || speechAnswered) {
+            return null;
+        }
+        if (tokenStored) {
+            return consentRemembered ? "operator.settings.no_other_setting.both" : "operator.settings.no_other_setting.token";
+        }
+        return consentRemembered ? "operator.settings.no_other_setting.consent" : "operator.settings.no_setting";
     }
 
     /**
@@ -332,6 +346,7 @@ public final class AspectRunSource implements StateDialogue.Source {
         if (primary != null && isOwnState(asked) && primary.id().equals(chosenLinkId)) {
             ownAnswer = Map.copyOf(values);
             ownFacts = asked.facts();
+            rolesBegun = false;
         }
         return advance(frame);
     }
@@ -396,10 +411,11 @@ public final class AspectRunSource implements StateDialogue.Source {
             ownStateAnswered = true;
             facts.keySet().stream().filter(current.facts()::containsKey).forEach(field ->
                                 (OfferedValues.carriesRoles(current, facts, field) ? usedAnswers : setAside).add(field));
-            return RolesReview.begun(current, role -> OfferedValues.decides(facts, role),
-                                OfferedValues.assignments(current, facts));
+            rolesBegun = true;
         }
-        return current;
+        // Shown again, as behind a walk to the speech role, the overview holds what the verb gave until it is recorded.
+        return rolesBegun ? RolesReview.begun(current, role -> OfferedValues.decides(facts, role),
+                            OfferedValues.assignments(current, facts)) : current;
     }
 
     /**
@@ -412,6 +428,10 @@ public final class AspectRunSource implements StateDialogue.Source {
         var kind = current.facts().get(KIND);
         if (kind instanceof String consentKind) {
             return consentNeed(asksForAdviceToo(current) && consents.contains(consentKind) ? MODEL_ADVICE : consentKind);
+        }
+        var tokenVerb = StateDialogue.tokenVerb(current);
+        if (tokenVerb != null) {
+            return tokenVerb;
         }
         var primary = current.primary();
         if (primary == null) {
@@ -830,6 +850,8 @@ public final class AspectRunSource implements StateDialogue.Source {
         }
         storeRun = storeRun.answered(lastStateId, lastFacts, body);
         steppedOut = STEP_OUT_LINK.equals(chosenLinkId);
+        tokenStored |= body.get("token") instanceof String;
+        consentRemembered |= REMEMBERING.contains(chosenLinkId);
         speechAnswered |= lastStateId.startsWith(SPEECH_STATES) && !WITHOUT_RECORD.contains(chosenLinkId);
         return StateDialogue.fromJson(response.bodyText(), 1, false);
     }

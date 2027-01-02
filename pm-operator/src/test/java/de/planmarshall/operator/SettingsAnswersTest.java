@@ -112,23 +112,51 @@ class SettingsAnswersTest {
                             () -> assertFalse(text.contains("not shown while you type"), text));
     }
 
-    @Test
-    @DisplayName("?n of the consents names each script with its arguments and its digest")
-    void questionMarkListsTheScriptsOfAConsent() throws Exception {
-        var listed = plain(run(EN, "q\n", "config", "consents"));
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({"en_US.UTF-8, q", "de_DE.UTF-8, v"})
+    @DisplayName("?n of the consents prints each script on a line of its own, with its arguments and its digest below")
+    void questionMarkListsTheScriptsOfAConsent(String locale, String leave) throws Exception {
+        var listed = plain(run(locale, leave + "\n", "config", "consents"));
         var number = listed.lines().filter(line -> line.contains("run_checkout_scripts")).findFirst()
                             .map(line -> line.strip().split("\\)")[0]).orElse("none in " + listed);
 
-        var text = plain(run(EN, "?" + number + "\nq\n", "config", "consents"));
+        var text = plain(run(locale, "?" + number + "\n" + leave + "\n", "config", "consents"));
 
+        var lines = text.lines().map(String::stripTrailing).toList();
+        var first = lines.indexOf("./mvnw verify -Ppre-commit");
         assertAll(
-                            () -> assertTrue(listed.contains("?" + number + " lists them"), listed),
-                            () -> assertTrue(text.contains("./mvnw verify -Ppre-commit"), text),
-                            () -> assertTrue(text.contains("./scripts/setup.sh --offline"), text),
-                            () -> assertTrue(text.contains("4f1c2e9ab07d3358c6e1f0a92b7d84ce5a630f19d2b8c7e4410f6a3d9be2c571"),
-                                                text),
-                            () -> assertTrue(text.contains("b92d07c3e5f8416a0cd37e1b68fa249d73c05e8f1a6b4d92e7308cf5d14ab6e0"),
-                                                text));
+                            () -> assertTrue(listed.contains("?" + number + " "), listed),
+                            () -> assertTrue(first > 1, text),
+                            () -> assertEquals(List.of("./mvnw verify -Ppre-commit",
+                                                                    "  SHA-256 4f1c2e9ab07d3358c6e1f0a92b7d84ce5a630f19d2b8c7e4410f6a3d9be2c571",
+                                                                    "./scripts/setup.sh --offline",
+                                                                    "  SHA-256 b92d07c3e5f8416a0cd37e1b68fa249d73c05e8f1a6b4d92e7308cf5d14ab6e0"),
+                                                lines.subList(Math.max(first, 0), Math.max(first, 0) + 4), text),
+                            () -> assertTrue(lines.get(Math.max(first, 2) - 2).contains(number + ") "), text),
+                            () -> assertTrue(lines.subList(Math.max(first, 0), Math.max(first, 0) + 4).stream()
+                                                .allMatch(line -> line.length() <= 80), text));
+    }
+
+    @Test
+    @DisplayName("our own advice on a port in use names a command the runtime takes")
+    void adviceOnThePortIsTaken() throws Exception {
+        var advice = MessageCatalogue.format("en", "operator.web.enable_lan.not_opened.fix", Map.of());
+        var port = String.valueOf(Generators.integers(1024, 65_000).next());
+
+        var outcome = run(EN, "", "config", "set", "web.lan_port", port, "--no-input");
+
+        var text = plain(outcome);
+        assertAll(
+                            () -> assertTrue(advice.contains("pm-operator config set web.lan_port <port>"), advice),
+                            () -> assertEquals(0, outcome.code(), text));
+    }
+
+    @Test
+    @DisplayName("a model language with a region is recorded and not dropped in silence")
+    void modelLanguageWithARegionIsRecorded() throws Exception {
+        var text = plain(run(EN, "", "config", "language", "--model", "es-419", "--yes"));
+
+        assertTrue(text.lines().anyMatch(line -> line.contains("✓") && line.contains("es-419")), text);
     }
 
     @Test

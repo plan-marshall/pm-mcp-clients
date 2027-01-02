@@ -24,6 +24,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
+import java.util.Set;
+import java.util.TreeSet;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -65,9 +67,10 @@ class SetupScreensTest {
     @DisplayName("no list prints a raw name of the wire")
     class WireNames {
 
-        /** A name with an underscore, a placeholder of the catalogue, and the bare names the lists once printed. */
-        private static final Pattern RAW = Pattern.compile(
-                            "[{}]|(?<![\\w/.-])[a-z]{1,40}_[a-z_]|(?:^|   )(?:source|kind|step|summary|harness|origin) \\S");
+        /** A name with an underscore, and a placeholder of the catalogue. */
+        private static final Pattern RAW = Pattern.compile("[{}]|(?<![\\w/.-])[a-z]{1,40}_[a-z_]");
+        /** A name of one word that stands where a label stands, before its value. */
+        private static final Pattern LABEL = Pattern.compile("(?:^|   )([a-z]+) \\S");
 
         @ParameterizedTest
         @ValueSource(strings = {"en", "de"})
@@ -75,10 +78,14 @@ class SetupScreensTest {
         void noStatePrintsAWireName(String locale) throws Exception {
             var raw = new ArrayList<String>();
             var printed = 0;
+            var names = new TreeSet<String>();
+            states().values().forEach(frame -> addNames(frame.facts(), names));
+            // Two names are words of both languages' texts themselves, which the catalogue writes before a value.
+            names.removeAll(List.of("version", "variant"));
             for (var id : states().keySet()) {
                 for (var line : content(id, locale)) {
                     printed++;
-                    if (RAW.matcher(line).find()) {
+                    if (RAW.matcher(line).find() || LABEL.matcher(line).results().anyMatch(label -> names.contains(label.group(1)))) {
                         raw.add(id + ": " + line);
                     }
                 }
@@ -86,6 +93,18 @@ class SetupScreensTest {
 
             assertEquals(List.of(), raw);
             assertTrue(printed > 150, "the states were read, lines: " + printed);
+        }
+
+        /** The names of one word of every fact the states report, at every depth. */
+        private static void addNames(Object value, Set<String> names) {
+            if (value instanceof Map<?, ?> map) {
+                map.forEach((name, inner) -> {
+                    names.add(String.valueOf(name));
+                    addNames(inner, names);
+                });
+            } else if (value instanceof List<?> list) {
+                list.forEach(inner -> addNames(inner, names));
+            }
         }
 
         @ParameterizedTest

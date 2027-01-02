@@ -157,10 +157,21 @@ class SetupAndSettingsWalkTest {
         @DisplayName("says that no setting changed, whatever it was asked about")
         void saysThatNothingChanged(String aspect, String question) throws Exception {
             var walk = Walk.of("left", SETTINGS, 0, "config", aspect).at(question, "b")
-                                .shows("No setting changed.").without("run again", "recorded");
+                                .shows("No setting changed.").without("run again", "recorded", "✓ No setting changed.");
 
             DialogueWalkTest.assertWalk(walk, DialogueWalkTest.run(StandardScenarios.ONBOARDING, "en", walk));
         }
+    }
+
+    @Test
+    @DisplayName("a remembered consent is told where the run is left behind it")
+    void rememberedConsentIsTold() throws Exception {
+        var walk = Walk.of("left behind a consent", SETTINGS, 0, "config", "harnesses")
+                            .at("y) ", "r").at("Record this choice?", "b")
+                            .shows("The consent is remembered; no other setting changed.")
+                            .without("✓ No setting changed.", "✓ The consent is remembered");
+
+        DialogueWalkTest.assertWalk(walk, DialogueWalkTest.run(StandardScenarios.ONBOARDING, "en", walk));
     }
 
     @Nested
@@ -205,6 +216,35 @@ class SetupAndSettingsWalkTest {
                                 .at("Check the providers with their tokens?", "q")
                                 .shows("That is not offered here: Enter, ")
                                 .without(token, mistyped + " is not offered");
+
+            DialogueWalkTest.assertWalk(walk, setup("en", walk));
+        }
+
+        @ParameterizedTest(name = "{0}: {1}")
+        @CsvSource({"en, q, Left ", "de, v, 'Verlassen: '", "de, q, 'Verlassen: '"})
+        @DisplayName("the leave key leaves where the token is asked for, and is no token")
+        void leaveKeyIsNoToken(String language, String key, String left) throws Exception {
+            var walk = Walk.of("leave at the token", STATE, 3)
+                                .at("de".equals(language) ? "Token (wird beim Tippen nicht angezeigt): ›" : TOKEN_PROMPT, key)
+                                .shows(left);
+
+            var outcome = setup(language, walk);
+
+            assertAll(
+                                () -> DialogueWalkTest.assertWalk(walk, outcome),
+                                () -> assertTrue(outcome.requests().stream().noneMatch(request -> "POST".equals(request.method())),
+                                                    outcome.requests().toString()));
+        }
+
+        @Test
+        @DisplayName("? explains where the token is asked for, and one character is no token")
+        void questionMarkAndOneCharacterAreNoToken() throws Exception {
+            var one = Generators.letterStrings(1, 1).next().replace('q', 'x').replace('Q', 'X');
+            var walk = Walk.of("help at the token", STATE, 3)
+                                .at(TOKEN_PROMPT, "?").at(TOKEN_PROMPT, one)
+                                .at(TOKEN_PROMPT, Generators.letterStrings(12, 20).next())
+                                .at(STORE_PROMPT, "q")
+                                .shows("Type the value and press Enter.", "One character is no token. It was not sent.");
 
             DialogueWalkTest.assertWalk(walk, setup("en", walk));
         }

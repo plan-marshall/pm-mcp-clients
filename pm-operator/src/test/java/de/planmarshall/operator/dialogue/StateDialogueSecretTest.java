@@ -93,12 +93,17 @@ class StateDialogueSecretTest {
      * @return what the dialogue left behind, also when the operator left it or the input ended
      */
     private static Trace run(String locale, String params, String typed) throws IOException {
+        return run(locale, params, true, typed);
+    }
+
+    /** As above; a link that is not preselected asks for every value behind its own key, {@code 1}. */
+    private static Trace run(String locale, String params, boolean preselected, String typed) throws IOException {
         var source = new RecordingSource(StateDialogue.fromJson("""
                             {"state":"form.choose","operator":{"state":{"state_id":"form.choose","kind":"operator_wait"},
                               "facts":{"summary":"Form"},
-                              "links":[{"id":"submit","rel":"submit","method":"POST","preselected":true,
+                              "links":[{"id":"submit","rel":"submit","method":"POST","preselected":%s,
                                 "params":{%s}}]}}
-                            """.formatted(params), 7, false));
+                            """.formatted(preselected, params), 7, false));
         var rendered = new ByteArrayOutputStream();
         var writer = new StringWriter();
         var out = new PrintWriter(writer, true);
@@ -260,5 +265,19 @@ class StateDialogueSecretTest {
         assertAll(
                             () -> assertTrue(trace.bodies().isEmpty(), "nothing is sent"),
                             () -> assertTrue(trace.screen().contains("value cannot be entered here"), trace.screen()));
+    }
+
+    @Test
+    @DisplayName("is not repeated where the next question refuses what was typed")
+    void refusedInputAfterASecretIsNotRepeated() throws Exception {
+        var secret = Generators.letterStrings(8, 40).next();
+        var pastedAgain = Generators.letterStrings(8, 40).next();
+
+        var trace = run("en", "\"value\":\"secret\",\"mode\":\"enum[fast|slow]\"", false, "1\n" + secret + "\n" + pastedAgain + "\n1\n");
+
+        assertAll(
+                            () -> assertFalse(trace.shows(pastedAgain + " is not offered"), "the refusal repeats the input"),
+                            () -> assertTrue(trace.shows("That is not offered here: "), "the refusal says what is offered"),
+                            () -> assertEquals(1, trace.bodies().size(), "one request"));
     }
 }

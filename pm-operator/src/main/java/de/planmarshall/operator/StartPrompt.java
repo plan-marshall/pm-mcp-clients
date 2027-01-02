@@ -320,7 +320,9 @@ public final class StartPrompt {
                 raw(Style.Role.MUTED, explanation != null ? explanation
                                     : MessageCatalogue.format(locale, "operator.dialogue.no_explanation", Map.of()));
             } else if (itemHelp != null) {
-                raw(Style.Role.MUTED, TerminalSanitizer.sanitizeLine(itemHelp));
+                // Each line for itself: a script and its digest stand on lines of their own, and no line can
+                // bring a line end or a control character into another.
+                itemHelp.lines().map(TerminalSanitizer::sanitizeLine).forEach(line -> raw(Style.Role.MUTED, line));
             } else if (keys.accepts(answer)) {
                 return answer;
             } else if (keys.refusal() instanceof String refusal) {

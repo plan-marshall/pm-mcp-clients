@@ -47,6 +47,7 @@ import de.planmarshall.operator.StartPrompt;
 import de.planmarshall.operator.TerminalSanitizer;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
+import de.planmarshall.operator.tui.TuiLayout;
 
 /**
  * One dialogue over the states a runtime reports ({@code CLI-UC-S-06}, {@code CLI-UC-P-01}): fetch
@@ -78,13 +79,10 @@ public final class StateDialogue {
     private static final String TOKEN = "token";
     private static final String PROVIDERS_CREDENTIALS = "providers.credentials";
     private static final String ENUM = "enum";
-    private static final String NOT_OFFERED = "operator.dialogue.not_offered";
     /** What Enter does at a field whose value may stay open. */
     private static final String ENTER_SKIP = "operator.dialogue.enter_skip";
     /** What Enter does at a list that needs an answer and takes an empty one. */
     private static final String ENTER_NONE = "operator.dialogue.enter_none";
-    private static final String INPUT = "input";
-    private static final String OFFERED = "offered";
 
     /**
      * The clock and pause of a working wait; tests inject a fake clock so a wait holds past a bound
@@ -1070,12 +1068,26 @@ public final class StateDialogue {
     }
 
     /**
+     * @param frame a state
+     * @return the verb that stores the token the state asks for, since no option takes a token; {@code null}
+     *         where the state asks for none or names no provider
+     */
+    static @Nullable String tokenVerb(Frame frame) {
+        return PROVIDERS_CREDENTIALS.equals(frame.stateId()) && frame.facts().get("provider_id") instanceof String provider
+                            ? "pm-operator credentials set " + TerminalSanitizer.sanitizeLine(provider) : null;
+    }
+
+    /**
      * Asks for the token before the ways on, as the state says that one is needed: a token pasted at once
      * never reaches a prompt that shows it. An empty one leads to the ways on, where Enter asks again.
      */
     private Chosen askTokenFirst(ChoicePrompt prompt, Frame frame, Link tokenLink) {
         var type = Objects.requireNonNull(ParamType.parse(tokenLink.params().get(TOKEN)), "the link's type is known");
         var label = secretLabel(TOKEN, fieldLabel(TOKEN));
+        var verb = tokenVerb(frame);
+        if (prompt.noInput() && verb != null) {
+            throw new StartPrompt.MissingInputException(frame.stateId(), verb, null);
+        }
         while (true) {
             var token = prompt.readSecretLine(label);
             var refused = token.isBlank() ? null : refusedSecret(token, type);
@@ -1136,7 +1148,7 @@ public final class StateDialogue {
     private void adjustRoles(ChoicePrompt prompt, RolesReview review) {
         review.rows().forEach(row -> out.println("  " + row));
         out.flush();
-        var chosen = review.chosenRoles(prompt, this::printNotOffered);
+        var chosen = review.chosenRoles(prompt, (line, offered) -> printNotOffered(prompt, line, offered));
         if (chosen.isEmpty()) {
             return;
         }
@@ -1156,7 +1168,7 @@ public final class StateDialogue {
             if (chosen != null) {
                 return chosen;
             }
-            printNotOffered(line, keys);
+            printNotOffered(prompt, line, keys);
         }
     }
 
@@ -1538,7 +1550,7 @@ public final class StateDialogue {
             if (chosen != null) {
                 return chosen;
             }
-            printNotOffered(line, keys);
+            printNotOffered(prompt, line, keys);
         }
     }
 
@@ -1560,9 +1572,8 @@ public final class StateDialogue {
         return keys;
     }
 
-    private void printNotOffered(String line, PromptKeys keys) {
-        out.println("  " + MessageCatalogue.format(locale, NOT_OFFERED, Map.of(
-                            INPUT, TerminalSanitizer.sanitizeLine(line), OFFERED, keys.offered())));
+    private void printNotOffered(ChoicePrompt prompt, String line, PromptKeys keys) {
+        out.println("  " + prompt.notOffered(TerminalSanitizer.sanitizeLine(line), keys.offered()));
         out.flush();
     }
 
@@ -1640,7 +1651,7 @@ public final class StateDialogue {
             if (selected != null) {
                 return selected;
             }
-            printNotOffered(line, keys);
+            printNotOffered(prompt, line, keys);
         }
     }
 
@@ -1891,14 +1902,14 @@ public final class StateDialogue {
 
     /**
      * @param text  the line to wrap
-     * @param width the width of the content column
+     * @param width the cells of the content column
      * @return the line broken at its spaces, never inside a word
      */
     public static List<String> wrap(String text, int width) {
         var lines = new ArrayList<String>();
         var current = new StringBuilder();
         for (var word : text.split(" ")) {
-            if (!current.isEmpty() && current.length() + 1 + word.length() > width) {
+            if (!current.isEmpty() && TuiLayout.displayWidth(current + " " + word) > width) {
                 lines.add(current.toString());
                 current.setLength(0);
             }
@@ -2464,6 +2475,11 @@ public final class StateDialogue {
         }
     }
 
+    /** What a role runs on without its departure. */
+    private static Map<?, ?> replacedBy(Map<?, ?> role) {
+        return role.get(DEFAULT_FIELD) instanceof Map<?, ?> value ? value : role;
+    }
+
     /** One role; a departure the steward proposes carries the number that rejects it. */
     private void addRole(List<String> lines, Frame frame, Map<?, ?> map, int number) {
         var role = stringOf(map, ROLE);
@@ -2476,10 +2492,17 @@ public final class StateDialogue {
         if (clazz != null) {
             parts.add(classText(clazz));
         }
+        if (number > 0 && RolesReview.decidedByVerb(map) instanceof String decided) {
+            // The verb decided the role already: its departure is no proposal any more.
+            var assigned = RolesReview.assignedByVerb(map);
+            parts.add(assignment(frame, assigned != null ? assigned : replacedBy(map)));
+            parts.add(format(decided, Map.of()));
+            lines.add(format(ITEM_HEADER_KEY, Map.of(INDEX_FIELD, number, NAME, String.join(Glyphs.SEP, parts))));
+            return;
+        }
         if (map.get(DEPARTURE) instanceof Map<?, ?> proposed) {
             // As at the steward's proposal: what is proposed, and behind the arrow what it replaces.
-            var replaced = map.get(DEFAULT_FIELD) instanceof Map<?, ?> value ? value : map;
-            parts.add(assignment(frame, proposed) + " " + Glyphs.ARROW_LEFT + " " + assignment(frame, replaced));
+            parts.add(assignment(frame, proposed) + " " + Glyphs.ARROW_LEFT + " " + assignment(frame, replacedBy(map)));
             lines.add(format(ITEM_HEADER_KEY, Map.of(INDEX_FIELD, number, NAME, String.join(Glyphs.SEP, parts))));
             addReason(lines, proposed);
             return;

@@ -832,16 +832,21 @@ class OnboardingScenarioTest {
                         "{\"key\":\"language_interface\",\"value\":\"en\",\"revision\":4}"));
                 assertEquals(200, put(client, auth,
                         "{\"key\":\"language_interface\",\"value\":\"en\",\"revision\":5}"));
-                // A code the machine does not support changes nothing.
+                // Models write in any language, the interface only in those of its catalogue; what names no
+                // language changes nothing.
                 assertEquals(200, put(client, auth,
-                        "{\"key\":\"language_model\",\"value\":\"fr\",\"revision\":6}"));
+                        "{\"key\":\"language_model\",\"value\":\"es-419\",\"revision\":6}"));
+                assertEquals(200, put(client, auth,
+                        "{\"key\":\"language_model\",\"value\":\"no language\",\"revision\":7}"));
+                assertEquals(200, put(client, auth,
+                        "{\"key\":\"language_interface\",\"value\":\"fr\",\"revision\":8}"));
 
                 var changed = MachineSettingsRecord.fromJson(new String(
                         client.send(HttpRequest.get("/api/v1/machine/settings").withHeader("Authorization", auth))
                                 .body(),
                         StandardCharsets.UTF_8));
                 assertEquals("en", changed.languageInterface());
-                assertEquals("de", changed.languageModel());
+                assertEquals("es-419", changed.languageModel());
             }
         }
 

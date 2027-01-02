@@ -292,6 +292,8 @@ Command names, options, option values, aspect names, consent kinds, state ids, a
 
 An argument the state does not accept (a locale without a pack, a model the catalogue does not allow) is not sent: the client shows the state with the refusal in place of the preselection and asks, or with `--no-input` stops with exit code `3` and the refusal. An argument that no state of the run asked for is reported after the run (`--landing main was not used: the landing is set by the project's team`), never silently dropped.
 
+A value the state lists and marks as not available is refused like one it does not list. `--set` without an effort sends none, so the recorded effort of the role stays. Where a role is still open, the roles the verb assigns or puts back stand in the overview until it is recorded, also after a walk to the speech role and back; a role that is put back shows what it is put back to, and its departure is no proposal any more. A run left by its way out (`b`) says `No setting changed.` without a check mark, or, where it stored a token or remembered a consent before, that this stays and no other setting changed (`operator.settings.no_other_setting.*`).
+
 A consent is never implied: no argument but `--consent <kind>` answers a consent state with yes, `--yes` never does, and only `--no-icons` and `--no-advice` answer one with no, where the no lets the step go on (link:../shared/consents.adoc#kinds[Consents, The Kinds]); `--consent` holds for this run only and is never remembered (`yes_remember` exists only as the dialogue's `r`). A secret is never an argument: `providers.credentials` always asks with the echo off, and with `--no-input` stops and names `pm-operator credentials set <credential_key>`.
 
 [#exit-codes]

@@ -17,8 +17,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.planmarshall.operator.tui.TuiLayout;
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
+import java.util.Collections;
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -1566,5 +1568,26 @@ class StateDialogueTest {
                             () -> assertEquals(COMPLETED, last.stateId()),
                             () -> assertTrue(screen.toString().contains(line), screen.toString()),
                             () -> assertTrue(screen.toString().contains("This machine is ready"), screen.toString()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"project.kit", "project.models"})
+    @DisplayName("the kit and the models of a project have a title and an explanation in both languages")
+    void kitAndModelsAreExplained(String state) {
+        assertAll(Stream.of("en", "de").flatMap(locale -> Stream.of(".title", ".explain").map(part ->
+                            () -> assertTrue(MessageCatalogue.hasKey(locale, state + part), locale + " " + state + part))));
+    }
+
+    @Test
+    @DisplayName("CC-129: a paragraph is broken by the cells its characters take, as the views break theirs")
+    void wrapCountsCells() {
+        var text = String.join(" ", Collections.nCopies(6, "\u8a2d\u5b9a\u5b8c\u4e86"));
+
+        var lines = StateDialogue.wrap(text, 20);
+
+        assertAll(
+                            () -> assertEquals(text, String.join(" ", lines)),
+                            () -> assertEquals(3, lines.size(), lines.toString()),
+                            () -> assertTrue(lines.stream().allMatch(line -> TuiLayout.displayWidth(line) <= 20), lines.toString()));
     }
 }

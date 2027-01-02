@@ -799,4 +799,134 @@ class AspectRunSourceTest {
 
         assertThrows(OperatorRefusedException.class, source::fetch);
     }
+
+    private static final String SPEECH_OVERVIEW = """
+                        {"state":{"state_id":"roles.review","kind":"operator_wait"},
+                         "facts":{"set":"","reset":"",
+                           "models":[{"harness_id":"claude","model_id":"opus-5.5"},
+                             {"harness_id":"claude","model_id":"haiku-5.5","available":false}],
+                           "roles":[{"role":"outline","harness_id":"claude","model_id":"sonnet-5.5","origin":"default"},
+                             {"role":"review","harness_id":"claude","model_id":"sonnet-5.5","origin":"steward",
+                              "departure":{"harness_id":"claude","model_id":"opus-5.5"}},
+                             {"role":"screener","origin":"unmet"}]},
+                         "links":[{"id":"set","rel":"submit","preselected":true},{"id":"speech","rel":"alt"}]}
+                        """;
+
+    @Test
+    @DisplayName("the roles the verb assigns are kept over a walk to the speech role and back")
+    void givenAssignmentOutlivesTheSpeechRole() throws Exception {
+        fixture.start((request, response) -> {
+            if ("/api/v1/onboarding/state".equals(request.target())) {
+                response.json(200, settingsChoose());
+            } else {
+                bodies.add(request.bodyText());
+                response.json(200, request.bodyText().contains("\"speech\"") ? """
+                                    {"state":{"state_id":"roles.speech","kind":"operator_wait"},"facts":{},
+                                     "links":[{"id":"back","rel":"abort"}]}
+                                    """ : SPEECH_OVERVIEW);
+            }
+        });
+        var source = run(Map.of("set", "outline=claude:opus-5.5:high"), List.of(), false, false);
+
+        var before = String.valueOf(source.fetch().facts().get("roles"));
+        source.choose("speech");
+        var after = String.valueOf(source.choose("back").facts().get("roles"));
+
+        assertAll(
+                            () -> assertTrue(before.contains("effort=high"), before),
+                            () -> assertEquals(before, after));
+    }
+
+    @Test
+    @DisplayName("a role the verb puts back is shown as what it is put back to, not as a proposal")
+    void putBackRoleIsNoProposal() throws Exception {
+        serveOwnState(SPEECH_OVERVIEW);
+        var source = run(Map.of("reset", "review"), List.of(), false, false);
+        var screen = new StringWriter();
+        var out = new PrintWriter(screen, true);
+        var typed = new BufferedReader(new StringReader("q\n"));
+        var dialogue = new StateDialogue(source, out, "en", id -> new ChoicePrompt(typed, out, "en", id));
+
+        assertThrows(StartPrompt.StartLeftException.class, dialogue::run);
+
+        var row = screen.toString().lines().filter(line -> line.contains("review") && line.contains("1)")).findFirst()
+                            .orElse(screen.toString());
+        assertAll(
+                            () -> assertTrue(row.contains("sonnet-5.5"), row),
+                            () -> assertTrue(row.contains("rejected"), row),
+                            () -> assertFalse(row.contains("opus-5.5"), row));
+    }
+
+    @Test
+    @DisplayName("an assignment without an effort sends none, so that the recorded one stays")
+    void assignmentWithoutAnEffortSendsNone() throws Exception {
+        serveOwnState(SPEECH_OVERVIEW);
+        var source = run(Map.of("set", "outline=claude:opus-5.5"), List.of(), false, false);
+
+        var roles = String.valueOf(source.fetch().facts().get("roles"));
+
+        assertAll(
+                            () -> assertTrue(roles.contains("model_id=opus-5.5"), roles),
+                            () -> assertFalse(roles.contains("effort"), roles));
+    }
+
+    @ParameterizedTest(name = "--{1} {2}")
+    @CsvSource(delimiter = '|', value = {
+                        "roles.review|set|outline=claude:haiku-5.5|claude:haiku-5.5",
+                        "catalogue.select|allow|claude:haiku-5.5|claude:haiku-5.5",
+                        "providers.select|use|gitlab|gitlab"})
+    @DisplayName("a value the state marks as not available is refused and not sent")
+    void unavailableValueIsRefused(String state, String field, String value, String named) throws Exception {
+        serveOwnState("""
+                            {"state":{"state_id":"%s","kind":"operator_wait"},
+                             "facts":{"%s":"","roles":[{"role":"outline","harness_id":"claude","model_id":"opus-5.5"}],
+                               "models":[{"harness_id":"claude","model_id":"opus-5.5"},
+                                 {"harness_id":"claude","model_id":"haiku-5.5","available":false}],
+                               "providers":[{"provider":"github","available":true},{"provider":"gitlab","available":false}]},
+                             "links":[{"id":"set","rel":"submit","preselected":true}]}
+                            """.formatted(state, field));
+        var source = run(Map.of(field, value), List.of(), false, true);
+
+        source.fetch();
+
+        var refusal = String.valueOf(source.refusal());
+        assertAll(
+                            () -> assertTrue(refusal.contains("--" + field + " does not take " + named + ";"), refusal),
+                            () -> assertEquals(1, refusal.split(named, -1).length - 1, refusal),
+                            () -> assertTrue(bodies.stream().noneMatch(body -> body.contains(named)), bodies.toString()));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({"set:sonar, operator.settings.no_other_setting.token", "yes_remember, operator.settings.no_other_setting.consent",
+                        "yes, operator.settings.no_setting"})
+    @DisplayName("a run that is left says what was stored before, and never that nothing was")
+    void leavingSaysWhatWasStored(String link, String key) throws Exception {
+        var state = link.startsWith("set:") ? "providers.credentials" : "harness.consent";
+        serveOwnState("""
+                            {"state":{"state_id":"%s","kind":"operator_wait"},"facts":{},
+                             "links":[{"id":"%s","rel":"alt"},{"id":"step_out","rel":"abort"}]}
+                            """.formatted(state, link));
+        var source = run(Map.of(), List.of(), false, false);
+        source.fetch();
+
+        source.choose(link, link.startsWith("set:") ? Map.of("token", Generators.letterStrings(12, 20).next()) : Map.of());
+        source.choose("step_out");
+
+        assertEquals(key, source.leftWith());
+    }
+
+    @Test
+    @DisplayName("a later run that stops at a missing token names the verb that stores it")
+    void missingTokenNamesTheVerb() throws Exception {
+        serveOwnState(served("onboarding", "providers.credentials"));
+        var context = context();
+        var source = new AspectRunSource(context.runtime(true), context.gate(),
+                            new AspectRunSource.Scope("reconfigure:language", "en", null, Map.of(AspectRunSource.VERB_COMMAND,
+                                                "pm-operator config providers")), Map.of(), List.of(),
+                            new AspectRunSource.Flags(false, false, false, true));
+
+        var missing = assertThrows(StartPrompt.MissingInputException.class, source::fetch);
+
+        assertEquals("pm-operator credentials set sonar", missing.need());
+    }
 }

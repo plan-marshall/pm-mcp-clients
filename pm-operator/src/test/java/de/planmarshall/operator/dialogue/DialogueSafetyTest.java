@@ -433,4 +433,21 @@ class DialogueSafetyTest {
                             () -> assertFalse(screen.toString().contains(escape), screen.toString().replace("\u001b", "ESC")),
                             () -> assertTrue(screen.toString().contains(name), screen.toString()));
     }
+
+    @Test
+    @DisplayName("under --no-input the missing token names the verb that stores it")
+    void missingTokenNamesTheVerb() throws Exception {
+        var out = new PrintWriter(new StringWriter(), true);
+        var context = new OperatorContext(Map.of(), tempDir, true,
+                            new ClientEnvironment("en", false, List.of(), Map.of()),
+                            () -> {
+                                throw new IOException("no JLine terminal under --no-input");
+                            }, null);
+        var dialogue = new StateDialogue(new RecordingSource(SetupScreens.state("providers.credentials")), out, "en",
+                            stateId -> new ChoicePrompt(new StartPrompt(context, out, out, "en", true), stateId));
+
+        var missing = assertThrows(StartPrompt.MissingInputException.class, dialogue::run);
+
+        assertEquals("pm-operator credentials set sonar", missing.need());
+    }
 }

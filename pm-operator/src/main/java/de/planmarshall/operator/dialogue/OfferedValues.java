@@ -45,6 +45,8 @@ class OfferedValues {
     private static final String HARNESSES = "harnesses";
     private static final String MODELS = "models";
     private static final String ROLES = "roles";
+    private static final String PROVIDERS = "providers";
+    private static final String PROVIDER = "provider";
     private static final String ROLE = "role";
     private static final String ENUM = "enum[";
     private static final Set<String> LANGUAGES = Set.of(Locale.getISOLanguages());
@@ -105,9 +107,10 @@ class OfferedValues {
                                 shippedHarnesses()).distinct().toList());
             case REMOVE -> refusedRemoval(frame, facts, value);
             case DEFAULT -> refusedDefault(frame, facts, value);
-            case "allow" -> unknownOfList(field, value, models(frame));
+            case "allow" -> unknownOfAvailable(frame, MODELS, field, value, models(frame));
             case RESET -> unknown(field, value, ids(frame, ROLES, ROLE, _ -> true));
-            case "use", "without" -> unknownOfList(field, value, ids(frame, "providers", "provider", _ -> true));
+            case "use" -> unknownOfAvailable(frame, PROVIDERS, field, value, ids(frame, PROVIDERS, PROVIDER, OfferedValues::isAvailable));
+            case "without" -> unknownOfList(field, value, ids(frame, PROVIDERS, PROVIDER, _ -> true));
             case SET -> parts(value).findAny().isEmpty() ? refusedAssignment(frame, value)
                                 : parts(value).map(part -> refusedAssignment(frame, part)).filter(Objects::nonNull)
                                 .findFirst().orElse(null);
@@ -126,12 +129,28 @@ class OfferedValues {
                             .forEach(part -> offeredModel(frame, part[1]).ifPresent(model -> {
                                 var effort = part[1].substring(model.length());
                                 rows(frame, MODELS).stream().filter(row -> model.equals(modelName(row))).findFirst()
-                                                    .ifPresent(row -> assignments.put(part[0], Map.of(
-                                                                        HARNESS_ID, String.valueOf(row.get(HARNESS_ID)),
-                                                                        MODEL_ID, String.valueOf(row.get(MODEL_ID)),
-                                                                        "effort", effort.isEmpty() ? "" : effort.substring(1))));
+                                                    .ifPresent(row -> assignments.put(part[0], assignment(row, effort)));
                             }));
         return assignments;
+    }
+
+    /** An effort that was not named is not sent: an empty one would take the recorded effort away. */
+    private static Map<String, Object> assignment(Map<String, Object> row, String effort) {
+        var assignment = new LinkedHashMap<String, Object>();
+        assignment.put(HARNESS_ID, String.valueOf(row.get(HARNESS_ID)));
+        assignment.put(MODEL_ID, String.valueOf(row.get(MODEL_ID)));
+        if (!effort.isEmpty()) {
+            assignment.put("effort", effort.substring(1));
+        }
+        return assignment;
+    }
+
+    /**
+     * @param row a model or a provider of a state
+     * @return whether it can be chosen: the state does not mark it as not available
+     */
+    static boolean isAvailable(Map<String, Object> row) {
+        return !Boolean.FALSE.equals(row.get("available"));
     }
 
     /**
@@ -181,6 +200,13 @@ class OfferedValues {
                             .map(part -> new Refused(field, part, allowed)).orElse(null);
     }
 
+    /** As {@link #unknownOfList}, and where the state lists rows of which none is available every value is refused. */
+    private static @Nullable Refused unknownOfAvailable(StateDialogue.Frame frame, String fact, String field, String value,
+                        List<String> available) {
+        return available.isEmpty() && !rows(frame, fact).isEmpty() ? new Refused(field, value, available)
+                            : unknownOfList(field, value, available);
+    }
+
     /** A language with at most one script and one region, as {@code de}, {@code zh-Hans}, {@code de-AT}, {@code es-419}. */
     private static boolean isLanguage(String value) {
         var tag = LANGUAGE_TAG.matcher(value);
@@ -226,7 +252,7 @@ class OfferedValues {
     }
 
     private static List<String> models(StateDialogue.Frame frame) {
-        return rows(frame, MODELS).stream().map(OfferedValues::modelName).toList();
+        return rows(frame, MODELS).stream().filter(OfferedValues::isAvailable).map(OfferedValues::modelName).toList();
     }
 
     private static String modelName(Map<String, Object> row) {

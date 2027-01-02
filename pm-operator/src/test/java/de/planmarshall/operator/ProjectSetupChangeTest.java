@@ -211,7 +211,7 @@ class ProjectSetupChangeTest {
         var out = new PrintWriter(screen, true);
         Function<String, ChoicePrompt> prompts = id -> new ChoicePrompt(new BufferedReader(new StringReader("")), out, "en", id);
 
-        var opened = new ProjectSetupChange(source, out, "en", new Style(false, false), READY, text -> text)
+        var opened = new ProjectSetupChange(source, out, "en", new Style(false, false), READY, false, text -> text)
                             .open(step, prompts, new StateDialogue(source, out, "en", prompts));
 
         assertAll(
@@ -248,7 +248,7 @@ class ProjectSetupChangeTest {
         var out = new PrintWriter(screen, true);
         Function<String, ChoicePrompt> prompts = id -> new ChoicePrompt(new BufferedReader(new StringReader("")), out, "en", id);
 
-        var opened = new ProjectSetupChange(source, out, "en", new Style(false, false), READY,
+        var opened = new ProjectSetupChange(source, out, "en", new Style(false, false), READY, false,
                             text -> text.replace("pm-operator ", "here: "))
                             .open("landing", prompts, new StateDialogue(source, out, "en", prompts));
 
@@ -288,12 +288,35 @@ class ProjectSetupChangeTest {
         var typed = new BufferedReader(new StringReader(name + "\n"));
         Function<String, ChoicePrompt> prompts = id -> new ChoicePrompt(typed, out, "en", id);
 
-        var opened = new ProjectSetupChange(source, out, "en", new Style(false, false), READY, text -> text)
+        var opened = new ProjectSetupChange(source, out, "en", new Style(false, false), READY, false, text -> text)
                             .open("identity", prompts, new StateDialogue(source, out, "en", prompts));
 
         assertAll(
                             () -> assertEquals(3, opened.exitCode()),
                             () -> assertFalse(screen.toString().contains("is now called"), screen.toString()),
                             () -> assertTrue(screen.toString().contains("not identity. Nothing was recorded."), screen.toString()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"3", "xx"})
+    @DisplayName("a word that is no step is a wrong line, refused before the operator is checked and the runtime asked")
+    void unknownStepIsAWrongLine(String step) throws Exception {
+        var outcome = setup(EN, "", READY, step);
+
+        var text = plain(outcome);
+        assertAll(
+                            () -> assertEquals(2, outcome.code(), text),
+                            () -> assertTrue(text.contains("✗ " + step + " is no step of the setup."), text),
+                            () -> assertTrue(ChecksItsLine.class.isAssignableFrom(ProjectCommand.SetupCommand.class)));
+    }
+
+    @Test
+    @DisplayName("the help names what the verb takes: a step's name, and no number")
+    void helpNamesTheStepName() throws Exception {
+        var text = plain(setup(EN, "", "--help"));
+
+        assertAll(
+                            () -> assertTrue(text.contains("Setup step name"), text),
+                            () -> assertFalse(text.contains("or number"), text));
     }
 }

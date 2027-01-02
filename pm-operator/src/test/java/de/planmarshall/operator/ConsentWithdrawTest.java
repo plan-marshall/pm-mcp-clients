@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -516,4 +517,27 @@ class ConsentWithdrawTest {
                                      {"consent_id":"con-core","kind":"inspect_checkout","status":"remembered",
                                       "remember":true,"channel":"terminal","project":"pm-mcp-core"}]}
                         """;
+
+    @Test
+    @DisplayName("a control character in the command of a script does not reach the screen")
+    void controlCharacterOfAScriptIsNotShown() throws Exception {
+        var script = Generators.letterStrings(4, 9).next();
+        var digest = "a1".repeat(32);
+        fixture(SETTINGS_HEAD + """
+                            "consents":[{"consent_id":"con-scripts","kind":"run_checkout_scripts","status":"remembered",
+                                         "remember":true,"channel":"terminal","project":"pm-mcp-core","script_count":2,
+                                         "scripts":[{"command":"./%1$s\\u001b[2J.sh\\n--all","sha256":"%2$s"},
+                                                    {"command":"./second.sh","sha256":"%2$s"}]}]}
+                            """.formatted(script, digest), 200, WITHDRAWN);
+
+        run("?1\nq\n", CONFIG, CONSENTS);
+
+        var lines = out.toString().lines().toList();
+        var first = lines.stream().filter(line -> line.startsWith("./" + script)).toList();
+        assertAll(
+                            () -> assertEquals(1, first.size(), out.toString()),
+                            () -> assertFalse(out.toString().contains("\u001b[2J"), "the escape sequence is gone"),
+                            () -> assertTrue(lines.contains("./second.sh"), out.toString()),
+                            () -> assertTrue(lines.contains("  SHA-256 " + digest), out.toString()));
+    }
 }

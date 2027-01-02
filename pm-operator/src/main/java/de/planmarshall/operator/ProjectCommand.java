@@ -520,7 +520,7 @@ public final class ProjectCommand implements Callable<Integer> {
 
     @Command(name = "setup", description = "Continues a project's onboarding setup.")
     @OperatorVerb
-    static final class SetupCommand implements Callable<Integer> {
+    static final class SetupCommand implements Callable<Integer>, ChecksItsLine {
         @Spec
         CommandSpec spec = CommandSpec.create();
         private final OperatorContext context;
@@ -528,7 +528,7 @@ public final class ProjectCommand implements Callable<Integer> {
         @Parameters(index = "0", description = "Project ID, or the entry id with --entry")
         String projectId = "";
 
-        @Parameters(index = "1", arity = "0..1", description = "Setup step name or number")
+        @Parameters(index = "1", arity = "0..1", description = "Setup step name")
         @Nullable
         String step;
 
@@ -541,7 +541,15 @@ public final class ProjectCommand implements Callable<Integer> {
         }
 
         @Override
+        public void refuseTheLine() {
+            if (step != null) {
+                ProjectSetupChange.refuseUnknown(spec, context.clientEnvironment().locale(), step);
+            }
+        }
+
+        @Override
         public Integer call() throws IOException {
+            refuseTheLine();
             context.gate().verify();
             var out = spec.commandLine().getOut();
             var err = spec.commandLine().getErr();
@@ -554,7 +562,7 @@ public final class ProjectCommand implements Callable<Integer> {
                                 stateId -> new ChoicePrompt(startPrompt, stateId)).style(OperatorStyle.of(context));
             try {
                 var opened = new ProjectSetupChange(source, out, locale, OperatorStyle.of(context),
-                                    projectId, text -> CommandWords.here(context, text, List.of(projectId)))
+                                    projectId, entry, text -> CommandWords.here(context, text, List.of(projectId)))
                                     .open(step, stateId -> new ChoicePrompt(startPrompt, stateId)
                                                         .style(OperatorStyle.of(context)), dialogue);
                 var ended = opened.exitCode();

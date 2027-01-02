@@ -1377,4 +1377,20 @@ class ProjectCommandTest {
                             () -> assertTrue(err.toString().contains("Work is still running"), err.toString()),
                             () -> assertFalse(err.toString().contains("landing pending"), err.toString()));
     }
+
+    @Test
+    @DisplayName("the command that goes on with an entry is one the verb takes")
+    void entryIsContinuedByItsOwnCommand() throws Exception {
+        var entry = "ent-" + Generators.letterStrings(4, 9).next();
+        fixture.start((request, response) -> response.json(200, """
+                            {"state":"project.identity","step":2,"total_steps":10,"id":"cui-parent","name":"cui-parent",
+                             "links":{"set":{"href":"/set","preselected":true}}}
+                            """));
+
+        int code = executeWithInput("", "project", "setup", "--entry", "--", entry, "roles");
+
+        assertAll(
+                            () -> assertEquals(3, code, out.toString() + err),
+                            () -> assertTrue(out.toString().contains("pm-operator project setup --entry -- " + entry), out.toString()));
+    }
 }

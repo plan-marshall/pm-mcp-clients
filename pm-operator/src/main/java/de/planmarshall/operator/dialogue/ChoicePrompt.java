@@ -40,6 +40,7 @@ import de.planmarshall.operator.StartPrompt;
 import de.planmarshall.operator.TypedAhead;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
+import de.planmarshall.operator.tui.TuiLayout;
 
 /**
  * Strict choice prompt for terminal dialogues ({@code CLI-UC-P-02}).
@@ -824,11 +825,11 @@ public final class ChoicePrompt {
         var width = barWidth();
         var line = new StringBuilder();
         for (var part : parts) {
-            if (!line.isEmpty() && line.length() + KEYED_GAP.length() + part.length() > width) {
+            if (!line.isEmpty() && cells(line + KEYED_GAP + part) > width) {
                 out.println(line);
                 line.setLength(0);
             }
-            if (part.length() > width) {
+            if (cells(part) > width) {
                 if (!line.isEmpty()) {
                     out.println(line);
                     line.setLength(0);
@@ -851,22 +852,36 @@ public final class ChoicePrompt {
      * even that does not fit, so a label is never cut by the terminal's own autowrap.
      *
      * @param part  the rendered part
-     * @param width the width it must fit
+     * @param width the cells it must fit
      * @return the lines it becomes
      */
     static String chunk(String part, int width) {
         var lines = new ArrayList<String>();
         var rest = part;
-        while (rest.length() > width) {
-            var cut = rest.lastIndexOf(' ', width);
+        while (TuiLayout.displayWidth(rest) > width) {
+            var fitting = fitting(rest, width);
+            var cut = rest.lastIndexOf(' ', fitting);
             if (cut <= 0) {
-                cut = width;
+                cut = fitting;
             }
             lines.add(rest.substring(0, cut));
             rest = rest.substring(cut).stripLeading();
         }
         lines.add(rest);
         return String.join("\n", lines);
+    }
+
+    /** @return the end of the longest beginning that takes at most this many cells, one character at least */
+    private static int fitting(String text, int width) {
+        var end = text.offsetByCodePoints(0, 1);
+        while (end < text.length() && TuiLayout.displayWidth(text.substring(0, text.offsetByCodePoints(end, 1))) <= width) {
+            end = text.offsetByCodePoints(end, 1);
+        }
+        return end;
+    }
+
+    private int cells(String text) {
+        return AsciiOutput.cells(out, text);
     }
 
     /**
@@ -897,7 +912,7 @@ public final class ChoicePrompt {
         }
         var width = 0;
         for (var i = 0; i < choices.size(); i++) {
-            width = Math.max(width, rendered(optionLine(i)).length());
+            width = Math.max(width, cells(optionLine(i)));
         }
         return Math.max(width + 2, 30);
     }
@@ -927,9 +942,9 @@ public final class ChoicePrompt {
     private void printTwoColumn(String left, String consequence, int labelWidth) {
         var renderedLeft = rendered(left);
         var lines = StateDialogue.wrap(rendered(consequence), Math.max(MAX_ROW - labelWidth, MIN_CONSEQUENCE_COLUMN));
-        out.println(pad(renderedLeft, labelWidth) + lines.getFirst());
+        out.println(AsciiOutput.pad(out, renderedLeft, labelWidth) + lines.getFirst());
         for (var line : lines.subList(1, lines.size())) {
-            out.println(pad("", labelWidth) + line);
+            out.println(" ".repeat(labelWidth) + line);
         }
     }
 
@@ -939,10 +954,6 @@ public final class ChoicePrompt {
      */
     private String rendered(String text) {
         return AsciiOutput.isConverting(out) ? Glyphs.ascii(text) : text;
-    }
-
-    private static String pad(String text, int width) {
-        return text.length() >= width ? text : text + " ".repeat(width - text.length());
     }
 
     private void renderMultiFrame(Set<Integer> selected) {
@@ -967,7 +978,7 @@ public final class ChoicePrompt {
             // The design gives the prompt's question the place weight by default, or the caller's role.
             for (var line : title.split("\n", -1)) {
                 // A line that fits keeps its own spaces, an indented one its indent.
-                var rows = line.length() <= barWidth() ? List.of(line) : StateDialogue.wrap(line, barWidth());
+                var rows = cells(line) <= barWidth() ? List.of(line) : StateDialogue.wrap(line, barWidth());
                 rows.forEach(row -> out.println(style.paint(titleRole, row)));
             }
             out.flush();
@@ -1135,12 +1146,30 @@ public final class ChoicePrompt {
     }
 
     /**
-     * Reads a secret without echoing it and without printing a mask or its length.
+     * Reads a secret without echoing it and without printing a mask or its length. The leave key leaves and
+     * {@code ?} explains here as in every prompt; one character alone is no secret and is asked again.
      *
      * @param label the prompt label
-     * @return the secret
+     * @return the secret, or an empty text where nothing was typed
      */
     public String readSecretLine(String label) {
+        while (true) {
+            var secret = readUnechoed(label);
+            if (isQuit(secret)) {
+                throw left();
+            }
+            if (EXPLAIN.equals(secret)) {
+                printLine("operator.dialogue.field_explain", Map.of());
+            } else if (secret.codePointCount(0, secret.length()) == 1) {
+                printLine("operator.dialogue.one_character", Map.of());
+            } else {
+                return secret;
+            }
+            out.flush();
+        }
+    }
+
+    private String readUnechoed(String label) {
         if (noInput) {
             throw new StartPrompt.MissingInputException(stateId, label, null);
         }
@@ -1590,10 +1619,19 @@ public final class ChoicePrompt {
     }
 
     private void printNotOffered(String line, String offered) {
-        out.println(afterSecret
+        out.println(notOffered(line, offered));
+        out.flush();
+    }
+
+    /**
+     * @param line    the input that is not offered
+     * @param offered the keys that are
+     * @return the refusal; behind a secret it does not repeat the input, which may be that secret
+     */
+    String notOffered(String line, String offered) {
+        return afterSecret
                             ? MessageCatalogue.format(locale, "operator.dialogue.not_offered_unnamed", Map.of("offered", offered))
                             : MessageCatalogue.format(locale, "operator.dialogue.not_offered",
-                            Map.of("input", line, "offered", offered)));
-        out.flush();
+                            Map.of("input", line, "offered", offered));
     }
 }
