@@ -258,6 +258,7 @@ class SetupStatesCatalogueTest {
      * @param entry a state of a scenario
      * @return whether it is a wait of the speech role, which one definition serves in the first run and
      *         in a later one: read from the scenario, so that a wait added there is held too
+     *         ({@code SpeechWalkStatesTest} holds that these are the states of the registry's walk)
      */
     private static boolean isWaitOfTheSpeechRole(Map.Entry<String, StateDefinition> entry) {
         var representation = JsonTree.asObject(entry.getValue().representation());
