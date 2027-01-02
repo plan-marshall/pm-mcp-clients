@@ -267,6 +267,37 @@ class WebVerbsResultTest {
         }
 
         @Test
+        @DisplayName("an address that is no web address is refused, and no QR code carries it")
+        void anAddressThatIsNoWebAddressIsNotHandedOut() throws Exception {
+            servedUrl = "file:///" + Generators.letterStrings(4, 9).next();
+            servePairing();
+            extra.put("COLUMNS", "200");
+
+            var exit = run("", "web", "pair");
+
+            assertAll(
+                                () -> assertEquals(1, exit, out + err.toString()),
+                                () -> assertTrue(TestText.plain(err.toString()).contains(
+                                                                        "The runtime served an address that is no web address: " + servedUrl), err.toString()),
+                                () -> assertFalse(out.toString().contains("URL:"), out.toString()),
+                                () -> assertFalse(out.toString().lines().anyMatch(WebVerbsResultTest::drawn), out.toString())
+            );
+        }
+
+        @Test
+        @DisplayName("an answer without a code says so, and exits 1")
+        void anAnswerWithoutACodeSaysSo() throws Exception {
+            server = fixture.start((_, response) -> response.json(201, "{}"));
+
+            var exit = run("", "web", "pair");
+
+            assertAll(
+                                () -> assertEquals(1, exit, out + err.toString()),
+                                () -> assertTrue(TestText.plain(err.toString()).contains("\u2717 The runtime issued no code"),
+                                                    err.toString()));
+        }
+
+        @Test
         @DisplayName("a code wider than the terminal is left out")
         void aCodeWiderThanTheTerminalIsLeftOut() throws Exception {
             servePairing();
@@ -353,10 +384,8 @@ class WebVerbsResultTest {
         }
 
         @ParameterizedTest(name = "{0}")
-        @ValueSource(strings = {"{\"enabled\":true,\"lan\":false,\"port\":%d}", "{\"open\":true,\"port\":%d}",
-                            "{\"lan\":false,\"port\":%d}"})
-        @DisplayName("web enable reads the answer as the entry does: enabled or open, and an answer that names"
-                            + " neither contradicts nothing (R3-M1)")
+        @ValueSource(strings = {"{\"enabled\":true,\"lan\":false,\"port\":%d,\"open\":true}", "{\"open\":true,\"port\":%d}"})
+        @DisplayName("web enable takes the member open of the answer as its proof, also where enabled is missing")
         void enableReadsTheAnswerAsTheEntryDoes(String answer) throws Exception {
             serveWeb(answer.formatted(port));
 
@@ -437,6 +466,53 @@ class WebVerbsResultTest {
                                                                         "\u2717 The runtime still reports web access open on port " + port + "."),
                                                     err.toString()),
                                 () -> assertFalse(out.toString().contains("Web access closed"), out.toString())
+            );
+        }
+
+        @ParameterizedTest(name = "web {0}, the status {1}")
+        @CsvSource({"enable, true, 0", "enable, false, 1", "enable, , 1", "disable, true, 1", "disable, false, 0", "disable, , 1"})
+        @DisplayName("an answer that does not name open is unknown: the status decides, and without it the act is not confirmed")
+        void anAnswerWithoutOpenIsReadFromTheStatus(String verb, String open, int expected) throws Exception {
+            server = fixture.start((request, response) -> response.json(200, "PUT".equals(request.method())
+                                ? "{\"port\":%d}".formatted(port)
+                                : open == null ? "{}" : "{\"web\":{\"enabled\":%s,\"open\":%s}}".formatted(open, open)));
+
+            var exit = run("", "web", verb);
+
+            var refused = TestText.unwrapped(TestText.plain(err.toString()));
+            assertAll(
+                                () -> assertEquals(expected, exit, out + err.toString()),
+                                () -> assertEquals(open == null, refused.contains("not confirmed"), refused),
+                                () -> assertEquals(expected == 0, out.toString().contains("\u2713"), out.toString())
+            );
+        }
+
+        @ParameterizedTest(name = "web {0}")
+        @ValueSource(strings = {"enable", "open"})
+        @DisplayName("an open network listener stays as it is: the act names the loopback listener only")
+        void anOpenNetworkListenerStays(String verb) throws Exception {
+            var sent = new CopyOnWriteArrayList<String>();
+            server = fixture.start((request, response) -> {
+                if ("PUT".equals(request.method())) {
+                    sent.add(request.bodyText());
+                    response.json(200, "{\"enabled\":true,\"lan\":true,\"port\":7420,\"open\":true}");
+                } else if ("/api/v1/status".equals(request.target())) {
+                    response.json(200, """
+                                        {"listeners":[{"listener":"loopback","state":"closed","port":7420},
+                                          {"listener":"lan","state":"open","port":7421}]}""");
+                } else if ("POST".equals(request.method())) {
+                    response.json(201, "{\"code\":\"%s\",\"url\":\"%s\"}".formatted(code, pairingUrl()));
+                } else {
+                    response.json(200, "[]");
+                }
+            });
+
+            var exit = "open".equals(verb) ? run("", "web", verb, "--yes") : run("", "web", verb);
+
+            assertAll(
+                                () -> assertEquals(0, exit, out + err.toString()),
+                                () -> assertEquals(1, sent.size(), sent.toString()),
+                                () -> assertTrue(sent.getFirst().contains("\"lan\":true"), sent.toString())
             );
         }
 

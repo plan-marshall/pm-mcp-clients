@@ -1094,8 +1094,11 @@ public final class ConfigCommand implements Callable<Integer> {
         if (response.status() != 200 && response.status() != 204) {
             return false;
         }
-        change.out().println(OperatorStyle.done(change.doneLine(), OperatorStyle.of(context)));
-        change.out().flush();
+        // A change without a line of its own is named by the run it belongs to.
+        if (!change.doneLine().isBlank()) {
+            change.out().println(OperatorStyle.done(change.doneLine(), OperatorStyle.of(context)));
+            change.out().flush();
+        }
         return true;
     }
 
@@ -1143,8 +1146,9 @@ public final class ConfigCommand implements Callable<Integer> {
         }
         if (!values.isEmpty()) {
             // The runtime names every key it knows: a word that is none of them is refused before it is sent.
-            throw new OperatorRefusedException(MessageCatalogue.format(locale, "operator.config.show.unknown",
-                                Map.of("key", TerminalSanitizer.sanitizeLine(key))));
+            var typed = TerminalSanitizer.sanitizeLine(key);
+            throw new OperatorRefusedException(CommandWords.here(context, MessageCatalogue.format(locale,
+                                "operator.config.show.unknown", Map.of("key", typed)), List.of(typed)));
         }
         return 0;
     }
@@ -1341,8 +1345,9 @@ public final class ConfigCommand implements Callable<Integer> {
             }
             var selected = ConfigCommand.select(values, key);
             if (selected.isEmpty()) {
-                return refuse(spec.commandLine().getErr(), MessageCatalogue.format(locale,
-                                    "operator.config.show.unknown", Map.of("key", Objects.toString(key, ""))));
+                var typed = Objects.toString(key, "");
+                return refuse(spec.commandLine().getErr(), CommandWords.here(context, MessageCatalogue.format(locale,
+                                    "operator.config.show.unknown", Map.of("key", typed)), List.of(typed)));
             }
             ConfigCommand.printValues(out, new Shown(locale, project, plan, context.isConsoleActive(),
                                 spec.commandLine().getParent()), selected, machineValues(selected));

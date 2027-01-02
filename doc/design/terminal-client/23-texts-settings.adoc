@@ -103,8 +103,8 @@ The terminal's lines of `web devices`, `config`, `config consents`, `config docu
 |Widerrufen: {label} ({id})
 
 |`operator.devices.revoked_all`
-|Revoked {count, plural, one {# device} other {# devices}}. No browser is paired; web pair issues a new code.
-|{count, plural, one {# Gerät} other {# Geräte}} widerrufen. Kein Browser ist gekoppelt; web pair gibt einen neuen Code aus.
+|Revoked {count, plural, one {# device} other {# devices}}. No browser is paired; pm-operator web pair issues a new code.
+|{count, plural, one {# Gerät} other {# Geräte}} widerrufen. Kein Browser ist gekoppelt; pm-operator web pair gibt einen neuen Code aus.
 
 |`operator.settings.open_prompt`
 |open

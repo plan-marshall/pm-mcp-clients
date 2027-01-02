@@ -674,6 +674,29 @@ class EntryScenarioTest {
     }
 
     @Test
+    @DisplayName("refuses to open the loopback listener with lan false while the network listener is open, as the daemon does")
+    void shouldRefuseToCloseTheNetworkListenerInPassing() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.ENTRY)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            client.send(HttpRequest.json("PUT", "/api/v1/web", "{\"enabled\":true,\"lan\":true}").withHeader("Authorization", auth));
+
+            var refused = client.send(HttpRequest.json("PUT", "/api/v1/web",
+                    "{\"enabled\":true,\"lan\":false,\"port\":7420}").withHeader("Authorization", auth));
+            var asItStands = client.send(HttpRequest.json("PUT", "/api/v1/web",
+                    "{\"enabled\":true,\"lan\":true,\"port\":7420}").withHeader("Authorization", auth));
+
+            assertAll(
+                    () -> assertEquals(409, refused.status()),
+                    () -> assertEquals("web_listener_conflict",
+                            JsonTree.string(JsonTree.asObject(JsonTree.parse(refused.body())), "error")),
+                    () -> assertEquals(200, asItStands.status()),
+                    () -> assertEquals(true, JsonTree.asObject(JsonTree.parse(asItStands.body())).get("lan"),
+                            "the refused request closed nothing"));
+        }
+    }
+
+    @Test
     @DisplayName("closes web access through the web object, and opens it again")
     void shouldCloseWebAccessThroughWebConfig() throws Exception {
         try (var runtime = MockRuntime.start(StandardScenarios.ENTRY)) {

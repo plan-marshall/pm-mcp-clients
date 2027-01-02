@@ -19,6 +19,7 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
@@ -560,6 +561,9 @@ public final class RuntimeCommand implements Callable<Integer> {
             if (!forms.isEmpty()) {
                 timing.requireNone(spec, context, forms.getFirst());
             }
+            if (consent != null && !check) {
+                throw usage(spec, context, "operator.runtime.consent_check_only", Map.of());
+            }
             timing.requireOne(spec, context);
         }
 
@@ -597,10 +601,10 @@ public final class RuntimeCommand implements Callable<Integer> {
             var installed = installedOrUnknown(locale);
             final String line;
             if (Boolean.TRUE.equals(available) && found != null) {
-                line = MessageCatalogue.format(locale, "operator.runtime.upgrade.check_available",
+                line = CommandWords.here(context, MessageCatalogue.format(locale, "operator.runtime.upgrade.check_available",
                                     Map.of(PARAM_VERSION, TerminalSanitizer.sanitizeLine(found),
                                                         "date", TerminalSanitizer.sanitizeLine(date),
-                                                        PARAM_INSTALLED, installed));
+                                                        PARAM_INSTALLED, installed)));
             } else if (Boolean.FALSE.equals(available)) {
                 line = MessageCatalogue.format(locale, "operator.runtime.upgrade.check_current",
                                     Map.of(PARAM_INSTALLED, installed));
@@ -635,7 +639,11 @@ public final class RuntimeCommand implements Callable<Integer> {
             }
             var prompt = new StartPrompt(context, out, spec.commandLine().getErr(), locale, noInput);
             var choice = new ChoicePrompt(prompt, CONSENT_STATE);
-            choice.title(MessageCatalogue.format(locale, "operator.runtime.update-consent", Map.of()));
+            choice.title(String.join("\n", MessageCatalogue.format(locale, "operator.runtime.update-consent", Map.of()),
+                                MessageCatalogue.format(locale, "operator.runtime.update_consent.asks",
+                                                    Map.of("platform", platform())),
+                                MessageCatalogue.format(locale, "operator.runtime.update_consent.never", Map.of()),
+                                MessageCatalogue.format(locale, "operator.runtime.update_consent.tokens", Map.of())));
             try {
                 var answer = choice.askRememberableConsent();
                 if (answer == ChoicePrompt.ConsentChoice.NO) {
@@ -653,6 +661,18 @@ public final class RuntimeCommand implements Callable<Integer> {
                 out.flush();
                 return StartDialogue.EXIT_MISSING_INPUT;
             }
+        }
+
+        /** @return the platform a release is looked for, as the releases name it ({@code linux-x86_64}) */
+        private static String platform() {
+            var system = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+            var architecture = System.getProperty("os.arch", "");
+            var os = system.startsWith("mac") ? "macos" : system.replaceAll("\\s.*", "");
+            return os + "-" + switch (architecture) {
+                case "amd64" -> "x86_64";
+                case "aarch64" -> "arm64";
+                default -> architecture;
+            };
         }
 
         private void rememberConsent() throws IOException {

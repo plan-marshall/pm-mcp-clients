@@ -1,4 +1,4 @@
-✓ Runtime running (pm-mcpd 0.1.0-SNAPSHOT)
+✓ Runtime running
 
 plan-marshall is running. This machine is not set up yet.
 
@@ -19,7 +19,7 @@ plan-marshall is running. This machine is not set up yet.
 Where do you want to set it up?   w) in the web app [Enter]
 h) here, in the terminal   q) leave   ?   › q
 Left the machine setup. Nothing was sent. Enter continues the setup.
-pm-mcpd unknown running · web paired · 7 unread reports
+pm-mcpd running · web paired · 7 unread reports
 ! 0 need you   ▶ 0 run   ‖ 0 paused
 Open: setup 1/8. Enter continues it.
 pm › config

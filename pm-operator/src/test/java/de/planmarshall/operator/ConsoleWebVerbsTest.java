@@ -295,6 +295,8 @@ class ConsoleWebVerbsTest {
         private @Nullable FakeRuntimeServer server;
         /** What the runtime's pairing URL carries behind the code, as the text of a JSON string. */
         private String urlTail = "";
+        private String base = "http://127.0.0.1:7420/pair#code=";
+        private boolean closed;
         /** The width {@code COLUMNS} names to the console, or empty where it names none. */
         private String columns = "";
         /** The size the console's terminal reports, or {@code null} where it reports none. */
@@ -468,6 +470,32 @@ class ConsoleWebVerbsTest {
             return body == null ? null : JsonTree.string(body, "label");
         }
 
+        @ParameterizedTest(name = "web {0}")
+        @ValueSource(strings = {"copy", "qr", "pair"})
+        @DisplayName("an address that is no web address is neither copied nor drawn")
+        void aRefusedAddressIsNotHandedOut(String verb) throws Exception {
+            base = "file:///" + Generators.letterStrings(4, 9).next();
+
+            var text = console("web pair\nweb " + verb + "\nexit\n");
+
+            var printed = TestText.unwrapped(TestText.plain(text));
+            var refusals = printed.split(Pattern.quote("The runtime served an address that is no web address: " + base), -1).length - 1;
+            assertAll(
+                                () -> assertEquals(2, refusals, "each of the two commands refuses it: " + printed),
+                                () -> assertFalse(text.contains("\u2588"), text),
+                                () -> assertFalse(text.contains(base64(base)), text));
+        }
+
+        @Test
+        @DisplayName("web over a closed listener claims no web access")
+        void webOverAClosedListenerClaimsNothing() throws Exception {
+            closed = true;
+
+            var text = TestText.plain(console("web\nexit\n"));
+
+            assertTrue(text.contains("\u2013 Web access is closed."), text);
+        }
+
         private FakeRuntimeServer server() {
             return Objects.requireNonNull(server, "the runtime was started");
         }
@@ -482,7 +510,7 @@ class ConsoleWebVerbsTest {
             server = runtime.start((request, response) -> {
                 if ("/api/v1/status".equals(request.target())) {
                     response.json(200, "{\"status\":\"ready\",\"onboarded\":true,\"version\":\"%s\","
-                                        .formatted(version) + "\"web\":{\"enabled\":true,\"port\":%d}}".formatted(listening.get()));
+                                        .formatted(version) + "\"web\":{\"enabled\":%s,\"port\":%d}}".formatted(!closed, listening.get()));
                 } else if ("/api/v1/web".equals(request.target()) && "PUT".equals(request.method())) {
                     var asked = JsonTree.number(Objects.requireNonNull(JsonTree.asObject(JsonTree.parse(request.bodyText()))),
                                         "port");
@@ -491,8 +519,8 @@ class ConsoleWebVerbsTest {
                 } else if ("/api/v1/web/devices".equals(request.target())) {
                     response.json(200, "[{\"label\":\"%s\",\"paired_by\":\"open\"}]".formatted(device));
                 } else if ("/api/v1/web/pairings".equals(request.target())) {
-                    response.json(201, "{\"code\":\"%s\",\"url\":\"http://127.0.0.1:7420/pair#code=%s%s\",\"expires_in_seconds\":120}"
-                                        .formatted(code, code, urlTail));
+                    response.json(201, "{\"code\":\"%s\",\"url\":\"%s%s%s\",\"expires_in_seconds\":120}"
+                                        .formatted(code, base, code, urlTail));
                 } else {
                     response.send(404, null, "");
                 }

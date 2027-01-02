@@ -9,6 +9,7 @@
  */
 package de.planmarshall.operator;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -30,6 +31,7 @@ import de.planmarshall.operator.tui.TuiKeyAction;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /**
@@ -285,5 +287,35 @@ class ConsoleStatusBlockTest {
 
         assertTrue(unpaired.contains("web not paired"), unpaired);
         assertTrue(off.contains("web off"), off);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {"en|pm-mcpd running · 7 unread reports", "de|pm-mcpd läuft · 7 ungelesene Berichte"})
+    @DisplayName("leaves out a version and a web state the runtime did not send (CR2-247, CR2-250)")
+    void leavesOutWhatIsUnknown(String locale, String expected) {
+        var block = ConsoleStatusBlock.format(locale, Map.of("lifecycle_state", "running"), 0, 0, 7, 120, PLAIN);
+
+        assertEquals(expected, block.split("\n")[0]);
+    }
+
+    @Test
+    @DisplayName("says nothing of a pairing the runtime did not count, and nothing of a runtime it has no status of")
+    void leavesOutAnUncountedPairing() {
+        var uncounted = ConsoleStatusBlock.format("en", Map.of("version", "0.9.1", "web", Map.of("enabled", true)),
+                            0, 0, 1, 120, PLAIN);
+        var nothing = ConsoleStatusBlock.format("en", null, 0, 0, 1, 120, PLAIN);
+
+        assertAll(
+                            () -> assertEquals("pm-mcpd 0.9.1 running · 1 unread report", uncounted.split("\n")[0]),
+                            () -> assertEquals("pm-mcpd · 1 unread report", nothing.split("\n")[0]));
+    }
+
+    @Test
+    @DisplayName("a drain that names no remaining work says the count alone")
+    void aDrainWithoutNamesSaysTheCount() {
+        var block = ConsoleStatusBlock.format("en", Map.of("version", "0.9.1", "lifecycle_state", "draining",
+                            "drain_remaining_count", 2), 0, 0, 0, 120, PLAIN);
+
+        assertEquals("Stopping when what runs is done · 2 left", block.split("\n")[2]);
     }
 }

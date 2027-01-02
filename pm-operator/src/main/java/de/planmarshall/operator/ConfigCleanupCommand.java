@@ -347,7 +347,9 @@ final class ConfigCleanupCommand implements Callable<Integer>, ChecksItsLine {
                                     + OperatorUrlUtil.encodePathSegment(value.key());
                 var change = new ConfigCommand.Change(out, spec.commandLine().getErr(), locale,
                                     OperatorUrlUtil.appendScope(ConfigCommand.CONFIG_PATH, project, null),
-                                    OperatorUrlUtil.appendScope(write, project, null), value.key(), "",
+                                    OperatorUrlUtil.appendScope(write, project, null), value.key(),
+                                    MessageCatalogue.format(locale, "operator.cleanup.durations.dropped", Map.of("what",
+                                                        MessageCatalogue.format(locale, "operator.cleanup.durations.kind." + kind, Map.of()))),
                                     "operator.config.unset_failed");
                 var outcome = ConfigCommand.writeWithRevision(context, change, true, null, atConflict(), removed);
                 if (outcome == ConfigCommand.WriteOutcome.FAILED) {
@@ -539,18 +541,16 @@ final class ConfigCleanupCommand implements Callable<Integer>, ChecksItsLine {
             try {
                 outcome = ConfigCommand.writeWithRevision(context, change, false, entry.getValue(),
                                     atConflict(), !applied.isEmpty());
-            } catch (StartPrompt.StartLeftException left) {
-                // What was recorded before the conflict that was left stays recorded, and is said.
-                if (!applied.isEmpty()) {
-                    printRecorded(out, locale, applied);
-                    out.flush();
-                }
-                throw left;
+            } catch (StartPrompt.StartLeftException | IOException ended) {
+                printRecordedBefore(out, locale, applied);
+                throw ended;
             }
             if (outcome == ConfigCommand.WriteOutcome.FAILED) {
+                printRecordedBefore(out, locale, applied);
                 return PmOperator.EXIT_FAILURE;
             }
             if (outcome == ConfigCommand.WriteOutcome.NEEDS_INPUT) {
+                printRecordedBefore(out, locale, applied);
                 return ConfigAspectRun.EXIT_MISSING_INPUT;
             }
             if (outcome == ConfigCommand.WriteOutcome.APPLIED) {
@@ -568,6 +568,14 @@ final class ConfigCleanupCommand implements Callable<Integer>, ChecksItsLine {
         }
         out.flush();
         return 0;
+    }
+
+    /** What was recorded before a write that did not end well stays recorded, and is said. */
+    private void printRecordedBefore(PrintWriter out, String locale, Map<String, Integer> recorded) {
+        if (!recorded.isEmpty()) {
+            printRecorded(out, locale, recorded);
+            out.flush();
+        }
     }
 
     /** Prints which durations were recorded, as the success line of the verb. */

@@ -39,6 +39,7 @@ public final class ConsoleStatusBlock {
     private static final String VERSION = "version";
     private static final String GAP = "   ";
     private static final String COUNT = "count";
+    private static final String PAIRED_DEVICES = "paired_devices_count";
 
     private ConsoleStatusBlock() {
     }
@@ -98,11 +99,7 @@ public final class ConsoleStatusBlock {
                         int unreadReports, int width, Style style) {
         Objects.requireNonNull(locale, "locale");
         Objects.requireNonNull(style, "style");
-        var version = version(status, locale);
-        var state = stateWord(locale, status);
-        var web = webWord(locale, status);
-        var first = MessageCatalogue.format(locale, "operator.console.status.health",
-                            Map.of(VERSION, version, "state", state, WEB, web, "reports", Math.max(0, unreadReports)));
+        var first = healthLine(locale, status, unreadReports);
         var counts = breakdown(status);
         int needs = counts.values().stream().mapToInt(Integer::intValue).sum();
         var needsText = MessageCatalogue.format(locale, "operator.console.status.needs", Map.of(COUNT, needs));
@@ -165,37 +162,54 @@ public final class ConsoleStatusBlock {
             what = String.join(", ", names);
         }
         if (what.isBlank()) {
-            what = MessageCatalogue.format(locale, "common.unknown", Map.of());
+            return MessageCatalogue.format(locale, "operator.console.status.draining", Map.of(COUNT, count));
         }
         return MessageCatalogue.format(locale, "system.stopping.line", Map.of(COUNT, count, "what", what));
     }
 
-    private static String version(@Nullable Map<String, Object> status, String locale) {
-        if (status != null) {
-            var value = JsonTree.string(status, VERSION);
-            if (value != null && !value.isBlank()) {
-                return TerminalSanitizer.sanitizeLine(value);
+    /**
+     * @return the first line: the runtime with its version and state, web access and the reports. What
+     *         the runtime did not say is left out: a word for it would contradict the line beside it
+     */
+    private static String healthLine(String locale, @Nullable Map<String, Object> status, int unreadReports) {
+        var runtime = new ArrayList<>(List.of("pm-mcpd"));
+        var parts = new ArrayList<String>();
+        if (status != null && !status.isEmpty()) {
+            var version = JsonTree.string(status, VERSION);
+            if (version != null && !version.isBlank()) {
+                runtime.add(TerminalSanitizer.sanitizeLine(version));
             }
+            runtime.add(stateWord(locale, status));
         }
-        return MessageCatalogue.format(locale, "common.unknown", Map.of());
+        parts.add(String.join(" ", runtime));
+        var web = status != null ? webWord(locale, status) : null;
+        if (web != null) {
+            parts.add(MessageCatalogue.format(locale, "operator.console.status.web_access", Map.of(WEB, web)));
+        }
+        parts.add(MessageCatalogue.format(locale, "operator.console.status.reports",
+                            Map.of(COUNT, Math.max(0, unreadReports))));
+        return String.join(Glyphs.SEP, parts);
     }
 
-    private static String stateWord(String locale, @Nullable Map<String, Object> status) {
-        var raw = status != null ? JsonTree.string(status, "lifecycle_state") : null;
+    private static String stateWord(String locale, Map<String, Object> status) {
+        var raw = JsonTree.string(status, "lifecycle_state");
         var state = raw != null && !raw.isBlank() ? raw.toLowerCase(Locale.ROOT) : "running";
         return MessageCatalogue.format(locale, "operator.console.state." + state, Map.of());
     }
 
-    private static String webWord(String locale, @Nullable Map<String, Object> status) {
-        Map<String, Object> web = null;
-        if (status != null && status.get(WEB) instanceof Map<?, ?> webMap) {
-            web = JsonTree.asObject(webMap);
+    /** @return the state of web access, or {@code null} where the runtime does not say it */
+    private static @Nullable String webWord(String locale, Map<String, Object> status) {
+        var open = WebAccess.of(status).open();
+        if (open == null) {
+            return null;
         }
-        boolean enabled = web != null && Boolean.TRUE.equals(web.get("enabled"));
-        if (!enabled) {
+        if (!open) {
             return MessageCatalogue.format(locale, "operator.console.status.web.off", Map.of());
         }
-        int paired = ConsoleNotice.wholeCount(status.get("paired_devices_count"));
+        if (!status.containsKey(PAIRED_DEVICES)) {
+            return null;
+        }
+        int paired = ConsoleNotice.wholeCount(status.get(PAIRED_DEVICES));
         return MessageCatalogue.format(locale,
                             paired > 0 ? "operator.console.status.web.paired" : "operator.console.status.web.unpaired",
                             Map.of());

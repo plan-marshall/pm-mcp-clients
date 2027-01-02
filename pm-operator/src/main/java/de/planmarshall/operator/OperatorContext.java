@@ -78,6 +78,7 @@ public final class OperatorContext {
     private final TerminalProvider terminalProvider;
     private final AtomicInteger measuredColumns = new AtomicInteger();
     private final BrowserOpener browserOpener;
+    private final boolean browserInjected;
     private final Clock clock;
     private final Path workingDirectory;
     private final ConsoleNoticeBuffer noticeBuffer = new ConsoleNoticeBuffer();
@@ -186,6 +187,7 @@ public final class OperatorContext {
         this.directFiles = new DirectFileAccess(paths());
         this.terminalProvider = injectedTerminal != null ? injectedTerminal
                             : () -> defaultTerminal(interactiveTerminal);
+        this.browserInjected = injectedBrowser != null;
         this.browserOpener = injectedBrowser != null ? injectedBrowser : OperatorContext::defaultBrowserOpen;
         this.clock = injectedClock != null ? injectedClock : Clock.systemDefaultZone();
         this.workingDirectory = seams.workingDirectory() != null ? seams.workingDirectory().toAbsolutePath().normalize()
@@ -554,10 +556,22 @@ public final class OperatorContext {
                             .build();
     }
 
-    static void defaultBrowserOpen(URI uri) throws IOException {
-        if (Boolean.getBoolean("pm.test.no.browser")
+    /**
+     * @return whether a browser can open here as far as the client knows before it tries: never on a
+     *         machine without a screen
+     */
+    boolean canOpenBrowser() {
+        return browserInjected || !withoutScreen();
+    }
+
+    private static boolean withoutScreen() {
+        return Boolean.getBoolean("pm.test.no.browser")
                             || System.getenv("PM_TEST_NO_BROWSER") != null
-                            || GraphicsEnvironment.isHeadless()) {
+                            || GraphicsEnvironment.isHeadless();
+    }
+
+    static void defaultBrowserOpen(URI uri) throws IOException {
+        if (withoutScreen()) {
             throw new IOException("Headless or non-desktop environment: browser not supported");
         }
         if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {

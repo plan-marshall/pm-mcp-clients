@@ -318,4 +318,51 @@ class RuntimeUpgradeCheckTest {
                             () -> assertEquals(0, checks.get()),
                             () -> assertTrue(out.toString().contains("Nothing was done."), out.toString()));
     }
+
+    @Test
+    @DisplayName("the consent says who is asked, for what, and that nothing else is sent and no tokens are used (CR2-274)")
+    void theConsentSaysWhoIsAskedAndWhatIsSent() throws Exception {
+        executeWithInput("n\n", "runtime", "upgrade", "--check");
+
+        var lines = TestText.plain(out.toString()).lines().toList();
+        var question = lines.indexOf("Check for a newer version?");
+        assertAll(
+                            () -> assertTrue(question >= 0, lines.toString()),
+                            () -> assertTrue(lines.get(question + 1).startsWith(
+                                                "  asks    the organisation's registry, for the newest release of "), lines.toString()),
+                            () -> assertEquals("  never   sends anything about this machine beyond the request itself",
+                                                lines.get(question + 2)),
+                            () -> assertEquals("  tokens  none", lines.get(question + 3)),
+                            () -> assertEquals(0, checks.get(), "n sends nothing"));
+    }
+
+    @Test
+    @DisplayName("the German consent says the same three things (CR2-274)")
+    void theGermanConsentSaysTheSame() throws Exception {
+        executeWithLocale("de_DE.UTF-8", "n\n", "runtime", "upgrade", "--check");
+
+        var text = TestText.plain(out.toString());
+        assertAll(
+                            () -> assertTrue(text.contains("  fragt   die Registry der Organisation: neuestes Release für "), text),
+                            () -> assertTrue(text.contains("  nie     etwas über diese Maschine außer der Anfrage selbst"), text),
+                            () -> assertTrue(text.contains("  Tokens  keine"), text));
+    }
+
+    @Test
+    @DisplayName("--consent without --check answers nothing and is refused before anything is sent")
+    void consentWithoutCheckIsRefused() throws Exception {
+        var code = executeWithInput("", "runtime", "upgrade", "--consent", "check_updates");
+
+        assertAll(
+                            () -> assertEquals(2, code, out + err.toString()),
+                            () -> assertTrue(err.toString().contains("--consent goes with --check only."), err.toString()));
+    }
+
+    @Test
+    @DisplayName("the command for the release notes is the one a shell takes")
+    void theNotesCommandCarriesTheProgram() throws Exception {
+        executeWithInput("", "runtime", "upgrade", "--check", "--consent", "check_updates");
+
+        assertTrue(out.toString().contains("Release notes: pm-operator runtime upgrade --notes"), out.toString());
+    }
 }

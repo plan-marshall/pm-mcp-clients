@@ -102,14 +102,19 @@ final class LanListenerOpening {
             nothingOpened(out);
             return 0;
         }
+        Boolean open;
         try {
-            WebCommand.put(context, spec, true, true, port);
+            open = WebAccess.answered(WebCommand.put(context, spec, true, true, port))
+                                .networkOpenOrRead(context.runtime(true));
         } catch (OperatorRefusedException refusal) {
             if (refusal.code() != ApiErrorCode.WEB_LISTENER_CONFLICT) {
                 throw refusal;
             }
             refuse("not_opened", conflictCause(refusal));
             return PmOperator.EXIT_FAILURE;
+        }
+        if (!Boolean.TRUE.equals(open)) {
+            return WebCommand.contradicted(context, spec, KEY + (open == null ? "not_confirmed" : "still_closed"), Map.of());
         }
         showWayIn(out);
         return 0;

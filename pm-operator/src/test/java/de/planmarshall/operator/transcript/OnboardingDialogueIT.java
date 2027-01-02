@@ -171,6 +171,28 @@ class OnboardingDialogueIT {
     }
 
     @Test
+    @DisplayName("Ctrl+C at the web consent on a dumb terminal leaves to the console's prompt, as at the question before it")
+    void interruptAtTheWebConsentOnADumbTerminal() throws Exception {
+        try (var harness = DialogueHarness.start(StandardScenarios.ONBOARDING).goTo("onboard.summary");
+             var session = harness.openDumb()) {
+            assertTrue(session.awaitText("Where do you want to go on?", DialogueHarness.TIMEOUT), session.rawOutput());
+            DialogueHarness.type(session, "h\n");
+            assertTrue(session.awaitText("Review the setup of this machine", DialogueHarness.TIMEOUT), session.rawOutput());
+            DialogueHarness.type(session, "\n");
+            assertTrue(session.awaitText("This machine is ready", DialogueHarness.TIMEOUT), session.rawOutput());
+            DialogueHarness.type(session, "\n");
+            assertTrue(session.awaitText("Connect the web app?", DialogueHarness.TIMEOUT), session.rawOutput());
+
+            session.send("\u0003");
+
+            assertTrue(session.awaitConsolePrompt(DialogueHarness.TIMEOUT), session.rawOutput());
+            assertTrue(session.leaveConsole(DialogueHarness.TIMEOUT), session.rawOutput());
+            assertEquals(0, session.exitCode(), session.rawOutput());
+            assertFalse(session.rawOutput().contains("Web access on"), session.rawOutput());
+        }
+    }
+
+    @Test
     @DisplayName("Ctrl+D while a step works on a dumb terminal leaves at the next question")
     void endOfInputDuringAWaitLeavesAtTheNextPrompt() throws Exception {
         try (var harness = DialogueHarness.start(StandardScenarios.ONBOARDING).goTo("providers.verify-consent");

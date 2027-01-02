@@ -48,6 +48,8 @@ import de.planmarshall.api.project.BeingAddedProject;
 import de.planmarshall.api.runtime.RuntimeClient;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
+import de.planmarshall.mock.MockRuntime;
+import de.planmarshall.mock.StandardScenarios;
 import de.planmarshall.operator.dialogue.OnboardingSource;
 import de.planmarshall.operator.tui.Glyphs;
 
@@ -58,6 +60,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 @EnableGeneratorController
@@ -317,7 +320,7 @@ class EntryFlowTest {
                                         {"status":"ready","onboarded":true,"version":"0.9.0","web":{"enabled":false,"port":7420}}
                                         """);
                 } else if ("/api/v1/web".equals(request.target()) && "PUT".equals(request.method())) {
-                    response.json(200, "{\"enabled\":true,\"port\":7420}");
+                    response.json(200, "{\"enabled\":true,\"port\":7420,\"open\":true}");
                 } else if ("/api/v1/web/devices".equals(request.target())) {
                     response.json(200, "[]");
                 } else if ("/api/v1/web/pairings".equals(request.target()) && "POST".equals(request.method())) {
@@ -530,7 +533,7 @@ class EntryFlowTest {
                 } else if ("/api/v1/web/pairings".equals(request.target())) {
                     response.json(201, "{\"code\":\"ONB-CODE1\",\"url\":\"http://127.0.0.1:7420/pair#code=ONB-CODE1\"}");
                 } else if ("/api/v1/web".equals(request.target())) {
-                    response.json(200, "{\"enabled\":true}");
+                    response.json(200, "{\"enabled\":true,\"open\":true}");
                 } else {
                     response.send(404, null, "");
                 }
@@ -620,7 +623,7 @@ class EntryFlowTest {
                     completed.set(true);
                     response.json(200, "{\"state\":\"onboard.completed\",\"summary\":\"This machine is ready\"}");
                 } else if ("/api/v1/web".equals(path)) {
-                    response.json(200, "{\"enabled\":true}");
+                    response.json(200, "{\"enabled\":true,\"open\":true}");
                 } else if ("/api/v1/web/devices".equals(path)) {
                     response.json(200, "[]");
                 } else if ("/api/v1/web/pairings".equals(path)) {
@@ -677,7 +680,7 @@ class EntryFlowTest {
                     noPairings.incrementAndGet();
                     response.json(201, "{}");
                 } else if ("/api/v1/web".equals(path)) {
-                    response.json(200, "{\"enabled\":true}");
+                    response.json(200, "{\"enabled\":true,\"open\":true}");
                 } else if ("/api/v1/web/devices".equals(path)) {
                     response.json(200, "[]");
                 } else {
@@ -810,9 +813,9 @@ class EntryFlowTest {
 
             var text = writer.toString();
             assertAll(
-                                () -> assertTrue(text.contains(input + " is not offered here: Enter, w, h, q, ?"), text),
-                                () -> assertTrue(text.contains("here is not offered here: Enter, w, h, q, ?"), text),
-                                () -> assertTrue(text.contains("Nothing more is explained here"), text),
+                                () -> assertTrue(text.contains(input + " is not offered here: Enter, h, w, q, ?"), text),
+                                () -> assertTrue(text.contains("here is not offered here: Enter, h, w, q, ?"), text),
+                                () -> assertTrue(text.contains("w  the setup opens in a browser"), text),
                                 () -> assertTrue(text.contains("Left the machine setup. Nothing was sent. Enter continues the setup."), text),
                                 () -> assertEquals(0, onboardingRead.get(), "nothing is set up and no web access opened"),
                                 () -> assertEquals(List.of("setup 1/8"), result.initialBadges())
@@ -846,8 +849,8 @@ class EntryFlowTest {
 
             var text = writer.toString();
             assertAll(
-                                () -> assertTrue(text.contains(input + " is not offered here: Enter, w, h, q, ?"), text),
-                                () -> assertTrue(text.contains("Nothing more is explained here"), text),
+                                () -> assertTrue(text.contains(input + " is not offered here: Enter, h, w, q, ?"), text),
+                                () -> assertTrue(text.contains("w  the setup opens in a browser"), text),
                                 () -> assertTrue(text.contains("Left the machine setup. Nothing was sent. Enter continues the setup."), text),
                                 () -> assertEquals(0, onboardingRead.get(), "nothing is set up and no web access opened"),
                                 () -> assertEquals(List.of("setup 1/8"), result.initialBadges())
@@ -989,6 +992,21 @@ class EntryFlowTest {
                                 () -> assertEquals(0, pairings.get(),
                                                     "no web consent or pairing after a stopped dialogue: " + text),
                                 () -> assertTrue(text.contains("Nothing was sent") || text.contains("Left"), text));
+        }
+
+        @Test
+        @DisplayName("after the dialogue the badges speak the language that was chosen in it (CC-120)")
+        void theBadgesFollowTheChosenLanguage() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+                var writer = new StringWriter();
+
+                // Here, step 1, the marked languages (German), and leaving at the next question.
+                var result = new EntryFlow(new OperatorContext(runtime.environment(), runtime.base(), true))
+                                    .run(new PrintWriter(writer), createReader("h\n\n\nv\n"));
+
+                var badges = result.initialBadges();
+                assertTrue(!badges.isEmpty() && badges.getFirst().startsWith("Einrichtung "), badges + writer.toString());
+            }
         }
 
         @Test
@@ -1288,6 +1306,122 @@ class EntryFlowTest {
                                 () -> assertEquals(code, pairing.code()),
                                 () -> assertEquals("http://127.0.0.1:7421/pair#code=" + code, pairing.url())
             );
+        }
+
+        @ParameterizedTest(name = "listener answers {0}")
+        @ValueSource(strings = {"409", "200 not open", "200 silent"})
+        @DisplayName("a listener that did not open is no web access: no mark of success, no code, and the reason (CC-035)")
+        void aListenerThatDidNotOpenIsSaid(String answer) throws Exception {
+            var reason = Generators.letterStrings(8, 16).next();
+            var server = fixture.start((request, response) -> {
+                if ("/api/v1/status".equals(request.target())) {
+                    response.json(200, "{\"onboarded\":true,\"version\":\"0.9.0\"}");
+                } else if ("/api/v1/web".equals(request.target())) {
+                    if ("409".equals(answer)) {
+                        response.json(409, "{\"error\":\"web_listener_conflict\",\"message\":\"%s\"}".formatted(reason));
+                    } else {
+                        response.json(200, answer.endsWith("silent") ? "{}" : "{\"enabled\":true,\"open\":false}");
+                    }
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var writer = new StringWriter();
+
+            var result = new EntryFlow(new OperatorContext(fixture.environment(), tempDir, true))
+                                .run(new PrintWriter(writer), createReader(""));
+
+            var text = TestText.plain(writer.toString());
+            assertAll(
+                                () -> assertFalse(text.contains("Web access on"), text),
+                                () -> assertTrue(text.contains(switch (answer) {
+                                    case "409" -> reason;
+                                    case "200 silent" -> "not confirmed";
+                                    default -> "The runtime reports web access as not open.";
+                                }), text),
+                                () -> assertFalse(server.requests().stream().anyMatch(request ->
+                                                                        "/api/v1/web/pairings".equals(request.target())),
+                                                    "no code for a listener that is closed"),
+                                () -> assertNull(result.activeUrl())
+            );
+        }
+
+        @Test
+        @DisplayName("a start of the console leaves an open listener alone, the one for the network too")
+        void anOpenListenerIsLeftAlone() throws Exception {
+            var server = fixture.start((request, response) -> {
+                if ("/api/v1/status".equals(request.target())) {
+                    response.json(200, """
+                                        {"onboarded":true,"version":"0.9.0",
+                                         "web":{"enabled":true,"open":true,"lan":true,"port":7420}}""");
+                } else if ("/api/v1/web/devices".equals(request.target())) {
+                    response.json(200, "[{\"label\":\"Firefox\",\"paired_by\":\"open\"}]");
+                } else {
+                    response.json(409, "{\"error\":\"web_listener_conflict\"}");
+                }
+            });
+
+            new EntryFlow(new OperatorContext(fixture.environment(), tempDir, true))
+                                .run(new PrintWriter(new StringWriter()), createReader(""));
+
+            assertEquals(List.of(), server.requests().stream().filter(request -> "PUT".equals(request.method())).toList());
+        }
+
+        @ParameterizedTest(name = "a browser can open: {0}")
+        @ValueSource(booleans = {true, false})
+        @DisplayName("the web app is preselected only where a browser can open (CR2-248)")
+        void thePreselectionFollowsTheBrowser(boolean browser) throws Exception {
+            serve(UNONBOARDED, "[]", 500, "{}");
+            System.setProperty("pm.test.no.browser", "true");
+            try {
+                OperatorContext.BrowserOpener opener = browser ? _ -> { } : null;
+                var context = new OperatorContext(fixture.environment(), tempDir, true,
+                                    ClientEnvironment.capture(fixture.environment()), null, opener);
+                var terminalOut = new ByteArrayOutputStream();
+                var reader = LineReaderBuilder.builder().terminal(new DumbTerminal(
+                                    new ByteArrayInputStream("q\n".getBytes(StandardCharsets.UTF_8)), terminalOut)).build();
+                var writer = new StringWriter();
+
+                new EntryFlow(context).run(new PrintWriter(writer), reader);
+
+                var text = writer + terminalOut.toString(StandardCharsets.UTF_8);
+                assertEquals(browser, TestText.plain(text).contains("w) in the web app [Enter]"), text);
+                assertEquals(!browser, TestText.plain(text).contains("h) here, in the terminal [Enter]"), text);
+            } finally {
+                System.clearProperty("pm.test.no.browser");
+            }
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @CsvSource(delimiter = '|', value = {
+                            "en_US.UTF-8 | w  the setup opens in a browser | h  the same steps are asked here",
+                            "de_DE.UTF-8 | w  die Einrichtung öffnet sich in einem Browser | h  dieselben Schritte fragt dieses Terminal"})
+        @DisplayName("? at the entry question says what each choice does (CR2-307)")
+        void theQuestionExplainsItsChoices(String language, String web, String here) throws Exception {
+            serve(UNONBOARDED, "[]", 500, "{}");
+            var environment = new HashMap<>(fixture.environment());
+            environment.put("LANG", language);
+            var writer = new StringWriter();
+
+            new EntryFlow(new OperatorContext(environment, tempDir, true))
+                                .run(new PrintWriter(writer), createReader("?\nq\n"));
+
+            var text = writer.toString();
+            assertAll(
+                                () -> assertTrue(text.contains(web), text),
+                                () -> assertTrue(text.contains(here), text));
+        }
+
+        @Test
+        @DisplayName("a runtime that names no version is not given one")
+        void anUnknownVersionIsLeftOut() throws Exception {
+            serve("{\"onboarded\":false}", "[]", 500, "{}");
+            var writer = new StringWriter();
+
+            new EntryFlow(new OperatorContext(fixture.environment(), tempDir, true))
+                                .run(new PrintWriter(writer), createReader("q\n"));
+
+            assertTrue(TestText.plain(writer.toString()).lines().anyMatch("\u2713 Runtime started"::equals), writer.toString());
         }
 
         @Test

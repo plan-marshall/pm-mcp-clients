@@ -1017,6 +1017,10 @@ public final class CredentialsCommand implements Callable<Integer> {
         @Option(names = "--no-input", description = HelpTexts.NO_INPUT)
         boolean noInput;
 
+        @Option(names = "--consent", description = "Consent for this run only: the kind the stopped run names, such as scan_harnesses")
+        @Nullable
+        List<String> consent;
+
         MigrateCommand(OperatorContext context) {
             this.context = context;
         }
@@ -1027,7 +1031,8 @@ public final class CredentialsCommand implements Callable<Integer> {
             var facts = new LinkedHashMap<String, String>();
             facts.put("current", store);
             var out = spec.commandLine().getOut();
-            var answers = new ConfigAspectRun.Answers(facts, List.of(), false, false, yes, noInput).offering(spec);
+            var answers = new ConfigAspectRun.Answers(facts,
+                                consent != null ? consent : List.of(), false, false, yes, noInput).offering(spec);
             var outcome = ConfigAspectRun.runFor(context, out,
                                 spec.commandLine().getErr(), CREDENTIALS, answers);
             return outcome.exitCode();

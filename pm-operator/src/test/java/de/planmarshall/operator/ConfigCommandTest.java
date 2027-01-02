@@ -12,6 +12,7 @@ package de.planmarshall.operator;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -1243,6 +1244,61 @@ class ConfigCommandTest {
                             () -> assertTrue(written.get().contains("\"value\":60"), written.get()),
                             () -> assertTrue(TestText.plain(out.toString()).contains("\u2713 Durations recorded: Archived plans after 60 days."),
                                                 out.toString()));
+    }
+
+    @ParameterizedTest(name = "the second write answers {0}")
+    @ValueSource(ints = {500, 409})
+    @DisplayName("config cleanup --project names what it recorded before a second write that did not go through")
+    void cleanupNamesWhatWasRecordedBeforeAFailure(int status) throws Exception {
+        int days = Generators.integers(31, 90).next();
+        fixture.start((request, response) -> {
+            if ("/api/v1/machine/settings".equals(request.target())) {
+                response.json(200, SETTINGS);
+            } else if ("GET".equals(request.method())) {
+                response.json(200, "[]");
+            } else if (request.target().contains("/cleanup.plans_after_days")) {
+                response.json(200, "{\"key\":\"cleanup.plans_after_days\",\"revision\":1}");
+            } else {
+                response.json(status, status == 409 ? conflictOf("cleanup.epics_after_days", "30", 5) : "{}");
+            }
+        });
+        var args = new ArrayList<>(List.of("config", "cleanup", "--project", "pm-mcp-clients", "--plans",
+                            String.valueOf(days), "--epics", "60"));
+        args.add("--yes");
+
+        int code = execute(args.toArray(String[]::new));
+
+        var text = TestText.plain(out.toString());
+        assertAll(
+                            () -> assertNotEquals(0, code, text),
+                            () -> assertTrue(text.contains("\u2713 Durations recorded: Archived plans after " + days + " days."), text),
+                            () -> assertFalse(text.contains("Archived epics after 60 days."), text));
+    }
+
+    @Test
+    @DisplayName("config cleanup --project names each duration it dropped, also where a later one is refused")
+    void cleanupNamesWhatWasDroppedBeforeAFailure() throws Exception {
+        fixture.start((request, response) -> {
+            if ("/api/v1/machine/settings".equals(request.target())) {
+                response.json(200, SETTINGS);
+            } else if ("GET".equals(request.method())) {
+                response.json(200, """
+                                    [{"key":"cleanup.plans_after_days","value":"60","origin":"project","revision":1},
+                                     {"key":"cleanup.epics_after_days","value":"60","origin":"project","revision":1}]""");
+            } else if (request.target().contains("/cleanup.plans_after_days")) {
+                response.json(200, "{}");
+            } else {
+                response.json(500, "{}");
+            }
+        });
+
+        int code = executeWithTyped("d\n", "config", "cleanup", "--project", "pm-mcp-clients");
+
+        var text = TestText.plain(out.toString());
+        assertAll(
+                            () -> assertEquals(1, code, text),
+                            () -> assertTrue(text.contains("\u2713 The project no longer has its own duration: Archived plans"), text),
+                            () -> assertFalse(text.contains("no longer has its own duration: Archived epics"), text));
     }
 
     @Test

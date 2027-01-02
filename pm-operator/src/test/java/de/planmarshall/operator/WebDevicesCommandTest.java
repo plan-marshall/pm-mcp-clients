@@ -353,6 +353,21 @@ class WebDevicesCommandTest {
     }
 
     @Test
+    @DisplayName("a revocation that found no device says 0")
+    void aRevocationOfNoDeviceSaysZero() throws Exception {
+        fixture.start((_, response) -> response.json(200, "{\"status\":\"revoked\",\"revoked_count\":0}"));
+        var writer = new StringWriter();
+        var cmd = new CommandLine(new WebCommand.DevicesCommand(createContext("")));
+        cmd.setOut(new PrintWriter(writer));
+
+        int code = cmd.execute("revoke", "--all", "--yes");
+
+        assertAll(
+                            () -> assertEquals(0, code),
+                            () -> assertTrue(writer.toString().contains("Revoked 0 devices."), writer.toString()));
+    }
+
+    @Test
     @DisplayName("paired date in German carries the dot after the day and uses German month names")
     void pairedDateGermanDot() throws Exception {
         seedRuntimeRoutes(true);
@@ -424,7 +439,7 @@ class WebDevicesCommandTest {
     @ParameterizedTest
     @CsvSource({
                         "revoke, dev-3, \u2713 Revoked: Chrome on build-box",
-                        "revoke, --others, \u2713 Revoked 3 devices. No browser is paired; web pair issues a new code.",
+                        "revoke, --others, \u2713 Revoked 3 devices. No browser is paired; pm-operator web pair issues a new code.",
                         "listener-off, '', ✓ The network listener is off; the devices on the network stay paired and work again once it is on."
     })
     @DisplayName("executes single, others revoke and listener-off actions directly")

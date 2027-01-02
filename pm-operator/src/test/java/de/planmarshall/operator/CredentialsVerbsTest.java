@@ -440,7 +440,7 @@ class CredentialsVerbsTest {
             }
         });
 
-        int code = run("\n", "credentials", "migrate", "file");
+        int code = run("\n", "credentials", "migrate", "file", "--consent", "scan_harnesses");
 
         assertAll(
                             () -> assertEquals(0, code, out.toString() + err),

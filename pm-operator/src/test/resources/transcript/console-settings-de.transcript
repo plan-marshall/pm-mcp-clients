@@ -1,4 +1,4 @@
-✓ Runtime läuft (pm-mcpd 0.1.0-SNAPSHOT)
+✓ Runtime läuft
 
 plan-marshall läuft. Diese Maschine ist noch nicht eingerichtet.
 
@@ -22,7 +22,7 @@ Wo möchtest du sie einrichten?   w) in der Web-App [Enter]
 h) hier, im Terminal   v) verlassen   ?   › q
 Verlassen: Die Einrichtung der Maschine. Es wurde nichts gesendet. Enter setzt
 die Einrichtung fort.
-pm-mcpd unbekannt läuft · Web gekoppelt · 7 ungelesene Berichte
+pm-mcpd läuft · Web gekoppelt · 7 ungelesene Berichte
 ! 0 brauchen dich   ▶ 0 laufen   ‖ 0 pausiert
 Offen: Einrichtung 1/8. Enter setzt sie fort.
 pm › config

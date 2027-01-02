@@ -4439,9 +4439,15 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (asked.orElse(false) && refusedForTakenLanPort(response)) {
             return;
         }
+        // As the daemon does it: a request that opens web access never closes the network listener in passing.
+        if (lanListenerOn && asked.isPresent() && !asked.get() && enabledAskedBy(request, true)) {
+            response.json(409, Map.of(KEY_ERROR, ERR_WEB_LISTENER_CONFLICT, KEY_MESSAGE,
+                    "web access is enabled with lan=true on port " + effectiveWebPort() + "; disable it first"));
+            return;
+        }
         asked.ifPresent(on -> lanListenerOn = on);
         // Closing web access closes both listeners (03-web-server.adoc); every other body opens it.
-        webAccessClosed = webAccessClosedBy(request);
+        webAccessClosed = enabledAskedBy(request, false);
         if (webAccessClosed) {
             lanListenerOn = false;
         }
@@ -4463,13 +4469,14 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     /**
      * @param request the request that sets the {@code web} object
-     * @return whether the body asks to close web access ({@code enabled: false}); a body that names
-     *         no {@code enabled} or cannot be read opens it, as before
+     * @param enabled the value asked for
+     * @return whether the body names {@code enabled} with that value; a body that names none or cannot
+     *         be read asks for neither, and opens web access as before
      */
-    private static boolean webAccessClosedBy(MockHttpRequest request) {
+    private static boolean enabledAskedBy(MockHttpRequest request, boolean enabled) {
         try {
             var body = JsonTree.asObject(JsonTree.parse(request.body()));
-            return body != null && Boolean.FALSE.equals(body.get(FIELD_ENABLED));
+            return body != null && Boolean.valueOf(enabled).equals(body.get(FIELD_ENABLED));
         } catch (IOException _) {
             return false;
         }

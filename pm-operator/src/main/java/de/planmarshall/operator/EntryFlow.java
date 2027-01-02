@@ -23,7 +23,6 @@ import java.time.Instant;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -39,7 +38,6 @@ import org.jline.utils.NonBlockingReader;
 import org.jline.utils.Signals;
 import org.jspecify.annotations.Nullable;
 
-import de.planmarshall.api.PmVersion;
 import de.planmarshall.api.display.Display;
 import de.planmarshall.api.entry.PairingRequest;
 import de.planmarshall.api.entry.PairingResource;
@@ -233,7 +231,9 @@ public final class EntryFlow {
 
         var runtime = context.runtime(true);
         var status = StatusCommand.fetch(runtime);
-        var version = status.get(VERSION) != null ? String.valueOf(status.get(VERSION)) : PmVersion.current();
+        // A runtime that names no version is given none, the client's least of all.
+        var named = JsonTree.string(status, VERSION);
+        var version = named != null && !named.isBlank() ? TerminalSanitizer.sanitizeLine(named) : "none";
 
         var locale = context.clientEnvironment().locale();
         boolean onboarded = isMachineOnboarded(status);
@@ -261,16 +261,18 @@ public final class EntryFlow {
         int completedStep = getCompletedOnboardStep(status);
         var locale = context.clientEnvironment().locale();
         printUnonboardedHeader(out, locale, completedStep);
+        // The web app is preselected only where a browser can open: not over SSH, not without a screen.
+        boolean hereFirst = isSsh || !context.canOpenBrowser();
 
         String promptKey;
         if (completedStep == 0) {
-            promptKey = isSsh ? "operator.entry.where_prompt_ssh" : "operator.entry.where_prompt";
+            promptKey = hereFirst ? "operator.entry.where_prompt_ssh" : "operator.entry.where_prompt";
         } else {
-            promptKey = isSsh ? "operator.entry.where_prompt_resume_ssh" : "operator.entry.where_prompt_resume";
+            promptKey = hereFirst ? "operator.entry.where_prompt_resume_ssh" : "operator.entry.where_prompt_resume";
         }
         var prompt = MessageCatalogue.format(locale, promptKey, Map.of());
 
-        var choice = readWhere(reader, context, out, locale, prompt, isSsh);
+        var choice = readWhere(reader, context, out, locale, prompt, hereFirst);
         if (choice == null) {
             out.println(MessageCatalogue.format(locale, "operator.dialogue.left_onboarding", Map.of("state",
                                 MessageCatalogue.format(locale, "operator.dialogue.label.machine_setup", Map.of()))));
@@ -289,7 +291,7 @@ public final class EntryFlow {
         var badges = cBadges.stream().map(ConsoleBadge::text).toList();
 
         if ("w".equals(choice) && context.gate().permits()) {
-            var pairing = openWebAccess(runtime, out, locale, isSsh, webPort);
+            var pairing = openWebAccess(runtime, status, out, locale, new WebTarget(isSsh, webPort));
             if (pairing == null) {
                 // Without a code no device can pair: the console opens without one, and web pair
                 // asks for one again.
@@ -321,7 +323,7 @@ public final class EntryFlow {
     private EntryResult afterOnboardingDialogue(RuntimeClient runtime, Map<String, Object> status,
                         PrintWriter out, LineReader reader, WebTarget web,
                         String activeLocale, List<ConsoleBadge> cBadges) throws IOException {
-        var refreshed = refreshedAfterDialogue(runtime, status, cBadges);
+        var refreshed = refreshedAfterDialogue(runtime, status, cBadges, activeLocale);
         if (dialogueStopped) {
             // The operator stopped the setup; without a word the flow does not go on to the web consent.
             return refreshed;
@@ -396,15 +398,19 @@ public final class EntryFlow {
         out.flush();
     }
 
-    private @Nullable PairingCode openWebAccess(RuntimeClient runtime, PrintWriter out, String locale, boolean isSsh,
-                        int webPort) throws IOException {
-        ensureLoopbackListener(runtime, webPort);
-        var pairing = issueOrReport(runtime, webPort, isSsh ? PairingVerb.PAIR : PairingVerb.OPEN, out, locale);
+    private @Nullable PairingCode openWebAccess(RuntimeClient runtime, Map<String, Object> status, PrintWriter out,
+                        String locale, WebTarget web) {
+        var webPort = web.port();
+        if (!webAccessOpen(runtime, status, webPort, out, locale)) {
+            out.flush();
+            return null;
+        }
+        var pairing = issueOrReport(runtime, webPort, web.ssh() ? PairingVerb.PAIR : PairingVerb.OPEN, out, locale);
         if (pairing == null) {
             out.flush();
             return null;
         }
-        if (!isSsh) {
+        if (!web.ssh()) {
             tryOpenBrowser(out, pairing, webPort, locale);
         } else {
             printSshWaysIn(out, webPort, pairing, locale);
@@ -416,14 +422,14 @@ public final class EntryFlow {
 
     /**
      * Reads the answer to {@code entry.where-to-onboard}: {@code Enter} takes the preselection
-     * ({@code h} in an SSH session, {@code w} on a desktop), {@code w} and {@code h} choose, and
+     * ({@code h} where no browser can open, {@code w} on a desktop), {@code w} and {@code h} choose, and
      * {@code q}, {@code Ctrl+C} or the end of input leave to the console prompt. Any other input is
      * answered with one line and asked again (design <em>Dialogues</em>, links as keys).
      *
      * @return {@code "w"} or {@code "h"}, or {@code null} when the operator leaves
      */
     private static @Nullable String readWhere(LineReader reader, OperatorContext context, PrintWriter out,
-                        String locale, String prompt, boolean isSsh) {
+                        String locale, String prompt, boolean hereFirst) {
         var dumb = !TerminalCapability.forEnvironment(context.isInteractiveTerminal(), context.environment())
                             .attributesEnabled();
         while (true) {
@@ -433,7 +439,7 @@ public final class EntryFlow {
             }
             var answer = line.trim().toLowerCase(Locale.ROOT);
             if (answer.isEmpty()) {
-                return preselectedWhere(isSsh);
+                return preselectedWhere(hereFirst);
             }
             if (isWhereChoice(answer)) {
                 return answer;
@@ -441,7 +447,7 @@ public final class EntryFlow {
             if (ChoicePrompt.isLeave(locale, answer)) {
                 return null;
             }
-            out.println(notOfferedWhere(locale, answer, line, isSsh));
+            out.println(notOfferedWhere(locale, answer, line, hereFirst));
             out.flush();
         }
     }
@@ -524,21 +530,21 @@ public final class EntryFlow {
         }
     }
 
-    /** @return {@code "h"} in an SSH session, {@code "w"} on a desktop */
-    private static String preselectedWhere(boolean isSsh) {
-        return isSsh ? "h" : "w";
+    /** @return {@code "h"} where no browser can open, {@code "w"} on a desktop */
+    private static String preselectedWhere(boolean hereFirst) {
+        return hereFirst ? "h" : "w";
     }
 
     private static boolean isWhereChoice(String answer) {
         return WHERE_CHOICES.contains(answer);
     }
 
-    private static String notOfferedWhere(String locale, String answer, @Nullable String line, boolean isSsh) {
+    private static String notOfferedWhere(String locale, String answer, @Nullable String line, boolean hereFirst) {
         if ("?".equals(answer)) {
-            return MessageCatalogue.format(locale, "operator.dialogue.no_explanation", Map.of());
+            return MessageCatalogue.format(locale, "operator.entry.where_help", Map.of());
         }
         // The keys that are taken, the preselected one first: the same list the answer is matched against.
-        var preselected = preselectedWhere(isSsh);
+        var preselected = preselectedWhere(hereFirst);
         var offered = "Enter, " + preselected + ", "
                             + WHERE_CHOICES.stream().filter(choice -> !choice.equals(preselected))
                             .collect(Collectors.joining(", "))
@@ -556,14 +562,14 @@ public final class EntryFlow {
      * @param runtime       the runtime client
      * @param status        the status the entry flow read before the dialogue
      * @param consoleBadges the badges the entry flow built before the dialogue
+     * @param loc           the interface locale the dialogue ended with: its first step may have changed it
      * @return the entry result with the refreshed status and badges, or the pre-dialogue ones
      */
     private EntryResult refreshedAfterDialogue(RuntimeClient runtime, Map<String, Object> status,
-                        List<ConsoleBadge> consoleBadges) {
+                        List<ConsoleBadge> consoleBadges, String loc) {
         var strBadges = consoleBadges.stream().map(ConsoleBadge::text).toList();
         try {
             var refreshed = StatusCommand.fetch(runtime);
-            var loc = context.clientEnvironment().locale();
             var projectBadges = readProjectBadgesOrFallback(loc, runtime, consoleBadges);
             var cBadges = consoleBadges(loc, refreshed, projectBadges);
             return new EntryResult(refreshed, cBadges.stream().map(ConsoleBadge::text).toList(),
@@ -643,14 +649,15 @@ public final class EntryFlow {
      * @param web           whether this is an SSH session and the web port
      * @param badges        the prompt badges
      * @param consoleBadges the structured prompt badges
-     * @return the entry result carrying the pairing code
-     * @throws IOException on transport failure
+     * @return the entry result carrying the pairing code, or none where web access is not open
      */
     private EntryResult openWebAccess(RuntimeClient runtime, Map<String, Object> status, PrintWriter out,
                         String locale, WebTarget web, List<String> badges,
-                        List<ConsoleBadge> consoleBadges) throws IOException {
+                        List<ConsoleBadge> consoleBadges) {
         var webPort = web.port();
-        ensureLoopbackListener(runtime, webPort);
+        if (!webAccessOpen(runtime, status, webPort, out, locale)) {
+            return new EntryResult(status, badges, null, null, consoleBadges);
+        }
 
         EntryResult result;
         if (web.ssh()) {
@@ -777,42 +784,45 @@ public final class EntryFlow {
     }
 
     /**
-     * Ensures the loopback web listener is enabled on the runtime.
+     * Opens web access where the status does not name it open, and says why where it stays closed: the
+     * console opens either way, without an address nobody answers on.
      *
-     * @param runtime the runtime client
-     * @param port    the web port
-     * @throws IOException on transport failure
+     * @return whether web access is open
      */
-    public void ensureLoopbackListener(RuntimeClient runtime, int port) throws IOException {
+    private boolean webAccessOpen(RuntimeClient runtime, Map<String, Object> status, int port, PrintWriter out,
+                        String locale) {
+        var before = WebAccess.of(status);
+        if (Boolean.TRUE.equals(before.open())) {
+            return true;
+        }
+        Boolean open;
         try {
-            runtime.send(loopbackListenerRequest(port));
-        } catch (IOException _) {
-            // best-effort enable
+            open = WebAccess.openLoopback(runtime, before, port);
+        } catch (IOException refused) {
+            out.println(OperatorStyle.paintByLeadingGlyph(MessageCatalogue.format(locale, "operator.entry.web_failed",
+                                Map.of(REASON, TerminalSanitizer.sanitizeLine(reasonOf(refused, locale)))),
+                                OperatorStyle.of(context)));
+            return false;
         }
+        if (Boolean.TRUE.equals(open)) {
+            return true;
+        }
+        out.println(OperatorStyle.paintByLeadingGlyph(CommandWords.here(context, MessageCatalogue.format(locale,
+                            open == null ? "operator.web.not_confirmed" : "operator.web.not_open", Map.of())),
+                            OperatorStyle.of(context)));
+        return false;
     }
 
-    /**
-     * Opens the loopback web listener for a verb that asked for it and cannot go on without it:
-     * unlike {@link #ensureLoopbackListener}, an answer that is no success ends the verb.
-     *
-     * @param runtime the runtime client
-     * @param port    the web port
-     * @throws IOException on transport failure, and the runtime's refusal as an
-     *                     {@link OperatorRefusedException}
-     */
-    public void openLoopbackListener(RuntimeClient runtime, int port) throws IOException {
-        var response = runtime.send(loopbackListenerRequest(port));
-        if (response.status() != 200) {
-            throw new OperatorRefusedException("web open", response);
+    /** @return the runtime's own words for the refusal, which name the port, or the catalogue's without them */
+    private static String reasonOf(IOException refused, String locale) {
+        if (refused instanceof OperatorRefusedException refusal) {
+            var message = refusal.serverMessage();
+            if (message != null && !message.isBlank()) {
+                return message;
+            }
         }
-    }
-
-    private static HttpRequest loopbackListenerRequest(int port) {
-        var body = new LinkedHashMap<String, Object>();
-        body.put("enabled", true);
-        body.put("lan", false);
-        body.put("port", port);
-        return HttpRequest.json("PUT", "/api/v1/web", JsonTree.write(body));
+        var text = OperatorRefusedException.screenText(refused, locale);
+        return text.isBlank() ? refused.getClass().getSimpleName() : text;
     }
 
     /**

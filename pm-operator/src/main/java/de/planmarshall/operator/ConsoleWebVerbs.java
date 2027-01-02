@@ -157,13 +157,8 @@ final class ConsoleWebVerbs {
      */
     void showWaysIn(PrintWriter out) {
         var locale = locale();
-        readWebPort();
-        var paired = pairedBrowser();
-        var line = paired != null
-                            ? MessageCatalogue.format(locale, "operator.entry.web_app_paired",
-                            Map.of("url", appUrl(), "label", TerminalSanitizer.sanitizeLine(paired)))
-                            : MessageCatalogue.format(locale, "operator.entry.web_access", Map.of("url", appUrl()));
-        out.println(OperatorStyle.paintByLeadingGlyph(line, OperatorStyle.of(context)));
+        var access = readWebAccess();
+        out.println(OperatorStyle.paintByLeadingGlyph(accessLine(locale, access), OperatorStyle.of(context)));
         var pairing = open.get();
         if (pairing != null && !pairing.expired(context.clock()) && context.gate().permits()) {
             out.println(MessageCatalogue.format(locale, "operator.entry.code",
@@ -225,15 +220,32 @@ final class ConsoleWebVerbs {
         }
     }
 
+    /** @return the line of web access: where it is reached, that it is closed, or that the runtime does not say it */
+    private String accessLine(String locale, WebAccess access) {
+        if (access.open() == null) {
+            return CommandWords.here(context, MessageCatalogue.format(locale, "operator.web.not_confirmed", Map.of()));
+        }
+        if (Boolean.FALSE.equals(access.open())) {
+            return MessageCatalogue.format(locale, "operator.web.is_closed", Map.of());
+        }
+        var paired = pairedBrowser();
+        return paired != null
+                            ? MessageCatalogue.format(locale, "operator.entry.web_app_paired",
+                            Map.of("url", appUrl(), "label", TerminalSanitizer.sanitizeLine(paired)))
+                            : MessageCatalogue.format(locale, "operator.entry.web_access", Map.of("url", appUrl()));
+    }
+
     /**
-     * Reads the port the loopback listener serves now: {@code web enable --port} may have moved it
-     * since the entry. A status that cannot be read leaves the port of the entry.
+     * Reads the listener as it is now: {@code web enable --port} may have moved it since the entry, and
+     * {@code web disable} closed it. A status that cannot be read leaves the port of the entry.
      */
-    private void readWebPort() {
+    private WebAccess readWebAccess() {
         try {
-            webPort = EntryFlow.getWebPort(StatusCommand.fetch(context.runtime(true)));
+            var status = StatusCommand.fetch(context.runtime(true));
+            webPort = EntryFlow.getWebPort(status);
+            return WebAccess.of(status);
         } catch (IOException _) {
-            // The address the entry showed stands.
+            return WebAccess.UNKNOWN;
         }
     }
 
@@ -252,7 +264,7 @@ final class ConsoleWebVerbs {
         if (pairing == null) {
             var url = appUrl();
             QrCodePrinter.print(context, out, url, List.of(url), List.of());
-        } else if (!saidExpired(pairing, out)) {
+        } else if (!saidExpired(pairing, out) && !WebCommand.refusedAddress(context, out, pairing)) {
             QrCodePrinter.print(context, out, pairing, List.of());
         }
         return true;
@@ -263,7 +275,7 @@ final class ConsoleWebVerbs {
             var pairing = open.get();
             if (pairing == null) {
                 copyText(appUrl(), out, terminal);
-            } else if (!saidExpired(pairing, out)) {
+            } else if (!saidExpired(pairing, out) && !WebCommand.refusedAddress(context, out, pairing)) {
                 copyText(pairing.url(), out, terminal);
             }
             return true;
@@ -308,7 +320,9 @@ final class ConsoleWebVerbs {
             out.println(OperatorStyle.done(MessageCatalogue.format(locale, "operator.console.new_code",
                                                     Map.of(PARAM_CODE, pairing.code(), PARAM_TIME, pairing.validUntil(context.clock()))),
                                 OperatorStyle.of(context)));
-            QrCodePrinter.print(context, out, pairing, List.of());
+            if (!WebCommand.refusedAddress(context, out, pairing)) {
+                QrCodePrinter.print(context, out, pairing, List.of());
+            }
         } catch (IOException e) {
             out.println(MessageCatalogue.format(locale, "operator.console.code_failed",
                                 Map.of("reason",

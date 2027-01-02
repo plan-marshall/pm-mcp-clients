@@ -224,7 +224,10 @@ class WebDevicesD5Test {
                         "rename dev-2 phone --others | --others and --all go with revoke only.",
                         "revoke --others --all --yes | --others and --all are mutually exclusive.",
                         "revoke dev-2 --all --yes | --others and --all take no device id.",
-                        "revoke 2 --others --yes | --others and --all take no device id."})
+                        "revoke 2 --others --yes | --others and --all take no device id.",
+                        "revoke dev-1 dev-2 --yes | web devices revoke takes one device; dev-2 is one too many.",
+                        "list dev-1 | web devices list takes no further word; dev-1 is one too many.",
+                        "listener-off lan --yes | web devices listener-off takes no further word; lan is one too many."})
     @DisplayName("an action outside the four, a scope without revoke or twice, and a device beside a scope is a usage"
                         + " error that sends nothing")
     void theActionIsAClosedSet(String line, String refusal) throws Exception {

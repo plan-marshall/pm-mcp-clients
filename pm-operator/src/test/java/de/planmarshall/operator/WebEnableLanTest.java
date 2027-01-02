@@ -252,7 +252,7 @@ class WebEnableLanTest {
 
             assertAll(
                                 () -> assertEquals(0, result.code(), result.err()),
-                                () -> assertEquals(List.of(OPEN_LISTENER), requests()),
+                                () -> assertEquals(List.of("GET /api/v1/status", OPEN_LISTENER), requests()),
                                 () -> assertTrue(result.out().contains("web       enabled (loopback), port 7420, open"),
                                                     result.out()),
                                 () -> assertFalse(result.out().contains(QUESTION), result.out()),
@@ -361,6 +361,21 @@ class WebEnableLanTest {
                                 () -> assertTrue(result.err().contains("The runtime did not report the address of the network"
                                                     + " listener."), result.err())
             );
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"{\"enabled\":true,\"lan\":false,\"open\":true}", "{\"enabled\":true,\"lan\":true,\"open\":false}", "{}"})
+        @DisplayName("an answer that does not prove the network listener open is no success")
+        void anAnswerWithoutProofIsNoSuccess(String answer) throws Exception {
+            server = fixture.start((request, response) -> response.json(200, "PUT".equals(request.method()) ? answer : "{}"));
+
+            var result = run("", "web", "enable", "--lan", "--yes");
+
+            assertAll(
+                                () -> assertEquals(PmOperator.EXIT_FAILURE, result.code(), result.out()),
+                                () -> assertFalse(requests().contains(ISSUE), requests().toString()),
+                                () -> assertFalse(result.err().contains("The network listener is open"), result.err()),
+                                () -> assertFalse(result.err().isBlank(), "the reason is said"));
         }
 
         @Test
