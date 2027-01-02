@@ -88,7 +88,7 @@ class SpeechDialogueTest {
         var key = Generators.letterStrings(4, 10).next().toLowerCase(Locale.ROOT);
         var address = "https://" + id + ".example";
 
-        var sent = sentFor(Map.of(), "\n3\n" + id + "\n" + address + "\n" + model + "\n" + key + "\n");
+        var sent = sentFor(Map.of(), "3\n\n" + id + "\n" + address + "\n" + model + "\n" + key + "\n");
 
         assertEquals(Map.of("link", "allow", "methods", List.of("provider"), "provider_id", id, "base_url", address,
                             "model_id", model, "credential_key", key), sent);
@@ -101,7 +101,7 @@ class SpeechDialogueTest {
         var recorded = Map.<String, Object>of("provider_id", id, "base_url", "https://" + id + ".example",
                             "model_id", Generators.letterStrings(4, 10).next(), "credential_key", id + "-speech");
 
-        var sent = sentFor(recorded, "\n3\n\n\n\n\n");
+        var sent = sentFor(recorded, "3\n\n\n\n\n\n");
 
         assertAll(recorded.keySet().stream().map(name -> () -> assertEquals(recorded.get(name), sent.get(name), name)));
     }

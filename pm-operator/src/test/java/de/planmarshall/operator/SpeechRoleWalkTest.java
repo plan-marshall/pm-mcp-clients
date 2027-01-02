@@ -67,26 +67,26 @@ class SpeechRoleWalkTest {
     @DisplayName("walks from the overview through the methods, the model file, each consent and the check, in English")
     void walksTheSpeechRoleInEnglish() throws Exception {
         var outcome = StartTestSupport.runIn("en_US.UTF-8", StandardScenarios.FULLY_ONBOARDED,
-                            "v\n\n1 2\n" + MODEL_FILE + "\nr\ny\nb\nq\n", "config", "roles");
+                            "v\n1 2\n\n" + MODEL_FILE + "\nr\ny\nb\nq\n", "config", "roles");
 
         assertAll(
                             () -> assertEquals(0, outcome.code(), outcome.rendered()),
                             () -> assertWalk(outcome.rendered(),
                                                 "Roles · Change the roles again",
-                                                "  Dictation · the speech role: Off",
-                                                "Record this choice? [Enter]   b) Back to the settings   v) Dictation   q) leave",
-                                                "?   › v",
+                                                "  Dictation · the speech role: no method allowed",
+                                                "Record this choice? [Enter]   e) adjust roles   b) back to the settings",
+                                                "v) dictation   q) leave   ?   › v",
                                                 "Roles · Dictation · the speech role",
                                                 "  The microphone is the web app's; the terminal records no audio.",
-                                                "  1) The browser's recognition",
+                                                "  1) [ ] The browser's recognition",
                                                 "  To the speech service of the browser you use: Chrome and Edge their maker's",
                                                 "  cloud service, Safari Apple's service or this device.",
-                                                "  2) A local model on this machine",
+                                                "  2) [ ] A local model on this machine",
                                                 "  From this browser over the paired connection to this machine, and it stays",
                                                 "  there.",
-                                                "  3) A speech provider",
+                                                "  3) [ ] A speech provider",
                                                 "  To the provider you choose, with its token.",
-                                                "Allow? [Enter]   b) Back   q) leave   ?   ›",
+                                                "Allow? [Enter]   toggle: 1-3   b) back   q) leave   ?   ›",
                                                 "Model file   q) leave   ?   › " + MODEL_FILE,
                                                 "Roles · Allow these methods for dictation?",
                                                 "  1/2 let the browser turn dictation into text",
@@ -95,22 +95,21 @@ class SpeechRoleWalkTest {
                                                 "  Never: keeps a recording on this machine or in this browser, or uses the",
                                                 "  models that work your plans; what the chosen service keeps is that service's",
                                                 "  decision",
-                                                "r) Yes, and don't ask again   n) Not now   q) leave   ?   › r",
+                                                "r) yes, and don't ask again   n) not now   q) leave   ?   › r",
                                                 "Roles · Allow these methods for dictation?",
                                                 "  2/2 look for a local speech model",
                                                 "  Looks for: the program whisper-cli of a local speech model",
                                                 "  In: the directories of the login PATH",
                                                 "  Runs: its check with the model file " + MODEL_FILE,
                                                 "  Never: uses the network or sends a recording off this machine",
-                                                "y) Yes   r) Yes, and don't ask again   n) Not now   q) leave   ?   › y",
+                                                "y) yes   r) yes, and don't ask again   n) not now   q) leave   ?   › y",
                                                 "  ✓  whisper.cpp small found",
                                                 "✓ Dictation: browser, local model",
                                                 "Roles · Change the roles again",
                                                 "  Dictation · the speech role: browser, local model",
-                                                "Record this choice? [Enter]   b) Back to the settings   v) Dictation   q) leave",
-                                                "?   › b"),
-                            () -> assertTrue(lines(outcome.rendered()).stream().anyMatch(line -> line.startsWith(
-                                                                    "Allow methods for dictation   Take none? [Enter]")),
+                                                "Record this choice? [Enter]   e) adjust roles   b) back to the settings",
+                                                "v) dictation   q) leave   ?   › b"),
+                            () -> assertTrue(lines(outcome.rendered()).contains("  2) [x] A local model on this machine \u270e"),
                                                 outcome.rendered()),
                             () -> assertFalse(outcome.rendered().contains("Revision"), outcome.rendered()));
     }
@@ -119,26 +118,27 @@ class SpeechRoleWalkTest {
     @DisplayName("walks the same way in German, with the German keys")
     void walksTheSpeechRoleInGerman() throws Exception {
         var outcome = StartTestSupport.runIn("de_DE.UTF-8", StandardScenarios.FULLY_ONBOARDED,
-                            "d\n\n1 2\n" + MODEL_FILE + "\nm\nj\nz\nv\n", "config", "roles");
+                            "d\n1 2\n\n" + MODEL_FILE + "\nm\nj\nz\nv\n", "config", "roles");
 
         assertAll(
                             () -> assertEquals(0, outcome.code(), outcome.rendered()),
                             () -> assertWalk(outcome.rendered(),
                                                 "Rollen · Die Rollen erneut ändern",
-                                                "  Diktieren · die Sprach-Rolle: Aus",
-                                                "Diese Auswahl aufnehmen? [Enter]   z) Zurück zu den Einstellungen   d) Diktieren v) verlassen   ?   › d",
+                                                "  Diktieren · die Sprach-Rolle: keine Methode erlaubt",
+                                                "Diese Auswahl aufnehmen? [Enter]   i) passe Rollen an",
+                                                "z) zurück zu den Einstellungen   d) diktieren   v) verlassen   ?   › d",
                                                 "Rollen · Diktieren · die Sprach-Rolle",
                                                 "  Das Mikrofon gehört zur Web-App; das Terminal nimmt nichts auf.",
-                                                "  1) Die Spracherkennung des Browsers",
+                                                "  1) [ ] Die Spracherkennung des Browsers",
                                                 "  An den Sprachdienst des Browsers, den du benutzt: Chrome und Edge den",
                                                 "  Cloud-Dienst ihres Herstellers, Safari den Dienst von Apple oder dieses",
                                                 "  Gerät.",
-                                                "  2) Ein lokales Modell auf dieser Maschine",
+                                                "  2) [ ] Ein lokales Modell auf dieser Maschine",
                                                 "  Von diesem Browser über die gekoppelte Verbindung zu dieser Maschine, und",
                                                 "  sie bleibt dort.",
-                                                "  3) Ein Sprach-Provider",
+                                                "  3) [ ] Ein Sprach-Provider",
                                                 "  An den Provider, den du wählst, mit seinem Token.",
-                                                "Erlauben? [Enter]   z) Zurück   v) verlassen   ?   ›",
+                                                "Erlauben? [Enter]   umschalten: 1-3   z) zurück   v) verlassen   ?   ›",
                                                 "Modelldatei   v) verlassen   ?   › " + MODEL_FILE,
                                                 "Rollen · Diese Methoden zum Diktieren erlauben?",
                                                 "  1/2 den Browser Diktiertes in Text umwandeln lassen",
@@ -148,35 +148,36 @@ class SpeechRoleWalkTest {
                                                 "  Niemals: eine Aufnahme auf dieser Maschine oder in diesem Browser behalten",
                                                 "  oder die Modelle nutzen, die deine Pläne bearbeiten; was der gewählte Dienst",
                                                 "  behält, ist Sache dieses Dienstes",
-                                                "m) Ja, und nicht wieder fragen   n) Nicht jetzt   v) verlassen   ?   › m",
+                                                "m) ja, und nicht wieder fragen   n) nicht jetzt   v) verlassen   ?   › m",
                                                 "Rollen · Diese Methoden zum Diktieren erlauben?",
                                                 "  2/2 nach einem lokalen Sprachmodell suchen",
                                                 "  Sucht nach: the program whisper-cli of a local speech model",
                                                 "  In: the directories of the login PATH",
                                                 "  Führt aus: its check with the model file " + MODEL_FILE,
                                                 "  Niemals: uses the network or sends a recording off this machine",
-                                                "j) Ja   m) Ja, und nicht wieder fragen   n) Nicht jetzt   v) verlassen",
+                                                "j) ja   m) ja, und nicht wieder fragen   n) nicht jetzt   v) verlassen",
                                                 "?   › j",
                                                 "  ✓  whisper.cpp small gefunden",
                                                 "✓ Diktieren: Browser, lokales Modell",
                                                 "Rollen · Die Rollen erneut ändern",
                                                 "  Diktieren · die Sprach-Rolle: Browser, lokales Modell",
-                                                "Diese Auswahl aufnehmen? [Enter]   z) Zurück zu den Einstellungen   d) Diktieren v) verlassen   ?   › z"));
+                                                "Diese Auswahl aufnehmen? [Enter]   i) passe Rollen an",
+                                                "z) zurück zu den Einstellungen   d) diktieren   v) verlassen   ?   › z"));
     }
 
     @Test
     @DisplayName("refuses y at the consent that is only remembered, with the answers it offers")
     void refusesYesWhereOnlyRememberedIsOffered() throws Exception {
         var outcome = StartTestSupport.runIn("en_US.UTF-8", StandardScenarios.FULLY_ONBOARDED,
-                            "v\n\n1\ny\nr\nb\nq\n", "config", "roles");
+                            "v\n1\n\ny\nr\nb\nq\n", "config", "roles");
 
         assertAll(
                             () -> assertEquals(0, outcome.code(), outcome.rendered()),
                             () -> assertWalk(outcome.rendered(),
                                                 "  1/1 let the browser turn dictation into text",
-                                                "r) Yes, and don't ask again   n) Not now   q) leave   ?   › y",
+                                                "r) yes, and don't ask again   n) not now   q) leave   ?   › y",
                                                 "y is not offered here: r, n, q, ?",
-                                                "r) Yes, and don't ask again   n) Not now   q) leave   ?   › r",
+                                                "r) yes, and don't ask again   n) not now   q) leave   ?   › r",
                                                 "✓ Dictation: browser"));
     }
 
@@ -184,27 +185,27 @@ class SpeechRoleWalkTest {
     @DisplayName("leaves the role off and says so when the consent is not given")
     void leavesTheRoleOffWithoutTheConsent() throws Exception {
         var outcome = StartTestSupport.runIn("en_US.UTF-8", StandardScenarios.FULLY_ONBOARDED,
-                            "v\n\n1\nn\nb\nq\n", "config", "roles");
+                            "v\n1\n\nn\nb\nq\n", "config", "roles");
 
         assertAll(
                             () -> assertEquals(0, outcome.code(), outcome.rendered()),
                             () -> assertWalk(outcome.rendered(),
-                                                "r) Yes, and don't ask again   n) Not now   q) leave   ?   › n",
-                                                "Dictation: Off",
-                                                "  Dictation · the speech role: Off"));
+                                                "r) yes, and don't ask again   n) not now   q) leave   ?   › n",
+                                                "Dictation: no method allowed",
+                                                "  Dictation · the speech role: no method allowed"));
     }
 
     @Test
     @DisplayName("goes on to the next consent after a refused one, without saying that nothing was done")
     void goesOnAfterARefusedConsent() throws Exception {
         var outcome = StartTestSupport.runIn("en_US.UTF-8", StandardScenarios.FULLY_ONBOARDED,
-                            "v\n\n1 2\n" + MODEL_FILE + "\nn\ny\nb\nq\n", "config", "roles");
+                            "v\n1 2\n\n" + MODEL_FILE + "\nn\ny\nb\nq\n", "config", "roles");
 
         assertAll(
                             () -> assertEquals(0, outcome.code(), outcome.rendered()),
                             () -> assertWalk(outcome.rendered(),
                                                 "  1/2 let the browser turn dictation into text",
-                                                "r) Yes, and don't ask again   n) Not now   q) leave   ?   › n",
+                                                "r) yes, and don't ask again   n) not now   q) leave   ?   › n",
                                                 "Roles · Allow these methods for dictation?",
                                                 "  2/2 look for a local speech model",
                                                 "  ✓  whisper.cpp small found",
@@ -220,7 +221,7 @@ class SpeechRoleWalkTest {
         var address = "https://" + lowerLetters() + ".example";
         var model = lowerLetters();
         var outcome = StartTestSupport.runIn("en_US.UTF-8", StandardScenarios.FULLY_ONBOARDED,
-                            String.join("\n", "v", "", "3", id, address, model, id, "r", "b", "q", ""), "config", "roles");
+                            String.join("\n", "v", "3", "", id, address, model, id, "r", "b", "q", ""), "config", "roles");
 
         assertAll(
                             () -> assertEquals(0, outcome.code(), outcome.rendered()),
@@ -245,8 +246,8 @@ class SpeechRoleWalkTest {
         var outcome = StartTestSupport.runIn("de_DE.UTF-8", StandardScenarios.FULLY_ONBOARDED,
                             """
                                                 d
-                                                
                                                 3
+                                                
                                                 Open AI
                                                 %1$s
                                                 http://api.example
@@ -288,7 +289,7 @@ class SpeechRoleWalkTest {
     @DisplayName("says that a model found knows English only")
     void saysAModelThatKnowsEnglishOnly() throws Exception {
         var outcome = StartTestSupport.runIn("en_US.UTF-8", StandardScenarios.FULLY_ONBOARDED,
-                            "v\n\n2\n~/models/ggml-small.en.bin\nr\nb\nq\n", "config", "roles");
+                            "v\n2\n\n~/models/ggml-small.en.bin\nr\nb\nq\n", "config", "roles");
 
         assertWalk(outcome.rendered(), "  ✓  whisper.cpp small.en found · English only", "✓ Dictation: local model");
     }
@@ -314,7 +315,7 @@ class SpeechRoleWalkTest {
     @DisplayName("returns to the methods with the reason of a check that did not pass, and allows nothing")
     void returnsToTheMethodsWithTheReason(String language, String typed, String reason) throws Exception {
         var german = language.startsWith("de");
-        var keys = german ? "d\n\n2\n" + typed + "\nm\nz\nz\nv\n" : "v\n\n2\n" + typed + "\nr\nb\nb\nq\n";
+        var keys = german ? "d\n2\n\n" + typed + "\nm\nz\nz\nv\n" : "v\n2\n\n" + typed + "\nr\nb\nb\nq\n";
         var outcome = StartTestSupport.runIn(language, StandardScenarios.FULLY_ONBOARDED, keys, "config", "roles");
 
         assertAll(
@@ -323,18 +324,18 @@ class SpeechRoleWalkTest {
                                                 german ? "Rollen · Diese Methoden zum Diktieren erlauben?"
                                                                     : "Roles · Allow these methods for dictation?",
                                                 german ? "Rollen · Diktieren · die Sprach-Rolle" : "Roles · Dictation · the speech role",
-                                                german ? "  2) Ein lokales Modell auf dieser Maschine"
-                                                                    : "  2) A local model on this machine",
+                                                german ? "  2) [ ] Ein lokales Modell auf dieser Maschine"
+                                                                    : "  2) [ ] A local model on this machine",
                                                 reason,
-                                                german ? "  3) Ein Sprach-Provider" : "  3) A speech provider",
-                                                german ? "  Diktieren · die Sprach-Rolle: Aus" : "  Dictation · the speech role: Off"));
+                                                german ? "  3) [ ] Ein Sprach-Provider" : "  3) [ ] A speech provider",
+                                                german ? "  Diktieren · die Sprach-Rolle: keine Methode erlaubt" : "  Dictation · the speech role: no method allowed"));
     }
 
     @Test
     @DisplayName("keeps the file of a failed check for the next try with an empty answer")
     void keepsTheFileOfAFailedCheck() throws Exception {
         var outcome = StartTestSupport.runIn("en_US.UTF-8", StandardScenarios.FULLY_ONBOARDED,
-                            "v\n\n2\n~/models/ggml-cancelled.bin\nr\n\n2\n\nb\nb\nq\n", "config", "roles");
+                            "v\n2\n\n~/models/ggml-cancelled.bin\nr\n2\n\n\nb\nb\nq\n", "config", "roles");
 
         assertWalk(outcome.rendered(), "  ✗  the check was cancelled",
                             "Model file [~/models/ggml-cancelled.bin]   q) leave   ?   ›",

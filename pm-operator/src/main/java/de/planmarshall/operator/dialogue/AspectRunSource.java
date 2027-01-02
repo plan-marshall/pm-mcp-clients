@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.http.HttpRequest;
@@ -64,6 +65,9 @@ public final class AspectRunSource implements StateDialogue.Source {
     private static final String FETCH_ICONS = "fetch_icons";
     private static final String MODEL_ADVICE = "model_advice";
     private static final String NO = "no";
+    /** The link of a state that asks for the models and the advice: yes to the first, no to the second. */
+    private static final String NO_ADVICE = "no_advice";
+    private static final String FIELD_DEPARTURES = "departures";
     private static final String YES = "yes";
     private static final String CONFIRM_MARKER = "confirm";
     private static final String OPTION_PREFIX = "--";
@@ -85,6 +89,8 @@ public final class AspectRunSource implements StateDialogue.Source {
     private static final int MAX_STEPS = 32;
     private static final String WORKING = "working";
     private static final String DONE = "done";
+    /** The result of a provider check, also of one a later run of the providers asked for. */
+    private static final String VERIFIED_STATE = "providers.verified";
 
     private final RuntimeClient runtime;
     private final OperatorGate gate;
@@ -98,6 +104,13 @@ public final class AspectRunSource implements StateDialogue.Source {
     private final Set<String> consents;
     private final Flags flags;
     private final Set<String> usedAnswers = new LinkedHashSet<>();
+    /** What the verb gave and a state could not use, because it asked the operator instead. */
+    private final Set<String> setAside = new LinkedHashSet<>();
+    private @Nullable String refusal;
+    private Map<String, Object> ownAnswer = Map.of();
+    private Map<String, Object> ownFacts = Map.of();
+    /** The state the dialogue asks about now, so that what is chosen there is known with its state. */
+    private StateDialogue.@Nullable Frame served;
     private boolean started;
     private boolean returned;
     private Map<String, Object> lastFacts = Map.of();
@@ -179,7 +192,7 @@ public final class AspectRunSource implements StateDialogue.Source {
         this.project = scope.project();
         this.scopePath = OperatorUrlUtil.appendScope(STATE_PATH, project, null);
         this.stepScopePath = OperatorUrlUtil.appendScope(OnboardingSource.STEP_PATH, project, null);
-        this.facts = Map.copyOf(Objects.requireNonNull(facts, "facts"));
+        this.facts = new LinkedHashMap<>(Objects.requireNonNull(facts, "facts"));
         this.options = scope.options();
         this.consents = Set.copyOf(Objects.requireNonNull(consents, "consents"));
         this.flags = Objects.requireNonNull(flags, "flags");
@@ -229,6 +242,14 @@ public final class AspectRunSource implements StateDialogue.Source {
     }
 
     /**
+     * @param answer a fact or a flag of {@link #unusedAnswers()}
+     * @return whether a state asks for it and asked the operator instead
+     */
+    public boolean wasSetAside(String answer) {
+        return setAside.contains(answer);
+    }
+
+    /**
      * @return whether the aspect returned to the machine settings, which ends the run
      */
     public boolean returnedToSettings() {
@@ -265,6 +286,20 @@ public final class AspectRunSource implements StateDialogue.Source {
         return storeRun;
     }
 
+    /**
+     * @return what was sent for the run's own state; empty where it was not answered
+     */
+    public Map<String, Object> ownAnswer() {
+        return ownAnswer;
+    }
+
+    /**
+     * @return the facts of the run's own state as it stood when it was answered
+     */
+    public Map<String, Object> ownFacts() {
+        return ownFacts;
+    }
+
     @Override
     public boolean laterRun() {
         return started;
@@ -279,7 +314,6 @@ public final class AspectRunSource implements StateDialogue.Source {
     public StateDialogue.Frame fetch() throws IOException {
         var frame = read();
         if (!started) {
-            validateDeclaredAnswers();
             frame = enter(frame);
         }
         return advance(frame);
@@ -293,7 +327,13 @@ public final class AspectRunSource implements StateDialogue.Source {
     @Override
     public StateDialogue.Frame choose(String chosenLinkId, Map<String, Object> values)
                         throws IOException {
+        var asked = served;
         var frame = send(chosenLinkId, values);
+        var primary = asked == null ? null : asked.primary();
+        if (primary != null && isOwnState(asked) && primary.id().equals(chosenLinkId)) {
+            ownAnswer = Map.copyOf(values);
+            ownFacts = asked.facts();
+        }
         return advance(frame);
     }
 
@@ -313,14 +353,46 @@ public final class AspectRunSource implements StateDialogue.Source {
                 // A working state asks nothing: the dialogue waits for what follows it, without input too.
                 return current;
             }
+            var given = facts.size();
             var answer = answerFor(current);
             if (answer == null) {
                 if (flags.noInput()) {
                     throw new StartPrompt.MissingInputException(current.stateId(), noInputNeed(current), null);
                 }
-                return current;
+                served = asked(current, facts.size() < given);
+                return served;
             }
             current = send(answer, current);
+        }
+        return current;
+    }
+
+    /**
+     * @param current the state the operator answers
+     * @param refused whether an answer of the verb was refused at it
+     * @return the state as it is shown: with the other values of the verb, with the roles it assigns, and
+     *         without the departures of the roles it puts back
+     */
+    private StateDialogue.Frame asked(StateDialogue.Frame current, boolean refused) {
+        if (!isOwnState(current)) {
+            return refused ? withGivenValues(current) : current;
+        }
+        // Asked (again): what was answered here before holds no longer.
+        ownAnswer = Map.of();
+        ownFacts = Map.of();
+        if (flags.confirm()) {
+            setAside.add(YES_FLAG);
+        }
+        if (refused) {
+            return withGivenValues(current);
+        }
+        if (!ownStateAnswered && leavesRolesOpen(current)) {
+            // From here on the operator decides: the verb's answers are a part of the overview, or set aside.
+            ownStateAnswered = true;
+            facts.keySet().stream().filter(current.facts()::containsKey).forEach(field ->
+                                (OfferedValues.carriesRoles(current, facts, field) ? usedAnswers : setAside).add(field));
+            return RolesReview.begun(current, role -> OfferedValues.decides(facts, role),
+                                OfferedValues.assignments(current, facts));
         }
         return current;
     }
@@ -334,11 +406,14 @@ public final class AspectRunSource implements StateDialogue.Source {
     private String noInputNeed(StateDialogue.Frame current) {
         var kind = current.facts().get(KIND);
         if (kind instanceof String consentKind) {
-            return consentNeed(consentKind);
+            return consentNeed(asksForAdviceToo(current) && consents.contains(consentKind) ? MODEL_ADVICE : consentKind);
         }
         var primary = current.primary();
         if (primary == null) {
             return ANY_CHOICE;
+        }
+        if (leavesRolesOpen(current)) {
+            return options.getOrDefault(OfferedValues.SET, ANY_CHOICE);
         }
         if (flags.confirm()) {
             // Given, and no answer to this state: naming --yes once more could not be followed.
@@ -463,16 +538,16 @@ public final class AspectRunSource implements StateDialogue.Source {
                             MessageCatalogue.format(locale, "operator.config.settings_not_reached", Map.of()));
     }
 
-    private @Nullable String answerFor(StateDialogue.Frame frame) throws IOException {
-        var kind = frame.facts().get(KIND);
-        if (kind instanceof String consentKind) {
-            return answerForConsent(consentKind);
+    private @Nullable String answerFor(StateDialogue.Frame frame) {
+        if (frame.facts().get(KIND) instanceof String consentKind) {
+            return answerForKind(frame, consentKind);
         }
         var primary = frame.primary();
         if (primary == null) {
             return null;
         }
-        if (!linkId.startsWith(RECONFIGURE_PREFIX) && DONE.equals(primary.id())) {
+        if (DONE.equals(primary.id())
+                            && (!linkId.startsWith(RECONFIGURE_PREFIX) || VERIFIED_STATE.equals(frame.stateId()))) {
             // The result of a check waits for nothing but its reader, and the verb prints it.
             return primary.id();
         }
@@ -480,7 +555,14 @@ public final class AspectRunSource implements StateDialogue.Source {
         if (ownState && ownStateAnswered) {
             return null;
         }
-        validateAnswers(frame);
+        if (refuseAnswers(frame)) {
+            // From here on the operator decides: what is left of the verb never answers the state by itself.
+            ownStateAnswered |= ownState;
+            return null;
+        }
+        if (leavesRolesOpen(frame)) {
+            return null;
+        }
         if (flags.confirm() && (ownState || frame.stateId().contains(CONFIRM_MARKER))) {
             usedAnswers.add(YES_FLAG);
             markAnsweredFacts(frame);
@@ -499,44 +581,67 @@ public final class AspectRunSource implements StateDialogue.Source {
         return primary.id();
     }
 
-    private void validateDeclaredAnswers() throws IOException {
-        for (var entry : facts.entrySet()) {
-            if (options.containsKey(entry.getKey()) && allowedValues(entry.getKey()) != null) {
-                validateAnswer(entry.getKey(), entry.getValue());
-            }
+    /**
+     * Takes an answer the state does not offer out of the run: it is never sent. The state is shown with
+     * the refusal and asks, and without input the run stops there.
+     *
+     * @param frame the state the answers belong to
+     * @return whether an answer was refused
+     */
+    private boolean refuseAnswers(StateDialogue.Frame frame) {
+        var refusals = new ArrayList<String>();
+        for (var refused = OfferedValues.firstRefused(frame, facts); refused != null;
+             refused = OfferedValues.firstRefused(frame, facts)) {
+            facts.remove(refused.field());
+            refusals.add(refusalOf(refused));
         }
+        if (refusals.isEmpty()) {
+            return false;
+        }
+        refusal = String.join(" ", refusals);
+        return true;
     }
 
-    private void validateAnswers(StateDialogue.Frame frame) throws IOException {
-        for (var entry : facts.entrySet()) {
-            if (frame.facts().containsKey(entry.getKey()) && options.containsKey(entry.getKey())) {
-                validateAnswer(entry.getKey(), entry.getValue());
-            }
-        }
+    private String refusalOf(OfferedValues.Refused refused) {
+        return MessageCatalogue.format(locale, refused.allowed().isEmpty() ? "operator.config.value_not_possible"
+                                                : "operator.config.value_not_offered",
+                            Map.of("option", options.getOrDefault(refused.field(),
+                                                                    OPTION_PREFIX + refused.field().replace('_', '-')),
+                                                "value", TerminalSanitizer.sanitizeLine(refused.value()),
+                                                "allowed", refused.allowed().stream().map(TerminalSanitizer::sanitizeLine)
+                                                                    .collect(Collectors.joining(", "))));
     }
 
-    private void validateAnswer(String field, String value) throws IOException {
-        var allowed = allowedValues(field);
-        if (allowed != null && !allowed.contains(value)) {
-            var option = options.getOrDefault(field, OPTION_PREFIX + field.replace('_', '-'));
-            throw new OperatorRefusedException(MessageCatalogue.format(locale,
-                                "operator.config.value_not_offered",
-                                Map.of("option", option, "value", TerminalSanitizer.sanitizeLine(value),
-                                                    "allowed", String.join(", ", allowed))));
-        }
+    /**
+     * Proposes the values of the verb that the state takes, where another one was refused: they stand as
+     * what Enter records, and the operator sees them before it does.
+     *
+     * @param frame the state one of the verb's answers was refused at
+     * @return the same state with the other values as its proposal
+     */
+    private StateDialogue.Frame withGivenValues(StateDialogue.Frame frame) {
+        var proposed = new LinkedHashMap<>(frame.facts());
+        facts.forEach((field, value) -> OfferedValues.of(frame, field).stream()
+                            .filter(offered -> offered.equals(value) || offered.endsWith("." + value)).findFirst()
+                            .ifPresent(offered -> {
+                                proposed.put(field, offered);
+                                usedAnswers.add(field);
+                            }));
+        facts.keySet().stream().filter(field -> frame.facts().containsKey(field) && !usedAnswers.contains(field))
+                            .forEach(setAside::add);
+        return new StateDialogue.Frame(frame.stateId(), frame.kind(), frame.step(), frame.totalSteps(),
+                            frame.summary(), proposed, frame.links());
     }
 
-    private static @Nullable List<String> allowedValues(String field) {
-        return switch (field) {
-            case "interface" -> List.of("en", "de");
-            case "model" -> List.of("same", "en", "de");
-            case "landing" -> List.of("pull-request", "main", "files");
-            case "method" -> List.of("test-first", "tests-after");
-            case "asking" -> List.of("every-phase", "key-points", "questions-only");
-            case "posture" -> List.of("minimal", "standard", "full", "unset");
-            case "store", "current" -> StoreMove.STORES;
-            default -> null;
-        };
+    /** @return whether a role has no model and no answer of the verb gives it one: nothing accepts it then */
+    private boolean leavesRolesOpen(StateDialogue.Frame frame) {
+        return !OfferedValues.assignedRoles(facts).containsAll(RolesReview.openRoles(frame,
+                            role -> flags.confirm() && !OfferedValues.decides(facts, role)));
+    }
+
+    @Override
+    public @Nullable String refusal() {
+        return refusal;
     }
 
     /**
@@ -552,6 +657,28 @@ public final class AspectRunSource implements StateDialogue.Source {
             }
         }
         return answered;
+    }
+
+    private @Nullable String answerForKind(StateDialogue.Frame frame, String consentKind) {
+        return asksForAdviceToo(frame) ? answerForBoth(consentKind) : answerForConsent(consentKind);
+    }
+
+    private static boolean asksForAdviceToo(StateDialogue.Frame frame) {
+        return frame.links().stream().anyMatch(link -> NO_ADVICE.equals(link.id()));
+    }
+
+    /**
+     * Two consents in one state are two answers: the one that was given never stands for the advice, which
+     * costs tokens of a model.
+     */
+    private @Nullable String answerForBoth(String consentKind) {
+        var advised = consents.contains(MODEL_ADVICE);
+        if (!consents.contains(consentKind) || !advised && !flags.noAdvice()) {
+            return null;
+        }
+        usedAnswers.add(consentKind);
+        usedAnswers.add(MODEL_ADVICE);
+        return flags.noAdvice() ? NO_ADVICE : YES;
     }
 
     private @Nullable String answerForConsent(String consentKind) {
@@ -677,17 +804,10 @@ public final class AspectRunSource implements StateDialogue.Source {
     private StateDialogue.Frame send(String chosenLinkId, StateDialogue.@Nullable Frame answered,
                         Map<String, Object> values) throws IOException {
         gate.verifyAct();
-        var body = new LinkedHashMap<String, Object>();
-        if (answered != null) {
-            for (var entry : facts.entrySet()) {
-                if (answered.facts().containsKey(entry.getKey())) {
-                    body.put(entry.getKey(), entry.getValue());
-                }
-            }
-        }
-        body.putAll(values);
-        if (answered != null) {
-            answerProvidersAsOneList(body, answered);
+        var body = answerOf(answered, values);
+        if (answered != null && isOwnState(answered)) {
+            ownAnswer = Map.copyOf(body);
+            ownFacts = answered.facts();
         }
         if (STEP_OUT_LINK.equals(chosenLinkId)) {
             // The implicit link requires a reason; the client sends its own fixed text.
@@ -703,5 +823,33 @@ public final class AspectRunSource implements StateDialogue.Source {
         steppedOut = STEP_OUT_LINK.equals(chosenLinkId);
         speechAnswered |= lastStateId.startsWith(SPEECH_STATES) && !WITHOUT_RECORD.contains(chosenLinkId);
         return StateDialogue.fromJson(response.bodyText(), 1, false);
+    }
+
+    /**
+     * @param answered the state the answer belongs to, or {@code null} where it answers the state the runtime reports now
+     * @param values   the values that were typed
+     * @return the values that go with the link: those the verb was given and the state takes, and the typed ones
+     */
+    private Map<String, Object> answerOf(StateDialogue.@Nullable Frame answered, Map<String, Object> values) {
+        var body = new LinkedHashMap<String, Object>();
+        if (answered != null) {
+            for (var entry : facts.entrySet()) {
+                if (answered.facts().containsKey(entry.getKey())) {
+                    body.put(entry.getKey(), entry.getValue());
+                }
+            }
+        }
+        body.putAll(values);
+        if (answered != null) {
+            answerProvidersAsOneList(body, answered);
+            if (flags.confirm()) {
+                // The displayed change is confirmed as it stands: every departure is decided, none left open.
+                var decisions = RolesReview.decisions(answered, role -> OfferedValues.decides(facts, role));
+                if (!decisions.isEmpty()) {
+                    body.put(FIELD_DEPARTURES, decisions);
+                }
+            }
+        }
+        return body;
     }
 }

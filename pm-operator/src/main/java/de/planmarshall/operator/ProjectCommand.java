@@ -16,6 +16,7 @@ import java.io.StringReader;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
@@ -548,9 +549,15 @@ public final class ProjectCommand implements Callable<Integer> {
             var dialogue = new StateDialogue(source, out, locale,
                                 stateId -> new ChoicePrompt(startPrompt, stateId)).style(OperatorStyle.of(context));
             try {
-                if (step != null && !step.isBlank()) {
-                    dialogue.initialFrame(source.choose(step));
+                var opened = new ProjectSetupChange(source, out, locale, OperatorStyle.of(context),
+                                    projectId, text -> CommandWords.here(context, text, List.of(projectId)))
+                                    .open(step, stateId -> new ChoicePrompt(startPrompt, stateId)
+                                                        .style(OperatorStyle.of(context)), dialogue);
+                var ended = opened.exitCode();
+                if (ended != null) {
+                    return ended;
                 }
+                dialogue.initialFrame(Objects.requireNonNull(opened.frame()));
                 // A project setup that ends without reaching its final state did not complete: the
                 // exit-code table's 3, the same code the onboarding run leaves with.
                 return dialogue.run().isFinal() ? 0 : EXIT_NEEDS_INPUT;

@@ -3656,6 +3656,23 @@
                 "project": "pm-mcp-core",
                 "granted_at": "2026-10-15T11:05:00Z",
                 "channel": "Firefox"
+              },
+              {
+                "kind": "run_checkout_scripts",
+                "project": "pm-mcp-clients",
+                "granted_at": "2026-10-14T09:41:00Z",
+                "channel": "terminal",
+                "script_count": 2,
+                "scripts": [
+                  {
+                    "command": "./mvnw verify -Ppre-commit",
+                    "sha256": "4f1c2e9ab07d3358c6e1f0a92b7d84ce5a630f19d2b8c7e4410f6a3d9be2c571"
+                  },
+                  {
+                    "command": "./scripts/setup.sh --offline",
+                    "sha256": "b92d07c3e5f8416a0cd37e1b68fa249d73c05e8f1a6b4d92e7308cf5d14ab6e0"
+                  }
+                ]
               }
             ],
             "devices": [
@@ -4354,11 +4371,21 @@
             }
           },
           {
+            "id": "recheck",
+            "rel": "retry",
+            "method": "POST",
+            "href": "/api/v1/onboarding/harness/rescan"
+          },
+          {
             "id": "set",
             "rel": "submit",
             "method": "POST",
             "href": "/api/v1/onboarding/harness/set",
-            "preselected": true
+            "preselected": true,
+            "params": {
+              "harnesses": "list<text>",
+              "default": "text"
+            }
           }
         ]
       },
@@ -4367,6 +4394,11 @@
           "method": "POST",
           "href": "/api/v1/onboarding/settings",
           "next": "settings.choose"
+        },
+        "recheck": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/harness/rescan",
+          "next": "harness.choose@later"
         },
         "set": {
           "method": "POST",
@@ -4433,7 +4465,10 @@
             "rel": "submit",
             "method": "POST",
             "href": "/api/v1/onboarding/catalogue/set",
-            "preselected": true
+            "preselected": true,
+            "params": {
+              "models": "list<text>"
+            }
           }
         ]
       },
@@ -4531,7 +4566,10 @@
             "rel": "submit",
             "method": "POST",
             "href": "/api/v1/onboarding/roles/set",
-            "preselected": true
+            "preselected": true,
+            "params": {
+              "roles": "list<text>"
+            }
           }
         ]
       },
@@ -4704,7 +4742,10 @@
             "rel": "submit",
             "method": "POST",
             "href": "/api/v1/onboarding/roles/set",
-            "preselected": true
+            "preselected": true,
+            "params": {
+              "roles": "list<text>"
+            }
           }
         ]
       },
@@ -4957,7 +4998,10 @@
             "rel": "submit",
             "method": "POST",
             "href": "/api/v1/onboarding/store/set",
-            "preselected": true
+            "preselected": true,
+            "params": {
+              "current": "enum[os|file]"
+            }
           }
         ]
       },
@@ -5192,7 +5236,25 @@
             {
               "provider": "github",
               "name": "GitHub",
-              "ready": true
+              "variant": "gh",
+              "ready": true,
+              "verification": {"at": "2026-10-19T08:24:00Z", "ready": true},
+              "checks": [
+                  {"check": "reachable", "result": "ok", "host": "github.com"},
+                  {"check": "token", "result": "ok", "account": "oliver-wolff", "token_kind": "fine-grained"},
+                  {"check": "permissions", "result": "ok", "granted": "contents, pull requests, checks (read and write)"},
+                  {"check": "cli", "result": "ok", "version": "gh 2.71"}
+              ]
+            },
+            {
+              "provider": "sonar",
+              "name": "SonarCloud",
+              "ready": true,
+              "verification": {"at": "2026-10-19T08:24:00Z", "ready": true},
+              "checks": [
+                  {"check": "reachable", "result": "ok", "host": "sonarcloud.io"},
+                  {"check": "token", "result": "ok", "account": "oliver-wolff", "token_kind": "user token"}
+              ]
             }
           ],
           "plans": "fix-relay"
@@ -5287,7 +5349,10 @@
             "rel": "submit",
             "method": "POST",
             "href": "/api/v1/onboarding/providers/set",
-            "preselected": true
+            "preselected": true,
+            "params": {
+              "providers": "list<text>", "verify": "enum[true|false]"
+            }
           }
         ]
       },
@@ -5337,7 +5402,13 @@
             "rel": "submit",
             "method": "POST",
             "href": "/api/v1/onboarding/defaults/set",
-            "preselected": true
+            "preselected": true,
+            "params": {
+              "landing": "text",
+              "method": "text",
+              "asking": "text",
+              "posture": "text?"
+            }
           }
         ]
       },

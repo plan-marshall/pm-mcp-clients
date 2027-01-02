@@ -1138,14 +1138,7 @@ public final class AnswerCommand implements Callable<Integer>, ChecksItsLine {
     private String promptRow(LineReader reader, Map<String, String> environment, String prompt) {
         var row = AsciiOutput.text(environment, TerminalSanitizer.sanitizeLine(prompt));
         var wrapped = PromptWrap.betweenKeys(row, reader.getTerminal().getColumns());
-        // The primary act carries the weight: what Enter takes, up to and with its key.
-        var enter = wrapped.indexOf(ENTER_MARK);
-        if (enter < 0) {
-            return wrapped;
-        }
-        var end = enter + ENTER_MARK.length();
-        return OperatorStyle.of(context, reader.getTerminal())
-                            .paint(Style.Role.PLACE, wrapped.substring(0, end)) + wrapped.substring(end);
+        return PromptWrap.weighted(wrapped, OperatorStyle.of(context, reader.getTerminal()));
     }
 
     private record DialogueSession(RuntimeClient runtime, PrintWriter out, LineReader reader, String locale,

@@ -139,7 +139,7 @@ class CatalogueReferenceTest {
 
     private static Set<String> composedKeys() throws IOException {
         var keys = new TreeSet<String>();
-        settingsStates().forEach(state -> keys.add("onboard." + state + ".title"));
+        settingsStates().forEach(state -> keys.addAll(List.of("onboard." + state + ".title", "onboard." + state + ".explain")));
         PlanSettingsDialogue.GROUPS.forEach(group -> keys.add(PlanSettingsDialogue.PREFIX + group));
         for (var mode : DocumentsMode.values()) {
             keys.add("onboard.settings.documents." + mode.wireValue());

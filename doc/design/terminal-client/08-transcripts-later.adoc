@@ -24,14 +24,16 @@ The first two run a verb as one shell command, as a script does, and so do `conf
 
 [source,text]
 ----
-$ pm-operator config plan-defaults --landing pull-request --yes
-Plans · How should plans run on this machine?
-  ✓ Landing   Branch and Pull Request   (--landing pull-request)
-  ✓ Method    Test first                (kept)
-  ✓ Asking    At the key points         (kept)
-    ✓  Branch and Pull Request: GitHub is available
+$ pm-operator config plan-defaults --landing main --yes
+Machine settings
+  ✓ Asking    Ask at key points   machine
+  ✓ Landing   main                machine   (--landing main)
+  ✓ Method    Test first          machine
 ✓ Plan defaults recorded
 ----
+
+* Each setting of the aspect stands once, by its label, its value now and the level it comes from, and the one a run was given names its argument; the last line says what was recorded (`operator.config.aspect_done.<aspect>`). A role that was set is named with its new assignment and the one it replaces.
+* *A value the state does not offer* (an unknown model, role, provider, harness, language, landing or token kind) is refused and never sent; the steps before it, such as opening the aspect, may have been sent already. One line names the argument, the value and the values the state offers (`--landing does not take x; it takes pull-request, main, files.`, `operator.config.value_not_offered`). The model language is `same` or any language tag (`es-419`), also one without a language pack. An option that takes one value takes no list of them. Every refused option is named. The state then asks, with the other single values it lists as its proposal; an option it cannot show that way, and a `--yes` the state asked in spite of, are named at the end as not used (`operator.config.argument_set_aside`). A role that `config roles` puts back and that then has no model is asked for, with its departure rejected as the proposal. A role that `--set` assigns while another one has no model stands above the prompt as changed and is sent with the answer; a `--reset` of a role without a departure, and a `--reset-all` or `--defaults` beside such a role, are named as not used. With `--no-input` the run ends with exit code `3`.
 
 [#t-config-no-input]
 === Stopped at a Choice (`--no-input`)
@@ -46,9 +48,9 @@ $ echo $?
 $ pm-operator config harnesses --add codex --consent scan_harnesses --no-icons --consent probe_harness_login --no-input
   ✓  Looking for harnesses: 3 found
   –  Icons: no   (--no-icons)
-  ✓  Harnesses   Claude Code (default), Codex 0.32.0, OpenCode   (--add codex)
+  ✓  Harnesses   Claude Code (default), Codex 0.40.0, OpenCode   (--add codex)
   Codex
-    ✓  version 0.32.0 is supported (0.32 – 0.x)
+    ✓  version 0.40.0 is supported (0.32 – 0.x)
     ✓  logged in
 Harnesses · Enrol 3 harnesses
 Needs a choice: --yes
@@ -69,24 +71,23 @@ pm › config harnesses
   ✓  Looking for harnesses: 3 found
   ✓ Consent remembered: fetch the icons of the harnesses
   ✓ Icons fetched: 1
-Harnesses · Choose the harnesses to enrol
-    1) [x] Claude Code   2.4.1   ~/.local/bin/claude         ✓ supported   ★ default
-                                 tokens complete
-    2) [ ] Codex         0.32.0  /opt/homebrew/bin/codex     ✓ supported   new since the last run
-                                 tokens not reported
-    3) [x] OpenCode      —       /opt/homebrew/bin/opencode  missing: not found any more
-           used by 8 roles; reassign them first: pm-operator config roles
-
-Keep as it is? [Enter]   toggle: 1-3   d) set the default   a) add …   l) look again   q) leave   ?   › 3
-  3 cannot be removed: used by 8 roles; reassign them first: pm-operator config roles
-Keep as it is? [Enter]   toggle: 1-3   d) set the default   a) add …   l) look again   q) leave   ?   › 2 d
-    2) [x] Codex         0.32.0  /opt/homebrew/bin/codex     ✓ supported   new since the last run ✎
-  default   1) Claude Code ←   2) Codex   q) leave   ?   › 2
-    2) [x] Codex         0.32.0  /opt/homebrew/bin/codex     ✓ supported   ★ default ✎
-Check 1 harness, Codex the default? [Enter]   toggle: 1-3   d) set the default   a) add …   l) look again   q) leave   ?   › ⏎
+Harnesses · Change the harnesses again
+  Found harnesses
+  1) [x] Claude Code   Version 2.4.1   Path ~/.local/bin/claude   ✓ supported
+  ✓ can run workers   Tokens: complete
+  2) [x] OpenCode   Version 1.9.0   Path /opt/homebrew/bin/opencode   ✓
+  supported   ✓ can run workers   Tokens: complete
+  3) [ ] Codex   Version 0.40.0   Path /opt/homebrew/bin/codex   ✓ supported
+  ✓ can run workers   Tokens: not reported
+  default   4) Claude Code ←   5) OpenCode   6) Codex
+Record this choice? [Enter]   change: 1-6   b) back to the settings
+l) check again   q) leave   ?   › 3 6
+  …
+Record this choice? [Enter]   change: 1-6   b) back to the settings
+l) check again   q) leave   ?   › ⏎
   ✓ Consent remembered: check whether a harness is logged in
   Codex
-    ✓  version 0.32.0 is supported (0.32 – 0.x)
+    ✓  version 0.40.0 is supported (0.32 – 0.x)
     ✓  logged in
 Harnesses · Enrol 1 harness
     Codex   ★ default   new since the last run
@@ -94,11 +95,11 @@ Harnesses · Enrol 1 harness
       Tokens    not reported: its tasks are counted as not measured
       …
 Enrol 1 harness, Codex the default? [Enter]   b) back   q) leave   ?   › ⏎
-✓ 1 harness enrolled: Codex 0.32.0 (default)
+✓ 1 harness enrolled: Codex 0.40.0 (default)
   Codex has no model allowed yet: run ④ Models.
 ----
 
-* The proposal is the current state: every enrolled harness found is ticked, the default as recorded. A harness found that is not enrolled is offered unticked, marked `new since the last run`; ticking it adds it. An enrolled one no longer found is unticked and marked missing: it is offered for removal, and unticking an enrolled one found removes it too; `harness.confirm` lists it as `Remove OpenCode: its enrolment is deleted`. With nothing changed the prompt is `Keep as it is?`, and `Enter` ends the run without a change.
+* The proposal is the current state: every enrolled harness found is ticked, the default as recorded. A harness found that is not enrolled is offered unticked, marked `new since the last run`; ticking it adds it. An enrolled one no longer found is unticked and marked missing: it is offered for removal, and unticking an enrolled one found removes it too (`--remove` of the recorded default is refused unless `--default` names another one); `harness.confirm` lists it as `Remove OpenCode: its enrolment is deleted`. With nothing changed the prompt is `Keep as it is?`, and `Enter` ends the run without a change.
 * A harness that roles use cannot be removed, neither unticked nor as missing: it stays ticked, with the roles and the verb that reassigns them (link:../../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-6[UC-ONB-6]); its default mark can still move. The default harness cannot be removed before another is chosen as the default: unticking it says so (`operator.config.harnesses.default_locked`, xref:23-texts-settings.adoc#texts-settings[Texts]) and leaves it ticked.
 * The check and the confirmation cover the harnesses that change: a new one, and an enrolled one whose version or digest changed (`was 2.3.0: checked and enrolled again`). An unchanged one keeps its enrolment.
 * A new harness has no allowed model until `config models` runs; a removed one's allowed models go with it. A new default moves the steward of later advice to it (xref:07-transcripts-steps-4-7.adoc#t-roles-steward[Ask the Steward]); the roles keep their harnesses.
@@ -214,11 +215,11 @@ Withdraw "check whether a harness is logged in"?
   Asked again in [3/8] Harnesses, the next time its action runs. Nothing
   recorded with it changes.
 Withdraw? [Enter]   k) keep it   q) leave   ?   › ⏎
-✓ 1 consent withdrawn; it is asked again the next time.
+✓ 1 consent withdrawn.
 1-6) withdraw   q) leave   ?   ›
 ----
 
-* One entry per remembered consent: the title of its kind (`common.consent.kind.<kind>`) and the kind; below it the project for a kind of a project (`inspect_checkout`, `run_checkout_scripts`, `model_cost`), for `run_checkout_scripts` the number of scripts it covers, when it was given, and where: `terminal`, or the label of the paired device that gave it in the web app. `?5` lists each script of the consent with its arguments and digest.
+* One entry per remembered consent: the title of its kind (`common.consent.kind.<kind>`) and the kind; below it the project for a kind of a project (`inspect_checkout`, `run_checkout_scripts`, `model_cost`), for `run_checkout_scripts` the number of scripts it covers, when it was given, and where: `terminal`, or the label of the paired device that gave it in the web app. `?5` lists each script of the consent with its command, its arguments and its whole digest (`scripts` of the consent).
 * A number opens `settings.withdraw` for that consent: where it will be asked again, `Enter` withdraws it (`settings.remove-consent`), `k` keeps it. Several numbers are asked in turn. Withdrawing is audited with the channel `cli`.
 * *The withdrawal is the entry's*, never the kind's: it is sent to the entry by its id (`DELETE /api/v1/machine/consents/{consent_id}`, link:../shared/consents.adoc#remembered[Consents, The Remembered Consents]), so the same kind remembered for another project stays in the list, and nothing says that a withdrawal holds for the whole machine. For an entry of a project whose kind a setup asks, the question names where it is asked again by that project: `Asked again in the setup of pm-mcp-core, the next time its action runs.` (`operator.consents.step.project_named`); the kit consents (`update_kit_skill`, `update_kit_server`, `update_project_skill`, `check_kit_updates`) and `install_release` name their own step, and the title of `update_project_skill` names its project; a consent to updates and a kind this client does not know name no place, with or without a project (`operator.consents.step.update_kit_skill`, `.update_kit_server`, `.update_project_skill`, `.check_kit_updates`, `.install_release`). A withdrawal the runtime refuses, an entry that is gone meanwhile among them, ends with the runtime's reason, and nothing says that it was withdrawn.
 * *`config consents --withdraw <kind>`* withdraws the entry of that kind without the list's prompt. With entries of several projects it asks first, `2 consents of the kind inspect_checkout are remembered. Which one?` (`operator.consents.which`), above those entries, and a number chooses one; leaving the question withdraws none. `--yes` confirms the withdrawal of an entry and chooses none, so with several entries the question is still asked. Under `--no-input` nothing is asked: with several entries the entries are printed with `Needs a choice: which of these consents to withdraw` (`operator.consents.needs_choice`), nothing is sent and the exit code is `3`, with `--yes` too. The kind is named as the list shows it. A kind that is not remembered, also where none is, is refused with the kind as typed, and one that fits several remembered kinds only in another case with those kinds (exit code `1`); a blank kind is a wrong line (exit code `2`).
@@ -232,12 +233,15 @@ Withdraw? [Enter]   k) keep it   q) leave   ?   › ⏎
 [source,text]
 ----
 pm › config documents
-Documents · How should documents be taken into a plan?
+How documents are taken into a plan
   1) Copy              they stay where they are; the copy is not kept in step
   2) Move              they leave where they are
   3) Ask each time ←   the default; Copy is preselected when asked
-
 Keep as it is? [Enter]   1-3   q) leave   ?   › 1
+How documents are taken into a plan
+  1) Copy ✎            they stay where they are; the copy is not kept in step
+  2) Move              they leave where they are
+  3) Ask each time ←   the default; Copy is preselected when asked
 Copy from now on? [Enter]   b) back   q) leave   ?   › ⏎
 ✓ Documents are copied into a plan; the start no longer asks.
 ----
