@@ -89,12 +89,13 @@ final class RouteNode {
     }
 
     /**
-     * A task that several entries hold stands once: in the step at work, else in the first one that holds it,
-     * and in the phase itself only where no step does.
+     * A task that several entries hold stands once: in the step at work, else in one that failed, else in the first one
+     * that holds it, and in the phase itself only where no step does.
      */
     private void dropRepeated(Set<String> seen) {
         heldTasks = !leaves.isEmpty();
-        steps.stream().filter(RouteNode::inPlan).sorted(Comparator.comparing(step -> !step.active()))
+        // A step that failed is over where another one is at work, which is where the plan is.
+        steps.stream().filter(RouteNode::inPlan).sorted(Comparator.comparingInt(step -> Math.min(rank(step.state), rank(NodeState.DONE))))
                             .forEach(step -> step.dropRepeated(seen));
         leaves.removeIf(task -> isTask(task) && !seen.add(task.taskId()));
     }
@@ -123,8 +124,9 @@ final class RouteNode {
                 leaves.add(task);
             }
         }
-        if (node.leafJob() != null) {
-            jobs.add(new Job(node.nodeId(), node.leafJob()));
+        var job = node.leafJob();
+        if (job != null) {
+            jobs.add(new Job(node.nodeId(), job));
         }
         // Two steps of one entry that share a name are two steps; a step of another entry is the same one.
         var before = List.copyOf(steps);

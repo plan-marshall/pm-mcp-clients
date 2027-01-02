@@ -340,11 +340,12 @@ class PlanViewLevelTest {
                                 () -> assertEquals(1, ids(view).stream().filter("task:TASK-004"::equals).count(), ids(view).toString()));
         }
 
-        @Test
+        @ParameterizedTest(name = "the other step is {0}")
+        @ValueSource(strings = {"done", "failed"})
         @DisplayName("a task two steps hold stands in the step at work, and the other one still only holds tasks")
-        void taskOfTwoSteps() throws Exception {
+        void taskOfTwoSteps(String state) throws Exception {
             var view = view(TREE.replace("{\"node_id\": \"execute.envelope\"", "{\"node_id\": \"execute.repair\", \"title\": \"Repair\","
-                                + " \"kind\": \"tasks\", \"state\": \"done\", \"run_count\": 1, \"current_run\": 1, \"duration_seconds\": 60,"
+                                + " \"kind\": \"tasks\", \"state\": \"" + state + "\", \"run_count\": 1, \"current_run\": 1, \"duration_seconds\": 60,"
                                 + " \"leaf_tasks\": [{\"task_id\": \"TASK-004\", \"role\": \"tester\", \"harness\": \"opencode\","
                                 + " \"model\": \"deepseek\", \"attempt\": 2, \"status\": \"running\", \"duration_seconds\": 360,"
                                 + " \"tokens_so_far\": 48000}]}, {\"node_id\": \"execute.envelope\""));

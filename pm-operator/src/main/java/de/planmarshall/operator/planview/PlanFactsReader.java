@@ -14,11 +14,13 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import lombok.experimental.UtilityClass;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.control.HoldRecord;
 import de.planmarshall.api.control.WorkActions;
+import de.planmarshall.api.decision.DecisionRoutes;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.message.MessageCatalogue;
@@ -121,21 +123,25 @@ public class PlanFactsReader {
     private static @Nullable Asked asked(String planId, List<NeedsOperatorItem> needs, String locale) {
         for (var item : needs) {
             if (item.plan() != null && planId.equals(item.plan().id())) {
-                return askedIn(item, locale);
+                return askedIn(item, OverviewFormatting.sharedDecisionIds(needs), locale);
             }
         }
         return null;
     }
 
-    private static Asked askedIn(NeedsOperatorItem item, String locale) {
+    private static Asked askedIn(NeedsOperatorItem item, Set<String> sharedIds, String locale) {
         var kind = item.kind() == NeedsOperatorKind.DECISION ? Asked.What.DECISION : Asked.What.OTHER;
         var what = item.title() == null || item.title().isBlank()
                             ? OverviewFormatting.formatNeedsItemKind(item.kind(), locale)
                             : PlanViewFormatting.clean(item.title());
-        var id = PlanViewFormatting.clean(OverviewFormatting.printedId(item));
+        var printedId = OverviewFormatting.printedId(item);
+        var id = PlanViewFormatting.clean(printedId);
+        // By the id alone where no other item has it, as in the list of needs (04-console.adoc#pushed).
+        var command = sharedIds.contains(printedId) ? OverviewFormatting.commandLine(OverviewFormatting.needsItemCommand(item))
+                            : OverviewFormatting.formatNeedsItemCommand(item);
         return id.isEmpty() ? new Asked(kind, what, "", item.since())
                             : new Asked(kind, id + " " + what,
-                            PlanViewFormatting.clean(OverviewFormatting.formatNeedsItemCommand(item)), item.since());
+                            PlanViewFormatting.clean(command), item.since());
     }
 
     /** The question the plan's own wait names, where the list of what needs the operator does not have it. */
@@ -145,14 +151,22 @@ public class PlanFactsReader {
         }
         for (var wait : resource.time().now().waits()) {
             var subject = wait.subject();
-            if (subject != null && subject.knownKind() == WaitSubjectKind.DECISION && subject.address() != null) {
-                var id = PlanViewFormatting.clean(subject.address().substring(subject.address().lastIndexOf('/') + 1));
+            var address = subject == null ? null : subject.address();
+            if (address != null && subject.knownKind() == WaitSubjectKind.DECISION) {
+                var id = PlanViewFormatting.clean(address.substring(address.lastIndexOf('/') + 1));
                 var label = PlanViewFormatting.clean(subject.label());
                 return new Asked(Asked.What.DECISION, label.startsWith(id) ? label : (id + " " + label).strip(),
-                                    OverviewFormatting.commandLine(List.of("answer", id)), wait.since());
+                                    answering(address, id), wait.since());
             }
         }
         return null;
+    }
+
+    /** The list does not have the question, so nothing says whether its id is unique: the scope that asked stands before it. */
+    private static String answering(String path, String id) {
+        var address = DecisionRoutes.addressIn(path);
+        return PlanViewFormatting.clean(OverviewFormatting.commandLine(List.of("answer",
+                            address == null ? id : address.scopeId() + "/" + address.questionId())));
     }
 
     /** A plan is pausing as soon as one of the answers says so (CR2-108). */

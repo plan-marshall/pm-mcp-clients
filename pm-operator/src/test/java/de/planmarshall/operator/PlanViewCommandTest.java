@@ -202,6 +202,21 @@ class PlanViewCommandTest {
     }
 
     @Test
+    @DisplayName("a question whose id a later page has too is answered by its address")
+    void sharedIdOnALaterPage() throws Exception {
+        needs = List.of(new NeedsOperatorPage(1, 2, false, true, 2, List.of(need(planId, "Q-014", "own"))).toJson(),
+                            new NeedsOperatorPage(2, 2, true, false, 2, List.of(need("other-plan", "Q-014", "other"))).toJson());
+        phaseState = "waiting_for_you";
+        serveFixRelay();
+
+        int code = execute("plan", "fix-relay");
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(out.toString().contains("answer fix-relay/Q-014"), out.toString()));
+    }
+
+    @Test
     @DisplayName("a further page of the needs that cannot be read leaves the need out, and the plan is printed")
     void unreadableLaterPage() throws Exception {
         needs = List.of(new NeedsOperatorPage(1, 2, false, true, 2, List.of(need("other-plan", "Q-001", "other"))).toJson());

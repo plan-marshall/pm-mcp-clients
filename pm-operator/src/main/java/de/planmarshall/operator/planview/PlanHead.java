@@ -120,8 +120,9 @@ record PlanHead(RouteSign sign, String state, String time, String command, List<
 
         /** The part of the time the present second counts for. */
         private TimeGroup groupOf(StateSentence sentence, @Nullable OpenWait wait) {
-            if (wait != null && wait.knownGroup() != null && sentence.timeFrom() == StateSentence.TimeFrom.WAIT) {
-                return wait.knownGroup();
+            var known = wait == null ? null : wait.knownGroup();
+            if (known != null && sentence.timeFrom() == StateSentence.TimeFrom.WAIT) {
+                return known;
             }
             return switch (sentence.key()) {
                 case "common.time.state.held", "common.time.state.decision", "common.time.now.operator",
@@ -229,6 +230,11 @@ record PlanHead(RouteSign sign, String state, String time, String command, List<
             return lines;
         }
 
+        private String stepWords() {
+            var step = route.stepName();
+            return step == null ? "" : step;
+        }
+
         private String what(TimeGroup group) {
             var waits = waitsOf(group);
             return switch (group) {
@@ -237,11 +243,10 @@ record PlanHead(RouteSign sign, String state, String time, String command, List<
                 case BUILD -> waits.isEmpty() ? "" : capital(PlanWaits.name(locale, waits.getFirst(), facts));
                 case MODELS -> {
                     var task = route.runningTask();
-                    var step = route.stepName();
                     yield task != null ? PlanViewFormatting.clean(task.taskId()) + " " + PlanViewFormatting.clean(task.role())
-                                        : Objects.requireNonNullElse(step, "");
+                                        : stepWords();
                 }
-                case RUNTIME -> Objects.requireNonNullElse(route.stepName(), "");
+                case RUNTIME -> stepWords();
                 case OPERATOR, PAUSED, ASLEEP -> "";
             };
         }

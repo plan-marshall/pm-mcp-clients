@@ -385,28 +385,29 @@ public final class PlanCommand implements Callable<Integer> {
     private void printPlan(PrintWriter out, RuntimeClient runtime, ProcessTree tree) {
         var locale = context.clientEnvironment().locale();
         var facts = PlanFactsReader.read(runtime::send,
-                            held -> new WorkActionsClient(context).hold(runtime, KIND, held), tree, needs(runtime, tree.planId()), locale,
+                            held -> new WorkActionsClient(context).hold(runtime, KIND, held), tree, needs(runtime), locale,
                             context.clock().instant());
         new PlanPrint(context, tree, facts, all, depth, tokens, components).print(out);
     }
 
-    /** What needs the operator in the plan, from the first page that names it; a runtime that does not say it leaves it out. */
-    private static List<NeedsOperatorItem> needs(RuntimeClient runtime, String planId) {
+    /** All that needs the operator, as far as the runtime says it: only the whole list tells which ids are unique. */
+    private static List<NeedsOperatorItem> needs(RuntimeClient runtime) {
+        var items = new ArrayList<NeedsOperatorItem>();
         try {
             for (int number = 1; ; number++) {
                 var path = number == 1 ? MachineApiPaths.NEEDS_OPERATOR : MachineApiPaths.NEEDS_OPERATOR + "?page=" + number;
                 var response = runtime.send(HttpRequest.get(path));
                 if (response.status() != 200) {
-                    return List.of();
+                    return items;
                 }
                 var page = NeedsOperatorPage.fromJson(response.bodyText());
-                var own = page.items().stream().filter(item -> item.plan() != null && planId.equals(item.plan().id())).toList();
-                if (!own.isEmpty() || !page.hasOlder() || page.items().isEmpty() || number >= page.totalPages()) {
-                    return own;
+                items.addAll(page.items());
+                if (!page.hasOlder() || page.items().isEmpty() || number >= page.totalPages()) {
+                    return items;
                 }
             }
         } catch (IOException | IllegalArgumentException _) {
-            return List.of();
+            return items;
         }
     }
 

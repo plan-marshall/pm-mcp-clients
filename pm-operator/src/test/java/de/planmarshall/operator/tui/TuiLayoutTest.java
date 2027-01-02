@@ -1040,9 +1040,9 @@ class TuiLayoutTest {
         @ValueSource(booleans = {false, true})
         @DisplayName("a number the cut leaves the beginning of is no link to another one")
         void cutNumberIsNoLink(boolean ascii) {
-            var layout = new TuiLayout("en", ascii);
+            var drawing = new TuiLayout("en", ascii);
 
-            var links = IntStream.range(50, 80).boxed().flatMap(before -> layout.frame(screen(null,
+            var links = IntStream.range(50, 80).boxed().flatMap(before -> drawing.frame(screen(null,
                                 List.of(TuiRow.openable("r", "x".repeat(before) + " #412 and more", null).linked(new TuiLink("#41", url))), 0),
                                 80, 20).links().stream()).toList();
 

@@ -126,6 +126,18 @@ class PlanFactsReaderTest {
                             () -> assertNull(read("waiting_for_you", null, other).asked()));
     }
 
+    @Test
+    @DisplayName("a question whose id another plan's has too is answered by its address, and keeps the short id in its text")
+    void decisionOfASharedId() throws Exception {
+        var question = Generators.letterStrings(8, 16).next();
+
+        var asked = read("waiting_for_you", null, need(planId + "-2", "Q-014", question), need(planId, "Q-014", question)).asked();
+
+        assertAll(
+                            () -> assertEquals("Q-014 " + question, asked.text()),
+                            () -> assertEquals("answer " + planId + "/Q-014", asked.command()));
+    }
+
     private static NeedsOperatorItem need(String plan, String id, String title) {
         return new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/plans/" + plan + "/decisions/" + id, null, null,
                             new WorkLocation(plan, plan, null), NOW, "plan", title, null);
@@ -138,7 +150,7 @@ class PlanFactsReaderTest {
         servePlan(waiting("decision", ",\"subject\":{\"kind\":\"decision\",\"address\":\"/api/v1/plans/" + planId
                             + "/decisions/Q-014\",\"label\":\"" + question + "\"}"));
 
-        assertEquals(new PlanFacts.Asked(PlanFacts.Asked.What.DECISION, "Q-014 " + question, "answer Q-014",
+        assertEquals(new PlanFacts.Asked(PlanFacts.Asked.What.DECISION, "Q-014 " + question, "answer " + planId + "/Q-014",
                             Instant.parse("2026-10-20T11:30:00Z")), read("waiting_for_you", null).asked());
     }
 
