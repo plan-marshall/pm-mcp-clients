@@ -452,7 +452,7 @@ class OverviewWaitsKeysTest {
             open(OverviewFullScreenApp.InitialSelection.plan(plan));
             var printed = new StringWriter();
             app.dialogueOutput(new PrintWriter(printed, true));
-            app.stack().select(rowNaming("phase execute"));
+            app.stack().select(rowNaming("execute"));
             reads.clear();
 
             var open = keys.handle(TuiKeyAction.OPEN);
@@ -480,7 +480,7 @@ class OverviewWaitsKeysTest {
             bodyOf.put("/api/v1/plans/" + plan + "/decisions", "[{\"id\":\"" + id + "\"}]");
             open(OverviewFullScreenApp.InitialSelection.plan(plan));
             app.dialogueOutput(new PrintWriter(new StringWriter(), true));
-            app.stack().select(rowNaming("phase execute"));
+            app.stack().select(rowNaming("execute"));
             keys.handle(TuiKeyAction.OPEN);
             var whole = app.buildScreen().status();
             var printed = new StringWriter();
@@ -488,7 +488,7 @@ class OverviewWaitsKeysTest {
             terminalSize.put("COLUMNS", String.valueOf(columns));
             open(OverviewFullScreenApp.InitialSelection.plan(plan));
             app.dialogueOutput(AsciiOutput.of(new PrintWriter(printed, true), fixture.environment(), () -> columns));
-            app.stack().select(rowNaming("phase execute"));
+            app.stack().select(rowNaming("execute"));
 
             keys.handle(TuiKeyAction.OPEN);
 
@@ -511,7 +511,7 @@ class OverviewWaitsKeysTest {
             open(OverviewFullScreenApp.InitialSelection.plan(plan));
             var printed = new StringWriter();
             app.dialogueOutput(new PrintWriter(printed, true));
-            app.stack().select(rowNaming("phase execute"));
+            app.stack().select(rowNaming("execute"));
 
             keys.handle(TuiKeyAction.OPEN);
 

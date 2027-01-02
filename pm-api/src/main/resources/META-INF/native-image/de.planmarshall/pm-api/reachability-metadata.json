@@ -7,6 +7,9 @@
       "glob": "profiles/*.json"
     },
     {
+      "glob": "route/*.json"
+    },
+    {
       "glob": "META-INF/pm-api/profiles.index"
     }
   ],

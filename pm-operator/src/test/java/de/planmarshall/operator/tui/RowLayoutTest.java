@@ -430,4 +430,20 @@ class RowLayoutTest {
                             () -> assertEquals(Style.Role.PLACE, roleOf(drawn, id)),
                             () -> assertEquals(Style.Role.MUTED, roleOf(drawn, facts)));
     }
+
+    @Test
+    @DisplayName("the time of a row of the route stands at the right end and is never cut; the text gives way")
+    void timeStandsAtTheRightEnd() {
+        var title = Generators.letterStrings(70, 90).next();
+        var time = Generators.integers(1, 59).next() + " min";
+        var cut = RowLayout.builder().title(title).time(time).build().compose(60, false).stream()
+                            .map(TuiSegment::text).collect(Collectors.joining());
+        var whole = RowLayout.builder().title("init").facts("2 of 3 tasks").time("").build().compose(60, false).stream()
+                            .map(TuiSegment::text).collect(Collectors.joining());
+
+        assertAll(
+                            () -> assertEquals(60, TuiLayout.displayWidth(cut), cut),
+                            () -> assertTrue(cut.endsWith("\u2026  " + time), cut),
+                            () -> assertEquals("init  2 of 3 tasks", whole.stripTrailing()));
+    }
 }

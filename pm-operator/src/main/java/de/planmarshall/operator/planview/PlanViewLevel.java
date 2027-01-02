@@ -9,38 +9,42 @@
  */
 package de.planmarshall.operator.planview;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
-import de.planmarshall.api.display.Display;
 import de.planmarshall.api.message.MessageCatalogue;
-import de.planmarshall.api.process.LeafJob;
 import de.planmarshall.api.process.LeafTask;
 import de.planmarshall.api.process.NodeState;
+import de.planmarshall.api.process.ProcessEnded;
 import de.planmarshall.api.process.ProcessNode;
 import de.planmarshall.api.process.ProcessTree;
-import de.planmarshall.api.report.TokenFormat;
+import de.planmarshall.api.process.RouteFolds;
 import de.planmarshall.operator.ChatRevisionText;
+import de.planmarshall.operator.planview.PlanRoute.Kind;
+import de.planmarshall.operator.planview.PlanRoute.Part;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.RowLayout;
-import de.planmarshall.operator.tui.Style;
+import de.planmarshall.operator.tui.TuiHead;
+import de.planmarshall.operator.tui.TuiLayout;
+import de.planmarshall.operator.tui.TuiLink;
 import de.planmarshall.operator.tui.TuiRow;
+import de.planmarshall.operator.tui.TuiSegment;
 
 /**
- * Level 3 of the full-screen view: one plan's process as a tree that opens and closes
- * ({@code doc/design/terminal-client/16-plan-view.adoc#full-screen-tree}).
+ * The view of one plan in the full-screen overview: its head, which stays, and below it its route or all
+ * steps of its process ({@code 16-plan-view.adoc#full-screen}).
  *
- * <p>The tree opens down to the plan's current position and keeps the selection anchored on its
- * node id while the runtime advances. Every text of the runtime is sanitized here, before it
- * becomes a row: the renderer draws cells and never interprets what the runtime sent.
+ * <p>What is open at first says {@link PlanRoute}. What the operator opened or folded since stays as they
+ * left it while the runtime goes on; a fold over the place where the plan is ends only when the plan moves
+ * into another part. Every text of the runtime is sanitized before it becomes a row: the renderer draws
+ * cells and never interprets what the runtime sent.
  */
 public final class PlanViewLevel {
 
@@ -48,113 +52,57 @@ public final class PlanViewLevel {
     public static final String NODE_PREFIX = "node:";
     /** Prefix of the row id of a leaf task. */
     public static final String TASK_PREFIX = "task:";
-    /** The row id of the plan's line. */
-    public static final String SUMMARY_ROW_ID = "summary:plan";
-    /** The row id of the tokens-so-far line. */
-    public static final String TOKENS_ROW_ID = "summary:tokens";
-    /** The row id of the change-so-far line. */
-    public static final String CHANGE_ROW_ID = "summary:change";
-    /** The row id of the queued revision's line. */
-    public static final String REVISION_ROW_ID = "summary:revision";
+    /** The row that opens all steps of the process. */
+    public static final String ALL_STEPS_ROW_ID = PlanRoute.ALL_STEPS_ID;
 
-    private static final String DETAIL_PREFIX = "detail:";
     private static final String TOKENS_PREFIX = "tokens:";
-    private static final String EXPANDED_MARKER = Glyphs.EXPANDED + " ";
-    private static final String COLLAPSED = Glyphs.COLLAPSED + " ";
-    private static final String NO_CHILDREN = "  ";
-    private static final String KIND_PHASE = "phase";
-    private static final String KIND_SUB_WORKFLOW = "sub_workflow";
-    private static final String ARG_TOTAL = "total";
-    private static final String ARG_DONE = "done";
-    private static final String ARG_PHASE = "phase";
-    private static final String STATUS_DONE = "done";
-    private static final String STATUS_SUBMITTED = "submitted";
-    private static final String STATUS_FAILED = "failed";
-    private static final String OUTCOME_SUCCESS = "success";
-    private static final String OUTCOME_FAILURE = "failure";
-    private static final String DETAIL_INDENT = "    ";
+    private static final String EMPTY_ID = "plan:empty";
     private static final String CHILD_INDENT = "  ";
+    private static final String DETAIL_INDENT = "      ";
+    private static final String STATUS_FAILED = "failed";
 
     /**
-     * The facts of an ended plan that the process resource does not carry.
+     * How a plan ended, as the list it was opened from knows it.
      *
      * @param outcome the terminal outcome ({@code merged}, {@code cancelled}, ...)
      * @param reason  the reason given for the end, or {@code null}
-     * @param when    the rendered time of the end, or {@code null}
+     * @param endedAt when it ended, or {@code null}
      */
-    public record EndedInfo(String outcome, @Nullable String reason, @Nullable String when) {
+    public record EndedInfo(String outcome, @Nullable String reason, @Nullable Instant endedAt) {
         /**
          * @param outcome the terminal outcome
          * @param reason  the reason, or {@code null}
-         * @param when    the rendered time, or {@code null}
+         * @param endedAt when it ended, or {@code null}
          */
         public EndedInfo {
             Objects.requireNonNull(outcome, "outcome");
         }
     }
 
-    private ProcessTree tree;
-    private final @Nullable EndedInfo ended;
+    private final @Nullable EndedInfo endedInfo;
+    private final Clock clock;
     private final boolean ascii;
-    private @Nullable String waitsFor;
-    private @Nullable String holdText;
-    private final Set<String> expandedNodes = new HashSet<>();
-    private final Map<String, ProcessNode> nodesById = new LinkedHashMap<>();
-    private final Map<String, LeafTask> tasksById = new LinkedHashMap<>();
-    private final Map<String, String> parentNodeByNode = new LinkedHashMap<>();
-    private final Map<String, String> ownerNodeByTask = new LinkedHashMap<>();
-    private boolean showNonLane = true;
+    private ProcessTree tree;
+    private PlanFacts facts;
+    /** What the operator opened and folded, by row id: in the route, and in all steps. */
+    private final Map<String, Boolean> routeFolds = new HashMap<>();
+    private final Map<String, Boolean> stepFolds = new HashMap<>();
+    private boolean allSteps;
     private boolean tokensVisible;
 
     /**
      * @param tree  the plan's process
-     * @param ended the ended plan's facts, or {@code null} while the plan runs
+     * @param ended how the plan ended, as its caller knows it, or {@code null}
+     * @param facts what is known beside the process
+     * @param clock the clock "now" means
+     * @param ascii whether the locale is not UTF-8, so the signs come from the ASCII table
      */
-    public PlanViewLevel(ProcessTree tree, @Nullable EndedInfo ended) {
-        this(tree, ended, false);
-    }
-
-    /**
-     * @param tree  the plan's process
-     * @param ended the ended plan's facts, or {@code null} while the plan runs
-     * @param ascii whether the locale is not UTF-8, so the state glyphs come from the ASCII table
-     */
-    public PlanViewLevel(ProcessTree tree, @Nullable EndedInfo ended, boolean ascii) {
-        this(tree, ended, ascii, null, null);
-    }
-
-    /**
-     * @param tree     the plan's process
-     * @param waitsFor what the plan waits for, or {@code null}
-     * @param holdText the rendered hold of a held plan, or {@code null}
-     */
-    public PlanViewLevel(ProcessTree tree, @Nullable String waitsFor, @Nullable String holdText) {
-        this(tree, null, false, waitsFor, holdText);
-    }
-
-    /**
-     * @param tree     the plan's process
-     * @param ended    the ended plan's facts, or {@code null} while the plan runs
-     * @param ascii    whether the locale is not UTF-8, so the state glyphs come from the ASCII table
-     * @param waitsFor what the plan waits for, or {@code null}
-     * @param holdText the rendered hold of a held plan, or {@code null}
-     */
-    public PlanViewLevel(ProcessTree tree, @Nullable EndedInfo ended, boolean ascii,
-                        @Nullable String waitsFor, @Nullable String holdText) {
+    public PlanViewLevel(ProcessTree tree, @Nullable EndedInfo ended, PlanFacts facts, Clock clock, boolean ascii) {
         this.tree = Objects.requireNonNull(tree, "tree");
-        this.ended = ended;
+        this.endedInfo = ended;
+        this.facts = Objects.requireNonNull(facts, "facts");
+        this.clock = Objects.requireNonNull(clock, "clock");
         this.ascii = ascii;
-        this.waitsFor = waitsFor;
-        this.holdText = holdText;
-        indexTree();
-        expandCurrentPath();
-    }
-
-    /**
-     * @param tree the plan's process
-     */
-    public PlanViewLevel(ProcessTree tree) {
-        this(tree, null);
     }
 
     /** @return the plan's process as it was last read */
@@ -169,7 +117,7 @@ public final class PlanViewLevel {
 
     /** @return the plan's title, or the id when the process carries none */
     public String planTitle() {
-        return tree.title();
+        return PlanViewFormatting.planLabel(tree.title(), tree.planId(), false);
     }
 
     /** @return the project id */
@@ -182,205 +130,381 @@ public final class PlanViewLevel {
         return tree.epic() != null ? tree.epic().epicId() : null;
     }
 
-    /** @return {@code true} when the plan has ended */
+    /** @return {@code true} when the plan has ended, whoever said so */
     public boolean isEnded() {
-        return ended != null;
+        return ended() != null;
     }
 
-    /** @return {@code true} while the token breakdown is shown */
-    public boolean tokensVisible() {
-        return tokensVisible;
+    private @Nullable ProcessEnded ended() {
+        return PlanEnd.of(tree, endedInfo);
     }
 
-    /** @return {@code true} while the nodes not in the plan's lane are shown */
-    public boolean showNonLane() {
-        return showNonLane;
+    /** @return {@code true} while all steps of the process are shown in the place of the route */
+    public boolean showsAllSteps() {
+        return allSteps;
     }
 
-    /** @return the row the view opens on: the plan's current position, else its first running node */
+    /**
+     * Swaps the route for all steps of the process.
+     *
+     * @return the row to select
+     */
+    public String openAllSteps() {
+        allSteps = true;
+        return initialRowId();
+    }
+
+    /**
+     * Goes back from all steps to the route.
+     *
+     * @return the row to select, the one that led to all steps
+     */
+    public String closeAllSteps() {
+        allSteps = false;
+        return PlanRoute.ALL_STEPS_ID;
+    }
+
+    /** @return the row the view opens on: the place where the plan is, in an ended plan how it ended */
     public String initialRowId() {
-        return activeRowId();
+        if (tree.nodes().isEmpty()) {
+            return EMPTY_ID;
+        }
+        if (isEnded() && !allSteps) {
+            return PlanRoute.END_ID;
+        }
+        var route = route("en");
+        var parts = parts(route);
+        var way = route.position(parts);
+        if (way.isEmpty()) {
+            return parts.getFirst().id();
+        }
+        // What the operator folded hides what is below it, and a row nobody sees cannot be selected.
+        return way.stream().filter(part -> !isOpen(part)).findFirst().orElse(way.getLast()).id();
     }
 
     /**
-     * Replaces the process after a live update, keeping the expansion and the selection anchor.
+     * Replaces the process and what is known beside it after a live update. What the operator opened stays
+     * open and what they folded stays folded, but where the plan moved into another part, whose way opens.
      *
-     * @param fresh the fresh process
+     * @param fresh      the fresh process
+     * @param freshFacts what is known beside it now
      */
-    public void update(ProcessTree fresh) {
-        update(fresh, waitsFor, holdText);
-    }
-
-    /**
-     * Replaces the process and its summary wait and hold details after a live update.
-     *
-     * @param fresh    the fresh process
-     * @param waitsFor what the plan currently waits for, or {@code null}
-     * @param holdText the rendered hold currently in force, or {@code null}
-     */
-    public void update(ProcessTree fresh, @Nullable String waitsFor, @Nullable String holdText) {
+    public void update(ProcessTree fresh, PlanFacts freshFacts) {
+        var before = place();
         this.tree = Objects.requireNonNull(fresh, "fresh");
-        this.waitsFor = waitsFor;
-        this.holdText = holdText;
-        indexTree();
-        expandCurrentPath();
+        this.facts = Objects.requireNonNull(freshFacts, "freshFacts");
+        if (RouteFolds.TABLE.endsWhenMovedIn() && !before.equals(place())) {
+            unfoldTheWay(routeFolds, false);
+            unfoldTheWay(stepFolds, true);
+        }
+    }
+
+    /** The parts of the process the plan stands in; the tasks that come and go in one are no other place. */
+    private List<String> place() {
+        return route("en").position(route("en").allSteps()).stream().filter(part -> part.kind() == Kind.NODE)
+                            .map(Part::id).toList();
+    }
+
+    private void unfoldTheWay(Map<String, Boolean> folds, boolean steps) {
+        var route = route("en");
+        route.position(steps ? route.allSteps() : route.route()).forEach(part -> folds.remove(part.id(), false));
     }
 
     /**
      * @param taskId the leaf task id
-     * @return the task's wire status, or {@code null} when the tree holds no such task
+     * @return the task's wire status, or {@code null} when the process holds no such task
      */
     public @Nullable String taskStatusOf(String taskId) {
-        var task = tasksById.get(taskId);
+        var task = taskOf(tree.nodes(), taskId);
         return task != null ? task.status() : null;
     }
 
-    /**
-     * @param locale the interface locale
-     * @param selectedRowId the row the selection is on, or {@code null}
-     * @return the header path from the project through the plan to the selected node
-     */
-    public String breadcrumb(String locale, @Nullable String selectedRowId) {
-        var project = PlanViewFormatting.clean(tree.project().displayName());
-        var node = selectedLabel(selectedRowId, locale);
-        var params = new LinkedHashMap<String, Object>();
-        params.put("project", project);
-        params.put("plan", PlanViewFormatting.planLabel(tree.title(), tree.planId(), false));
-        params.put("node", node);
-        if (tree.epic() != null) {
-            params.put("epic", PlanViewFormatting.clean(tree.epic().title()));
-            return MessageCatalogue.format(locale, "operator.plan.header.node_epic", params);
-        }
-        return MessageCatalogue.format(locale, "operator.plan.header.node", params);
-    }
-
-    /**
-     * @param locale the interface locale
-     * @return the rows of the plan view, the plan's lines first and then the tree
-     */
-    public List<TuiRow> rows(String locale) {
-        var rows = new ArrayList<TuiRow>();
-        rows.add(summaryRow(locale));
-        if (tree.queuedRevision() != null) {
-            rows.add(revisionRow(locale));
-        }
-        rows.add(tokensRow(locale));
-        if (tree.change() != null) {
-            rows.add(changeRow(locale));
-        }
-        if (tokensVisible) {
-            appendTokenRows(rows, locale);
-        }
-        if (tree.nodes().isEmpty()) {
-            rows.add(TuiRow.message("plan:empty",
-                                MessageCatalogue.format(locale, "plan.view.load_failed", Map.of())));
-            return rows;
-        }
-        for (var node : tree.nodes()) {
-            appendNode(rows, node, 0, locale);
-        }
-        return rows;
-    }
-
-    /**
-     * Opens the selected node one level; it never toggles an open node closed.
-     *
-     * @param rowId the selected row
-     * @return {@code true} when the node was opened
-     */
-    public boolean openRow(@Nullable String rowId) {
-        if (rowId == null || !rowId.startsWith(NODE_PREFIX)) {
-            return false;
-        }
-        var node = nodesById.get(rowId.substring(NODE_PREFIX.length()));
-        if (node == null || !hasChildren(node)) {
-            return false;
-        }
-        return expandedNodes.add(node.nodeId());
-    }
-
-    /**
-     * Closes a selected node or moves the selection to its parent without changing its parent.
-     *
-     * @param rowId the selected row
-     * @return the row to select when the node was closed and its parent is known, else {@code null}
-     */
-    public @Nullable String closeRow(@Nullable String rowId) {
-        if (rowId == null) {
-            return null;
-        }
-        if (rowId.startsWith(NODE_PREFIX)) {
-            var nodeId = rowId.substring(NODE_PREFIX.length());
-            if (expandedNodes.remove(nodeId)) {
-                return null;
+    private static @Nullable LeafTask taskOf(List<ProcessNode> nodes, String taskId) {
+        for (var node : nodes) {
+            for (var task : node.leafTasks()) {
+                if (task.taskId().equals(taskId)) {
+                    return task;
+                }
             }
-            var parent = parentNodeByNode.get(nodeId);
-            return parent != null ? NODE_PREFIX + parent : null;
-        }
-        if (rowId.startsWith(TASK_PREFIX)) {
-            var owner = ownerNodeByTask.get(rowId.substring(TASK_PREFIX.length()));
-            return owner != null ? NODE_PREFIX + owner : null;
+            var below = taskOf(node.subNodes(), taskId);
+            if (below != null) {
+                return below;
+            }
         }
         return null;
     }
 
     /**
-     * Folds or unfolds the selected node, the {@code Space} act of the plan view.
+     * @param locale        the interface locale
+     * @param selectedRowId the row the selection is on, or {@code null}
+     * @return the path from the project through the epic and the plan to the phase or the step selected; it
+     *         ends at the plan where the selected row is none (CR2-351)
+     */
+    public String breadcrumb(String locale, @Nullable String selectedRowId) {
+        var way = selectedRowId == null ? List.<String>of() : way(parts(route(locale)), selectedRowId);
+        return PlanPath.of(tree, locale, way.isEmpty() ? null : way.getLast());
+    }
+
+    /**
+     * @param locale the interface locale
+     * @param taskId a task of the plan
+     * @return the path to the phase the task belongs to, which the task's own level goes on from; it is the
+     *         same wherever the task was opened (CR2-110)
+     */
+    public String pathOfTask(String locale, String taskId) {
+        // All steps hold every task and every question of the engine, the route only what it has to say.
+        var way = way(route(locale).allSteps(), TASK_PREFIX + taskId);
+        return PlanPath.of(tree, locale, way.isEmpty() ? null : way.getFirst());
+    }
+
+    private static List<String> way(List<Part> parts, String rowId) {
+        var names = new ArrayList<String>();
+        return collectWay(parts, rowId, names) ? names : List.of();
+    }
+
+    /** Collects the names of the phases and steps from the top down to the row. */
+    private static boolean collectWay(List<Part> parts, String rowId, List<String> names) {
+        for (var part : parts) {
+            int size = names.size();
+            if (part.kind() == Kind.NODE) {
+                names.add(part.name());
+            }
+            if (part.id().equals(rowId) || collectWay(part.parts(), rowId, names)) {
+                return true;
+            }
+            while (names.size() > size) {
+                names.removeLast();
+            }
+        }
+        return false;
+    }
+
+    /**
+     * @param locale  the interface locale
+     * @param columns the terminal's width
+     * @return the lines above the route, which never scroll
+     */
+    public TuiHead head(String locale, int columns) {
+        var head = PlanHead.of(tree, facts, route(locale), ended(), locale, clock, ascii);
+        var lines = new ArrayList<TuiHead.Line>();
+        var command = facts.asked() != null && facts.asked().what() == PlanFacts.Asked.What.HOLD ? "" : head.command();
+        lines.add(new TuiHead.Line(List.of(new TuiSegment(head.sign().glyph(), head.sign().role()),
+                            TuiSegment.plain(" " + head.sentence())), command, null));
+        head.told().forEach(told -> lines.add(new TuiHead.Line(CHILD_INDENT + told)));
+        if (!head.facts().isEmpty() || tree.pullRequestNumber() != null) {
+            lines.add(factsLine(head.facts(), columns - 1 - 2 * CHILD_INDENT.length()));
+        }
+        var revision = tree.queuedRevision();
+        if (revision != null) {
+            lines.add(new TuiHead.Line(CHILD_INDENT + ChatRevisionText.line(locale, revision, tree.planId())));
+        }
+        if (columns >= TuiLayout.DETAIL_COLUMNS) {
+            spent(locale, columns - 1 - 2 * CHILD_INDENT.length()).forEach(line -> lines.add(new TuiHead.Line(CHILD_INDENT + line)));
+        }
+        return new TuiHead(lines);
+    }
+
+    /** The phase, the start, the whole duration and the pull request; what has no room gives way whole, the number first. */
+    private TuiHead.Line factsLine(List<String> facts, int room) {
+        var number = tree.pullRequestNumber() == null ? null : "#" + tree.pullRequestNumber();
+        var shown = new ArrayList<>(facts);
+        if (number != null) {
+            shown.add(number);
+        }
+        var giveWay = new ArrayList<String>();
+        if (number != null) {
+            giveWay.add(number);
+        }
+        giveWay.addAll(facts.subList(Math.min(1, facts.size()), facts.size()));
+        while (!giveWay.isEmpty() && !fits(joined(shown), room)) {
+            shown.remove(giveWay.removeFirst());
+        }
+        var link = number != null && shown.contains(number) ? TuiLink.of(number, tree.pullRequestUrl()) : null;
+        return new TuiHead.Line(List.of(TuiSegment.plain(CHILD_INDENT + joined(shown))), "", link);
+    }
+
+    /**
+     * The tokens and the change so far. Where both have no room on one line the tokens leave their split to
+     * {@code t}, and how many tasks were not measured never goes: then the change has a line of its own.
+     */
+    private List<String> spent(String locale, int room) {
+        var tokens = tree.tokensSoFar();
+        var label = MessageCatalogue.format(locale, isEnded() ? "plan.view.tokens_ended" : "plan.view.tokens", Map.of()) + " ";
+        var whole = label + PlanViewFormatting.tokens(locale, tokens);
+        var total = label + PlanViewFormatting.withCoverage(locale, tokens, PlanViewFormatting.total(locale, tokens));
+        var alone = fits(whole, room) ? whole : total;
+        if (tree.change() == null) {
+            return List.of(alone);
+        }
+        var change = MessageCatalogue.format(locale, "plan.change.so_far", Map.of()) + " "
+                            + MessageCatalogue.format(locale, "plan.change.size", tree.change().toMap());
+        return Stream.of(whole, total).map(spent -> joined(List.of(spent, change)))
+                            .filter(line -> fits(line, room)).findFirst().map(List::of)
+                            .orElseGet(() -> List.of(alone, change));
+    }
+
+    /** The ASCII table writes some signs and letters as two. */
+    private boolean fits(String line, int room) {
+        return TuiLayout.displayWidth(ascii ? Glyphs.ascii(line) : line) <= room;
+    }
+
+    /**
+     * @param locale the interface locale
+     * @return the rows below the head: the tokens by phase and role while they are shown, then the route or
+     *         all steps
+     */
+    public List<TuiRow> rows(String locale) {
+        var rows = new ArrayList<TuiRow>();
+        if (tokensVisible) {
+            PlanTokens.lines(tree, locale, isEnded(), true).forEach(line -> rows.add(TuiRow.leaf(TOKENS_PREFIX + rows.size(), line)));
+        }
+        if (tree.nodes().isEmpty()) {
+            rows.add(TuiRow.message(EMPTY_ID, MessageCatalogue.format(locale, "plan.view.load_failed", Map.of())));
+            return rows;
+        }
+        for (var part : parts(route(locale))) {
+            append(rows, part, 0);
+        }
+        return rows;
+    }
+
+    private void append(List<TuiRow> rows, Part part, int depth) {
+        var indent = CHILD_INDENT.repeat(depth);
+        if (part.kind() == Kind.DETAIL) {
+            rows.add(TuiRow.message(part.id(), CHILD_INDENT.repeat(Math.max(0, depth - 1)) + DETAIL_INDENT + part.name()));
+            return;
+        }
+        var open = isOpen(part);
+        rows.add(TuiRow.laidOut(part.id(), RowLayout.builder()
+                            .indent(indent.length())
+                            .state(part.sign().glyph(), part.sign().role())
+                            .title(marker(part, open) + part.name())
+                            .facts(part.facts())
+                            .time(part.time())
+                            .build(), null, part.asks(), part.opens() || part.kind() == Kind.ALL_STEPS));
+        if (open) {
+            part.parts().forEach(below -> append(rows, below, depth + 1));
+        }
+    }
+
+    /** In all steps a step that calls a unit is marked, because most of them hold nothing. */
+    private String marker(Part part, boolean open) {
+        if (!allSteps || part.kind() == Kind.TASK) {
+            return "";
+        }
+        if (!part.opens()) {
+            return CHILD_INDENT;
+        }
+        return (open ? Glyphs.EXPANDED : Glyphs.COLLAPSED) + " ";
+    }
+
+    private boolean isOpen(Part part) {
+        return part.opens() && folds().getOrDefault(part.id(), part.open());
+    }
+
+    private Map<String, Boolean> folds() {
+        return allSteps ? stepFolds : routeFolds;
+    }
+
+    private PlanRoute route(String locale) {
+        return new PlanRoute(tree, facts, ended(), clock, locale, ascii);
+    }
+
+    private List<Part> parts(PlanRoute route) {
+        return allSteps ? route.allSteps() : route.route();
+    }
+
+    private @Nullable Part partOf(@Nullable String rowId) {
+        return rowId == null ? null : find(parts(route("en")), rowId);
+    }
+
+    private static @Nullable Part find(List<Part> parts, String rowId) {
+        for (var part : parts) {
+            if (part.id().equals(rowId)) {
+                return part;
+            }
+            var below = find(part.parts(), rowId);
+            if (below != null) {
+                return below;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Opens the selected row one level; it never toggles an open one closed.
      *
      * @param rowId the selected row
-     * @return {@code true} when a node was folded or unfolded
+     * @return {@code true} when the row was opened
      */
-    public boolean toggleFoldRow(@Nullable String rowId) {
-        if (rowId == null || !rowId.startsWith(NODE_PREFIX)) {
+    public boolean openRow(@Nullable String rowId) {
+        var part = partOf(rowId);
+        if (part == null || !part.opens() || isOpen(part)) {
             return false;
         }
-        var nodeId = rowId.substring(NODE_PREFIX.length());
-        var node = nodesById.get(nodeId);
-        if (node == null || !hasChildren(node)) {
-            return false;
-        }
-        if (!expandedNodes.remove(nodeId)) {
-            expandedNodes.add(nodeId);
-        }
+        folds().put(part.id(), true);
         return true;
     }
 
     /**
-     * Opens every level below the selected node; without a selected node it opens the whole tree.
+     * Folds or unfolds the selected row, the {@code Space} act of the plan view.
+     *
+     * @param rowId the selected row
+     * @return {@code true} when a row was folded or unfolded
+     */
+    public boolean toggleFoldRow(@Nullable String rowId) {
+        var part = partOf(rowId);
+        if (part == null || !part.opens()) {
+            return false;
+        }
+        folds().put(part.id(), !isOpen(part));
+        return true;
+    }
+
+    /**
+     * Opens every level below the selected row; without a selected row it opens all of them.
      *
      * @param rowId the selected row, or {@code null}
      */
     public void expandAll(@Nullable String rowId) {
-        if (rowId != null && rowId.startsWith(NODE_PREFIX)) {
-            var node = nodesById.get(rowId.substring(NODE_PREFIX.length()));
-            if (node != null) {
-                expandRecursively(node);
-                return;
-            }
+        var part = partOf(rowId);
+        if (part != null) {
+            expandRecursively(part);
+        } else {
+            parts(route("en")).forEach(this::expandRecursively);
         }
-        for (var node : tree.nodes()) {
-            expandRecursively(node);
+    }
+
+    private void expandRecursively(Part part) {
+        if (part.opens() && part.kind() != Kind.TASK) {
+            folds().put(part.id(), true);
+            part.parts().forEach(this::expandRecursively);
         }
     }
 
     /**
-     * Expands the path to the plan's current position and returns the row of the active node.
+     * Opens the way to the place where the plan is.
      *
      * @return the row to select
      */
     public String jumpToActive() {
-        expandCurrentPath();
-        return activeRowId();
+        unfoldTheWay(folds(), allSteps);
+        return initialRowId();
     }
 
-    /** Shows or hides the nodes not in the plan's lane. */
-    public void toggleNonLane() {
-        showNonLane = !showNonLane;
-    }
-
-    /** Shows or hides the token breakdown by phase and by role. */
-    public void toggleTokens() {
+    /**
+     * Shows or hides the tokens by phase and by role.
+     *
+     * @param selectedRowId the row the selection is on, or {@code null}
+     * @return the row to select: the first of them, once they are hidden the row selected before, or the
+     *         place where the plan is when that was one of them
+     */
+    public String toggleTokens(@Nullable String selectedRowId) {
         tokensVisible = !tokensVisible;
+        if (tokensVisible) {
+            return TOKENS_PREFIX + 0;
+        }
+        return selectedRowId == null || selectedRowId.startsWith(TOKENS_PREFIX) ? initialRowId() : selectedRowId;
     }
 
     /**
@@ -388,362 +512,22 @@ public final class PlanViewLevel {
      * @return the task id when the row is a task, else {@code null}
      */
     public @Nullable String taskIdOf(@Nullable String rowId) {
-        if (rowId == null || !rowId.startsWith(TASK_PREFIX)) {
-            return null;
-        }
-        var taskId = rowId.substring(TASK_PREFIX.length());
-        return tasksById.containsKey(taskId) ? taskId : null;
-    }
-
-    /**
-     * @param taskId the task id
-     * @return the id of the leaf node that owns the task, or {@code null}
-     */
-    public @Nullable String nodeIdOfTask(String taskId) {
-        return ownerNodeByTask.get(taskId);
+        var part = partOf(rowId);
+        return part == null || part.kind() != Kind.TASK ? null : part.id().substring(TASK_PREFIX.length());
     }
 
     /**
      * @param rowId the row
-     * @return the plan id when the node waits for the operator, else {@code null}
+     * @return the plan id when the row leads to what waits for the operator and holds nothing that is still
+     *         folded, else {@code null}
      */
     public @Nullable String waitingPlanOf(@Nullable String rowId) {
-        if (rowId == null || !rowId.startsWith(NODE_PREFIX)) {
-            return null;
-        }
-        var node = nodesById.get(rowId.substring(NODE_PREFIX.length()));
-        if (node == null) {
-            return null;
-        }
-        var state = NodeState.fromValue(node.state());
-        boolean waits = state == NodeState.WAITING_FOR_OPERATOR
-                            || (node.waitsFor() != null && !node.waitsFor().isBlank());
-        return waits ? tree.planId() : null;
+        var part = partOf(rowId);
+        return part != null && part.asks() && (!part.opens() || isOpen(part)) ? tree.planId() : null;
     }
 
-    /**
-     * @param rowId the row
-     * @return the selected node's label for the header, or the plan id
-     */
-    private String selectedLabel(@Nullable String rowId, String locale) {
-        if (rowId != null && rowId.startsWith(NODE_PREFIX)) {
-            var node = nodesById.get(rowId.substring(NODE_PREFIX.length()));
-            if (node != null) {
-                return nodeTitle(node, locale);
-            }
-        }
-        if (rowId != null && rowId.startsWith(TASK_PREFIX)) {
-            return PlanViewFormatting.clean(rowId.substring(TASK_PREFIX.length()));
-        }
-        return PlanViewFormatting.planLabel(tree.title(), tree.planId(), false);
-    }
-
-    private void indexTree() {
-        nodesById.clear();
-        tasksById.clear();
-        parentNodeByNode.clear();
-        ownerNodeByTask.clear();
-        for (var node : tree.nodes()) {
-            indexNode(node, null);
-        }
-    }
-
-    private void indexNode(ProcessNode node, @Nullable String parentId) {
-        nodesById.put(node.nodeId(), node);
-        if (parentId != null) {
-            parentNodeByNode.put(node.nodeId(), parentId);
-        }
-        for (var task : node.leafTasks()) {
-            tasksById.put(task.taskId(), task);
-            ownerNodeByTask.put(task.taskId(), node.nodeId());
-        }
-        for (var sub : node.subNodes()) {
-            indexNode(sub, node.nodeId());
-        }
-    }
-
-    private void expandCurrentPath() {
-        var path = tree.currentPositionPath();
-        expandPathEntries(path);
-        if (path.isEmpty()) {
-            expandDefaultNodes();
-        }
-        expandActiveAncestors(activeRowId());
-    }
-
-    private void expandPathEntries(List<String> path) {
-        for (var id : path) {
-            if (nodesById.containsKey(id)) {
-                expandedNodes.add(id);
-            } else if (tasksById.containsKey(id)) {
-                var owner = ownerNodeByTask.get(id);
-                if (owner != null) {
-                    expandedNodes.add(owner);
-                }
-            }
-        }
-    }
-
-    private void expandDefaultNodes() {
-        for (var node : tree.nodes()) {
-            var state = NodeState.fromValue(node.state());
-            if (state == NodeState.WAITING_FOR_OPERATOR || state == NodeState.RUNNING) {
-                expandedNodes.add(node.nodeId());
-            }
-        }
-    }
-
-    private void expandActiveAncestors(String target) {
-        if (target.startsWith(NODE_PREFIX)) {
-            expandAncestors(target.substring(NODE_PREFIX.length()));
-        } else if (target.startsWith(TASK_PREFIX)) {
-            var owner = ownerNodeByTask.get(target.substring(TASK_PREFIX.length()));
-            if (owner != null) {
-                expandedNodes.add(owner);
-                expandAncestors(owner);
-            }
-        }
-    }
-
-    private void expandAncestors(String nodeId) {
-        var parent = parentNodeByNode.get(nodeId);
-        while (parent != null) {
-            expandedNodes.add(parent);
-            parent = parentNodeByNode.get(parent);
-        }
-    }
-
-    private String activeRowId() {
-        var path = tree.currentPositionPath();
-        for (int index = path.size() - 1; index >= 0; index--) {
-            var id = path.get(index);
-            if (tasksById.containsKey(id)) {
-                return TASK_PREFIX + id;
-            }
-            if (nodesById.containsKey(id)) {
-                return NODE_PREFIX + id;
-            }
-        }
-        var waiting = firstNodeInState(NodeState.WAITING_FOR_OPERATOR);
-        if (waiting != null) {
-            return NODE_PREFIX + waiting.nodeId();
-        }
-        var running = firstNodeInState(NodeState.RUNNING);
-        if (running != null) {
-            return NODE_PREFIX + running.nodeId();
-        }
-        return tree.nodes().isEmpty() ? SUMMARY_ROW_ID : NODE_PREFIX + tree.nodes().getFirst().nodeId();
-    }
-
-    private @Nullable ProcessNode firstNodeInState(NodeState state) {
-        for (var node : tree.nodes()) {
-            if (NodeState.fromValue(node.state()) == state) {
-                return node;
-            }
-            var nested = firstNodeInState(node, state);
-            if (nested != null) {
-                return nested;
-            }
-        }
-        return null;
-    }
-
-    private static @Nullable ProcessNode firstNodeInState(ProcessNode node, NodeState state) {
-        if (NodeState.fromValue(node.state()) == state) {
-            return node;
-        }
-        for (var sub : node.subNodes()) {
-            var nested = firstNodeInState(sub, state);
-            if (nested != null) {
-                return nested;
-            }
-        }
-        return null;
-    }
-
-    private void expandRecursively(ProcessNode node) {
-        if (!hasChildren(node)) {
-            return;
-        }
-        expandedNodes.add(node.nodeId());
-        for (var sub : node.subNodes()) {
-            expandRecursively(sub);
-        }
-    }
-
-    private TuiRow summaryRow(String locale) {
-        var state = MessageCatalogue.format(locale, "plan.view.state", Map.of(
-                            ARG_PHASE, PlanViewFormatting.clean(tree.currentPhase()),
-                            "state", PlanViewFormatting.phaseState(locale, tree.phaseState())));
-        var parts = new ArrayList<String>();
-        parts.add(PlanViewFormatting.planLabel(tree.title(), tree.planId(), false));
-        parts.add(state);
-        if (tree.durationSeconds() > 0) {
-            parts.add(Display.duration(locale, tree.durationSeconds()));
-        }
-        if (tree.pullRequestNumber() != null) {
-            parts.add(MessageCatalogue.format(locale, "plan.view.pull_request",
-                                Map.of("number", tree.pullRequestNumber())));
-        }
-        if (waitsFor != null && !waitsFor.isBlank()) {
-            parts.add(MessageCatalogue.format(locale, "plan.view.waits_for",
-                                Map.of("what", PlanViewFormatting.clean(waitsFor))));
-        }
-        if (holdText != null && !holdText.isBlank()) {
-            parts.add(PlanViewFormatting.clean(holdText));
-        }
-        if (ended != null) {
-            var endedParts = new ArrayList<String>();
-            endedParts.add(PlanViewFormatting.clean(ended.outcome()));
-            if (ended.when() != null && !ended.when().isBlank()) {
-                endedParts.add(PlanViewFormatting.clean(ended.when()));
-            }
-            if (ended.reason() != null && !ended.reason().isBlank()) {
-                endedParts.add(PlanViewFormatting.clean(ended.reason()));
-            }
-            parts.add(String.join(PlanViewFormatting.DOT_SEPARATOR, endedParts));
-        }
-        return TuiRow.leaf(SUMMARY_ROW_ID, String.join(PlanViewFormatting.DOT_SEPARATOR, parts));
-    }
-
-    private TuiRow revisionRow(String locale) {
-        var revision = tree.queuedRevision();
-        return TuiRow.leaf(REVISION_ROW_ID, revision == null ? ""
-                            : ChatRevisionText.line(locale, revision, tree.planId()));
-    }
-
-    private TuiRow tokensRow(String locale) {
-        var labelKey = isEnded() ? "plan.view.tokens_ended" : "plan.view.tokens";
-        return TuiRow.leaf(TOKENS_ROW_ID, MessageCatalogue.format(locale, labelKey, Map.of())
-                            + "   " + PlanViewFormatting.tokens(locale, tree.tokensSoFar()));
-    }
-
-    private TuiRow changeRow(String locale) {
-        return TuiRow.leaf(CHANGE_ROW_ID, MessageCatalogue.format(locale, "plan.change.so_far", Map.of())
-                            + "   " + MessageCatalogue.format(locale, "plan.change.size", tree.change().toMap()));
-    }
-
-    private void appendTokenRows(List<TuiRow> rows, String locale) {
-        rows.add(TuiRow.leaf(TOKENS_PREFIX + "title",
-                            MessageCatalogue.format(locale, "plan.view.tokens_detail", Map.of())));
-        var byPhase = new LinkedHashMap<String, Long>();
-        for (var node : tree.nodes()) {
-            long tokens = sumTokens(node);
-            if (tokens > 0) {
-                byPhase.put(nodeTitle(node, locale), tokens);
-            }
-        }
-        rows.add(TuiRow.leaf(TOKENS_PREFIX + "by_phase_header",
-                            MessageCatalogue.format(locale, "operator.plan.tokens.by_phase", Map.of())));
-        for (var entry : byPhase.entrySet()) {
-            rows.add(TuiRow.leaf(TOKENS_PREFIX + "phase:" + entry.getKey(),
-                                DETAIL_INDENT + entry.getKey() + "  "
-                                                    + TokenFormat.formatTokens(entry.getValue(), tree.tokensSoFar().floor(), locale)));
-        }
-        var byRole = new LinkedHashMap<String, Long>();
-        for (var task : tasksById.values()) {
-            byRole.merge(PlanViewFormatting.clean(task.role()), task.tokensSoFar(), Long::sum);
-        }
-        rows.add(TuiRow.leaf(TOKENS_PREFIX + "by_role_header",
-                            MessageCatalogue.format(locale, "operator.plan.tokens.by_role", Map.of())));
-        byRole.entrySet().stream()
-                            .sorted(Map.Entry.comparingByKey(Comparator.naturalOrder()))
-                            .forEach(entry -> rows.add(TuiRow.leaf(TOKENS_PREFIX + "role:" + entry.getKey(),
-                                                DETAIL_INDENT + entry.getKey() + "  "
-                                                                    + TokenFormat.formatTokens(entry.getValue(),
-                                                                    tree.tokensSoFar().floor(), locale))));
-        var tokens = tree.tokensSoFar();
-        var unmeasured = Math.max(0, tokens.tasksTotal() - tokens.tasksMeasured());
-        rows.add(TuiRow.leaf(TOKENS_PREFIX + "coverage",
-                            MessageCatalogue.format(locale, "operator.plan.tokens.coverage", Map.of(
-                                                "unmeasured", unmeasured,
-                                                ARG_TOTAL, tokens.tasksTotal()))));
-        rows.add(TuiRow.leaf(TOKENS_PREFIX + "components",
-                            MessageCatalogue.format(locale, "operator.plan.tokens.components", Map.of(
-                                                "input", TokenFormat.formatTokens(tokens.input(), tokens.floor(), locale),
-                                                "output", TokenFormat.formatTokens(tokens.output(), tokens.floor(), locale)))));
-    }
-
-    private long sumTokens(ProcessNode node) {
-        long total = 0;
-        for (var task : node.leafTasks()) {
-            total += task.tokensSoFar();
-        }
-        for (var sub : node.subNodes()) {
-            total += sumTokens(sub);
-        }
-        return total;
-    }
-
-    private void appendNode(List<TuiRow> rows, ProcessNode node, int depth, String locale) {
-        var state = NodeState.fromValue(node.state());
-        if (state == NodeState.NOT_IN_PLAN) {
-            if (showNonLane) {
-                rows.add(TuiRow.laidOut(NODE_PREFIX + node.nodeId(), notInPlanLine(node, depth, locale), null));
-            }
-            return;
-        }
-        boolean children = hasChildren(node);
-        boolean open = expandedNodes.contains(node.nodeId());
-        var layout = nodeLine(node, depth, children, open, locale);
-        rows.add(TuiRow.laidOut(NODE_PREFIX + node.nodeId(), layout, null,
-                            state == NodeState.WAITING_FOR_OPERATOR, children));
-        if (!open) {
-            return;
-        }
-        var childIndent = CHILD_INDENT.repeat(depth + 1);
-        if (!node.leafTasks().isEmpty()) {
-            long done = node.leafTasks().stream()
-                                .filter(task -> STATUS_DONE.equalsIgnoreCase(task.status())
-                                                    || STATUS_SUBMITTED.equalsIgnoreCase(task.status()))
-                                .count();
-            rows.add(TuiRow.leaf(DETAIL_PREFIX + node.nodeId() + ":tasks",
-                                childIndent + MessageCatalogue.format(locale, "plan.leaf.tasks_done",
-                                                    Map.of(ARG_DONE, done, ARG_TOTAL, node.leafTasks().size()))));
-            for (var task : node.leafTasks()) {
-                var taskState = taskGlyph(task.status(), ascii) + " "
-                                    + PlanViewFormatting.shortTaskState(locale, task.status());
-                rows.add(TuiRow.laidOut(TASK_PREFIX + task.taskId(),
-                                    RowLayout.builder()
-                                                        .state(taskState, taskRole(task.status()))
-                                                        .title(childIndent + PlanViewFormatting.taskLine(locale, task))
-                                                        .factsLedBy(offTrackFact(locale, task), taskFacts(locale, task))
-                                                        .build(),
-                                    null));
-            }
-        }
-        var job = node.leafJob();
-        if (job != null) {
-            var jobState = taskGlyph(job.status(), ascii) + " "
-                                + PlanViewFormatting.shortTaskState(locale, job.status());
-            rows.add(TuiRow.laidOut(DETAIL_PREFIX + node.nodeId() + ":job",
-                                RowLayout.builder()
-                                                    .state(jobState, taskRole(job.status()))
-                                                    .title(childIndent + jobLine(locale, job))
-                                                    .facts(jobFacts(locale, job))
-                                                    .build(),
-                                null));
-        }
-        for (var sub : node.subNodes()) {
-            appendNode(rows, sub, depth + 1, locale);
-        }
-    }
-
-    /**
-     * @param status the task's or job's status as the runtime sent it, or {@code null}
-     * @return the role the design gives the state cell, or {@code null} for a neutral status
-     */
-    private static Style.@Nullable Role taskRole(@Nullable String status) {
-        if (status == null) {
-            return null;
-        }
-        return switch (status.toLowerCase(Locale.ROOT)) {
-            case STATUS_DONE, STATUS_SUBMITTED, OUTCOME_SUCCESS -> Style.Role.DONE;
-            case "running", "executing" -> Style.Role.RUNNING;
-            case "waiting", "waiting_for_you" -> Style.Role.ATTENTION;
-            case STATUS_FAILED, OUTCOME_FAILURE -> Style.Role.DANGER;
-            default -> null;
-        };
+    private static String joined(List<String> parts) {
+        return String.join(PlanViewFormatting.DOT_SEPARATOR, parts);
     }
 
     /**
@@ -756,191 +540,13 @@ public final class PlanViewLevel {
      * @param outcome the outcome as the runtime sent it, or {@code null}
      * @return {@code true} when the state already says the outcome
      */
-    public static boolean outcomeImpliedByState(@Nullable String status, @Nullable String outcome) {
+    static boolean outcomeImpliedByState(@Nullable String status, @Nullable String outcome) {
         if (status == null || outcome == null) {
             return false;
         }
-        var state = status.trim().toLowerCase(Locale.ROOT);
-        var word = outcome.trim().toLowerCase(Locale.ROOT);
-        return ((STATUS_DONE.equals(state) || STATUS_SUBMITTED.equals(state)) && OUTCOME_SUCCESS.equals(word))
-                            || (STATUS_FAILED.equals(state) && OUTCOME_FAILURE.equals(word));
+        var state = PlanRoute.stateOf(status.trim());
+        var word = outcome.trim();
+        return state == NodeState.DONE && "success".equalsIgnoreCase(word)
+                            || STATUS_FAILED.equalsIgnoreCase(status.trim()) && "failure".equalsIgnoreCase(word);
     }
-
-    /**
-     * @param locale the interface locale
-     * @param task   the task
-     * @return the signal of a task off track, or an empty text
-     */
-    private static String offTrackFact(String locale, LeafTask task) {
-        return task.offTrack() == null
-                            ? ""
-                            : MessageCatalogue.format(locale, "operator.plan.tree.off_track",
-                            Map.of("signal", PlanViewFormatting.signal(locale, task.offTrack().signal())));
-    }
-
-    private static String taskFacts(String locale, LeafTask task) {
-        var parts = new ArrayList<String>(4);
-        // The off-track signal leads the facts so a narrow row cuts it last (CR2-074).
-        var offTrack = offTrackFact(locale, task);
-        if (!offTrack.isEmpty()) {
-            parts.add(offTrack);
-        }
-        if (task.durationSeconds() > 0) {
-            parts.add(Display.duration(locale, task.durationSeconds()));
-        }
-        if (task.outcome() != null && !task.outcome().isBlank()
-                            && !outcomeImpliedByState(task.status(), task.outcome())) {
-            parts.add(PlanViewFormatting.taskOutcome(locale, task.outcome()));
-        }
-        return String.join(PlanViewFormatting.DOT_SEPARATOR, parts);
-    }
-
-    private static String jobFacts(String locale, LeafJob job) {
-        var parts = new ArrayList<String>(3);
-        if (job.durationSeconds() > 0) {
-            parts.add(Display.duration(locale, job.durationSeconds()));
-        }
-        if (job.waitsSlot()) {
-            parts.add(MessageCatalogue.format(locale, "plan.leaf.job_waits_slot", Map.of()));
-        }
-        if (job.outcome() != null && !job.outcome().isBlank()
-                            && !outcomeImpliedByState(job.status(), job.outcome())) {
-            parts.add(PlanViewFormatting.jobOutcome(locale, job.outcome()));
-        }
-        return String.join(PlanViewFormatting.DOT_SEPARATOR, parts);
-    }
-
-    private RowLayout nodeLine(ProcessNode node, int depth, boolean children, boolean open, String locale) {
-        var state = NodeState.fromValue(node.state());
-        var indent = CHILD_INDENT.repeat(depth);
-        var expand = expandMarker(children, open);
-        var stateCell = Glyphs.stateGlyph(state, ascii) + " " + PlanViewFormatting.shortState(locale, state);
-        var title = indent + expand + nodeTitle(node, locale);
-        return RowLayout.builder()
-                            .state(stateCell, roleOf(state))
-                            .title(title)
-                            .facts(nodeInfo(node, state, locale))
-                            .build();
-    }
-
-    /**
-     * @param state the state of a node
-     * @return the role the design gives the state cell, or {@code null} for a state the design does
-     *         not colour
-     */
-    private static Style.@Nullable Role roleOf(NodeState state) {
-        return switch (state) {
-            case DONE -> Style.Role.DONE;
-            case FAILED -> Style.Role.DANGER;
-            case RUNNING -> Style.Role.RUNNING;
-            case WAITING_FOR_OPERATOR -> Style.Role.ATTENTION;
-            default -> null;
-        };
-    }
-
-    private RowLayout notInPlanLine(ProcessNode node, int depth, String locale) {
-        var word = PlanViewFormatting.pruneReason(locale, node.pruneReason());
-        var reason = word.isBlank() ? "" : " (" + word + ")";
-        var state = Glyphs.stateGlyph(NodeState.NOT_IN_PLAN, ascii);
-        return RowLayout.builder()
-                            .state(state, null)
-                            .title(CHILD_INDENT.repeat(depth)
-                                                + MessageCatalogue.format(locale, "plan.node.state.not_in_plan", Map.of())
-                                                + ": " + stripKindTitle(node) + reason)
-                            .build();
-    }
-
-    private String nodeInfo(ProcessNode node, NodeState state, String locale) {
-        var parts = new ArrayList<String>();
-        if (state == NodeState.RUNNING && node.currentRun() > 1) {
-            parts.add(MessageCatalogue.format(locale, "operator.plan.tree.run",
-                                Map.of("run", node.currentRun())));
-        }
-        if (state == NodeState.DONE && node.runCount() > 1) {
-            parts.add(MessageCatalogue.format(locale, "plan.node.state.times",
-                                Map.of("count", node.runCount())));
-        }
-        if (node.durationSeconds() > 0) {
-            parts.add(Display.duration(locale, node.durationSeconds()));
-        }
-        if (node.waitsFor() != null && !node.waitsFor().isBlank()) {
-            parts.add(PlanViewFormatting.clean(node.waitsFor()));
-        }
-        return String.join(PlanViewFormatting.DOT_SEPARATOR, parts);
-    }
-
-    private static String expandMarker(boolean children, boolean open) {
-        if (!children) {
-            return NO_CHILDREN;
-        }
-        return open ? EXPANDED_MARKER : COLLAPSED;
-    }
-
-    private static String jobLine(String locale, LeafJob job) {
-        return MessageCatalogue.format(locale, "plan.leaf.job", Map.of(
-                            "kind", PlanViewFormatting.clean(job.kind())));
-    }
-
-    /**
-     * The glyph of a leaf task's or leaf job's status, shared by the full-screen tree and the
-     * scrollback of {@code plan <id> --print} so both draw one mapping.
-     *
-     * @param status the status as the runtime sent it, or {@code null}
-     * @return the glyph of the status; the planned glyph for a status it does not know
-     */
-    public static String taskGlyph(@Nullable String status) {
-        return taskGlyph(status, false);
-    }
-
-    /**
-     * @param status the status as the runtime sent it, or {@code null}
-     * @param ascii  whether the locale is not UTF-8, so the glyph comes from the ASCII table
-     * @return the glyph of the status; the planned glyph for a status it does not know
-     */
-    public static String taskGlyph(@Nullable String status, boolean ascii) {
-        if (status == null) {
-            return Glyphs.stateGlyph(NodeState.PLANNED, ascii);
-        }
-        return switch (status.toLowerCase(Locale.ROOT)) {
-            case STATUS_DONE, STATUS_SUBMITTED -> Glyphs.stateGlyph(NodeState.DONE, ascii);
-            // A task at work is `executing` in the design's leaf (16-plan-view.adoc#full-screen-leaf).
-            case "running", "executing" -> Glyphs.stateGlyph(NodeState.RUNNING, ascii);
-            case "waiting", "waiting_for_you" -> Glyphs.stateGlyph(NodeState.WAITING_FOR_OPERATOR, ascii);
-            case STATUS_FAILED -> Glyphs.stateGlyph(NodeState.FAILED, ascii);
-            default -> Glyphs.stateGlyph(NodeState.PLANNED, ascii);
-        };
-    }
-
-    private static String nodeTitle(ProcessNode node, String locale) {
-        var title = stripKindTitle(node);
-        if (KIND_PHASE.equals(node.kind())) {
-            return MessageCatalogue.format(locale, "plan.node.kind.phase", Map.of()) + " " + title;
-        }
-        if (KIND_SUB_WORKFLOW.equals(node.kind())) {
-            return Glyphs.CHILD + " " + MessageCatalogue.format(locale, "plan.node.kind.sub_workflow", Map.of()) + " " + title;
-        }
-        return title;
-    }
-
-    private static String stripKindTitle(ProcessNode node) {
-        var title = PlanViewFormatting.clean(node.title());
-        if (KIND_PHASE.equals(node.kind())) {
-            return stripPrefix(title, KIND_PHASE);
-        }
-        if (KIND_SUB_WORKFLOW.equals(node.kind())) {
-            return stripPrefix(title, "sub-workflow");
-        }
-        return title;
-    }
-
-    private static String stripPrefix(String title, String prefix) {
-        return title.regionMatches(true, 0, prefix, 0, prefix.length())
-                            ? title.substring(prefix.length()).strip()
-                            : title;
-    }
-
-    private static boolean hasChildren(ProcessNode node) {
-        return !node.subNodes().isEmpty() || !node.leafTasks().isEmpty() || node.leafJob() != null;
-    }
-
 }

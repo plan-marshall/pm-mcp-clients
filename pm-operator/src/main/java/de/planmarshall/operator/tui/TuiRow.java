@@ -39,9 +39,10 @@ import org.jspecify.annotations.Nullable;
  * @param layout        the row's grid cells, which the renderer composes at the terminal's width,
  *                      or {@code null} when the row carries no layout
  * @param kind          whether the row is a row of the level or a message that is no selectable row
+ * @param link          the word of the row that is a link, or {@code null}
  */
 public record TuiRow(String id, List<TuiSegment> segments, @Nullable String details, boolean needsOperator,
-boolean openable, @Nullable RowLayout layout, Kind kind) {
+boolean openable, @Nullable RowLayout layout, Kind kind, @Nullable TuiLink link) {
 
     /** What a row is: a row of the level, a heading, or a message written into the view. */
     public enum Kind {
@@ -63,11 +64,34 @@ boolean openable, @Nullable RowLayout layout, Kind kind) {
      * @param openable      whether {@code Enter} opens a level from this row
      * @param layout        the grid cells of the row, or {@code null}
      * @param kind          whether the row is a row of the level or a message
+     * @param link          the word of the row that is a link, or {@code null}
      */
     public TuiRow {
         Objects.requireNonNull(id, "id");
         segments = List.copyOf(Objects.requireNonNull(segments, "segments"));
         Objects.requireNonNull(kind, "kind");
+    }
+
+    /**
+     * @param id            the stable id of the row
+     * @param segments      the ordered segments of the first line
+     * @param details       the details line, or {@code null}
+     * @param needsOperator whether the row carries the {@code !} marker
+     * @param openable      whether {@code Enter} opens a level from this row
+     * @param layout        the grid cells of the row, or {@code null}
+     * @param kind          whether the row is a row of the level or a message
+     */
+    public TuiRow(String id, List<TuiSegment> segments, @Nullable String details, boolean needsOperator,
+                        boolean openable, @Nullable RowLayout layout, Kind kind) {
+        this(id, segments, details, needsOperator, openable, layout, kind, null);
+    }
+
+    /**
+     * @param target the word of the row that is a link, or {@code null}
+     * @return the row with that link
+     */
+    public TuiRow linked(@Nullable TuiLink target) {
+        return new TuiRow(id, segments, details, needsOperator, openable, layout, kind, target);
     }
 
     /**

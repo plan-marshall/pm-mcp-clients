@@ -1,17 +1,23 @@
-pm-mcp-clients › relay-hardening › fix-relay
-fix-relay · execute · running · 2 h 10 min · pull request #214
-https://github.com/plan-marshall/pm-mcp-clients/pull/214
-  in pm-mcp-clients · epic relay-hardening      status --project pm-mcp-clients
-  · epic relay-hardening
-  tokens so far   ≥ 412 k (380 k in · 32 k out) plan fix-relay --tokens
-  ✓ done      phase init                     2 min
-  ✓ done      phase refine                   14 min
-  ✓ done      phase outline                  31 min
-  ✓ done      phase plan                     9 min
-  ▶ running   phase execute                  25 min
-    ▶ running   Execute the envelope           6 min · tasks: 2 of 3 done
-      ✓ done      TASK-001 (implement)           4 min
-      ✓ done      TASK-002 (module-tester)       3 min
-      ▶ running   TASK-003 (implement)           6 min · off track: repeating
-    ○ planned   sub-workflow CI failure
-  ○ planned   phase finalize
+Fix Relay Transport
+  ↗ Waits for CI and reviews  47 min · expected 15 min
+    CI of #214, reviewer CodeRabbit, waits until “relay-auth-v2” has merged
+    execute 2/3 · started 16 Oct, 13:00 · 1 h 49 min in all
+    #214 https://github.com/plan-marshall/pm-mcp-clients/pull/214
+    in pm-mcp-clients · epic Relay Hardening
+
+  ✓ done         init                                                      2 min
+  ✓ done         refine                                                   14 min
+  ✓ done         outline                                                  31 min
+  ✓ done         plan                                                      9 min
+  ▶ running      execute                                                  25 min
+    ▶ running      Execute the envelope                                    9 min
+      ✓ done         TASK-001 implement                                    4 min
+      ✓ done         TASK-002 module-tester                                3 min
+      ▶ running      TASK-003 implement  off track: repeating              6 min
+    ○ not reached  CI failure
+  ○ not reached  finalize
+
+  plan fix-relay --print           what happened, in its order
+  plan fix-relay --tokens          tokens so far ≥ 412 k
+  status --project pm-mcp-clients  its project
+  epic relay-hardening             its epic

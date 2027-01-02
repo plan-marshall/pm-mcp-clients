@@ -322,7 +322,7 @@ class KeysOnEveryLevelTest {
         virtual.close();
         virtual = null;
         open(120, 30, OverviewFullScreenApp.InitialSelection.plan(PLAN));
-        var node = "node:execute.work";
+        var node = "node:execute";
         assertTrue(rowIds().contains("task:TASK-003"), rowIds().toString());
         app.stack().select(node);
         assertTrue(keys.handle(TuiKeyAction.OPEN));

@@ -332,14 +332,14 @@ class FindCommandTest {
                 var output = out.toString();
                 // Match 3 is the running plan fix-relay — the two epics the list answers stand ahead of
                 // it. The match list names it by its title and only names its id at the end of "opens
-                // with plan fix-relay"; the plan view alone prints the plan's head line,
-                // "<plan id> · <phase> · <state>".
+                // with plan fix-relay"; the plan view alone prints the line of the plan's head that names
+                // its project and its epic.
                 assertAll(
                                     () -> assertEquals(0, code, "the opened view finishes: " + output + "\n" + err),
                                     () -> assertFalse(output.contains("is not offered here"),
                                                         "the chosen number reaches the reader: " + output),
                                     () -> assertTrue(output.contains(RUNNING_TITLE), output),
-                                    () -> assertTrue(output.contains("fix-relay · "),
+                                    () -> assertTrue(output.contains("\n    in pm-mcp-clients · epic Relay Hardening\n"),
                                                         "the selected plan view printed its head line: " + output),
                                     () -> assertEquals(1, opened.get(),
                                                         "the opened view draws on the lent terminal: " + output)

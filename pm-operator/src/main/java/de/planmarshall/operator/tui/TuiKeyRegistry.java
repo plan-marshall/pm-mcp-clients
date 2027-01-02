@@ -41,7 +41,7 @@ public final class TuiKeyRegistry {
     private static final Map<TuiLevel.Kind, Set<TuiKeyAction>> LEVEL_ACTIONS_WITHOUT_ROW = Map.of(
                         TuiLevel.Kind.PLAN, Set.of(TuiKeyAction.ACTIONS, TuiKeyAction.PROJECT,
                                             TuiKeyAction.EPIC, TuiKeyAction.COMPLETION, TuiKeyAction.TOKENS,
-                                            TuiKeyAction.CHANGES, TuiKeyAction.NON_LANE),
+                                            TuiKeyAction.CHANGES),
                         TuiLevel.Kind.PLAN_ACTIVITY, Set.of(TuiKeyAction.ACTIONS),
                         TuiLevel.Kind.PLAN_CHANGES, Set.of(TuiKeyAction.ACTIONS),
                         TuiLevel.Kind.PLAN_COMPLETION, Set.of(TuiKeyAction.ACTIONS),
@@ -462,7 +462,7 @@ public final class TuiKeyRegistry {
             case ACTIONS, WAITS, MARK_READ, MARK_ALL_READ, WINDOW, GROUP_BY,
                 PER_PROJECT, FAVOURITE, MOVE_FAVOURITE_UP, MOVE_FAVOURITE_DOWN, SORT, ADD_PROJECT,
                 ADD_EPIC, ADD_PLAN, RUNNING_WORK, SETUP, CONTINUE, ABANDON, ENROL_AGAIN, FILTER,
-                RELOAD, EXPAND_ALL, WHERE, NON_LANE, TOKENS, CHANGES, PROJECT, COMPLETION, TOGGLE_FOLD,
+                RELOAD, EXPAND_ALL, WHERE, TOKENS, CHANGES, PROJECT, COMPLETION, TOGGLE_FOLD,
                 IGNORE, DIGIT_1, DIGIT_2, DIGIT_3, DIGIT_4, DIGIT_5, DIGIT_6, DIGIT_7, DIGIT_8,
                 DIGIT_9 -> HelpGroup.ACT;
         };
@@ -667,7 +667,6 @@ public final class TuiKeyRegistry {
             case OPEN -> "operator.plan.keys.open";
             case EXPAND_ALL -> "operator.plan.keys.all";
             case WHERE -> "operator.plan.keys.where";
-            case NON_LANE -> "operator.plan.keys.not_in_plan";
             case TOKENS -> "operator.plan.keys.tokens";
             case CHANGES -> "operator.plan.keys.changes";
             case PROJECT -> "operator.plan.keys.project";
@@ -871,7 +870,7 @@ public final class TuiKeyRegistry {
                             footer("Space", TuiKeyAction.TOGGLE_FOLD),
                             footer(".", TuiKeyAction.WHERE),
                             footer("*", TuiKeyAction.EXPAND_ALL),
-                            footer("n", TuiKeyAction.NON_LANE), footer("t", TuiKeyAction.TOKENS),
+                            footer("t", TuiKeyAction.TOKENS),
                             footer("d", TuiKeyAction.CHANGES)));
 
         var activityNavigation = new ArrayList<>(navigation);
@@ -990,7 +989,6 @@ public final class TuiKeyRegistry {
         bindings.add(new Binding("p", TuiKeyAction.PROJECT));
         bindings.add(new Binding("*", TuiKeyAction.EXPAND_ALL));
         bindings.add(new Binding(".", TuiKeyAction.WHERE));
-        bindings.add(new Binding("n", TuiKeyAction.NON_LANE));
         bindings.add(new Binding("t", TuiKeyAction.TOKENS));
         // `d` opens the plan's changes as a level of the view (16-plan-view.adoc#changes).
         bindings.add(new Binding("d", TuiKeyAction.CHANGES));

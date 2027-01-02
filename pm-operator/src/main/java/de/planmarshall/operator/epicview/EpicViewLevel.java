@@ -34,6 +34,7 @@ import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.RowLayout;
 import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLevel;
+import de.planmarshall.operator.tui.TuiLink;
 import de.planmarshall.operator.tui.TuiRow;
 import de.planmarshall.operator.tui.TuiSegment;
 
@@ -195,6 +196,12 @@ public final class EpicViewLevel {
     /** @return {@code true} when the runtime still serves the epic's resource */
     public boolean hasResource() {
         return endedNote == null;
+    }
+
+    /** @return the epic as its view names it */
+    public String displayName() {
+        var title = EpicViewFormatting.clean(epic.displayName());
+        return title.isBlank() ? EpicViewFormatting.clean(epic.epicId()) : title;
     }
 
     /**
@@ -467,7 +474,8 @@ public final class EpicViewLevel {
                                                     "paths", String.join(", ", cleanAll(row.overlapFiles())))));
         }
         rows.add(TuiRow.laidOut(PLAN_PREFIX + row.planId(), planRowLayout(row, locale), joinOrNull(details),
-                            false, true));
+                            false, true)
+                            .linked(TuiLink.of("#" + row.pullRequestNumber(), row.pullRequestUrl())));
         if (expanded.contains(row.planId()) && STAGED.equals(EpicViewFormatting.statusKey(row.status()))) {
             appendPlanDetails(rows, row, locale);
         }
@@ -571,7 +579,7 @@ public final class EpicViewLevel {
             rows.add(new TuiRow(LANDING_PREFIX + landing.planId(), List.of(TuiSegment.plain(CHILD_INDENT + text)),
                                 analysis != null ? MessageCatalogue.format(locale,
                                                     "operator.epic.landing.analysis", Map.of("text", analysis)) : null,
-                                false, false));
+                                false, false).linked(TuiLink.of("#" + landing.pullRequestNumber(), landing.pullRequestUrl())));
         }
     }
 

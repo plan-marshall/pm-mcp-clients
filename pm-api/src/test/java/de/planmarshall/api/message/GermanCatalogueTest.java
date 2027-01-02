@@ -247,8 +247,6 @@ class GermanCatalogueTest {
             Map.entry("plan.node.child_tasks", "Aufgaben in diesem Teil"),
             Map.entry("plan.node.no_activity",
                     "Dieser Teil hat keine Aktivität auf Aufgabenebene. Zustand und Dauer stehen oben."),
-            Map.entry("plan.leaf.tasks_done",
-                    "{done} von {total, plural, one {# Aufgabe} other {# Aufgaben}} fertig"),
             Map.entry("plan.activity.loading", "Aufgabenaktivität wird geladen…"),
             Map.entry("project.step.roles", "Rollen"),
             Map.entry("project.setup.operator_files",

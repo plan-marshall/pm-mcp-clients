@@ -28,8 +28,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.stream.Stream;
 
 import de.planmarshall.api.display.Display;
+import de.planmarshall.api.overview.NeedsOperatorItem;
+import de.planmarshall.api.overview.NeedsOperatorKind;
+import de.planmarshall.api.overview.NeedsOperatorPage;
+import de.planmarshall.api.overview.WorkLocation;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.planview.ActivityKindsFixture;
 
@@ -55,6 +60,14 @@ class PlanViewCommandTest {
     private RuntimeFixture fixture;
     private StringWriter out;
     private StringWriter err;
+    /** The task whose activity the runtime serves beside the process. */
+    private String activityOf = "none";
+    private String planId = "fix-relay";
+    private String phaseState = "running";
+    private String epicId = "relay-hardening";
+    private String roleOfTheRunningTask = "implement";
+    /** The pages of what needs the operator, none where the runtime does not serve the list. */
+    private List<String> needs = List.of();
 
     @BeforeEach
     void setUp() throws IOException {
@@ -79,10 +92,183 @@ class PlanViewCommandTest {
     }
 
     @Test
-    @DisplayName("renders indented process tree with glyphs, path header, and tokens")
+    @DisplayName("prints the head, the route with the word of each sign, and the commands that lead on (DR-32)")
     void shouldRenderIndentedProcessTree() throws Exception {
+        serveFixRelay();
+
+        int code = execute("plan", "fix-relay");
+        var output = out.toString();
+
+        assertEquals(0, code);
+        assertEquals("""
+                            Fix Relay Transport
+                              ▶ A model works  6 min
+                                TASK-003 implement
+                                execute 1/2 · 2 h 10 min in all
+                                #214 https://github.com/plan-marshall/pm-mcp-clients/pull/214
+                                in pm-mcp-clients · epic relay-hardening
+
+                              ✓ done     init                                                          2 min
+                              ▶ running  execute  1 of 2 tasks                                        25 min
+                                ✓ done     TASK-001 implement                                         10 min
+                                ▶ running  TASK-003 implement                                          6 min
+                              ○ to come  finalize
+
+                              plan fix-relay --all             every step of the process
+                              plan fix-relay --tokens          tokens so far 412 k
+                              status --project pm-mcp-clients  its project
+                              epic relay-hardening             its epic
+                            """, output);
+    }
+
+    @Test
+    @DisplayName("German prints the commands as they must be typed, and translates what they lead to (CR2-088)")
+    void germanKeepsTheCommands() throws Exception {
+        serveFixRelay();
+
+        int code = execute(Clock.systemUTC(), "de", "plan", "fix-relay", "--print");
+        var lines = out.toString().lines().map(line -> line.strip().replaceAll(" {2,}", "  ")).toList();
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(lines.containsAll(List.of(
+                                                "plan fix-relay --all  alle Schritte des Prozesses",
+                                                "plan fix-relay --tokens  Tokens bisher 412 Tsd.",
+                                                "status --project pm-mcp-clients  sein Projekt",
+                                                "epic relay-hardening  sein Epic")), out.toString()));
+    }
+
+    @Test
+    @DisplayName("--tokens prints the tokens by phase and by role below the route (CR2-001)")
+    void tokensByPhaseAndRole() throws Exception {
+        serveFixRelay();
+
+        int code = execute("plan", "fix-relay", "--tokens");
+        var lines = out.toString().lines().map(line -> line.strip().replaceAll(" {2,}", "  ")).toList();
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(lines.containsAll(List.of("by phase", "execute  60 k", "by role", "implement  60 k")),
+                                                out.toString()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"TASK-001", "TASK-003"})
+    @DisplayName("--activity has the path the view has: the phase of the task by its name (CR2-110)")
+    void activityHasTheOnePath(String task) throws Exception {
+        activityOf = task;
+        serveFixRelay();
+
+        int code = execute("plan", "fix-relay", "--activity", task);
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertEquals("pm-mcp-clients \u203a relay-hardening \u203a Fix Relay Transport \u203a execute \u203a " + task,
+                                                TestText.plain(out.toString()).lines().findFirst().orElse("")));
+    }
+
+    @Test
+    @DisplayName("where no width is known a line of the route stays whole, with a gap before its time")
+    void longLineStaysWhole() throws Exception {
+        roleOfTheRunningTask = String.join(" ", Stream.generate(Generators.letterStrings(8, 9)::next).limit(12).toList());
+        serveFixRelay();
+
+        int code = execute("plan", "fix-relay");
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(out.toString().lines().anyMatch(line -> line.endsWith("TASK-003 " + roleOfTheRunningTask + "  6 min")),
+                                                out.toString()));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"cancel, next", "-x, -y"})
+    @DisplayName("the commands for a plan and an epic named like a subcommand or an option open them, and run nothing else")
+    void idsLikeASubcommandOrAnOption(String plan, String epic) throws Exception {
+        planId = plan;
+        epicId = epic;
+        serveFixRelay();
+        assertEquals(0, execute("plan", "--print", "--", planId), err.toString());
+        var commands = out.toString().lines().map(line -> line.strip().split(" {2,}")[0]).toList();
+        out.getBuffer().setLength(0);
+
+        int code = execute("plan", "--all", "--", planId);
+
+        assertAll(
+                            () -> assertTrue(commands.containsAll(List.of("plan --all -- " + plan, "plan --tokens -- " + plan,
+                                                "epic -- " + epic)), commands.toString()),
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(out.toString().startsWith("Fix Relay Transport"), out.toString()));
+    }
+
+    @ParameterizedTest(name = "the later page can be read: {0}")
+    @ValueSource(booleans = {true, false})
+    @DisplayName("a question whose id a later page has too, or may have, is answered by its address")
+    void sharedIdOnALaterPage(boolean readable) throws Exception {
+        var question = Generators.letterStrings(8, 16).next();
+        var own = new NeedsOperatorPage(1, 2, false, true, 2, List.of(need(planId, "Q-014", question))).toJson();
+        var later = new NeedsOperatorPage(2, 2, true, false, 2, List.of(need("other-plan", "Q-014", Generators.letterStrings(8, 16).next())));
+        needs = readable ? List.of(own, later.toJson()) : List.of(own);
+        phaseState = "waiting_for_you";
+        serveFixRelay();
+
+        int code = execute("plan", "fix-relay");
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(out.toString().contains("Q-014 " + question), out.toString()),
+                            () -> assertTrue(out.toString().contains("answer fix-relay/Q-014"), out.toString()));
+    }
+
+    @Test
+    @DisplayName("a further page of the needs that cannot be read leaves the need out, and the plan is printed")
+    void unreadableLaterPage() throws Exception {
+        needs = List.of(new NeedsOperatorPage(1, 2, false, true, 2, List.of(need("other-plan", "Q-001", "other"))).toJson());
+        serveFixRelay();
+
+        int code = execute("plan", "fix-relay");
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(out.toString().startsWith("Fix Relay Transport"), out.toString()),
+                            () -> assertFalse(out.toString().contains("Q-001"), out.toString()));
+    }
+
+    @Test
+    @DisplayName("what needs the operator in the plan is found on a later page too")
+    void needOnALaterPage() throws Exception {
+        var question = Generators.letterStrings(8, 16).next();
+        needs = List.of(new NeedsOperatorPage(1, 2, false, true, 2, List.of(need("other-plan", "Q-001", "other"))).toJson(),
+                            new NeedsOperatorPage(2, 2, true, false, 2, List.of(need(planId, "Q-014", question))).toJson());
+        phaseState = "waiting_for_you";
+        serveFixRelay();
+
+        int code = execute("plan", "fix-relay");
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(out.toString().contains("Q-014 " + question), out.toString()),
+                            () -> assertTrue(out.toString().contains("answer fix-relay/Q-014"), out.toString()));
+    }
+
+    private static NeedsOperatorItem need(String plan, String id, String title) {
+        return new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/plans/" + plan + "/decisions/" + id, null, null,
+                            new WorkLocation(plan, plan, null), UTC.instant(), "plan", title, null);
+    }
+
+    private void serveFixRelay() throws IOException {
         fixture.start((request, response) -> {
-            if ("/api/v1/plans/fix-relay/process".equals(request.target()) && "GET".equals(request.method())) {
+            if (("/api/v1/plans/fix-relay/tasks/" + activityOf + "/activity").equals(request.target())) {
+                response.json(200, ActivityKindsFixture.activity("", ActivityKindsFixture.entry(1, "14:02:11", "harness", "text",
+                                    "\"text\":\"Reading.\"")).replace("TASK-003", activityOf));
+                return;
+            }
+            var page = request.target().endsWith("?page=2") ? 1 : 0;
+            if (request.target().startsWith("/api/v1/machine/needs-operator") && page < needs.size()) {
+                response.json(200, needs.get(page));
+                return;
+            }
+            if (("/api/v1/plans/" + planId + "/process").equals(request.target()) && "GET".equals(request.method())) {
                 response.json(200, """
                                     {
                                       "plan_id": "fix-relay",
@@ -174,37 +360,14 @@ class PlanViewCommandTest {
                                       ],
                                       "current_position_path": ["execute", "envelope-ready", "TASK-003"]
                                     }
-                                    """);
+                                    """.replace("\"plan_id\": \"fix-relay\"", "\"plan_id\": \"" + planId + "\"")
+                                    .replace("\"epic_id\": \"relay-hardening\"", "\"epic_id\": \"" + epicId + "\"")
+                                    .replace("\"phase_state\": \"running\"", "\"phase_state\": \"" + phaseState + "\"")
+                                    .replaceFirst("(\"TASK-003\",\\s+\"role\": \")implement", "$1" + roleOfTheRunningTask));
             } else {
                 response.send(404, null, "");
             }
         });
-
-        int code = execute("plan", "fix-relay");
-        var output = out.toString();
-
-        assertAll(
-                            () -> assertEquals(0, code),
-                            // Path navigation header
-                            () -> assertTrue(output.contains("pm-mcp-clients › relay-hardening › fix-relay")),
-                            // Plan overview line
-                            () -> assertTrue(output.contains("fix-relay · execute · running")),
-                            () -> assertTrue(output.contains("#214")),
-                            // Context commands
-                            () -> assertTrue(output.contains("status --project pm-mcp-clients")),
-                            // Tokens line
-                            () -> assertTrue(output.contains("tokens so far")),
-                            () -> assertTrue(output.contains("412 k")),
-                            // Tree nodes with glyphs and labels
-                            () -> assertTrue(output.contains("✓ done      phase init")),
-                            () -> assertTrue(output.contains("▶ running   phase execute")),
-                            () -> assertTrue(output.contains("○ planned   phase finalize")),
-                            // Sub-nodes
-                            () -> assertTrue(output.contains("envelope-ready")),
-                            // Leaf tasks beneath node
-                            () -> assertTrue(output.contains("TASK-001 (implement)")),
-                            () -> assertTrue(output.contains("TASK-003 (implement)"))
-        );
     }
 
     @Test
@@ -274,13 +437,13 @@ class PlanViewCommandTest {
             }
         });
 
-        int code = execute("plan", "docs-typo");
+        int code = execute("plan", "docs-typo", "--all");
         var output = out.toString();
 
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(output.contains("pm-mcp-clients › docs-typo")),
-                            () -> assertTrue(output.contains("· not in this plan: refine, outline, plan (the planning lane this plan did not take)"))
+                            () -> assertTrue(output.contains("· outside  not in this plan  1\n"), output),
+                            () -> assertTrue(output.contains("· outside  the planning lane this plan did not take  1\n      · outside  refine, outline, plan\n"), output)
         );
     }
 
@@ -307,7 +470,7 @@ class PlanViewCommandTest {
 
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(output.contains("fix-relay · TASK-003")),
+                            () -> assertTrue(output.contains("fix-relay › TASK-003")),
                             () -> assertTrue(output.contains("implement · claude sonnet · attempt 1")),
                             () -> assertTrue(output.contains("  14:02:11  wrote     Reading the relay's transport"), output),
                             () -> assertTrue(output.contains(
@@ -497,8 +660,8 @@ class PlanViewCommandTest {
         int code2 = execute("plan", "build-plan", "--all");
         var output2 = out.toString();
         assertEquals(0, code2);
-        assertTrue(output2.contains("job (compile)"));
-        assertTrue(output2.contains("waits slot"));
+        assertTrue(output2.contains("job (compile)"), output2);
+        assertTrue(output2.contains("waits for a build slot"), output2);
 
         out.getBuffer().setLength(0);
         int code3 = execute("plan", "non-existent");
@@ -531,7 +694,7 @@ class PlanViewCommandTest {
 
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(output.contains("fix-relay · TASK-003"), output),
+                            () -> assertTrue(output.contains("fix-relay › TASK-003"), output),
                             () -> assertTrue(output.contains("  12:00:01  wrote     " + text), output),
                             () -> assertTrue(output.contains("  12:00:05  changed   " + path), output),
                             () -> assertTrue(output.contains("  12:00:10  asked     " + questionId), output));

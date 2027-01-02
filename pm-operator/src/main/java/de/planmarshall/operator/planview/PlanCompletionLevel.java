@@ -34,7 +34,7 @@ import de.planmarshall.operator.tui.TuiRow;
  * <p>It is read-only: the report's outcome, reason, deliverables, decisions and tokens are shown
  * as they were recorded, and every runtime text is sanitized first.
  */
-public record PlanCompletionLevel(PlanCompletionReport report) {
+public record PlanCompletionLevel(PlanCompletionReport report, String path) {
 
     private static final String INDENT = "  ";
     private static final String LABEL_WIDTH = "%-16s";
@@ -45,9 +45,11 @@ public record PlanCompletionLevel(PlanCompletionReport report) {
 
     /**
      * @param report the plan's completion report
+     * @param path   the plan's path ({@link PlanPath})
      */
     public PlanCompletionLevel {
         Objects.requireNonNull(report, "report");
+        Objects.requireNonNull(path, "path");
     }
 
     /**
@@ -59,11 +61,11 @@ public record PlanCompletionLevel(PlanCompletionReport report) {
 
     /**
      * @param locale the interface locale
-     * @return the header path of the completion report
+     * @return the path of the plan view, on to its completion report
      */
     public String breadcrumb(String locale) {
-        return MessageCatalogue.format(locale, "operator.plan.completion.title",
-                            Map.of("plan", PlanViewFormatting.clean(report.planId())));
+        return path + PlanViewFormatting.PATH_SEPARATOR
+                            + MessageCatalogue.format(locale, "operator.plan.keys.completion", Map.of());
     }
 
     /**

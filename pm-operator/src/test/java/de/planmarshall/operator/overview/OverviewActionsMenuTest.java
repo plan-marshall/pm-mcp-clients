@@ -9,6 +9,7 @@
  */
 package de.planmarshall.operator.overview;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -40,6 +41,7 @@ import de.planmarshall.operator.ClientEnvironment;
 import de.planmarshall.operator.ConsoleNoticeBuffer;
 import de.planmarshall.operator.OperatorContext;
 import de.planmarshall.operator.OverviewStateStore;
+import de.planmarshall.operator.planview.ActivityKindsFixture;
 import de.planmarshall.operator.reports.ReportsLevel;
 import de.planmarshall.operator.tui.TuiKeyAction;
 import de.planmarshall.operator.tui.TuiLevel;
@@ -55,6 +57,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 /**
  * What {@code a} opens on the levels of ended work, a plan's activity and completion report, and
@@ -220,6 +224,99 @@ class OverviewActionsMenuTest {
             run(entryFor(menu, "chat"));
             assertFalse(callsContaining("POST /api/v1/plans/" + plan + "/chat").isEmpty(), calls.toString());
         }
+
+        @Test
+        @DisplayName("an ended plan opened by its name offers the chat alone, and names the plan that ended (CR2-109)")
+        void endedPlanByName() throws Exception {
+            bodyOf.put("/api/v1/plans/" + plan + "/process", process(plan, "ended").replace("\"nodes\":",
+                                "\"ended\":{\"outcome\":\"merged\"},\"nodes\":"));
+            open(OverviewFullScreenApp.InitialSelection.plan(plan));
+            assertEquals(TuiLevel.Kind.PLAN, app.stack().level().kind());
+
+            var menu = openMenu();
+
+            assertAll(
+                                () -> assertEquals(List.of("chat"), menu.entries().stream().map(TuiMenuEntry::action).toList()),
+                                () -> assertTrue(menu.entries().getFirst().label()
+                                                                        .contains(plan + " has ended: its view, and a chat about it"),
+                                                    menu.entries().toString()),
+                                () -> assertEquals(List.of(), callsContaining("/actions"), "an ended plan has no actions to read"));
+        }
+
+        @Test
+        @DisplayName("a plan that ends while its changes are open offers the chat alone from then on (CR2-109)")
+        void endsBelowItsChanges() throws Exception {
+            bodyOf.put("/api/v1/plans/" + plan + "/process", process(plan, "running"));
+            bodyOf.put("/api/v1/plans/" + plan + "/changes", changes(plan, "9f3c2ab41d7e", 2, 1));
+            open(OverviewFullScreenApp.InitialSelection.plan(plan));
+            keys.handle(TuiKeyAction.CHANGES);
+            bodyOf.put("/api/v1/plans/" + plan + "/process", process(plan, "ended").replace("\"nodes\":",
+                                "\"ended\":{\"outcome\":\"merged\"},\"nodes\":"));
+
+            keys.handle(TuiKeyAction.RELOAD);
+
+            assertEquals(List.of("chat"), openMenu().entries().stream().map(TuiMenuEntry::action).toList());
+        }
+
+        @Test
+        @DisplayName("the changes of an ended plan offer the chat alone after another plan was opened above them (CR2-109)")
+        void afterAnotherPlan() throws Exception {
+            var other = plan + "-2";
+            bodyOf.put("/api/v1/plans/" + plan + "/process", process(plan, "ended").replace("\"nodes\":",
+                                "\"ended\":{\"outcome\":\"merged\"},\"nodes\":"));
+            bodyOf.put("/api/v1/plans/" + plan + "/changes", changes(plan, "9f3c2ab41d7e", 2, 1));
+            bodyOf.put("/api/v1/plans/" + other + "/process", process(other, "merged"));
+            bodyOf.put("/api/v1/projects/" + project + "/ended?page=1", endedPage(project, other, "plan"));
+            open(OverviewFullScreenApp.InitialSelection.plan(plan));
+            keys.handle(TuiKeyAction.CHANGES);
+            app.openEnded(context.runtime(false), project);
+            app.stack().select(other);
+            keys.handle(TuiKeyAction.OPEN);
+            assertEquals(other, app.stack().level().id());
+            keys.handle(TuiKeyAction.BACK);
+            keys.handle(TuiKeyAction.BACK);
+            assertEquals(TuiLevel.Kind.PLAN_CHANGES, app.stack().level().kind());
+
+            var menu = openMenu();
+
+            assertAll(
+                                () -> assertEquals(List.of("chat"), menu.entries().stream().map(TuiMenuEntry::action).toList()),
+                                () -> assertEquals(List.of(), callsContaining("/actions")));
+        }
+
+        @ParameterizedTest
+        @EnumSource(value = TuiLevel.Kind.class, names = {"PLAN_ACTIVITY", "PLAN_CHANGES"})
+        @DisplayName("the levels below an ended plan offer the chat alone too (CR2-109)")
+        void belowAnEndedPlan(TuiLevel.Kind kind) throws Exception {
+            bodyOf.put("/api/v1/plans/" + plan + "/process", process(plan, "ended").replace("\"nodes\":",
+                                "\"ended\":{\"outcome\":\"merged\"},\"nodes\":"));
+            bodyOf.put("/api/v1/plans/" + plan + "/changes", changes(plan, "9f3c2ab41d7e", 2, 1));
+            bodyOf.put("/api/v1/plans/" + plan + "/tasks/TASK-1/activity", ActivityKindsFixture.activity("",
+                                ActivityKindsFixture.entry(1, "14:02:11", "harness", "text", "\"text\":\"Reading.\"")));
+            open(OverviewFullScreenApp.InitialSelection.plan(plan));
+            if (kind == TuiLevel.Kind.PLAN_CHANGES) {
+                keys.handle(TuiKeyAction.CHANGES);
+            } else {
+                app.stack().select("node:execute");
+                keys.handle(TuiKeyAction.OPEN);
+                app.stack().select("task:TASK-1");
+                keys.handle(TuiKeyAction.OPEN);
+            }
+            assertEquals(kind, app.stack().level().kind());
+
+            var menu = openMenu();
+
+            assertAll(
+                                () -> assertEquals(List.of("chat"), menu.entries().stream().map(TuiMenuEntry::action).toList()),
+                                () -> assertEquals(List.of(), callsContaining("/actions"), "an ended plan has no actions to read"));
+        }
+    }
+
+    private static String changes(String planId, String head, int added, int removed) {
+        return "{\"plan_id\":\"" + planId + "\",\"state\":\"captured\",\"head\":\"" + head + "\","
+                            + "\"base_ref\":\"main\",\"files\":[{\"path\":\"a/B.java\",\"status\":\"modified\","
+                            + "\"added\":" + added + ",\"removed\":" + removed + ",\"binary\":false,"
+                            + "\"unplanned\":false}]}";
     }
 
     private static String archiveChat(String kind, String subjectId) {
@@ -265,6 +362,30 @@ class OverviewActionsMenuTest {
         run(entryFor(menu, "chat"));
         assertFalse(callsContaining("POST /api/v1/plans/" + plan + "/chat").isEmpty(), calls.toString());
         assertEquals(TuiLevel.Kind.PLAN_COMPLETION, app.stack().level().kind());
+    }
+
+    @Test
+    @DisplayName("a completion report has the path of its own plan, also when another plan was opened after it")
+    void completionHasThePathOfItsPlan() throws Exception {
+        var other = plan + "-2";
+        bodyOf.put("/api/v1/plans/" + plan + "/process", process(plan, "running"));
+        bodyOf.put("/api/v1/plans/" + other + "/process", process(other, "running"));
+        bodyOf.put("/api/v1/reports", "{\"items\":[{\"id\":\"rep-1\",\"from\":{\"project_id\":\"" + project
+                            + "\",\"plan_id\":\"" + plan + "\"},\"kind\":\"plan.ended\",\"subject\":\"ended\","
+                            + "\"created_at\":\"2026-10-20T11:00:00Z\",\"sent_at\":\"2026-10-20T11:00:00Z\"}],"
+                            + "\"unread_count\":1,\"has_older\":false,\"older_count\":0}");
+        bodyOf.put("/api/v1/plans/" + plan + "/completion", "{\"plan_id\":\"" + plan + "\",\"title\":\"" + plan
+                            + "\",\"from\":{\"project_id\":\"" + project + "\",\"plan_id\":\"" + plan + "\"},"
+                            + "\"outcome\":\"merged\",\"deliverables\":[],\"replanning_records\":[],\"decision_records\":[]}");
+        open(OverviewFullScreenApp.InitialSelection.plan(plan));
+        assertTrue(app.openPlan(context.runtime(false), other, null));
+        keys.handle(TuiKeyAction.REPORTS);
+        app.stack().select(ReportsLevel.REPORT_PREFIX + "rep-1");
+
+        keys.handle(TuiKeyAction.OPEN);
+
+        assertEquals(TuiLevel.Kind.PLAN_COMPLETION, app.stack().level().kind());
+        assertTrue(app.buildScreen().breadcrumb().startsWith(project + " \u203a " + plan + " \u203a "), app.buildScreen().breadcrumb());
     }
 
     @Test
