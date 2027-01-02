@@ -37,6 +37,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 
 @DisplayName("PlanFactsReader")
 @EnableGeneratorController
@@ -137,6 +138,33 @@ class PlanFactsReaderTest {
         assertAll(
                             () -> assertEquals("Q-014 " + question, asked.text()),
                             () -> assertEquals("answer " + planId + "/Q-014", asked.command()));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = NeedsOperatorKind.class, names = {"INTEGRITY_HOLD", "CONDITION", "STALLED", "HELD"})
+    @DisplayName("a held plan whose hold cannot be read names its item of the needs list, also behind a decision")
+    void heldByAnItemOfTheNeeds(NeedsOperatorKind kind) throws Exception {
+        var question = Generators.letterStrings(8, 16).next();
+        var cause = Generators.letterStrings(8, 16).next();
+        var since = NOW.minusSeconds(Generators.integers(60, 600).next());
+        var item = new NeedsOperatorItem(kind, "/api/v1/plans/" + planId, null, null, new WorkLocation(planId, planId, null), since,
+                            "plan", cause, null);
+
+        var asked = read("held", null, need(planId, "Q-014", question), item).asked();
+
+        assertAll(
+                            () -> assertEquals(cause, asked.text()),
+                            () -> assertEquals(since, asked.since()));
+    }
+
+    @Test
+    @DisplayName("the age of a decision is never the time of a hold")
+    void decisionBesideAnUnreadHold() throws Exception {
+        var question = Generators.letterStrings(8, 16).next();
+
+        var asked = read("held", null, need(planId, "Q-014", question)).asked();
+
+        assertEquals(new PlanFacts.Asked(PlanFacts.Asked.What.DECISION, "Q-014 " + question, "answer Q-014", null), asked);
     }
 
     @Test

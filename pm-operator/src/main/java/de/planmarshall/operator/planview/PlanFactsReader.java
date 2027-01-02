@@ -12,8 +12,10 @@ package de.planmarshall.operator.planview;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import lombok.experimental.UtilityClass;
 import org.jspecify.annotations.Nullable;
 
@@ -40,6 +42,10 @@ import de.planmarshall.operator.planview.PlanFacts.Asked;
  */
 @UtilityClass
 public class PlanFactsReader {
+
+    /** What stops a plan; a wait that takes too long goes on (time.adoc#rules). */
+    private static final Set<NeedsOperatorKind> HOLDS = EnumSet.of(NeedsOperatorKind.INTEGRITY_HOLD,
+                        NeedsOperatorKind.CONDITION, NeedsOperatorKind.STALLED, NeedsOperatorKind.HELD);
 
     private static final String PLANS = "/api/v1/plans/";
     private static final String PAUSING = "pausing";
@@ -79,12 +85,33 @@ public class PlanFactsReader {
     public static PlanFacts read(Runtime runtime, Holds holds, ProcessTree tree, @Nullable NeedsOperatorPage needs, String locale,
                         Instant now) {
         var resource = resource(runtime, tree.planId());
-        var hold = isHeld(tree, resource) ? hold(holds, tree.planId()) : null;
-        var asked = hold != null ? heldBy(hold, tree.planId(), locale) : needs == null ? null : asked(tree.planId(), needs, locale);
-        if (asked == null && resource != null) {
-            asked = askedBy(resource);
-        }
+        var asked = isHeld(tree, resource) ? askedOfAHeldPlan(holds, tree.planId(), needs, resource, locale)
+                            : asked(itemsOf(tree.planId(), needs), needs, resource, locale);
         return new PlanFacts(resource, now, asked, pausingPoint(runtime, tree, resource));
+    }
+
+    /**
+     * A hold lasts since its own record or its own item of the needs list says (time.adoc#sentence): what else the
+     * plan asks is named where neither is known, without its time.
+     */
+    private static @Nullable Asked askedOfAHeldPlan(Holds holds, String planId, @Nullable NeedsOperatorPage needs,
+                        @Nullable PlanResource resource, String locale) {
+        var hold = hold(holds, planId);
+        if (hold != null) {
+            return heldBy(hold, planId, locale);
+        }
+        var items = itemsOf(planId, needs);
+        var held = items.stream().filter(item -> HOLDS.contains(item.kind())).toList();
+        if (!held.isEmpty()) {
+            return asked(held, needs, resource, locale);
+        }
+        var other = asked(items, needs, resource, locale);
+        return other == null ? null : new Asked(other.what(), other.text(), other.command(), null);
+    }
+
+    private static List<NeedsOperatorItem> itemsOf(String planId, @Nullable NeedsOperatorPage needs) {
+        return needs == null ? List.of()
+                            : needs.items().stream().filter(item -> item.plan() != null && planId.equals(item.plan().id())).toList();
     }
 
     private static @Nullable PlanResource resource(Runtime runtime, String planId) {
@@ -120,13 +147,12 @@ public class PlanFactsReader {
         return new Asked(Asked.What.HOLD, text == null ? "" : text, PlanViewFormatting.clean(command), hold.since());
     }
 
-    private static @Nullable Asked asked(String planId, NeedsOperatorPage needs, String locale) {
-        for (var item : needs.items()) {
-            if (item.plan() != null && planId.equals(item.plan().id())) {
-                return askedIn(item, needs, locale);
-            }
+    private static @Nullable Asked asked(List<NeedsOperatorItem> own, @Nullable NeedsOperatorPage needs,
+                        @Nullable PlanResource resource, String locale) {
+        if (needs != null && !own.isEmpty()) {
+            return askedIn(own.getFirst(), needs, locale);
         }
-        return null;
+        return resource == null ? null : askedBy(resource);
     }
 
     private static Asked askedIn(NeedsOperatorItem item, NeedsOperatorPage needs, String locale) {
