@@ -1276,8 +1276,12 @@
     // so an early report.read event does not discard it while in flight.
     let preMarkedRetention = false;
     if (activeDetailPlanId !== null) {
-      for (const item of matchingItems) {
-        if (planIdOf(item) === activeDetailPlanId && !retainedReadIds[item.id]) {
+      for (const item of items) {
+        if (
+          shownIdSet.has(item.id) &&
+          planIdOf(item) === activeDetailPlanId &&
+          !retainedReadIds[item.id]
+        ) {
           retainedReadIds[item.id] = true;
           preMarkedRetention = true;
         }

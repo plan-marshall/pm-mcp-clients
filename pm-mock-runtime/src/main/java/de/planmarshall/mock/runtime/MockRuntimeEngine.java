@@ -663,6 +663,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String STATUS_STAGED = "staged";
     /** The row status of a plan an epic's cancel ended with the epic. */
     private static final String STATUS_CANCELLED = "cancelled";
+    private static final String STATUS_ABORTED = "aborted";
     private static final String HOLD_KIND_CONDITION = "condition";
     /** When the mock reminds of a postponed cleanup again. */
     private static final String CLEANUP_REMIND_AT = "2026-10-19T03:00:00Z";
@@ -8236,7 +8237,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 published.add(() -> broadcastEvent(EventName.SCOPE_ENDED.wire(), ended));
                 result = new HoldResolutionResult(holdId, true, null, planId);
             } else if (isEndingHoldAct(act)) {
-                result = endPlanByHold(planId, holdId, act, resolution.reason(), published);
+                result = endPlanByHold(planId, holdId, hold, act, resolution.reason(), published);
             } else if (releasesHold(hold, act) || observationReleases(planId, holdId, act)) {
                 result = releaseHold(planId, holdId, hold, published);
             } else if (ACTION_OBSERVE_NOW.equals(act)) {
@@ -8273,18 +8274,19 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /** Ends the plan: clears its holds, then queues the cancellation; called under the control lock. */
-    private HoldResolutionResult endPlanByHold(String planId, String holdId, String act, @Nullable String reason,
-            List<Runnable> published) {
+    private HoldResolutionResult endPlanByHold(String planId, String holdId, HoldRecord hold, String act,
+            @Nullable String reason, List<Runnable> published) {
         clearHoldsOf(planId).forEach(cleared -> published.add(
                 () -> broadcastEvent(HoldChangedEvent.EVENT_CLEARED, cleared)));
         controlPlanStates.put(planId, STATE_ENDED);
         controlPlanPausePoints.remove(planId);
+        var integrity = "integrity_hold".equals(hold.kind()) || ACTION_ABORT.equals(act);
         var endReason = reason;
         if (endReason == null) {
-            endReason = ACTION_ABORT.equals(act) ? "Integrity hold aborted" : "Ended by operator";
+            endReason = integrity ? "Integrity hold aborted" : "Ended by operator";
         }
-        var cancelled = planCancelled(planId, endReason);
-        published.add(() -> broadcastEvent(EventName.SCOPE_ENDED.wire(), cancelled));
+        var ended = planEnded(planId, endReason, integrity ? STATUS_ABORTED : STATUS_CANCELLED);
+        published.add(() -> broadcastEvent(EventName.SCOPE_ENDED.wire(), ended));
         return new HoldResolutionResult(holdId, true, null, planId);
     }
 
@@ -8338,10 +8340,14 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @return its {@code scope.ended} as it travels through the mock
      */
     private static Map<String, Object> planCancelled(String planId, String reason) {
+        return planEnded(planId, reason, STATUS_CANCELLED);
+    }
+
+    private static Map<String, Object> planEnded(String planId, String reason, String outcome) {
         return CatalogueEvents.withOwn(
                 CatalogueEvents.members(KEY_KIND, PlanStartResult.KIND_PLAN, KEY_ID, planId,
-                        "terminal_reason", STATUS_CANCELLED, KEY_REASON, reason),
-                Map.of(KEY_PLAN_ID, planId, CONST_OUTCOME, STATUS_CANCELLED));
+                        "terminal_reason", outcome, KEY_REASON, reason),
+                Map.of(KEY_PLAN_ID, planId, CONST_OUTCOME, outcome));
     }
 
     /**

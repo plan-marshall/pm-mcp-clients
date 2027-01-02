@@ -4747,7 +4747,9 @@ export class ApiClient {
    */
   public async getKeptCleanup(): Promise<{ items: CleanupKeptItem[] }> {
     const items: CleanupKeptItem[] = [];
-    for (let page = 1; page <= 10_000; page++) {
+    let page = 1;
+    let hasMore = true;
+    while (hasMore) {
       const data = await this.request<
         CleanupKeptResponse | { items?: unknown; has_more?: unknown; page?: unknown }
       >('GET', `/api/v1/system/cleanup/kept?page=${page}`);
@@ -4755,8 +4757,8 @@ export class ApiClient {
       const rawItems = Array.isArray(data) ? data : (aRecord?.items ?? []);
       const list = Array.isArray(rawItems) ? rawItems : [];
       items.push(...list.map(normaliseKeptItem));
-      const hasMore = !Array.isArray(data) && aRecord?.has_more === true;
-      if (!hasMore) break;
+      hasMore = !Array.isArray(data) && aRecord?.has_more === true;
+      page += 1;
     }
     return { items };
   }

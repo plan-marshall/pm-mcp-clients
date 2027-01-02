@@ -1306,7 +1306,11 @@
       role="status"
       data-testid="cleanup-progress"
     >
-      {deleting ? $t('system.cleanup.deleting', deleting) : ''}
+      {deleting
+        ? $t('system.cleanup.deleting', deleting)
+        : jobState === 'deleting'
+          ? $t('system.cleanup.deleting_wait')
+          : ''}
     </div>
 
     {#if actionError && !isDeleteModalOpen}
@@ -1440,6 +1444,11 @@
                               {@render kindMark(item.kind)}
                               {itemTitle(item)}
                             </span>
+                            {#if itemDescription(item)}
+                              <span class="item-readonly-description text-muted text-sm">
+                                {itemDescription(item)}
+                              </span>
+                            {/if}
                           {/if}
                         </div>
                         {#if item.freed_bytes > 0}

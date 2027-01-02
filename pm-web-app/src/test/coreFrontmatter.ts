@@ -87,7 +87,10 @@ const FIELDS: Record<string, (value: string) => boolean> = {
   exit: (value) => /^[a-z][a-z0-9_-]{0,31}$/.test(value) && value !== 'stepped_out',
   entry_description: (value) => lengthIn(value, 1, 500),
   exit_description: (value) => lengthIn(value, 1, 500),
-  modification_date: (value) => /^\d{4}-\d{2}-\d{2}$/.test(value),
+  modification_date: (value) =>
+    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) &&
+    value <= new Date().toISOString().slice(0, 10),
   version: (value) => value.length <= 64 && /^\d+\.\d+\.\d+(-[A-Za-z0-9.-]+)?$/.test(value),
   author: (value) => lengthIn(value, 1, 100),
 };
@@ -114,7 +117,41 @@ function valueOf(raw: string, key: string): string | null {
 }
 
 /** @returns why core refuses one line of the block, or null */
-function lineRefusal(line: string, previous: string, seen: Map<string, string[]>): string | null {
+function inputDefaultRefusal(type: string, value: string): string | null {
+  if (type.startsWith('enum[') && type.endsWith(']')) {
+    return type.slice(5, -1).split('|').includes(value)
+      ? null
+      : 'the input_default lies outside the input type';
+  }
+  if (type.startsWith('list<enum[') && type.endsWith(']>')) {
+    if (!/^\[.*\]$/.test(value)) return 'the input_default is no list of enum values';
+    const allowed = type.slice(10, -2).split('|');
+    const items = value
+      .slice(1, -1)
+      .split(',')
+      .map((item) => item.trim())
+      .filter((item) => item.length > 0);
+    return items.every((item) => allowed.includes(item)) && new Set(items).size === items.length
+      ? null
+      : 'the input_default lies outside the input type';
+  }
+  if (type === 'int' || type.startsWith('int[')) {
+    if (!/^0|[1-9]\d*$/.test(value)) return 'the input_default is no integer';
+    const bounds = /^int\[(\d+)\.\.(\d+)\]$/.exec(type);
+    const number = Number(value);
+    return bounds && (number < Number(bounds[1]) || number > Number(bounds[2]))
+      ? 'the input_default lies outside the input type'
+      : null;
+  }
+  return 'the input_default lies outside the input type';
+}
+
+function lineRefusal(
+  line: string,
+  previous: string,
+  seen: Map<string, string[]>,
+  inputType: { value: string },
+): string | null {
   if (line === '') return 'a blank line';
   if (line.startsWith(' ')) return 'an indented line';
   if (/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(line)) return 'a refused character';
@@ -128,6 +165,11 @@ function lineRefusal(line: string, previous: string, seen: Map<string, string[]>
   const before = seen.get(key) ?? [];
   if ((ONCE.includes(key) || key === 'signature') && before.length > 0) return `${key} is repeated`;
   if ((key === 'entry' || key === 'exit') && before.includes(value)) return `${key} ${value} twice`;
+  if (key === 'input_type') inputType.value = value;
+  if (key === 'input_default') {
+    const refusal = inputDefaultRefusal(inputType.value, value);
+    if (refusal) return refusal;
+  }
   seen.set(key, [...before, value]);
   if (FIELDS[key] && !FIELDS[key](value)) return `the field ${key}`;
   return null;
@@ -146,8 +188,9 @@ export function coreRefusal(text: string): FrontmatterRefusal | null {
   if (close < 0) return { line: lines.length, reason: 'the frontmatter is not closed' };
   const seen = new Map<string, string[]>();
   let previous = '';
+  const inputType = { value: '' };
   for (let index = 1; index < close; index++) {
-    const reason = lineRefusal(lines[index], previous, seen);
+    const reason = lineRefusal(lines[index], previous, seen, inputType);
     if (reason) return { line: index + 1, reason };
     previous = lines[index].split(':', 1)[0];
   }

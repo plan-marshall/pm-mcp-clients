@@ -310,6 +310,26 @@ describe('frontmatter', () => {
     });
   });
 
+  it('writes reordered interface rows in the requested order and keeps their descriptions', () => {
+    const base = unit.replace(
+      'entry: start\nentry_description: The execute phase ended.',
+      'entry: start\nentry_description: D1\nentry: adopt\nentry_description: D2\nentry: resume\nentry_description: D3',
+    );
+    const edited = editFrontmatter(base, (fields) => {
+      fields.entries = withDescriptions(fields.entries, ['resume', 'start', 'adopt']);
+    });
+
+    expect(edited).toContain(
+      'entry: resume\nentry_description: D3\nentry: start\nentry_description: D1\nentry: adopt\nentry_description: D2',
+    );
+  });
+
+  it('maps quoted interface ids to the decoded id', () => {
+    const quoted = unit.replace('entry: start', 'entry: "start"');
+
+    expect(frontmatterLines(quoted)?.fields['entry:start']).toBe(6);
+  });
+
   it('names the line of each field and row, counted from the first line of the file', () => {
     expect(frontmatterLines(unit)).toEqual({
       from: 1,

@@ -793,11 +793,18 @@
           archiveCheckFailed = true;
         }
       } else {
-        const nextHolds = await apiClient.getPlanHolds(subjectId).catch(() => []);
-        if (!current()) return;
-        holds = nextHolds;
-        if (activeHold !== null) {
-          activeHold = nextHolds.find((hold) => hold.hold_id === activeHold?.hold_id) ?? null;
+        try {
+          const nextHolds = await apiClient.getPlanHolds(subjectId);
+          if (!current()) return;
+          holds = nextHolds;
+          if (activeHold !== null) {
+            const pinned = nextHolds.find((hold) => hold.hold_id === activeHold?.hold_id);
+            if (pinned) activeHold = pinned;
+            else if (holdOpen) closeHold();
+            else activeHold = null;
+          }
+        } catch {
+          // A failed read of the holds keeps the last shown holds and an open confirmation.
         }
       }
     } catch (err: unknown) {
@@ -1112,7 +1119,7 @@
   }
 
   async function resolveHold(payload: { act: string; reason?: string }): Promise<void> {
-    const hold = activeHold ?? holds[0];
+    const hold = activeHold;
     if (!hold) return;
     const subject = subjectIdentity();
     const opening = holdDialog;
@@ -1166,6 +1173,7 @@
   function closeHold(): void {
     holdOpen = false;
     holdDialog += 1;
+    activeHold = null;
     holdOutcome = null;
     setFailure('');
   }
@@ -1654,7 +1662,7 @@
 {/if}
 
 <HoldResolutionModal
-  hold={activeHold ?? holds[0] ?? null}
+  hold={holdOpen ? activeHold : (activeHold ?? holds[0] ?? null)}
   open={holdOpen && !compact}
   {busy}
   {failure}

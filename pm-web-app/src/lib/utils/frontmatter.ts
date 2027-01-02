@@ -226,20 +226,9 @@ function fieldLine(line: string): { key: string; raw: string } | null {
  * @param lines the frontmatter body, without delimiters
  * @param fields the fields to fill
  */
-const FIELD_KEYS: Record<string, keyof Omit<FrontmatterFields, 'entries' | 'exits'>> = {
-  name: 'displayName',
-  description: 'description',
-  type: 'type',
-  icon: 'icon',
-  author: 'author',
-  modification_date: 'modified',
-  version: 'release',
-  signature: 'signature',
-};
-
-const LINE_FIELD_TARGETS: Record<string, string> = Object.fromEntries(
+const FIELD_TARGETS = Object.fromEntries(
   SCALAR_FIELDS.map(([field, key]) => [key, field]),
-);
+) as Record<string, keyof Omit<FrontmatterFields, 'entries' | 'exits'>>;
 
 function isInterfaceKey(key: string): key is 'entry' | 'exit' {
   return key === 'entry' || key === 'exit';
@@ -291,7 +280,7 @@ function readFields(lines: string[], fields: FrontmatterFields): void {
       previousKey = key;
       continue;
     }
-    const target = FIELD_KEYS[key];
+    const target = FIELD_TARGETS[key];
     if (target !== undefined && !seen.has(key)) {
       seen.add(key);
       fields[target] = value;
@@ -486,29 +475,28 @@ function interfaceRows(block: string[]): Row[] {
  */
 export function withDescriptions(rows: InterfaceItem[], ids: string[]): InterfaceItem[] {
   const used = new Set<number>();
+  const matchedIndices = new Set<number>();
   const result: InterfaceItem[] = ids.map((id) => ({ id }));
   // First by id: an unchanged row keeps its own description wherever it stands now.
   ids.forEach((id, index) => {
     const match = rows.findIndex((row, rowIndex) => !used.has(rowIndex) && row.id === id);
     if (match >= 0) {
       used.add(match);
-      if (rows[match].description !== undefined)
+      matchedIndices.add(index);
+      if (rows[match].description !== undefined) {
         result[index].description = rows[match].description;
+      }
     }
   });
-  // Then a renamed row keeps the description of the old row at its position where that id is gone.
-  ids.forEach((id, index) => {
-    if (used.has(index) || result[index].description !== undefined) return;
-    const matched = rows.some(
-      (row, rowIndex) =>
-        used.has(rowIndex) && result.findIndex((item) => item.id === row.id) === index,
-    );
-    if (matched) return;
-    const row = rows[index];
-    if (row && !used.has(index) && !ids.includes(row.id)) {
-      used.add(index);
-      if (row.description !== undefined) result[index].description = row.description;
-    }
+  // Remaining rows pair in order: a renamed row keeps the description of the row at its place.
+  const remaining = rows.filter((_row, rowIndex) => !used.has(rowIndex));
+  let next = 0;
+  result.forEach((item, index) => {
+    if (matchedIndices.has(index)) return;
+    const old = remaining[next];
+    if (old === undefined) return;
+    next += 1;
+    if (old.description !== undefined) item.description = old.description;
   });
   return result;
 }
@@ -522,92 +510,6 @@ export function withDescriptions(rows: InterfaceItem[], ids: string[]): Interfac
  * @param kind entries or exits
  * @param items the edited rows of that kind
  */
-function matchInterfaceRows(
-  rows: Row[],
-  items: InterfaceItem[],
-  matched: InterfaceItem[],
-): { oldOfNew: Array<number | null>; usedRows: Set<number> } {
-  const oldOfNew: Array<number | null> = new Array(items.length).fill(null);
-  const usedRows = new Set<number>();
-  items.forEach((item, itemIndex) => {
-    const idMatch = rows.findIndex(
-      (row, rowIndex) => !usedRows.has(rowIndex) && row.id === item.id,
-    );
-    if (idMatch >= 0) {
-      oldOfNew[itemIndex] = idMatch;
-      usedRows.add(idMatch);
-    }
-  });
-  items.forEach((item, itemIndex) => {
-    if (oldOfNew[itemIndex] !== null) return;
-    const sameId = rows.some((row) => row.id === item.id);
-    if (sameId) {
-      assignRowWithSameId(rows, items, matched, itemIndex, oldOfNew, usedRows);
-      return;
-    }
-    const candidate = rows[itemIndex];
-    if (
-      candidate &&
-      !usedRows.has(itemIndex) &&
-      !items.some((other) => other.id === candidate.id)
-    ) {
-      oldOfNew[itemIndex] = itemIndex;
-      usedRows.add(itemIndex);
-    }
-  });
-  return { oldOfNew, usedRows };
-}
-
-function assignRowWithSameId(
-  rows: Row[],
-  items: InterfaceItem[],
-  matched: InterfaceItem[],
-  itemIndex: number,
-  oldOfNew: Array<number | null>,
-  usedRows: Set<number>,
-): void {
-  const item = items[itemIndex];
-  // A repeated id (typing a letter): take the next unused row at its position or by description.
-  const siblingIndex = items.findIndex(
-    (other, otherIndex) => otherIndex < itemIndex && other.id === item.id,
-  );
-  const wantedDescription = matched[itemIndex].description;
-  const candidate = rows.findIndex(
-    (row, rowIndex) =>
-      !usedRows.has(rowIndex) &&
-      row.id === rows[siblingIndex]?.id &&
-      (wantedDescription === undefined || row.description === wantedDescription),
-  );
-  if (candidate >= 0) {
-    oldOfNew[itemIndex] = candidate;
-    usedRows.add(candidate);
-  }
-}
-
-function replacementsOf(
-  rows: Row[],
-  items: InterfaceItem[],
-  oldOfNew: Array<number | null>,
-  usedRows: Set<number>,
-  kind: 'entry' | 'exit',
-): { removal: Set<number>; replacements: Map<number, string[]> } {
-  const removal = new Set<number>();
-  const replacements = new Map<number, string[]>();
-  rows.forEach((row, rowIndex) => {
-    if (!usedRows.has(rowIndex)) {
-      removal.add(row.start);
-      return;
-    }
-    const item = items[oldOfNew.indexOf(rowIndex)];
-    const description = oneLine(item.description ?? '');
-    if (item.id === row.id && description === (row.description ?? '')) return;
-    const lines = [fieldText(kind, item.id)];
-    if (description.length > 0) lines.push(fieldText(`${kind}_description`, description));
-    replacements.set(row.start, lines);
-  });
-  return { removal, replacements };
-}
-
 function insertionPoint(
   block: string[],
   rows: Row[],
@@ -623,21 +525,6 @@ function insertionPoint(
     return { lastRowOfKind: otherRows.at(-1)?.start ?? -1, firstRowOfOther: -1 };
   }
   return { lastRowOfKind: -1, firstRowOfOther: otherRows[0]?.start ?? -1 };
-}
-
-function newRowsFor(
-  items: InterfaceItem[],
-  oldOfNew: Array<number | null>,
-  kind: 'entry' | 'exit',
-): string[] {
-  const newLines: string[] = [];
-  items.forEach((item, itemIndex) => {
-    if (oldOfNew[itemIndex] !== null) return;
-    const description = oneLine(item.description ?? '');
-    newLines.push(fieldText(kind, item.id));
-    if (description.length > 0) newLines.push(fieldText(`${kind}_description`, description));
-  });
-  return newLines;
 }
 
 interface RowRebuild {
@@ -706,10 +593,28 @@ function writeInterfaceKind(block: string[], kind: 'entry' | 'exit', items: Inte
     oldItems,
     items.map((item) => item.id),
   );
-  const { oldOfNew, usedRows } = matchInterfaceRows(rows, items, matched);
-  const { removal, replacements } = replacementsOf(rows, items, oldOfNew, usedRows, kind);
+  const usedCount = Math.min(rows.length, items.length);
+  const removal = new Set<number>();
+  const replacements = new Map<number, string[]>();
+  rows.forEach((row, rowIndex) => {
+    if (rowIndex >= usedCount) {
+      removal.add(row.start);
+      return;
+    }
+    const item = items[rowIndex];
+    const description = oneLine(item.description ?? matched[rowIndex].description ?? '');
+    if (item.id === row.id && description === (row.description ?? '')) return;
+    const lines = [fieldText(kind, item.id)];
+    if (description.length > 0) lines.push(fieldText(`${kind}_description`, description));
+    replacements.set(row.start, lines);
+  });
   const { lastRowOfKind, firstRowOfOther } = insertionPoint(block, rows, kind);
-  const newLines = newRowsFor(items, oldOfNew, kind);
+  const newLines: string[] = [];
+  for (const item of items.slice(rows.length)) {
+    const description = oneLine(item.description ?? '');
+    newLines.push(fieldText(kind, item.id));
+    if (description.length > 0) newLines.push(fieldText(`${kind}_description`, description));
+  }
   const output = rebuildBlock(block, {
     rows,
     removal,
@@ -912,12 +817,12 @@ function recordFrontmatterLine(
   lineNumber: number,
   state: FrontmatterLineState,
 ): void {
-  const iface = /^(entry|exit):\s*(\S+)/.exec(line);
-  if (iface) {
-    const key = `${iface[1]}:${iface[2]}`;
+  const parsed = fieldLine(line);
+  if (parsed !== null && (parsed.key === 'entry' || parsed.key === 'exit')) {
+    const key = `${parsed.key}:${scalarValue(parsed.raw)}`;
     fields[key] ??= lineNumber;
     state.row = key;
-    state.kind = iface[1];
+    state.kind = parsed.key;
     return;
   }
   const description = /^(entry|exit)_description:/.exec(line);
@@ -931,9 +836,10 @@ function recordFrontmatterLine(
   }
   state.row = null;
   state.kind = null;
-  const scalar = /^([A-Za-z][A-Za-z0-9_-]*):/.exec(line);
-  const target = scalar === null ? undefined : LINE_FIELD_TARGETS[scalar[1]];
-  if (target !== undefined) fields[target] ??= lineNumber;
+  if (parsed !== null) {
+    const target = FIELD_TARGETS[parsed.key];
+    if (target !== undefined) fields[target] ??= lineNumber;
+  }
 }
 
 export function frontmatterLines(text: string): FrontmatterLines | null {

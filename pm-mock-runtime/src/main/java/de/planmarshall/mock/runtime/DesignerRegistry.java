@@ -162,6 +162,7 @@ final class DesignerRegistry {
     private final Map<String, List<BuildingBlock>> projectBlocks = new LinkedHashMap<>();
     private final Map<String, Integer> revisions = new LinkedHashMap<>();
     private final Set<String> enrolledProjects = new LinkedHashSet<>();
+    private final Map<String, Integer> placementRevisions = new LinkedHashMap<>();
 
     private String runtimeVersion = DEFAULT_VERSION;
 
@@ -379,6 +380,7 @@ final class DesignerRegistry {
         projectBlocks.clear();
         revisions.clear();
         enrolledProjects.clear();
+        placementRevisions.clear();
         runtimeVersion = DEFAULT_VERSION;
     }
 
@@ -443,6 +445,10 @@ final class DesignerRegistry {
         var frontmatterRead = (FrontmatterRead) read;
         var frontmatter = frontmatterRead.data();
         var headerLine = frontmatterRead.bodyLine();
+        while (headerLine < lines.size() && (lines.get(headerLine).isBlank()
+                || lines.get(headerLine).stripStart().startsWith("#"))) {
+            headerLine++;
+        }
         var header = headerLine < lines.size() ? lines.get(headerLine) : "";
         if (!HEADER.matcher(header).matches()) {
             return rejected(WorkflowFinding.STAGE_PARSE, List.of(new WorkflowFinding(
@@ -494,10 +500,13 @@ final class DesignerRegistry {
         var list = isMachine ? machineUnits : projectUnits.computeIfAbsent(target, _ -> new ArrayList<>());
         var existing = findIn(list, name);
         var group = existing != null ? existing.group() : WorkflowUnit.GROUP_PROJECT_OWNED;
-        var revision = existing != null
+        var key = target + "\u0000" + name;
+        var current = existing != null
                 ? existing.levels().stream().filter(entry -> entry.level().equals(level))
-                .mapToInt(WorkflowUnit.UnitLevel::revision).max().orElse(0) + 1
-                : 1;
+                .mapToInt(WorkflowUnit.UnitLevel::revision).max().orElse(0)
+                : 0;
+        var revision = Math.max(current, placementRevisions.getOrDefault(key, 0)) + 1;
+        placementRevisions.put(key, revision);
         var placedLevel = new WorkflowUnit.UnitLevel(level, text, revision,
                 "sha256:placed-" + name + "-r" + revision);
         var levels = new ArrayList<WorkflowUnit.UnitLevel>();

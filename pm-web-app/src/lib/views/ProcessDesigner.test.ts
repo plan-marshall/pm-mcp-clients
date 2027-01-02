@@ -3400,6 +3400,8 @@ describe('ProcessDesigner: the dialogs, the removal and the intake (PLAN-178 D2)
     const readsAtConfirm = vi.mocked(apiClient.getWorkflows).mock.calls.length;
 
     // The route changed while the placing ran: Back moved the designer away from its target.
+    const destination = '/designer?project=project-b';
+    window.history.replaceState(null, '', destination);
     await rerender({ projectId: 'project-b' });
     resolvePlace({
       unit: 'phase-6-finalize',
@@ -3413,7 +3415,7 @@ describe('ProcessDesigner: the dialogs, the removal and the intake (PLAN-178 D2)
       'Placed on this machine:',
     );
     expect(vi.mocked(apiClient.getWorkflows).mock.calls).toHaveLength(readsAtConfirm);
-    expect(window.location.search).not.toBe('');
+    expect(`${window.location.pathname}${window.location.search}`).toBe(destination);
   });
 });
 

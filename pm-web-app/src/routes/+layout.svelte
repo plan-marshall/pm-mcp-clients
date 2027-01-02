@@ -479,6 +479,12 @@
             <span class="draining-text" data-testid="draining-text">
               {#if $runtimeStore.drainInfo?.after === 'restart'}
                 {$t('system.restart.running')}
+                {#if drainCount !== undefined}
+                  {' '}{$t('system.stopping.line', {
+                    count: drainCount,
+                    what: drainNames || $t('system.stopping.running_work'),
+                  })}
+                {/if}
               {:else}
                 {drainCount === undefined
                   ? $t('system.stopping.refused')

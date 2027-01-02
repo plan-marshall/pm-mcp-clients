@@ -15,6 +15,7 @@ import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.control.HoldRecord;
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.operator.OutputSafety;
 import de.planmarshall.operator.tui.Glyphs;
 
 /**
@@ -114,6 +115,11 @@ public final class HoldActs {
     public static String label(String locale, @Nullable HoldRecord hold, String act) {
         if (CANCEL.equals(act)) {
             return MessageCatalogue.format(locale, cancelLabelKey(hold), Map.of());
+        }
+        if ("commit_or_restore".equals(act)) {
+            var path = hold != null && hold.filePath() != null
+                                ? OutputSafety.stripControlSequences(hold.filePath()) : "";
+            return MessageCatalogue.format(locale, labelKey(act), Map.of("path", path));
         }
         return label(locale, act);
     }
