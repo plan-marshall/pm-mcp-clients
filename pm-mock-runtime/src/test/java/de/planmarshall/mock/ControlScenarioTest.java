@@ -20,6 +20,7 @@ import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -73,6 +74,9 @@ import de.planmarshall.api.process.EpicProcess;
 import de.planmarshall.api.process.ProcessTree;
 import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.mock.runtime.MockTiming;
+import de.planmarshall.mock.scenario.Scenario;
+import de.planmarshall.mock.scenario.ScenarioLoader;
+import de.planmarshall.mock.scenario.StateDefinition;
 
 @DisplayName("ControlScenario")
 @EnabledOnOs({OS.MAC, OS.LINUX})
@@ -267,6 +271,58 @@ class ControlScenarioTest {
                 assertEquals(Boolean.TRUE, retry.get("released"));
                 assertEquals("running", actions(runtime, "relay-docs").state());
             }
+        }
+
+        @Test
+        @DisplayName("rebaseline clears the project's changed git metadata holds across its plans only")
+        void rebaselineClearsOnlyTheProjectsMetadataHolds() throws Exception {
+            var holds = List.of(
+                    Map.of("hold_id", "H-R1", "subject_id", "fix-relay", "kind", "integrity_hold",
+                            "cause", "git_metadata_changed", "attempts", 0, "acts", List.of("rebaseline", "cancel")),
+                    Map.of("hold_id", "H-R2", "subject_id", "drop-legacy-api", "kind", "integrity_hold",
+                            "cause", "git_metadata_changed", "attempts", 0, "acts", List.of("rebaseline", "cancel")),
+                    Map.of("hold_id", "H-R3", "subject_id", "session-log", "kind", "integrity_hold",
+                            "cause", "git_metadata_changed", "attempts", 0, "acts", List.of("rebaseline", "cancel")),
+                    Map.of("hold_id", "H-R4", "subject_id", "fix-relay", "kind", "held",
+                            "cause", "lost", "attempts", 1, "acts", List.of("retry", "cancel")),
+                    Map.of("hold_id", "H-R5", "subject_id", "relay-metrics", "kind", "integrity_hold",
+                            "cause", "git_metadata_changed", "attempts", 0, "acts", List.of("rebaseline", "cancel")));
+            var plans = List.of(
+                    Map.of("plan_id", "fix-relay", "state", "held"),
+                    Map.of("plan_id", "drop-legacy-api", "state", "held"),
+                    Map.of("plan_id", "relay-metrics", "state", "held"),
+                    Map.of("plan_id", "session-log", "state", "held"));
+            var representation = Map.of(
+                    "scope", Map.of("kind", "workspace", "project_id", "pm-mcp-clients"),
+                    "state", Map.of("state_id", "control.rebaseline"),
+                    "facts", Map.of("summary", "A project's changed git metadata", "runtime",
+                            Map.of("control", Map.of("plans", plans, "holds", holds))),
+                    "links", List.of());
+            var base = ScenarioLoader.load(StandardScenarios.RUNNING_WORK);
+            var states = new LinkedHashMap<>(base.states());
+            states.put("control.rebaseline", new StateDefinition(representation, Map.of(), List.of(), null));
+            var scenario = new Scenario(base.formatVersion(), base.name(),
+                    base.description(), "control.rebaseline", base.pairingCode(), base.routes(), states);
+
+            try (var runtime = MockRuntime.start(MockRuntimeConfig.builder().scenario(base.name())
+                    .initialScenario(scenario).timing(MockTiming.ORDERED).build())) {
+                var rebaseline = resolve(runtime, "fix-relay", "H-R1", "rebaseline");
+
+                assertAll("rebaseline clears the project's metadata holds and keeps the others",
+                        () -> assertEquals(Boolean.TRUE, rebaseline.get("released")),
+                        () -> assertEquals(List.of("H-R4"), holdIds(runtime, "fix-relay")),
+                        () -> assertTrue(holds(runtime, "drop-legacy-api").isEmpty()),
+                        () -> assertTrue(holds(runtime, "relay-metrics").isEmpty()),
+                        () -> assertEquals(List.of("H-R3"), holdIds(runtime, "session-log")),
+                        () -> assertEquals("held", actions(runtime, "fix-relay").state()),
+                        () -> assertEquals("running", actions(runtime, "relay-metrics").state()));
+            }
+        }
+
+        private static List<String> holdIds(MockRuntime runtime, String planId) throws Exception {
+            return holds(runtime, planId).stream()
+                    .map(hold -> JsonTree.string(JsonTree.asObject(hold), "hold_id"))
+                    .toList();
         }
 
         @Test
