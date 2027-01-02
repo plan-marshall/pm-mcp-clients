@@ -26,6 +26,7 @@ import java.util.function.IntFunction;
 import org.jline.reader.EndOfFileException;
 import org.jline.reader.LineReader;
 import org.jline.reader.UserInterruptException;
+import org.jline.terminal.Attributes;
 import org.jline.terminal.Terminal;
 import org.jline.utils.NonBlockingReader;
 import org.jspecify.annotations.Nullable;
@@ -36,6 +37,7 @@ import de.planmarshall.operator.OperatorRefusedException;
 import de.planmarshall.operator.OutputSafety;
 import de.planmarshall.operator.SecretReader;
 import de.planmarshall.operator.StartPrompt;
+import de.planmarshall.operator.TypedAhead;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 
@@ -76,7 +78,11 @@ public final class ChoicePrompt {
     private static final String NO_DEFAULT_KEY = "operator.dialogue.enter_no_default";
     private static final String KEY = "key";
     private static final String LABEL = "label";
-    private static final String CHOICE = "choice";
+    private static final int INTERRUPT_KEY = 3;
+    private static final int END_KEY = 4;
+    private static final int ESCAPE_KEY = 0x1b;
+    private static final String NEED_CONSENT = "consent";
+    private static final String NEED_ANSWER = "answer";
     private static final String KEYED_GAP = "   ";
     private static final int MAX_ROW = 80;
     private static final int MIN_CONSEQUENCE_COLUMN = 20;
@@ -384,7 +390,7 @@ public final class ChoicePrompt {
     }
 
     public ChoicePrompt addChoice(Choice choice) {
-        choices.add(Objects.requireNonNull(choice, CHOICE));
+        choices.add(Objects.requireNonNull(choice, "choice"));
         return this;
     }
 
@@ -506,9 +512,7 @@ public final class ChoicePrompt {
      * @return {@code true} when consent was granted
      */
     public boolean askConsent() {
-        if (noInput) {
-            throw new StartPrompt.MissingInputException(stateId, "consent", null);
-        }
+        requireInput();
         prepare();
         while (true) {
             printTitle();
@@ -563,8 +567,20 @@ public final class ChoicePrompt {
 
     private void requireInput() {
         if (noInput) {
-            throw new StartPrompt.MissingInputException(stateId, "consent", null);
+            throw new StartPrompt.MissingInputException(stateId, need(locale, NEED_CONSENT), null);
         }
+    }
+
+    /**
+     * @param locale the interface locale
+     * @return what a state needs under {@code --no-input} where neither an option nor a label names it
+     */
+    static String neededAnswer(String locale) {
+        return need(locale, NEED_ANSWER);
+    }
+
+    private static String need(String locale, String what) {
+        return MessageCatalogue.format(locale, "operator.dialogue.need." + what, Map.of());
     }
 
     private void rejectRememberable(String line) {
@@ -621,7 +637,7 @@ public final class ChoicePrompt {
      */
     public List<Choice> askMulti() {
         if (noInput) {
-            throw new StartPrompt.MissingInputException(stateId, "multi-selection", null);
+            throw new StartPrompt.MissingInputException(stateId, need(locale, "selection"), null);
         }
         prepare();
         var selected = new LinkedHashSet<Integer>();
@@ -662,7 +678,7 @@ public final class ChoicePrompt {
             return option;
         }
         return choices.stream().filter(Choice::preselected).findFirst()
-                            .map(Choice::label).orElse(CHOICE);
+                            .map(Choice::label).orElseGet(() -> neededAnswer(locale));
     }
 
     private @Nullable Boolean consentAnswer(String line) {
@@ -981,7 +997,7 @@ public final class ChoicePrompt {
             throw new StartPrompt.MissingInputException(stateId,
                                 stateChoices.stream().filter(StateChoice::preselected)
                                                     .map(StateChoice::label).findFirst()
-                                                    .orElse(CHOICE),
+                                                    .orElseGet(() -> neededAnswer(locale)),
                                 null);
         }
         prepare();
@@ -1047,9 +1063,7 @@ public final class ChoicePrompt {
      * @return the id of the chosen answer
      */
     String askStateConsent(List<StateChoice> stateChoices, @Nullable String question) {
-        if (noInput) {
-            throw new StartPrompt.MissingInputException(stateId, "consent", null);
-        }
+        requireInput();
         prepare();
         var keys = consentKeys(stateChoices);
         var offered = stateConsentKeys(stateChoices, keys);
@@ -1168,12 +1182,14 @@ public final class ChoicePrompt {
 
     /**
      * Watches the terminal's interrupt signal during a working-state wait, so Ctrl+C reaches the
-     * dialogue as a cancellation while typed-ahead input stays available to the next prompt.
+     * dialogue as a cancellation. Where somebody sits at the terminal, its keys arrive without an Enter
+     * and without an echo meanwhile; what a script typed ahead stays available to the next prompt.
      *
-     * @param terminal the watched terminal
-     * @param previous the handler to restore
+     * @param terminal   the watched terminal
+     * @param previous   the handler to restore
+     * @param attributes the attributes to restore, or {@code null} where the keys are not read
      */
-    record InterruptWatch(Terminal terminal, Terminal.SignalHandler previous) {
+    record InterruptWatch(Terminal terminal, Terminal.SignalHandler previous, @Nullable Attributes attributes) {
     }
 
     /** What a non-blocking poll of the input found during a working wait. */
@@ -1182,6 +1198,8 @@ public final class ChoicePrompt {
         NONE,
         /** The operator pressed Ctrl+C. */
         INTERRUPT,
+        /** The operator typed the leave key. */
+        LEFT,
         /** Standard input is closed (end of input). */
         INPUT_CLOSED
     }
@@ -1194,8 +1212,8 @@ public final class ChoicePrompt {
     }
 
     /**
-     * @return what a non-blocking poll of the input found: an interrupt, a closed standard input, or
-     *         nothing
+     * @return what a non-blocking poll of the input found: an interrupt, the leave key, a closed standard
+     *         input, or nothing
      */
     public CancelState cancelState() {
         if (interruptRequested.get()) {
@@ -1229,7 +1247,7 @@ public final class ChoicePrompt {
         return c < 0 ? CancelState.INPUT_CLOSED : CancelState.NONE;
     }
 
-    private static CancelState terminalCancelState(Terminal terminal) throws IOException {
+    private CancelState terminalCancelState(Terminal terminal) throws IOException {
         var terminalReader = terminal.reader();
         var key = terminalReader.peek(CANCEL_POLL_TIMEOUT_MILLIS);
         if (key == NonBlockingReader.READ_EXPIRED) {
@@ -1238,7 +1256,33 @@ public final class ChoicePrompt {
         if (key == NonBlockingReader.EOF) {
             return CancelState.INPUT_CLOSED;
         }
-        return key == 3 && terminalReader.read() == 3 ? CancelState.INTERRUPT : CancelState.NONE;
+        if (!readsKeys(terminal)) {
+            return key == INTERRUPT_KEY && terminalReader.read() == INTERRUPT_KEY ? CancelState.INTERRUPT : CancelState.NONE;
+        }
+        // Nothing is asked now: a key that does not leave answers nothing and is dropped.
+        var typed = terminalReader.read();
+        if (typed == ESCAPE_KEY) {
+            // The rest of a sequence, such as an arrow's, is no key of its own.
+            TypedAhead.discard(terminal);
+        }
+        return switch (typed) {
+            case INTERRUPT_KEY -> CancelState.INTERRUPT;
+            case END_KEY -> CancelState.INPUT_CLOSED;
+            default -> typed > 0 && isQuit(Character.toString(typed)) ? CancelState.LEFT : CancelState.NONE;
+        };
+    }
+
+    /** Whether somebody sits at the terminal. The input of a dumb one is a script, whose lines answer the next prompts. */
+    private static boolean readsKeys(Terminal terminal) {
+        return !terminal.getType().startsWith(Terminal.TYPE_DUMB);
+    }
+
+    /**
+     * @return the way out of a working wait as its line names it, or the empty string where no key is read meanwhile
+     */
+    String leaveWhileWorking() {
+        var terminal = terminal();
+        return terminal == null || !readsKeys(terminal) ? "" : PromptKeys.of(locale).parts().getFirst();
     }
 
     /**
@@ -1261,7 +1305,7 @@ public final class ChoicePrompt {
         }
         interruptRequested.set(false);
         var previous = terminal.handle(Terminal.Signal.INT, signal -> interruptRequested.set(true));
-        return new InterruptWatch(terminal, previous);
+        return new InterruptWatch(terminal, previous, readsKeys(terminal) ? terminal.enterRawMode() : null);
     }
 
     /**
@@ -1272,6 +1316,12 @@ public final class ChoicePrompt {
     void restoreTerminal(@Nullable InterruptWatch watch) {
         if (watch == null) {
             return;
+        }
+        var attributes = watch.attributes();
+        if (attributes != null) {
+            // What was typed while the server worked answers no question that was not shown yet (CC-042).
+            TypedAhead.discard(watch.terminal());
+            watch.terminal().setAttributes(attributes);
         }
         watch.terminal().handle(Terminal.Signal.INT, watch.previous());
         interruptRequested.set(false);

@@ -72,7 +72,7 @@ class ClientCommandTest {
     }
 
     @Test
-    @DisplayName("an unreadable install record lists no bundles and exits 0 without calling the runtime")
+    @DisplayName("an unreadable install record says so and exits 1 without calling the runtime (CC-061)")
     void clientStatusRefusal() throws Exception {
         PmOperatorTest.writeLiveRecord(fixture);
         Files.createDirectories(fixture.paths().stateDir());
@@ -82,8 +82,9 @@ class ClientCommandTest {
         int code = execute("client", "status");
 
         assertAll(
-                            () -> assertEquals(0, code),
-                            () -> assertTrue(out.toString().contains("No client bundles installed."), out.toString()),
+                            () -> assertEquals(1, code),
+                            () -> assertTrue(err.toString().contains("install-records.json"), err.toString()),
+                            () -> assertFalse(out.toString().contains("No client bundles installed."), out.toString()),
                             () -> assertTrue(server.requests().isEmpty(), server.requests().toString()));
     }
 

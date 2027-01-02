@@ -132,6 +132,7 @@ import de.planmarshall.api.identity.IdentityMark;
 import de.planmarshall.api.intent.EpicIntentResource;
 import de.planmarshall.api.intent.OutlineResource;
 import de.planmarshall.api.intent.PlanIntentResource;
+import de.planmarshall.api.interaction.OperatorLink;
 import de.planmarshall.api.interaction.OperatorStateResource;
 import de.planmarshall.api.interaction.OperatorText;
 import de.planmarshall.api.json.JsonFormatException;
@@ -14929,7 +14930,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         body.put("name", displayNameOf(projectId));
         body.put(KEY_PILOT, false);
         body.put(KEY_LINKS, Map.of("set", Map.of(KEY_HREF,
-                PREFIX_PROJECTS + projectId + SEGMENT_SETUP, KEY_METHOD, METHOD_POST)));
+                PREFIX_PROJECTS + projectId + SEGMENT_SETUP, KEY_METHOD, METHOD_POST,
+                OperatorLink.FIELD_PRESELECTED, true)));
         return body;
     }
 

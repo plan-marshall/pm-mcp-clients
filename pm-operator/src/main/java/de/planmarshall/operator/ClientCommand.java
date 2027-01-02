@@ -67,17 +67,24 @@ public final class ClientCommand implements Callable<Integer> {
         }
 
         @Override
-        public Integer call() throws IOException {
+        public Integer call() {
             var out = spec.commandLine().getOut();
             var locale = context.clientEnvironment().locale();
-            var raw = new DirectFileAccess(context.paths()).readInstallRecords().orElse("");
+            var files = new DirectFileAccess(context.paths());
             var bundles = new ArrayList<Map<?, ?>>();
-            if (!raw.isBlank()) {
-                try {
+            try {
+                var raw = files.readInstallRecords().orElse("");
+                if (!raw.isBlank()) {
                     collectBundles(JsonTree.parse(raw), bundles);
-                } catch (IOException _) {
-                    // An unreadable record file lists no bundle; the runtime is not asked instead.
                 }
+            } catch (IOException _) {
+                // A file nobody can read says nothing of the bundles, not that there are none; the runtime
+                // is not asked instead.
+                var err = spec.commandLine().getErr();
+                err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "operator.client.unreadable",
+                                    Map.of("file", files.installRecordsPath()))));
+                err.flush();
+                return PmOperator.EXIT_FAILURE;
             }
             if (!bundles.isEmpty()) {
                 printBundles(out, locale, bundles);

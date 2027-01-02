@@ -91,7 +91,7 @@ public final class ProjectOnboardingSource implements StateDialogue.Source {
     public StateDialogue.Frame fetch() throws IOException {
         var response = runtime.send(HttpRequest.get(path));
         if (response.status() != 200) {
-            throw new IOException("the project setup answered HTTP " + response.status());
+            throw new OperatorRefusedException("the project setup", response);
         }
         return StateDialogue.fromJson(response.bodyText(), TOTAL_STEPS, true);
     }

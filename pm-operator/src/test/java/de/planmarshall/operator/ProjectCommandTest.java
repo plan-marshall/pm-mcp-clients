@@ -42,6 +42,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 @EnableGeneratorController
 @DisplayName("ProjectCommand and ProjectsCommand")
@@ -114,9 +116,9 @@ class ProjectCommandTest {
 
         assertAll(
                             () -> assertEquals(3, code, out.toString() + err.toString()),
-                            () -> assertTrue(out.toString().contains("The project setup needs"),
+                            () -> assertTrue(out.toString().contains("Left [2/10] Identity of cui-parent."),
                                                 out.toString()),
-                            () -> assertTrue(out.toString().contains("run the verb interactively"),
+                            () -> assertFalse(out.toString().contains("run the verb interactively"),
                                                 out.toString()));
     }
 
@@ -135,7 +137,7 @@ class ProjectCommandTest {
                     response.json(200, """
                                         {"project_id":"cui-parent","state":"project.identity","step":2,
                                          "total_steps":10,"id":"cui-parent","name":"cui-parent","pilot":false,
-                                         "links":{"set":{"href":"/api/v1/projects/cui-parent/setup"}}}
+                                         "links":{"set":{"href":"/api/v1/projects/cui-parent/setup","preselected":true}}}
                                         """);
                 }
             } else {
@@ -177,7 +179,7 @@ class ProjectCommandTest {
     }
 
     @Test
-    @DisplayName("a working state ends with the missing-input exit and its stop line when standard input is closed")
+    @DisplayName("a working state is left as with q when standard input is closed")
     void projectSetupWorkingStateEndsAtClosedInput() throws Exception {
         // The setup works at every read: only the end of the input can end the verb.
         fixture.start((_, response) -> response.json(200, WORKING_SETUP));
@@ -186,8 +188,8 @@ class ProjectCommandTest {
 
         assertAll(
                             () -> assertEquals(3, code, out.toString()),
-                            () -> assertTrue(out.toString().contains("The project setup needs a choice"), out.toString()),
-                            () -> assertTrue(out.toString().contains("run the verb interactively"), out.toString()));
+                            () -> assertTrue(out.toString().contains("Left ["), out.toString()),
+                            () -> assertFalse(out.toString().contains("run the verb interactively"), out.toString()));
     }
 
     @Test
@@ -438,7 +440,7 @@ class ProjectCommandTest {
                 response.json(200, """
                                     {"state":"project.identity","step":2,
                                      "total_steps":10,"id":"cui-parent","name":"cui-parent","pilot":false,
-                                     "links":{"set":{"href":"/api/v1/entries/ent-cui-parent/links/set","method":"POST"}}}
+                                     "links":{"set":{"href":"/api/v1/entries/ent-cui-parent/links/set","preselected":true,"method":"POST"}}}
                                     """);
             } else if ("/api/v1/entries/ent-cui-parent/links/set".equals(request.target())) {
                 response.json(200, """
@@ -476,7 +478,7 @@ class ProjectCommandTest {
                 response.json(200, """
                                     {"project_id":"cui-parent","state":"project.identity","step":2,
                                      "total_steps":10,"id":"cui-parent","name":"cui-parent","pilot":false,
-                                     "links":{"set":{"href":"/api/v1/projects/cui-parent/setup","method":"POST"}}}
+                                     "links":{"set":{"href":"/api/v1/projects/cui-parent/setup","preselected":true,"method":"POST"}}}
                                     """);
             } else {
                 response.send(404, null, "");
@@ -503,7 +505,7 @@ class ProjectCommandTest {
             } else if ("/api/v1/entries/ent-cui-parent".equals(request.target())) {
                 response.json(200, """
                                     {"state":"project.identity","step":1,"total_steps":10,
-                                     "links":{"set":{"href":"/api/v1/entries/ent-cui-parent/links/set"}}}
+                                     "links":{"set":{"href":"/api/v1/entries/ent-cui-parent/links/set","preselected":true}}}
                                     """);
             } else {
                 response.send(404, null, "");
@@ -556,7 +558,7 @@ class ProjectCommandTest {
                 response.json(200, """
                                     {"state":"project.identity","step":2,
                                      "total_steps":10,"id":"cui-parent","name":"cui-parent","pilot":true,
-                                     "links":{"set":{"href":"/api/v1/entries/ent-cui-parent/links/set","method":"POST"}}}
+                                     "links":{"set":{"href":"/api/v1/entries/ent-cui-parent/links/set","preselected":true,"method":"POST"}}}
                                     """);
             } else if ("/api/v1/entries/ent-cui-parent/links/set".equals(request.target())) {
                 response.json(200, """
@@ -1227,7 +1229,7 @@ class ProjectCommandTest {
                 response.json(200, """
                                     {"state":"project.identity","step":2,"total_steps":10,
                                      "id":"cui-parent","name":"cui-parent","pilot":false,
-                                     "links":{"set":{"href":"/api/v1/entries/ent-cui-parent/links/set","method":"POST"}}}
+                                     "links":{"set":{"href":"/api/v1/entries/ent-cui-parent/links/set","preselected":true,"method":"POST"}}}
                                     """);
             } else if ("/api/v1/entries/ent-cui-parent/links/set".equals(request.target())) {
                 sent.set(request.bodyText());
@@ -1262,7 +1264,7 @@ class ProjectCommandTest {
                 response.json(200, """
                                     {"project_id":"cui-parent","state":"project.identity","step":2,
                                      "total_steps":10,"id":"cui-parent","name":"cui-parent","pilot":false,
-                                     "links":{"set":{"href":"/api/v1/projects/cui-parent/setup"}}}
+                                     "links":{"set":{"href":"/api/v1/projects/cui-parent/setup","preselected":true}}}
                                     """);
             } else {
                 response.send(404, null, "");
@@ -1291,7 +1293,7 @@ class ProjectCommandTest {
                 response.json(200, act ? """
                                     {"project_id":"cui-parent","state":"project.operator","step":4,
                                      "total_steps":10,
-                                     "links":{"continue":{"href":"/api/v1/projects/cui-parent/setup"}}}
+                                     "links":{"continue":{"href":"/api/v1/projects/cui-parent/setup","preselected":true}}}
                                     """ : """
                                     {"project_id":"cui-parent","state":"project.completed","step":10,"total_steps":10,
                                      "links":{"aspect:operator_values":{"href":"/api/v1/projects/cui-parent/setup"}}}
@@ -1325,5 +1327,54 @@ class ProjectCommandTest {
                             () -> assertFalse(err.toString().contains("\u001B"), err.toString()),
                             () -> assertFalse(out.toString().contains("\u001B"), out.toString())
         );
+    }
+
+    @ParameterizedTest
+    @CsvSource({"add, /api/v1/entries/ent-cui-parent", "setup, /api/v1/projects/cui-parent/setup"})
+    @DisplayName("CC-007, CC-038: a refusal with a code prints the texts of its code, at the start of a setup too")
+    void codedRefusalOfASetupPrintsItsTexts(String verb, String refusing) throws Exception {
+        fixture.start((request, response) -> {
+            if ("/api/v1/project-onboardings".equals(request.target())) {
+                response.json(201, "{\"status\":\"started\",\"continue_link\":\"/api/v1/entries/ent-cui-parent/continue\"}");
+            } else if (refusing.equals(request.target())) {
+                response.json(409, "{\"error\":\"scope_active\"}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = execute("project", verb, "cui-parent");
+
+        assertAll(
+                            () -> assertEquals(1, code, out.toString()),
+                            () -> assertTrue(err.toString().contains("Work is still running"), err.toString()),
+                            () -> assertFalse(err.toString().contains("could not be read"), err.toString()));
+    }
+
+    @Test
+    @DisplayName("CC-061: a release whose project is refused prints that refusal, and nothing is released")
+    void releaseOfARefusedProjectSaysWhy() throws Exception {
+        var server = fixture.start((_, response) -> response.json(409, "{\"error\":\"scope_active\"}"));
+
+        int code = executeWithInput("y\n", "project", "release", "old-app");
+
+        assertAll(
+                            () -> assertEquals(1, code, out.toString()),
+                            () -> assertTrue(err.toString().contains("Work is still running"), err.toString()),
+                            () -> assertTrue(server.requests().stream().noneMatch(sent -> "POST".equals(sent.method())),
+                                                server.requests().toString()));
+    }
+
+    @Test
+    @DisplayName("CC-061: only the code of a pending landing is told as one")
+    void otherRefusalOfAReleaseIsNoPendingLanding() throws Exception {
+        fixture.start((_, response) -> response.json(409, "{\"error\":\"scope_active\"}"));
+
+        int code = execute("project", "release", "old-app", "--reason", Generators.letterStrings(4, 12).next(), "--yes");
+
+        assertAll(
+                            () -> assertEquals(1, code),
+                            () -> assertTrue(err.toString().contains("Work is still running"), err.toString()),
+                            () -> assertFalse(err.toString().contains("landing pending"), err.toString()));
     }
 }

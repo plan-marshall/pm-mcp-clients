@@ -39,6 +39,7 @@ import java.util.stream.Stream;
 import org.jline.reader.LineReaderBuilder;
 import org.jline.terminal.impl.DumbTerminal;
 
+import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.onboarding.OnboardingAspect;
@@ -289,7 +290,7 @@ class StateDialogueTest {
     }
 
     @Test
-    @DisplayName("reads a flat state and marks its last link as the primary one")
+    @DisplayName("CC-126: reads a flat state and marks no link the runtime does not mark")
     void readsAFlatState() throws Exception {
         var frame = StateDialogue.fromJson("""
                             {"state":"onboard.mode","summary":"Set up this machine",
@@ -298,7 +299,8 @@ class StateDialogueTest {
 
         assertAll(
                             () -> assertEquals(0, frame.step()),
-                            () -> assertEquals("begin", frame.primary().id()));
+                            () -> assertEquals(2, frame.links().size()),
+                            () -> assertNull(frame.primary()));
     }
 
     @Test
@@ -338,7 +340,7 @@ class StateDialogueTest {
                             () -> assertEquals("Checkout", dialogue.stepName(new StateDialogue.Frame(
                                                 "project.checkout", "operator_wait", 1, 10, null,
                                                 Map.of(), List.of()))),
-                            () -> assertEquals("Done", dialogue.stepName(new StateDialogue.Frame(
+                            () -> assertEquals("", dialogue.stepName(new StateDialogue.Frame(
                                                 "project.unknown", "operator_wait", 1, 10, null,
                                                 Map.of(), List.of()))));
     }
@@ -1516,5 +1518,53 @@ class StateDialogueTest {
             index++;
             return frames.get(index);
         }
+    }
+
+    @Test
+    @DisplayName("CC-126: Enter takes no link the runtime does not mark, and the state asks again")
+    void enterTakesNoUnmarkedLink() throws Exception {
+        var frame = StateDialogue.fromJson("""
+                            {"state":"onboard.mode","links":{"auto":{"href":"/auto"},"begin":{"href":"/language"}}}
+                            """, 8, false);
+        var source = new FakeSource(frame, completed());
+        var screen = new StringWriter();
+
+        assertThrows(StartPrompt.StartLeftException.class, dialogue(source, "\nq\n", screen)::run);
+
+        assertAll(
+                            () -> assertEquals(List.of(), source.sent),
+                            () -> assertFalse(screen.toString().contains("[Enter]"), screen.toString()));
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+                        "{\"error\":\"already_answered\",\"channel\":\"web\",\"answer\":\"Deutsch\"}|Answered in the web app: Deutsch",
+                        "{\"error\":\"already_answered\",\"channel\":\"web\"}|Answered in the web app.",
+                        "{\"error\":\"already_answered\"}|Answered in the other client."})
+    @DisplayName("CC-037: a state answered in the other client says so and shows the new state, never an error")
+    void answeredInTheOtherClientGoesOn(String refusal, String line) throws Exception {
+        var source = new StateDialogue.Source() {
+            private boolean answered;
+
+            @Override
+            public StateDialogue.Frame fetch() {
+                return answered ? completed() : language();
+            }
+
+            @Override
+            public StateDialogue.Frame choose(String linkId) throws IOException {
+                answered = true;
+                throw new OperatorRefusedException("onboard", new HttpResponse(409, "application/json",
+                                    refusal.getBytes(StandardCharsets.UTF_8)));
+            }
+        };
+        var screen = new StringWriter();
+
+        var last = dialogue(source, "\n", screen).run();
+
+        assertAll(
+                            () -> assertEquals(COMPLETED, last.stateId()),
+                            () -> assertTrue(screen.toString().contains(line), screen.toString()),
+                            () -> assertTrue(screen.toString().contains("This machine is ready"), screen.toString()));
     }
 }

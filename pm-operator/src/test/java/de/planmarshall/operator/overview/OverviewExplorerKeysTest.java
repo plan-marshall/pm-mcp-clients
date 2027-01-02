@@ -408,7 +408,7 @@ class OverviewExplorerKeysTest {
         void enrolAgain() {
             bodyOf.put(PROJECTS_PATH + "/" + released + "/setup", "{\"project_id\":\"" + released + "\",\"state\":\"project.identity\","
                                 + "\"step\":2,\"total_steps\":10,\"name\":\"" + released + "\",\"links\":{\"set\":{\"href\":\""
-                                + PROJECTS_PATH + "/" + released + "/setup\",\"method\":\"POST\"}}}");
+                                + PROJECTS_PATH + "/" + released + "/setup\",\"method\":\"POST\",\"preselected\":true}}}");
 
             runEntry(ProjectsExplorerLevel.GROUP_ALL, released, "n");
 

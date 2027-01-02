@@ -273,4 +273,16 @@ class DialogueSourceTest {
                             Arguments.of(",\"total_steps\":\"12\"", 10),
                             Arguments.of(",\"total_steps\":3.0", 10));
     }
+
+    @Test
+    @DisplayName("CC-038: a state that is refused keeps the code of its refusal")
+    void refusedStateKeepsItsCode() throws Exception {
+        fixture.start((_, response) -> response.json(409, "{\"error\":\"scope_active\"}"));
+        var context = context();
+        var machine = new OnboardingSource(context.runtime(true), context.gate());
+
+        var refused = assertThrows(OperatorRefusedException.class, machine::fetch);
+
+        assertEquals(ApiErrorCode.SCOPE_ACTIVE, refused.code());
+    }
 }

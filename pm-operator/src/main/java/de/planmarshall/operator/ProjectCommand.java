@@ -318,6 +318,10 @@ public final class ProjectCommand implements Callable<Integer> {
                 return left.exitCode();
             } catch (RuntimeUnreachableException | RuntimeUnavailableException _) {
                 return runtimeGone(context, err);
+            } catch (OperatorRefusedException refused) {
+                RefusalRenderer.render(err, context, refused);
+                err.flush();
+                return 1;
             } catch (IOException _) {
                 err.println(OperatorStyle.refused(MessageCatalogue.format(locale, "project.setup.unreadable",
                                     Map.of(PARAM_PROJECT, safePath))));
@@ -689,13 +693,14 @@ public final class ProjectCommand implements Callable<Integer> {
             if (response.status() == 404) {
                 return refuseNotFound(context, err, "release project " + sanitizedId, response, sanitizedId);
             }
-            if (response.status() == 409) {
+            var refused = new OperatorRefusedException("release project " + sanitizedId, response);
+            if (refused.code() == ApiErrorCode.RELEASE_LANDING_PENDING) {
                 err.println(MessageCatalogue.format(locale, "operator.project.release.pending",
                                     Map.of(PARAM_PROJECT, sanitizedId)));
                 err.flush();
                 return 1;
             }
-            throw new OperatorRefusedException("release project " + sanitizedId, response);
+            throw refused;
         }
 
         /**
@@ -705,8 +710,9 @@ public final class ProjectCommand implements Callable<Integer> {
          * @param out    the verb's writer
          * @param locale the interface locale
          * @return the reason typed, or the default reason when the line is blank or no terminal answers
+         * @throws OperatorRefusedException when the runtime refuses to show the project
          */
-        private String askReleaseReason(PrintWriter out, String locale) {
+        private String askReleaseReason(PrintWriter out, String locale) throws OperatorRefusedException {
             var defaultReason = text(locale, DEFAULT_RELEASE_REASON);
             try (var lease = context.openTerminal()) {
                 var reader = LineReaders.on(lease.terminal());
@@ -718,6 +724,8 @@ public final class ProjectCommand implements Callable<Integer> {
             } catch (StartPrompt.StartLeftException left) {
                 left.leave(out, locale, text(locale, RELEASE_LABEL_KEY));
                 throw left;
+            } catch (OperatorRefusedException refused) {
+                throw refused;
             } catch (IOException _) {
                 return defaultReason;
             }
@@ -789,13 +797,20 @@ public final class ProjectCommand implements Callable<Integer> {
         }
 
         /**
-         * @return the project as the explorer reports it, or {@code null} when the read does not answer
+         * @return the project as the explorer reports it, or {@code null} when the read does not answer or
+         *         its answer cannot be read
+         * @throws OperatorRefusedException when the runtime refuses to show the project
          */
-        private @Nullable EnrolledProject interactiveProject() {
+        private @Nullable EnrolledProject interactiveProject() throws OperatorRefusedException {
             try {
                 var response = context.runtime(true).send(HttpRequest.get(
                                     PROJECTS_API + OperatorUrlUtil.encodePathSegment(projectId)));
-                return response.status() == 200 ? EnrolledProject.fromJson(response.bodyText()) : null;
+                if (response.status() != 200) {
+                    throw new OperatorRefusedException("project " + OutputSafety.stripControlSequences(projectId), response);
+                }
+                return EnrolledProject.fromJson(response.bodyText());
+            } catch (OperatorRefusedException refused) {
+                throw refused;
             } catch (IOException _) {
                 return null;
             }

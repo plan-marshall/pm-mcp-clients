@@ -765,4 +765,38 @@ class AspectRunSourceTest {
 
         assertNull(source.refusal());
     }
+
+    @Test
+    @DisplayName("CC-041: a state no option answers names the verb, never an option the verb does not take")
+    void needNamesNoOptionTheVerbLacks() throws Exception {
+        var link = Generators.letterStrings(4, 8).next();
+        var command = "pm-operator config " + Generators.letterStrings(4, 8).next();
+        serveOwnState("""
+                            {"state":{"state_id":"harness.ready","kind":"operator_wait"},"facts":{},
+                             "links":[{"id":"%s","rel":"next","preselected":true}]}
+                            """.formatted(link));
+        var context = context();
+
+        for (var options : List.of(Map.of(AspectRunSource.VERB_COMMAND, command), Map.<String, String>of())) {
+            bodies.clear();
+            var source = new AspectRunSource(context.runtime(true), context.gate(),
+                                new AspectRunSource.Scope("reconfigure:language", "en", null, options),
+                                Map.of(), List.of(), new AspectRunSource.Flags(false, false, false, true));
+            var stop = assertThrows(StartPrompt.MissingInputException.class, source::fetch);
+            assertEquals(options.isEmpty() ? "an answer" : command, stop.need());
+        }
+    }
+
+    @Test
+    @DisplayName("CC-197: a run that is answered again and again and never ends is refused, not shown as where it stands")
+    void endlessRunIsRefused() throws Exception {
+        fixture.start((request, response) -> response.json(200, request.target().endsWith("/state") ? settingsChoose()
+                            : """
+                                                {"state":{"state_id":"form.confirm","kind":"operator_wait"},"facts":{},
+                                                 "links":[{"id":"go","rel":"next","preselected":true}]}
+                                                """));
+        var source = run(Map.of(), List.of(), false, true);
+
+        assertThrows(OperatorRefusedException.class, source::fetch);
+    }
 }

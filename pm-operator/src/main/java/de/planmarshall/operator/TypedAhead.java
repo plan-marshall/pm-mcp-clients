@@ -26,7 +26,7 @@ import org.jline.utils.NonBlockingReader;
  * ({@code doc/design/terminal-client/19-actions.adoc}, <em>A Chat</em>).
  */
 @UtilityClass
-class TypedAhead {
+public class TypedAhead {
 
     /**
      * How long the next character is waited for: long enough for the terminal's reader thread to hand
@@ -44,7 +44,7 @@ class TypedAhead {
      *
      * @param terminal the terminal the dialogue is about to read
      */
-    static void discard(Terminal terminal) {
+    public static void discard(Terminal terminal) {
         if (terminal.getType().startsWith(Terminal.TYPE_DUMB)) {
             return;
         }

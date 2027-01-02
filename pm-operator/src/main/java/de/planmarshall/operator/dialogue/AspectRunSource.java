@@ -78,7 +78,6 @@ public final class AspectRunSource implements StateDialogue.Source {
     private static final String FIELD_WITHOUT = "without";
     private static final String FIELD_PROVIDERS = "providers";
     private static final String YES_OPTION = "--yes";
-    private static final String ANY_CHOICE = "a choice";
     /** The option that gives a consent, and the key under which a verb that takes it says so. */
     public static final String CONSENT_OPTION = "--consent";
     /**
@@ -364,7 +363,13 @@ public final class AspectRunSource implements StateDialogue.Source {
             }
             current = send(answer, current);
         }
-        return current;
+        throw settingsNotReached();
+    }
+
+    /** The run went from state to state and came to no end: that is an error and no result. */
+    private OperatorRefusedException settingsNotReached() {
+        return new OperatorRefusedException(
+                            MessageCatalogue.format(locale, "operator.config.settings_not_reached", Map.of()));
     }
 
     /**
@@ -401,7 +406,7 @@ public final class AspectRunSource implements StateDialogue.Source {
      * @param current the state the run stopped at
      * @return the option that answers the state's choice: the consent of a consent state, the
      *         confirmation of a confirm state, the verb's own options of a later run's state, or the
-     *         primary link's own option
+     *         verb itself where none of its options does
      */
     private String noInputNeed(StateDialogue.Frame current) {
         var kind = current.facts().get(KIND);
@@ -410,14 +415,14 @@ public final class AspectRunSource implements StateDialogue.Source {
         }
         var primary = current.primary();
         if (primary == null) {
-            return ANY_CHOICE;
+            return ChoicePrompt.neededAnswer(locale);
         }
         if (leavesRolesOpen(current)) {
-            return options.getOrDefault(OfferedValues.SET, ANY_CHOICE);
+            return options.getOrDefault(OfferedValues.SET, ChoicePrompt.neededAnswer(locale));
         }
         if (flags.confirm()) {
             // Given, and no answer to this state: naming --yes once more could not be followed.
-            return options.getOrDefault(VERB_COMMAND, ANY_CHOICE);
+            return verbItself();
         }
         if (YES.equals(primary.id()) || current.stateId().contains(CONFIRM_MARKER)) {
             return YES_OPTION;
@@ -425,7 +430,12 @@ public final class AspectRunSource implements StateDialogue.Source {
         if (isOwnState(current)) {
             return answeringOptions(current);
         }
-        return "--" + primary.id();
+        return verbItself();
+    }
+
+    /** A state no option of the verb answers is answered by the verb run without {@code --no-input}. */
+    private String verbItself() {
+        return options.getOrDefault(VERB_COMMAND, ChoicePrompt.neededAnswer(locale));
     }
 
     /**
@@ -466,7 +476,7 @@ public final class AspectRunSource implements StateDialogue.Source {
             named.remove(confirmation);
             named.add(confirmation);
         }
-        return named.isEmpty() ? ANY_CHOICE : String.join("|", named);
+        return named.isEmpty() ? ChoicePrompt.neededAnswer(locale) : String.join("|", named);
     }
 
     /**
@@ -534,8 +544,7 @@ public final class AspectRunSource implements StateDialogue.Source {
                                 ? SETTINGS_LINK : STEP_OUT_LINK;
             current = send(way);
         }
-        throw new OperatorRefusedException(
-                            MessageCatalogue.format(locale, "operator.config.settings_not_reached", Map.of()));
+        throw settingsNotReached();
     }
 
     private @Nullable String answerFor(StateDialogue.Frame frame) {

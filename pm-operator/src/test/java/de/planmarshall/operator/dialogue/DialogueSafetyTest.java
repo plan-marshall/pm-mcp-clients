@@ -30,15 +30,18 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import org.jline.reader.LineReaderBuilder;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.operator.ClientEnvironment;
 import de.planmarshall.operator.OperatorContext;
 import de.planmarshall.operator.StartPrompt;
+import de.planmarshall.operator.tui.VirtualScreenTerminal;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -193,8 +196,8 @@ class DialogueSafetyTest {
     }
 
     @Test
-    @DisplayName("the working wait exits under --no-input without opening a JLine terminal")
-    void noInputWorkingWaitExitsWithoutTerminal() {
+    @DisplayName("CC-040: the working wait goes on under --no-input, without opening a JLine terminal")
+    void noInputWorkingWaitGoesOnWithoutTerminal() throws Exception {
         var working = new StateDialogue.Frame("harness.probe", "working", 2, 7,
                             "Checking 2 harnesses", Map.of(), List.of());
         var source = new SlowWorkingSource(3, working, completed());
@@ -208,33 +211,34 @@ class DialogueSafetyTest {
         var dialogue = new StateDialogue(source, out, "en",
                             stateId -> new ChoicePrompt(new StartPrompt(context, out, out, "en", true), stateId));
 
-        var failure = assertThrows(StartPrompt.MissingInputException.class, dialogue::run);
+        var last = dialogue.run();
 
-        assertEquals("harness.probe", failure.state());
+        assertEquals(completed().stateId(), last.stateId());
     }
 
     @Test
-    @DisplayName("the working wait ends when the terminal's reader is at the end of input")
+    @DisplayName("the working wait is left as with q when the terminal's reader is at the end of input")
     void closedStdinEndsTheWorkingWait() throws Exception {
         var working = new StateDialogue.Frame("harness.probe", "working", 2, 7,
                             "Checking 2 harnesses", Map.of(), List.of());
         var source = new SlowWorkingSource(3, working, completed());
-        var out = new PrintWriter(new StringWriter(), true);
+        var screen = new StringWriter();
+        var out = new PrintWriter(screen, true);
         try (var terminal = new DumbTerminal(new ByteArrayInputStream(new byte[0]), new ByteArrayOutputStream())) {
             var reader = LineReaderBuilder.builder().terminal(terminal).build();
             var prompt = new ChoicePrompt(reader, out, "en", "harness.probe");
             var dialogue = new StateDialogue(source, out, "en", (loc, stateId) -> prompt);
 
-            var failure = assertThrows(StartPrompt.MissingInputException.class, dialogue::run);
+            assertThrows(StartPrompt.StartLeftException.class, dialogue::run);
 
             assertAll(
-                                () -> assertEquals("harness.probe", failure.state()),
+                                () -> assertTrue(screen.toString().contains("Left "), screen.toString()),
                                 () -> assertEquals(ChoicePrompt.CancelState.INPUT_CLOSED, prompt.cancelState()));
         }
     }
 
     @Test
-    @DisplayName("a non-final state with no links that is not working exits instead of polling forever")
+    @DisplayName("CC-134: a state that waits for the operator and offers no link says so, and the dialogue ends")
     void linklessNonWorkingStateExits() {
         var stuck = new StateDialogue.Frame("harness.probe", "operator_wait", 2, 7,
                             "Stuck", Map.of(), List.of());
@@ -244,9 +248,11 @@ class DialogueSafetyTest {
         var dialogue = new StateDialogue(source, out, "en",
                             stateId -> new ChoicePrompt(new BufferedReader(new StringReader("\n")), out, "en", stateId));
 
-        var failure = assertThrows(StartPrompt.MissingInputException.class, dialogue::run);
+        var left = assertThrows(StartPrompt.StartLeftException.class, dialogue::run);
 
-        assertEquals("harness.probe", failure.state());
+        assertAll(
+                            () -> assertEquals(3, left.exitCode()),
+                            () -> assertTrue(writer.toString().contains("Nothing can be answered here"), writer.toString()));
     }
 
     @Test
@@ -298,5 +304,133 @@ class DialogueSafetyTest {
         public StateDialogue.Frame choose(String linkId) {
             return fetch();
         }
+    }
+
+    private static StateDialogue.Frame workingProbe() {
+        return new StateDialogue.Frame("harness.probe", "working", 2, 7, "Checking 2 harnesses", Map.of(), List.of());
+    }
+
+    /** Works for some reads; during one of them the operator types. */
+    private static final class TypedAtWork implements StateDialogue.Source {
+        private final VirtualScreenTerminal terminal;
+        private final String typed;
+        private final StateDialogue.Frame then;
+        private final List<String> sent = new ArrayList<>();
+        private int reads;
+
+        TypedAtWork(VirtualScreenTerminal terminal, String typed, StateDialogue.Frame then) {
+            this.terminal = terminal;
+            this.typed = typed;
+            this.then = then;
+        }
+
+        @Override
+        public StateDialogue.Frame fetch() {
+            reads++;
+            if (reads == 2) {
+                terminal.type(typed);
+            }
+            return reads < 8 ? workingProbe() : then;
+        }
+
+        @Override
+        public StateDialogue.Frame choose(String linkId) {
+            sent.add(linkId);
+            return completed();
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"en, q", "de, v", "de, q"})
+    @Timeout(30)
+    @DisplayName("CC-042: the leave key leaves while the server works, without an Enter, and the wait names it")
+    void leaveKeyLeavesWhileTheServerWorks(String locale, String key) throws Exception {
+        var screen = new StringWriter();
+        var out = new PrintWriter(screen, true);
+        try (var terminal = VirtualScreenTerminal.create(100, 30)) {
+            var reader = LineReaderBuilder.builder().terminal(terminal.terminal()).build();
+            var source = new TypedAtWork(terminal, key, completed());
+            var dialogue = new StateDialogue(source, out, locale, (loc, stateId) -> new ChoicePrompt(reader, out, loc, stateId));
+
+            assertThrows(StartPrompt.StartLeftException.class, dialogue::run);
+
+            assertAll(
+                                () -> assertTrue(source.sent.isEmpty(), source.sent.toString()),
+                                () -> assertTrue(screen.toString().contains("de".equals(locale) ? "v) verlassen" : "q) leave"),
+                                                    screen.toString()));
+        }
+    }
+
+    @Test
+    @Timeout(30)
+    @DisplayName("CC-042: what was typed while the server worked is dropped when the state changes")
+    void typedWhileTheServerWorksIsDropped() throws Exception {
+        var question = new StateDialogue.Frame("harness.choose", "operator_wait", 2, 7, "Which one?", Map.of(),
+                            List.of(new StateDialogue.Link("set", "submit", true)));
+        var screen = new StringWriter();
+        var out = new PrintWriter(screen, true);
+        try (var terminal = VirtualScreenTerminal.create(100, 30)) {
+            var reader = LineReaderBuilder.builder().terminal(terminal.terminal()).build();
+            var source = new TypedAtWork(terminal, "1\n\n", question);
+            terminal.typeOnceShown(terminal::rawOutput, "[Enter]", "q\n");
+            var dialogue = new StateDialogue(source, out, "en", (loc, stateId) -> new ChoicePrompt(reader, out, loc, stateId));
+
+            assertThrows(StartPrompt.StartLeftException.class, dialogue::run);
+
+            assertTrue(source.sent.isEmpty(), source.sent + "\n" + screen);
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"en, an answer", "de, eine Antwort"})
+    @DisplayName("CC-128: what a state needs under --no-input is said in the interface language")
+    void needIsSaidInTheInterfaceLanguage(String locale, String need) {
+        var out = new PrintWriter(new StringWriter(), true);
+        var context = new OperatorContext(Map.of(), tempDir, true, new ClientEnvironment(locale, false, List.of(), Map.of()),
+                            null, null);
+        Function<String, ChoicePrompt> prompts = id -> new ChoicePrompt(new StartPrompt(context, out, out, locale, true), id);
+        var unmarked = new StateDialogue.Frame("harness.choose", "operator_wait", 2, 7, null, Map.of(),
+                            List.of(new StateDialogue.Link("set", "submit", false)));
+        var consent = new StateDialogue.Frame("harness.consent", "operator_wait", 2, 7, null, Map.of("kind", "scan_harnesses"),
+                            List.of(new StateDialogue.Link("yes", "next", false), new StateDialogue.Link("no", "alt", false)));
+
+        var choice = assertThrows(StartPrompt.MissingInputException.class,
+                            new StateDialogue(new RecordingSource(unmarked), out, locale, prompts)::run);
+        var agreed = assertThrows(StartPrompt.MissingInputException.class,
+                            new StateDialogue(new RecordingSource(consent), out, locale, prompts)::run);
+        var multi = prompts.apply("harness.choose");
+        var several = assertThrows(StartPrompt.MissingInputException.class, multi::askMulti);
+
+        assertAll(
+                            () -> assertEquals(need, choice.need()),
+                            () -> assertEquals("de".equals(locale) ? "deine Zustimmung" : "your consent", agreed.need()),
+                            () -> assertEquals("de".equals(locale) ? "eine Auswahl" : "a selection", several.need()));
+    }
+
+    @Test
+    @DisplayName("CC-125: no control character of the runtime reaches a prompt: of a field's name, its values or an aspect")
+    void controlCharactersOfTheRuntimeReachNoPrompt() {
+        var escape = "\u001b[31m";
+        var name = Generators.letterStrings(4, 8).next();
+        var frame = new StateDialogue.Frame("form.choose", "operator_wait", 1, 7, null,
+                            Map.of("models", List.of(escape + name)),
+                            List.of(new StateDialogue.Link("submit", "submit", true,
+                                                Map.of("models", "list<text>")),
+                                                new StateDialogue.Link("change:" + escape + name, "alt", false),
+                                                new StateDialogue.Link("rename", "alt", false,
+                                                                    Map.of(escape + name, "text"))));
+        var screen = new StringWriter();
+        var out = new PrintWriter(screen, true);
+
+        for (var typed : List.of("\n", "3\n")) {
+            var reader = new BufferedReader(new StringReader(typed));
+            var dialogue = new StateDialogue(new RecordingSource(frame), out, "en",
+                                stateId -> new ChoicePrompt(reader, out, "en", stateId));
+            assertThrows(StartPrompt.StartLeftException.class, dialogue::run);
+        }
+
+        assertAll(
+                            () -> assertFalse(screen.toString().contains(escape), screen.toString().replace("\u001b", "ESC")),
+                            () -> assertTrue(screen.toString().contains(name), screen.toString()));
     }
 }

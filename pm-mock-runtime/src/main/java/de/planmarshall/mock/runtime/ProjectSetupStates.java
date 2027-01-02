@@ -14,6 +14,8 @@ import java.util.List;
 import java.util.Map;
 
 
+import de.planmarshall.api.interaction.OperatorLink;
+
 import lombok.experimental.UtilityClass;
 
 /**
@@ -86,10 +88,11 @@ class ProjectSetupStates {
 
     static Map<String, Object> links(String state, String href) {
         var links = new LinkedHashMap<String, Object>();
-        for (var link : LINKS_BY_STATE.getOrDefault(state, List.of())) {
+        var offered = LINKS_BY_STATE.getOrDefault(state, List.of());
+        for (var link : offered) {
             links.put(link, RENAME.equals(link)
                     ? Map.of("href", href, METHOD, "POST", "params", Map.of("name", "text"))
-                    : Map.of("href", href, METHOD, "POST"));
+                    : Map.of("href", href, METHOD, "POST", OperatorLink.FIELD_PRESELECTED, offered.size() == 1));
         }
         return links;
     }

@@ -41,6 +41,7 @@ What the explorer and a project's onboarding show is link:../shared/project-expl
 * Leaving a setup names its project: `Left [2/10] Identity of cui-parent. Nothing was sent.`
 * `--project ?` of every other verb shows the same list as the explorer, favourites first (xref:02-levels.adoc#addressing[Addressing a Level]).
 * `project release` and `project unenrol` are direct verbs (xref:01-commands.adoc#direct-verbs[A Direct Verb Runs a Sub-Workflow]): `--reason` answers the release's reason; `--yes` answers the confirmation, and without `--yes` the confirmation is always asked. `--no-input` without `--yes` stops with exit code `3` and the line `Needs a choice: --yes` on stdout. `project release` with `--no-input` also requires `--reason`: without one it stops with exit code `3` and `Needs a choice: --reason` instead of asking interactively. `project` alone is a wrong line (exit `2`).
+* *A refusal is the runtime's own*: a coded refusal of `project add`, `project setup` or `project release` prints the texts of its code. Only `release_landing_pending` says that short landings are pending and names `--force`; a project the runtime refuses to show is refused before the question for the reason.
 
 [#explorer]
 == The Explorer, Full Screen

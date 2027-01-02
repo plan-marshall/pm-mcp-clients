@@ -108,7 +108,7 @@ public final class OnboardingSource implements StateDialogue.Source {
     public StateDialogue.Frame fetch() throws IOException {
         var response = runtime.send(HttpRequest.get(STATE_PATH));
         if (response.status() != 200) {
-            throw new IOException("the onboarding state answered HTTP " + response.status());
+            throw new OperatorRefusedException("the onboarding state", response);
         }
         return noted(StateDialogue.fromJson(response.bodyText(), totalSteps, false));
     }

@@ -145,7 +145,6 @@ public final class StateDialogue {
     private static final String STEP_ROLES = "roles";
     private static final String STEP_PROVIDERS = "providers";
     private static final String AVAILABLE = "available";
-    private static final String STEP_DONE = "onboard.step.done";
     private static final String DONE = "done";
     private static final String ONBOARD_COMPLETED = "onboard.completed";
     private static final String LANGUAGE_CHOOSE = "language.choose";
@@ -374,6 +373,8 @@ public final class StateDialogue {
     private Style style = new Style(false, false);
     /** The choices of the state that stands on the screen, with what is marked in them. */
     private @Nullable MarkedChoices marks;
+    /** What stands behind the progress line now: the way out of the wait, or nothing. */
+    private String progressHint = "";
     private @Nullable Frame initialFrame;
 
     /**
@@ -554,9 +555,11 @@ public final class StateDialogue {
                     continue;
                 }
                 if ("operator_wait".equals(frame.kind())) {
-                    // A non-final operator wait without links cannot advance on its own: the
-                    // wait ends with the missing-input exit instead of polling forever.
-                    throw new StartPrompt.MissingInputException(frame.stateId(), "a choice", null);
+                    // A non-final operator wait without links cannot advance on its own: that is said,
+                    // and the dialogue ends instead of polling forever.
+                    out.println("  " + MessageCatalogue.format(locale, "operator.dialogue.nothing_to_answer", Map.of()));
+                    out.flush();
+                    throw new StartPrompt.StartLeftException(true);
                 }
                 var awaited = awaitWorkingFor(working, frame, display, pollDelayNanos);
                 pollDelayNanos = Math.min(pollDelayNanos * 2, MAX_POLL_NANOS);
@@ -650,43 +653,27 @@ public final class StateDialogue {
 
     private WorkingStep awaitWorking(ChoicePrompt prompt, Frame frame, @Nullable String progressShown,
                         long pauseNanos) throws IOException {
-        var progress = showProgress(frame, progressShown);
-        if (prompt.noInput()) {
-            breakProgress(progress);
-            throw new StartPrompt.MissingInputException(frame.stateId(), "a choice", null);
-        }
-        var before = prompt.cancelState();
-        if (before == ChoicePrompt.CancelState.INTERRUPT) {
-            breakProgress(progress);
-            printStopLine(frame);
-            throw new StartPrompt.InterruptException(true);
-        }
-        if (before == ChoicePrompt.CancelState.INPUT_CLOSED) {
-            breakProgress(progress);
-            throw new StartPrompt.MissingInputException(frame.stateId(), "a choice", null);
-        }
+        var progress = showProgress(frame, progressShown, prompt.leaveWhileWorking());
+        endWhereLeft(prompt.cancelState(), frame, progress);
         pacer.pauseNanos(pauseNanos);
-        var next = fetchInterruptibly(prompt);
-        var after = prompt.cancelState();
-        if (after == ChoicePrompt.CancelState.INTERRUPT) {
-            breakProgress(progress);
-            printStopLine(frame);
-            throw new StartPrompt.InterruptException(true);
-        }
-        if (after == ChoicePrompt.CancelState.INPUT_CLOSED) {
-            breakProgress(progress);
-            throw new StartPrompt.MissingInputException(frame.stateId(), "a choice", null);
-        }
-        if (next == null) {
-            breakProgress(progress);
-            printStopLine(frame);
-            throw new StartPrompt.InterruptException(true);
-        }
+        var next = fetchInterruptibly(prompt, frame, progress);
+        endWhereLeft(prompt.cancelState(), frame, progress);
         if (!next.links().isEmpty() || next.isFinal()) {
             finishProgress(progress, !endedInFailure(next));
             return new WorkingStep(next, null);
         }
         return new WorkingStep(next, progress);
+    }
+
+    /** Ends the dialogue where a wait was left: the work goes on in the runtime, and nobody is asked. */
+    private void endWhereLeft(ChoicePrompt.CancelState state, Frame frame, @Nullable String progress) {
+        if (state == ChoicePrompt.CancelState.NONE) {
+            return;
+        }
+        breakProgress(progress);
+        printStopLine(frame);
+        throw state == ChoicePrompt.CancelState.INTERRUPT ? new StartPrompt.InterruptException(true)
+                            : new StartPrompt.StartLeftException(true);
     }
 
     private void printStopLine(Frame frame) {
@@ -701,19 +688,22 @@ public final class StateDialogue {
 
     /**
      * Fetches the next state on a virtual thread while the working wait keeps polling the terminal,
-     * so Ctrl+C interrupts a pending runtime read instead of waiting for its response.
+     * so Ctrl+C and the leave key end a pending runtime read instead of waiting for its response.
      *
-     * @param prompt the prompt that observes Ctrl+C
-     * @return the fetched state, or {@code null} when the operator cancelled the wait
+     * @param prompt   the prompt that observes the keys
+     * @param frame    the state that works
+     * @param progress the progress line shown
+     * @return the fetched state
      * @throws IOException on transport failure
      */
-    private @Nullable Frame fetchInterruptibly(ChoicePrompt prompt) throws IOException {
+    private Frame fetchInterruptibly(ChoicePrompt prompt, Frame frame, @Nullable String progress) throws IOException {
         var task = new FutureTask<Frame>(source::fetch);
         Thread.ofVirtual().name("state-dialogue-fetch").start(task);
         while (true) {
-            if (prompt.cancelState() != ChoicePrompt.CancelState.NONE) {
+            var state = prompt.cancelState();
+            if (state != ChoicePrompt.CancelState.NONE) {
                 task.cancel(true);
-                return null;
+                endWhereLeft(state, frame, progress);
             }
             try {
                 return task.get(ChoicePrompt.CANCEL_POLL_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
@@ -742,17 +732,7 @@ public final class StateDialogue {
         try {
             next = source.choose(chosen.link().id(), chosen.values());
         } catch (OperatorRefusedException refused) {
-            // The state moved on while its prompt was open, by itself or through another client: the
-            // answer belongs to a state that is gone, so the state is read again and shown. A refusal
-            // of the state that is still there is the operator's to see.
-            if (refused.code() != ApiErrorCode.ACT_NOT_AVAILABLE) {
-                throw refused;
-            }
-            var present = source.fetch();
-            if (present.stateId().equals(frame.stateId())) {
-                throw refused;
-            }
-            return new Next(present, true);
+            return new Next(presentAfter(refused, frame), true);
         }
         if (!next.stateId().equals(frame.stateId())) {
             // A value the runtime refused with 200 leaves the dialogue on the same state: it never
@@ -768,10 +748,46 @@ public final class StateDialogue {
         return new Next(next, false);
     }
 
-    private @Nullable String showProgress(Frame frame, @Nullable String shown) {
+    /**
+     * The state moved on while its prompt was open, by itself or through another client: the answer belongs
+     * to a state that is gone, so the state is read again and shown. A refusal of the state that is still
+     * there is the operator's to see; one that says that the other client answered is no error.
+     */
+    private Frame presentAfter(OperatorRefusedException refused, Frame frame) throws IOException {
+        var elsewhere = refused.code() == ApiErrorCode.ALREADY_ANSWERED;
+        if (!elsewhere && refused.code() != ApiErrorCode.ACT_NOT_AVAILABLE) {
+            throw refused;
+        }
+        var present = source.fetch();
+        if (elsewhere) {
+            out.println("  " + answeredElsewhere(refused.arguments()));
+            out.flush();
+        } else if (present.stateId().equals(frame.stateId())) {
+            throw refused;
+        }
+        return present;
+    }
+
+    /** Who answered, as far as the refusal says it: the client and the answer it gave. */
+    private String answeredElsewhere(Map<String, String> refusal) {
+        var channel = "operator.console.channel." + refusal.get("channel");
+        if (!MessageCatalogue.hasKey(locale, channel)) {
+            return format("operator.dialogue.answered_elsewhere_other", Map.of());
+        }
+        var client = format(channel, Map.of());
+        var answer = refusal.get("answer");
+        return answer == null ? format("operator.dialogue.answered_elsewhere_plain", Map.of("channel", client))
+                            : format("operator.dialogue.answered_elsewhere", Map.of("channel", client,
+                            "answer", TerminalSanitizer.sanitizeLine(answer)));
+    }
+
+    private @Nullable String showProgress(Frame frame, @Nullable String shown, String leave) {
         var line = "  " + Glyphs.SPINNER + " " + TerminalSanitizer.sanitizeLine(title(frame));
         if (!line.equals(shown)) {
-            out.print("\r" + line);
+            var hint = leave.isEmpty() ? "" : ITEM_GAP + leave;
+            // A line longer than the terminal could not be rewritten in place.
+            progressHint = AsciiOutput.cells(out, line + hint) < contentWidth() ? hint : "";
+            out.print("\r" + line + progressHint);
             out.flush();
         }
         return line;
@@ -847,7 +863,8 @@ public final class StateDialogue {
         if (space >= 0) {
             text = text.substring(space + 1);
         }
-        out.println("\r  " + mark + " " + text);
+        out.println("\r  " + mark + " " + text + " ".repeat(AsciiOutput.cells(out, progressHint)));
+        progressHint = "";
         out.flush();
     }
 
@@ -988,7 +1005,7 @@ public final class StateDialogue {
     /** The key of a link beside the numbers of the choices; one the catalogue gives none goes by its own id. */
     private String keyOf(Frame frame, Link link) {
         var key = linkKey(frame, link);
-        return key != null && !"Enter".equalsIgnoreCase(key) ? key : link.id();
+        return key != null && !"Enter".equalsIgnoreCase(key) ? key : TerminalSanitizer.sanitizeLine(link.id());
     }
 
     private List<String> choiceLines(Frame frame, MarkedChoices.Choice choice) {
@@ -1200,7 +1217,7 @@ public final class StateDialogue {
             values.put(SpeechDialogue.PARAM_MODEL_PATH, readModelFile(prompt, frame));
         }
         if (methods.contains(SpeechMethod.PROVIDER.wireValue())) {
-            out.println("  " + stepText("onboard.roles.speech.credential_hint"));
+            out.println("  " + format("onboard.roles.speech.credential_hint", Map.of()));
             for (var field : SpeechProvider.Field.values()) {
                 values.put(field.wireValue(), readProviderField(prompt, frame, field));
             }
@@ -1209,13 +1226,13 @@ public final class StateDialogue {
     }
 
     private String readModelFile(ChoicePrompt prompt, Frame frame) {
-        return readRequired(prompt, stepText("onboard.roles.speech.model_file"), SpeechDialogue.namedModelFile(frame));
+        return readRequired(prompt, format("onboard.roles.speech.model_file", Map.of()), SpeechDialogue.namedModelFile(frame));
     }
 
     private String readProviderField(ChoicePrompt prompt, Frame frame, SpeechProvider.Field field) {
         var recorded = frame.facts().get(field.wireValue()) instanceof String value ? value.trim() : "";
         while (true) {
-            var value = readRequired(prompt, stepText(field.labelKey()), recorded);
+            var value = readRequired(prompt, format(field.labelKey(), Map.of()), recorded);
             if (field.accepts(value)) {
                 return value;
             }
@@ -1478,7 +1495,7 @@ public final class StateDialogue {
                 return MessageCatalogue.format(locale, key, Map.of());
             }
         }
-        return name;
+        return TerminalSanitizer.sanitizeLine(name);
     }
 
     /**
@@ -1531,9 +1548,9 @@ public final class StateDialogue {
         for (int i = 0; i < options.size(); i++) {
             var number = String.valueOf(i + 1);
             if (options.get(i).equals(defaultOption)) {
-                keys.preselected(number, options.get(i));
+                keys.preselected(number, TerminalSanitizer.sanitizeLine(options.get(i)));
             } else {
-                keys.key(number, options.get(i));
+                keys.key(number, TerminalSanitizer.sanitizeLine(options.get(i)));
             }
         }
         if (optional && defaultOption == null) {
@@ -1684,7 +1701,7 @@ public final class StateDialogue {
         var keys = PromptKeys.of(locale).lead(label);
         for (int i = 0; i < options.size(); i++) {
             var mark = selected.contains(options.get(i)) ? "[x] " : "[ ] ";
-            keys.key(String.valueOf(i + 1), mark + options.get(i));
+            keys.key(String.valueOf(i + 1), mark + TerminalSanitizer.sanitizeLine(options.get(i)));
         }
         return keys;
     }
@@ -3054,7 +3071,7 @@ public final class StateDialogue {
             var aspect = linkId.substring("change:".length());
             var aspectKey = "onboard.auto.aspect." + aspect;
             var aspectName = MessageCatalogue.hasKey(locale, aspectKey)
-                                ? MessageCatalogue.format(locale, aspectKey, Map.of()) : aspect;
+                                ? MessageCatalogue.format(locale, aspectKey, Map.of()) : TerminalSanitizer.sanitizeLine(aspect);
             return MessageCatalogue.format(locale, "onboard.auto.result.change_label",
                                 Map.of(ASPECT, aspectName));
         }
@@ -3091,17 +3108,11 @@ public final class StateDialogue {
     String stepName(Frame frame) {
         var stateId = frame.stateId();
         if (isProjectState(stateId)) {
-            return stepText("project.step." + projectStepOf(stateId));
+            var step = projectStepOf(stateId);
+            return step.isEmpty() ? "" : format("project.step." + step, Map.of());
         }
         var suffix = machineStepOf(stateId);
-        return suffix == null ? "" : stepText(STEP_KEY_PREFIX + suffix);
-    }
-
-    private String stepText(String key) {
-        if (MessageCatalogue.hasKey(locale, key)) {
-            return MessageCatalogue.format(locale, key, Map.of());
-        }
-        return MessageCatalogue.format(locale, STEP_DONE, Map.of());
+        return suffix == null ? "" : format(STEP_KEY_PREFIX + suffix, Map.of());
     }
 
     private static String prefix(String stateId) {
@@ -3140,15 +3151,16 @@ public final class StateDialogue {
 
     /**
      * @param stateId the project onboarding state
-     * @return the catalogue suffix of its step name
+     * @return the catalogue suffix of its step name; empty for a state this client does not know
      */
     public static String projectStepOf(String stateId) {
         var id = stateId.startsWith(PROJECT_PREFIX) ? stateId.substring(PROJECT_PREFIX.length()) : stateId;
-        return PROJECT_STEP_BY_STATE.getOrDefault(id, DONE);
+        return PROJECT_STEP_BY_STATE.getOrDefault(id, "");
     }
 
     private static Map<String, String> projectSteps() {
         var steps = new LinkedHashMap<String, String>();
+        steps.put("completed", DONE);
         steps.put("consent", CHECKOUT_STEP);
         steps.put("detect", CHECKOUT_STEP);
         steps.put("run-consent", CHECKOUT_STEP);
@@ -3329,8 +3341,7 @@ public final class StateDialogue {
 
     /**
      * @param source the runtime representation
-     * @return the links in the runtime's order; the operator envelope's array carries the
-     *         preselection, the flat map does not and marks the last link as the primary one
+     * @return the links in the runtime's order, each marked for Enter only where the runtime marks it
      */
     private static List<Link> linksOf(Map<String, Object> source) {
         if (source.get(LINKS) instanceof List<?> reported) {
@@ -3379,10 +3390,6 @@ public final class StateDialogue {
             var preselected = map != null && Boolean.TRUE.equals(JsonTree.bool(map, "preselected"));
             var params = map != null ? paramsOf(JsonTree.asObject(map.get(PARAMS))) : Map.<String, String>of();
             links.add(new Link(entry.getKey(), rel, preselected, params));
-        }
-        if (!links.isEmpty() && links.stream().noneMatch(Link::preselected)) {
-            var last = links.removeLast();
-            links.add(new Link(last.id(), last.rel(), true, last.params()));
         }
         return links;
     }
