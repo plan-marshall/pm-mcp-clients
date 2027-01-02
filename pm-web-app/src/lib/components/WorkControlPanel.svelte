@@ -136,6 +136,8 @@
   let busy = $state(false);
   let notice = $state('');
   let failure = $state('');
+  /** The hold-read warning currently shown, so a later successful read clears only that one. */
+  let holdReadFailure = $state('');
   let alive = true;
   let holdRequest = 0;
   let holdDialog = 0;
@@ -767,7 +769,10 @@
   let loadPending = $state(false);
 
   async function load(options: { silent?: boolean } = {}): Promise<void> {
-    if (!options.silent) setFailure('');
+    if (!options.silent) {
+      setFailure('');
+      holdReadFailure = '';
+    }
     loadPending = true;
     const generation = ++loadGeneration;
     loadFailed = null;
@@ -797,6 +802,10 @@
           const nextHolds = await apiClient.getPlanHolds(subjectId);
           if (!current()) return;
           holds = nextHolds;
+          if (holdReadFailure && failure === holdReadFailure) {
+            setFailure('');
+          }
+          holdReadFailure = '';
           if (activeHold !== null) {
             const pinned = nextHolds.find((hold) => hold.hold_id === activeHold?.hold_id);
             if (pinned) activeHold = pinned;
@@ -804,8 +813,11 @@
             else activeHold = null;
           }
         } catch (err: unknown) {
+          if (!current()) return;
           // A failed read keeps the last shown holds and an open confirmation, and says so.
-          setFailure($t('control.hold.read_failed', { reason: reasonOf(err) }));
+          const message = $t('control.hold.read_failed', { reason: reasonOf(err) });
+          holdReadFailure = message;
+          setFailure(message);
         }
       }
     } catch (err: unknown) {

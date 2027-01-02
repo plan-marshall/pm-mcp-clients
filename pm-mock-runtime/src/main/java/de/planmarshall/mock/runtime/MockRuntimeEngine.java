@@ -8307,6 +8307,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 result = new HoldResolutionResult(holdId, true, null, planId);
             } else if (isEndingHoldAct(act)) {
                 result = endPlanByHold(planId, holdId, hold, act, resolution.reason(), published);
+            } else if (ACTION_REBASELINE.equals(act)) {
+                result = rebaselineProject(planId, holdId, published);
             } else if (releasesHold(hold, act) || observationReleases(planId, holdId, act)) {
                 result = releaseHold(planId, holdId, hold, published);
             } else if (ACTION_OBSERVE_NOW.equals(act)) {
@@ -8356,6 +8358,46 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         var ended = planEnded(planId, endReason, integrity ? STATUS_ABORTED : STATUS_CANCELLED);
         published.add(() -> broadcastEvent(EventName.SCOPE_ENDED.wire(), ended));
+        return new HoldResolutionResult(holdId, true, null, planId);
+    }
+
+    /**
+     * Accepts the project's changed git metadata as baseline: clears the matching metadata holds
+     * of every plan of the same project, resumes each plan only once no hold remains, and leaves
+     * unrelated holds untouched.
+     */
+    private HoldResolutionResult rebaselineProject(String planId, String holdId, List<Runnable> published) {
+        var projects = planProjects();
+        var project = projects.get(planId);
+        var cleared = new ArrayList<HoldRecord>();
+        var iterator = controlHolds.entrySet().iterator();
+        while (iterator.hasNext()) {
+            var entry = iterator.next();
+            var candidate = entry.getValue();
+            var sameProject = project == null || project.equals(projects.get(candidate.subjectId()))
+                    || planId.equals(candidate.subjectId());
+            if (sameProject && HOLD_KIND_INTEGRITY.equals(candidate.kind())
+                    && "git_metadata_changed".equals(candidate.cause())) {
+                cleared.add(candidate);
+                iterator.remove();
+            }
+        }
+        for (var entry : cleared) {
+            var event = holdEvent(EventName.HOLD_CLEARED, entry);
+            published.add(() -> broadcastEvent(HoldChangedEvent.EVENT_CLEARED, event));
+        }
+        var subjects = new LinkedHashSet<String>();
+        subjects.add(planId);
+        for (var entry : cleared) {
+            subjects.add(entry.subjectId());
+        }
+        for (var subject : subjects) {
+            var stillHeld = controlHolds.values().stream()
+                    .anyMatch(held -> subject.equals(held.subjectId()));
+            if (!stillHeld && "held".equals(controlPlanStates.get(subject))) {
+                controlPlanStates.put(subject, ACTIVITY_RUNNING);
+            }
+        }
         return new HoldResolutionResult(holdId, true, null, planId);
     }
 

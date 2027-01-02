@@ -447,9 +447,7 @@
   let textFrontmatterLines = $derived(frontmatterLines(text));
   /** The 1-based line where the frontmatter opens and closes in the text (core's grammar: line 1). */
   let frontmatterRange = $derived(
-    textFrontmatterLines
-      ? { from: textFrontmatterLines.from, to: textFrontmatterLines.to }
-      : null,
+    textFrontmatterLines ? { from: textFrontmatterLines.from, to: textFrontmatterLines.to } : null,
   );
   /** The 1-based line of each frontmatter field and entry/exit row. */
   let frontmatterFieldLines = $derived(textFrontmatterLines?.fields ?? {});
@@ -3157,7 +3155,7 @@
               {@render fieldFinding(
                 `entry-${entry.id}`,
                 frontmatterFieldLines[`entry:${entry.id}`],
-                frontmatterFieldLines[`entry:${entry.id}-description`],
+                frontmatterFieldLines[`entry:${entry.id}:description`],
               )}
             </li>
           {/each}
@@ -3212,7 +3210,7 @@
               {@render fieldFinding(
                 `exit-${entry.id}`,
                 frontmatterFieldLines[`exit:${entry.id}`],
-                frontmatterFieldLines[`exit:${entry.id}-description`],
+                frontmatterFieldLines[`exit:${entry.id}:description`],
               )}
             </li>
           {/each}

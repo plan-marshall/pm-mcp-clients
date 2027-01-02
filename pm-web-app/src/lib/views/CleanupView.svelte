@@ -479,7 +479,7 @@
   /** The item the address opens beside the job (`?open={kind}:{id}`), where the job holds it. */
   let previewItem = $derived.by<CleanupItemEntry | null>(() => {
     const open = $runtimeStore.openObject;
-    if (!open) return null;
+    if (!open || jobState === 'done') return null;
     return allItems.find((item) => item.kind === open.kind && item.id === open.id) ?? null;
   });
 

@@ -266,7 +266,11 @@ function readFields(lines: string[], fields: FrontmatterFields): void {
   let previousKey = '';
   for (const line of lines) {
     const parsed = fieldLine(line);
-    if (!parsed) continue;
+    if (!parsed) {
+      current = null;
+      previousKey = '';
+      continue;
+    }
     const { key, raw } = parsed;
     const value = scalarValue(raw);
     if (isInterfaceKey(key)) {
@@ -786,19 +790,74 @@ export function caretAfterStamp(before: string, after: string, offset: number): 
   }
 
   const above = before.slice(0, offset).split('\n');
-  let line = above.length - 1;
-  let column = above[line].length;
-  const signature = signatureLine(unit);
-  if (signature !== null && !hasSignature(after)) {
-    if (line > signature) line -= 1;
-    else if (line === signature) {
-      line = signature;
-      column = 0;
+  const line = above.length - 1;
+  const column = above[line].length;
+  const targets = stampedLineTargets(parseUnit(after), unit.rawBlock);
+  if (targets !== null && line < targets.length) {
+    let target = targets[line];
+    let targetColumn = column;
+    if (target === undefined) {
+      target = targets.slice(line + 1).find((value) => value !== undefined);
+      if (target === undefined) {
+        const previous = targets.slice(0, line).findLast((value) => value !== undefined);
+        target = previous === undefined ? 0 : previous + 1;
+      }
+      targetColumn = 0;
     }
+    return caretOnLine(after, target, targetColumn);
   }
+  return caretOnLine(after, line, column);
+}
+
+/**
+ * @param after the stamped text
+ * @param line the 0-based line
+ * @param column the column within the line
+ * @returns the offset, with the column clamped to the line
+ */
+function caretOnLine(after: string, line: number, column: number): number {
   const lines = after.split('\n');
-  const start = lines.slice(0, line).reduce((length, text) => length + text.length + 1, 0);
-  return start + Math.min(column, (lines[line] ?? '').length);
+  const target = Math.min(Math.max(line, 0), Math.max(lines.length - 1, 0));
+  const start = lines.slice(0, target).reduce((length, text) => length + text.length + 1, 0);
+  return start + Math.min(column, (lines[target] ?? '').length);
+}
+
+/**
+ * Maps each line of the frontmatter before a stamp to its line after the stamp by matching each
+ * key's occurrences in order; a line that moved because canonical fields were inserted above it
+ * maps to its new index, a dropped signature line maps to the next kept line (undefined).
+ *
+ * @param after the unit after the stamp
+ * @param beforeBlock the frontmatter block before the stamp, delimiters included
+ * @returns the after-line index per before-frontmatter line, or null where no block is at hand
+ */
+function stampedLineTargets(
+  after: ParsedUnit,
+  beforeBlock: string[] | null,
+): Array<number | undefined> | null {
+  if (beforeBlock === null || after.rawBlock === null) return null;
+  const occurrences = new Map<string, number[]>();
+  after.rawBlock.forEach((line, index) => {
+    const key = lineKeyOf(line);
+    const list = occurrences.get(key) ?? [];
+    list.push(index);
+    occurrences.set(key, list);
+  });
+  const used = new Map<string, number>();
+  return beforeBlock.map((line) => {
+    const key = lineKeyOf(line);
+    const next = used.get(key) ?? 0;
+    used.set(key, next + 1);
+    return occurrences.get(key)?.[next];
+  });
+}
+
+/**
+ * @param line one frontmatter line
+ * @returns its key, or the line itself for a delimiter or a line without a key
+ */
+function lineKeyOf(line: string): string {
+  return fieldLine(line)?.key ?? `raw:${line}`;
 }
 
 /**
@@ -828,7 +887,7 @@ function recordFrontmatterLine(
   const description = /^(entry|exit)_description:/.exec(line);
   if (description) {
     if (state.row !== null && description[1] === state.kind) {
-      fields[`${state.row}-description`] ??= lineNumber;
+      fields[`${state.row}:description`] ??= lineNumber;
     }
     state.row = null;
     state.kind = null;

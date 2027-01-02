@@ -340,7 +340,7 @@ describe('frontmatter', () => {
         type: 4,
         icon: 5,
         'entry:start': 6,
-        'entry:start-description': 7,
+        'entry:start:description': 7,
         'exit:merged': 8,
         modified: 13,
         release: 14,
@@ -354,7 +354,7 @@ describe('frontmatter', () => {
       'entry_description: The execute phase ended.',
       'exit_description: Misplaced.\nentry_description: Still not adjacent.',
     );
-    expect(frontmatterLines(crossed)?.fields).not.toHaveProperty('entry:start-description');
+    expect(frontmatterLines(crossed)?.fields).not.toHaveProperty('entry:start:description');
   });
 
   describe('the stamp of a first change', () => {
