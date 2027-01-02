@@ -1309,7 +1309,8 @@
       // Count every shown read the view has not counted yet, the retained open row included. The
       // `report.read` event and this response report the same read; the marker the event set keeps
       // whichever arrives first from counting it twice.
-      const newlyRead = shownIds.filter((id) => !countedReadIds.has(id));
+      const loaded = new Set(items.map((item) => item.id));
+      const newlyRead = shownIds.filter((id) => loaded.has(id) && !countedReadIds.has(id));
       for (const id of newlyRead) countedReadIds.add(id);
       unreadCount = Math.max(0, unreadCount - newlyRead.length);
 

@@ -324,7 +324,9 @@
     if (read < jobAnswered) return;
     jobAnswered = read;
     // The question about a delete is about a job that is no longer the one shown.
-    if (answer?.job_id !== job?.job_id) isDeleteModalOpen = false;
+    if (!answer || answer.job_id !== job?.job_id || answer.state !== 'open') {
+      isDeleteModalOpen = false;
+    }
     job = answer;
     loadError = null;
     hasShownCleanup = true;

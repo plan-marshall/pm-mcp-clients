@@ -839,7 +839,11 @@ function recordFrontmatterLine(
   if (parsed !== null) {
     const target = FIELD_TARGETS[parsed.key];
     if (target !== undefined) fields[target] ??= lineNumber;
+    return;
   }
+  const scalar = /^([A-Za-z][A-Za-z0-9_-]*):/.exec(line);
+  const target = scalar === null ? undefined : FIELD_TARGETS[scalar[1]];
+  if (target !== undefined) fields[target] ??= lineNumber;
 }
 
 export function frontmatterLines(text: string): FrontmatterLines | null {

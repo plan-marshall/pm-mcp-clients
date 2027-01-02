@@ -136,7 +136,7 @@ function inputDefaultRefusal(type: string, value: string): string | null {
       : 'the input_default lies outside the input type';
   }
   if (type === 'int' || type.startsWith('int[')) {
-    if (!/^0|[1-9]\d*$/.test(value)) return 'the input_default is no integer';
+    if (!/^(?:0|[1-9]\d*)$/.test(value)) return 'the input_default is no integer';
     const bounds = /^int\[(\d+)\.\.(\d+)\]$/.exec(type);
     const number = Number(value);
     return bounds && (number < Number(bounds[1]) || number > Number(bounds[2]))

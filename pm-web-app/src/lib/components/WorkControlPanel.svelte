@@ -818,7 +818,11 @@
       }
       loadFailed = errorCodeOf(err) || 'server_failed';
       actions = null;
-      if (!options.silent) setFailure('');
+      if (hideBar) {
+        setFailure($t('control.action.failed', { reason: reasonOf(err) }));
+      } else if (!options.silent) {
+        setFailure('');
+      }
     } finally {
       // The newest read owns the flag: an earlier answer that lands late must not claim the panel
       // is idle while the read it started with is still running.
@@ -1194,11 +1198,14 @@
     const wantedId = explicit
       ? wanted!.hold_id
       : (activeHold?.hold_id ?? holds[0]?.hold_id ?? null);
+    const loadAtStart = loadGeneration;
     if (subjectKind === 'plan') {
       try {
         const nextHolds = await apiClient.getPlanHolds(subjectId);
         if (request !== holdRequest || !ownsSubject(subject)) return;
-        holds = nextHolds;
+        // A newer panel read that happened while this read ran owns the list: use its answer,
+        // so this older response never restores a hold the newer read dropped.
+        if (loadGeneration === loadAtStart) holds = nextHolds;
       } catch (err: unknown) {
         if (request !== holdRequest || !ownsSubject(subject)) return;
         setFailure($t('control.hold.act_failed', { reason: reasonOf(err) }));

@@ -2075,7 +2075,7 @@ async function readLifecycleAgain(): Promise<void> {
   const status = await apiClient.getStatus().catch(() => null);
   if (!status || epoch !== lifecycleEpoch || read < lifecycleAnswered) return;
   lifecycleAnswered = read;
-  runtimeStore.update((s) => ({ ...s, ...lifecycleFieldsOf(status, s.drainInfo) }));
+  runtimeStore.update((s) => ({ ...s, ...lifecycleFieldsOf(status) }));
 }
 
 /**

@@ -7783,12 +7783,17 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                             planActivityEvent(planId, ACTIVITY_RUNNING, null)));
                 }
                 case ACTION_CANCEL, ACTION_ABANDON -> {
+                    var integrity = controlHolds.values().stream()
+                            .anyMatch(hold -> planId.equals(hold.subjectId())
+                                    && "integrity_hold".equals(hold.kind()));
                     controlPlanStates.put(planId, STATE_ENDED);
                     controlPlanPausePoints.remove(planId);
                     controlPlanOverrides.put(planId, STATE_ENDED);
                     var given = actionRequest.reason();
+                    var reason = given != null ? given
+                            : integrity ? "Integrity hold aborted" : "Cancelled by operator";
                     published.add(Map.entry(EventName.SCOPE_ENDED.wire(),
-                            planCancelled(planId, given == null ? "Cancelled by operator" : given)));
+                            planEnded(planId, reason, integrity ? STATUS_ABORTED : STATUS_CANCELLED)));
                     clearHoldsOf(planId).forEach(cleared ->
                             published.add(Map.entry(HoldChangedEvent.EVENT_CLEARED, cleared)));
                 }
