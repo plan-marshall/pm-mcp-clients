@@ -49,7 +49,7 @@ class UsageHintsTest {
         fixture.start((request, response) -> {
             if ("/api/v1/status".equals(request.target())) {
                 response.json(200, "{\"status\":\"ready\",\"onboarded\":true,\"version\":\"0.9.0\","
-                                    + "\"needs_operator\":{},\"web\":{\"enabled\":false,\"port\":7420}}");
+                                    + "\"needs_operator\":{},\"web\":{\"enabled\":true,\"port\":7420}}");
             } else if ("/api/v1/reports".equals(request.target())) {
                 response.json(200, "{\"unread_count\":0}");
             } else if ("/api/v1/decisions".equals(request.target())) {

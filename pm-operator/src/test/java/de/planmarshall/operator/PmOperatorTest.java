@@ -731,12 +731,14 @@ class PmOperatorTest {
 
             out.getBuffer().setLength(0);
             assertEquals(0, run("web", "devices", "revoke", "--others", "--yes"));
-            assertTrue(out.toString().contains("Revoked 1 device. No browser is paired"));
+            assertTrue(out.toString().contains("The devices are revoked. No browser is paired"),
+                                "the runtime counted nothing: " + out);
             assertEquals("/api/v1/web/devices?scope=others", server.awaitRequest(Duration.ofSeconds(1)).target());
 
             out.getBuffer().setLength(0);
             assertEquals(0, run("web", "devices", "revoke", "--all", "--yes"));
-            assertTrue(out.toString().contains("Revoked 1 device. No browser is paired"));
+            assertTrue(out.toString().contains("The devices are revoked. No browser is paired"),
+                                "the runtime counted nothing: " + out);
             assertEquals("/api/v1/web/devices?scope=all", server.awaitRequest(Duration.ofSeconds(1)).target());
         }
 

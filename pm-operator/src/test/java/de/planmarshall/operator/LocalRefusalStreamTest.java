@@ -120,7 +120,7 @@ class LocalRefusalStreamTest {
 
         int code = execute("config", "show", key);
 
-        assertRefusedOnStderr(code, "There is no configuration key " + key + "; config show lists every key.");
+        assertRefusedOnStderr(code, "There is no configuration key " + key + "; pm-operator config show lists every key.");
     }
 
     static Stream<Arguments> twoLevels() {
