@@ -288,6 +288,8 @@ class TuiCapabilityIT {
             // footer is cut exactly when a cell the registry declares for the level is not drawn.
             var cut = TuiKeyRegistry.footerEntries(kind).stream()
                                 .filter(entry -> entry.action() != TuiKeyAction.REPORTS)
+                                // An activity entry its row shows whole opens nothing, so Enter is not offered there.
+                                .filter(entry -> kind != TuiLevel.Kind.PLAN_ACTIVITY || entry.action() != TuiKeyAction.OPEN)
                                 .map(entry -> entry.display() + " " + TuiKeyRegistry.label(entry.action(), kind, "en", 0))
                                 .anyMatch(cell -> !footer.contains(cell));
             assertAll(
@@ -320,10 +322,10 @@ class TuiCapabilityIT {
         return Stream.of(
                             Arguments.of("overview", List.of("plans"), "", "What needs you", "What needs you",
                                                 TuiLevel.Kind.OVERVIEW),
-                            Arguments.of("plan view", List.of("plan", "fix-relay"), "", "tokens so far",
-                                                "tokens so far", TuiLevel.Kind.PLAN),
-                            Arguments.of("activity", List.of("plan", "fix-relay"), "\n", "tokens so far",
-                                                "off track", TuiLevel.Kind.PLAN_ACTIVITY)
+                            Arguments.of("plan view", List.of("plan", "fix-relay"), "", "A model works",
+                                                "A model works", TuiLevel.Kind.PLAN),
+                            Arguments.of("activity", List.of("plan", "fix-relay"), "\n", "A model works",
+                                                "attempt 1", TuiLevel.Kind.PLAN_ACTIVITY)
         );
     }
 
@@ -752,14 +754,17 @@ class TuiCapabilityIT {
 
     /**
      * Asserts that every selected row is plain reverse video: no role colour, bold, faint or
-     * background colour beyond the reverse attribute itself.
+     * background colour beyond the reverse attribute itself. The last column belongs to no row and
+     * carries nothing (CR2-351).
      *
      * @param screen the captured screen
      */
     static void assertSelectionPlain(AnsiScreen screen) {
         assertFalse(screen.invertedRows().isEmpty(), "no selected row was drawn");
         for (int row : screen.invertedRows()) {
-            for (var cell : screen.cellStyles().get(row)) {
+            var cells = screen.cellStyles().get(row);
+            assertEquals(AnsiScreen.CellStyle.PLAIN, cells.getLast(), "the cell behind selected row " + (row + 1));
+            for (var cell : cells.subList(0, cells.size() - 1)) {
                 assertTrue(cell.reverse() && cell.colour() < 0 && cell.background() < 0 && !cell.bold()
                                     && !cell.dim(),
                                     "selected row " + (row + 1) + " carries an attribute beyond reverse: "
@@ -912,7 +917,7 @@ class TuiCapabilityIT {
         }
         try (var session = start(List.of("plan", "fix-relay"), Map.of(), 120, 30)) {
             assertTrue(session.awaitText(
-                                "plan-marshall  pm-mcp-clients \u203a Relay Hardening \u203a Fix Relay Transport \u203a TASK-003",
+                                "plan-marshall  pm-mcp-clients \u203a Relay Hardening \u203a Fix Relay Transport \u203a execute",
                                 TIMEOUT), session.rawOutput());
 
             session.send("e");

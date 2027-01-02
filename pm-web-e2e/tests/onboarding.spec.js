@@ -570,8 +570,9 @@ test.describe('The one settings view', () => {
     await expect(page.getByTestId('harness-toggle-opencode')).toBeChecked();
     await expect(page.getByTestId('harness-toggle-codex')).not.toBeChecked();
     await expect(page.getByTestId('harness-new-codex')).toHaveText('new since the last run');
-    await expect(page.getByTestId('harness-locked-claude')).toHaveText(
-      'the default; choose another default first',
+    // A role runs on the default: the role locks it first, and says so.
+    await expect(page.getByTestId('harness-locked-claude')).toContainText(
+      'used by 1 role; reassign them first:',
     );
 
     await page.getByTestId('harness-check').click();
@@ -582,6 +583,26 @@ test.describe('The one settings view', () => {
     await expect
       .poll(async () => (await (await request.get(`${MOCK_RUNTIME_URL}/mock/state`)).json()).state)
       .toBe('settings.choose');
+  });
+
+  test('opens the roles from Reassign them, not the settings on the way (PLAN-UI3-40)', async ({
+    page,
+    request,
+  }) => {
+    await openOnboarding(page, request, 'entry-device-lifecycle');
+    const moved = await request.post(`${MOCK_RUNTIME_URL}/mock/goto/settings.choose`);
+    expect(moved.ok()).toBeTruthy();
+    await page.goto('/settings');
+    await page.getByTestId('change-aspect-harness').click();
+    await page.getByRole('button', { name: 'Look for harnesses' }).click();
+
+    await page.getByTestId('harness-reassign-claude').click();
+
+    await expect(page.getByTestId('roles-screen')).toBeVisible();
+    await expect(page).toHaveURL(/\/onboarding$/);
+    await expect
+      .poll(async () => (await (await request.get(`${MOCK_RUNTIME_URL}/mock/state`)).json()).state)
+      .toBe('roles.review@later');
   });
 
   test('takes a provider out in a later run, and the settings no longer name it (PLAN-UI3-27)', async ({

@@ -16,11 +16,15 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 
@@ -35,6 +39,7 @@ import de.planmarshall.api.project.ProjectExplorer;
 import de.planmarshall.api.project.ProjectReadiness;
 import de.planmarshall.api.project.ProjectReleaseRequest;
 import de.planmarshall.api.project.ProjectReleaseResult;
+import de.planmarshall.mock.scenario.ScenarioLoader;
 
 @DisplayName("ProjectsScenario")
 @EnabledOnOs({OS.MAC, OS.LINUX})
@@ -43,6 +48,76 @@ class ProjectsScenarioTest {
 
     private static final String SCENARIO = StandardScenarios.PROJECTS_AND_START;
     private static final String PROJECTS_STATE = SCENARIO + "#projects.explorer";
+
+    @Test
+    @Timeout(value = 30, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    @DisplayName("a run at its enrolment offers the way back to its identity, which alone can be set again")
+    void shouldLeadFromTheEnrolmentBackToTheIdentity() throws Exception {
+        var checkout = Generators.letterStrings(4, 10).next().toLowerCase(Locale.ROOT);
+        var entry = "/api/v1/entries/ent-" + checkout;
+        var scenario = ScenarioLoader.load("""
+                {
+                  "format_version": 1,
+                  "name": "at-the-enrolment",
+                  "start": "projects.being-added",
+                  "states": {
+                    "projects.being-added": {
+                      "representation": {
+                        "scope": { "kind": "machine" },
+                        "state": { "state_id": "projects.being-added" },
+                        "facts": { "runtime": { "projects": [], "being_added": [ {
+                          "checkout_path": "~/git/%1$s", "current_step": "Enrolment",
+                          "step_number": 3, "total_steps": 10,
+                          "continue_link": "/api/v1/entries/ent-%1$s/continue",
+                          "abandon_link": "/api/v1/entries/ent-%1$s/abandon" } ] } },
+                        "links": []
+                      }
+                    }
+                  }
+                }
+                """.formatted(checkout), "at-the-enrolment");
+        try (var runtime = MockRuntime.start(MockRuntimeConfig.builder().initialScenario(scenario).build())) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            var enrolment = entryState(client, auth, HttpRequest.get(entry));
+            var setEarly = client.send(HttpRequest.json("POST", entry + "/links/set", "{}")
+                    .withHeader("Authorization", auth));
+
+            Map<String, Object> back;
+            String announced;
+            try (var stream = client.open(HttpRequest.get(entry + "/events").withHeader("Authorization", auth))) {
+                var events = stream.events();
+                back = entryState(client, auth, HttpRequest.json("POST", entry + "/links/back", "{}"));
+                announced = Objects.requireNonNull(events.next()).event();
+            }
+
+            var identity = entryState(client, auth, HttpRequest.get(entry));
+            var completed = entryState(client, auth, HttpRequest.json("POST", entry + "/links/set", "{}"));
+            assertAll(
+                    () -> assertEquals("project.enrolment", enrolment.get("state")),
+                    () -> assertEquals(3, JsonTree.integer(enrolment, "step")),
+                    () -> assertEquals(Set.of("enrol", "back"), linksOf(enrolment)),
+                    () -> assertEquals(404, setEarly.status(), setEarly.bodyText()),
+                    () -> assertEquals(identity, back, "the act answers what a read of the run answers"),
+                    () -> assertEquals(checkout, back.get("id")),
+                    () -> assertEquals("state.entered", announced, "another client that follows the run hears of it"),
+                    () -> assertEquals("project.identity", identity.get("state")),
+                    () -> assertEquals(2, JsonTree.integer(identity, "step")),
+                    () -> assertEquals(Set.of("set"), linksOf(identity)),
+                    () -> assertEquals(checkout, completed.get("project_id")));
+        }
+    }
+
+    private static Map<String, Object> entryState(UnixSocketHttpClient client, String auth, HttpRequest request)
+            throws Exception {
+        var answer = client.send(request.withHeader("Authorization", auth));
+        assertEquals(200, answer.status(), answer.bodyText());
+        return Objects.requireNonNull(JsonTree.asObject(JsonTree.parse(answer.bodyText())));
+    }
+
+    private static Set<String> linksOf(Map<String, Object> state) {
+        return Objects.requireNonNull(JsonTree.asObject(state.get("links"))).keySet();
+    }
 
     @Test
     @DisplayName("loads projects scenario and returns complete project explorer")

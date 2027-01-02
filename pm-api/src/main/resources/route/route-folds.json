@@ -1,0 +1,18 @@
+{
+  "planning_phases": ["init", "refine", "outline", "plan"],
+  "one_line_from": 2,
+  "short_step_seconds": 5,
+  "fold_ends_when_the_plan_moves_in": true,
+  "open_at_first": {
+    "position": true,
+    "planning_done": false,
+    "phase_over": false,
+    "step_over": false,
+    "steps_done": false,
+    "steps_not_reached": false,
+    "tasks_done": false,
+    "tasks_more": false,
+    "task": false,
+    "not_in_plan": false
+  }
+}

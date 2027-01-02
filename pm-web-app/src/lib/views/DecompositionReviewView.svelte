@@ -15,7 +15,8 @@
   import { checkReason, failingChecks, unplacedChecks } from '../display/decompositionPlans';
   import { uniqueId } from '../utils/uniqueId';
   import UnsavedChangesGuard from '../forms/UnsavedChangesGuard.svelte';
-  import { workstreamOfPlan, type ChangedPlan } from './decompositionDiff';
+  import WordsGone from '../components/WordsGone.svelte';
+  import { cutLine, planOf, workstreamOfPlan, type ChangedPlan } from './decompositionDiff';
 
   export let decomposition: EpicDecomposition | null = null;
   export let readBack: ChangedPlan | null = null;
@@ -32,7 +33,8 @@
   export let onDiscard: () => void = () => {};
   /** Sends the instruction of a new draft; it answers as `onInstruct` does. */
   export let onDraftAgain: (instruction: string) => Answer = () => true;
-  export let onAgree: () => void = () => {};
+  /** Agrees to the draft as it stood at the press, which a question may have outlasted. */
+  export let onAgree: (agreedTo: EpicDecomposition) => void = () => {};
   export let onChat: () => void = () => {};
   /** The replies that arrived while the draft's chat was hidden, counted on its act. */
   export let chatCount = 0;
@@ -45,6 +47,12 @@
   interface FormTarget {
     kind: FormKind;
     planId: string | null;
+  }
+
+  /** Words that wait for a form, with the name its plan had when they were typed. */
+  interface WaitingWords extends FormTarget {
+    planName: string;
+    text: string;
   }
 
   let formKind: FormKind | null = null;
@@ -66,7 +74,7 @@
    * Words heard while an instruction of a form was sent and the instruction was taken, kept for
    * that form's next opening so nothing dictated is lost.
    */
-  let pendingWords: (FormTarget & { text: string })[] = [];
+  let pendingWords: WaitingWords[] = [];
   /** The text a dictation heard during sending holds for the open field. */
   let waitingWords = '';
   /** Whether the acts of the review are held: by the page's act, or by an instruction under way. */
@@ -84,6 +92,8 @@
    * is no unsent text.
    */
   $: instructionTyped = formKind !== null && !sending && instruction.trim().length > 0;
+  /** The waiting words whose plan a later draft no longer has: no form gives them back. */
+  $: goneWords = pendingWords.filter((one) => planIsGone(decomposition, one.planId));
   /** Whether the review holds words that leaving would lose: the form's or those waiting for it. */
   $: formTyped = instructionTyped || pendingWords.length > 0;
 
@@ -102,13 +112,37 @@
    * @returns the words heard for that form, taken from the waiting list
    */
   function takePending(kind: FormKind, planId: string | null): string {
-    const index = pendingWords.findIndex(
-      (one) => one.kind === kind && one.planId === planId,
-    );
+    const index = pendingWords.findIndex((one) => one.kind === kind && one.planId === planId);
     if (index < 0) return '';
     const found = pendingWords[index];
     pendingWords = [...pendingWords.slice(0, index), ...pendingWords.slice(index + 1)];
     return found?.text ?? '';
+  }
+
+  /**
+   * @param shown the draft that is shown
+   * @param planId the plan words wait for, or `null` for an added plan or a new draft
+   * @returns whether the draft no longer has that plan
+   */
+  function planIsGone(shown: EpicDecomposition | null, planId: string | null): boolean {
+    return planId !== null && shown !== null && planOf(shown, planId) === null;
+  }
+
+  /** @param dropped the waiting words to give up */
+  function dropGone(dropped: object): void {
+    pendingWords = pendingWords.filter((one) => one !== dropped);
+  }
+
+  /**
+   * Agrees to the draft. The commit ends the review, so words that are typed or wait are asked
+   * about first, as closing their form does.
+   */
+  async function agree(): Promise<void> {
+    const agreedTo = decomposition;
+    if (formTyped && !((await formGuard?.canLeave('step')) ?? true)) return;
+    // The question can outlast the draft it was asked over: the agreement is to the draft pressed on.
+    if (agreedTo === null || held || failures.length > 0) return;
+    onAgree(agreedTo);
   }
 
   /**
@@ -179,6 +213,10 @@
     const text = instruction.trim();
     if (!text || sending) return;
     sending = true;
+    // The instruction itself may remove the plan: its name is kept from the draft it was typed over.
+    const planName =
+      (target.planId && decomposition && planOf(decomposition, target.planId)?.title) ||
+      (target.planId ?? '');
     try {
       if ((await send(text)) === false) return;
       const late = waitingWords.trim();
@@ -187,7 +225,7 @@
       instruction = '';
       formKind = null;
       formPlanId = null;
-      if (late) pendingWords = [...pendingWords, { ...target, text: late }];
+      if (late) pendingWords = [...pendingWords, { ...target, planName, text: late }];
     } finally {
       sending = false;
     }
@@ -235,18 +273,6 @@
     const heard = takePending(target.kind, target.planId);
     openForm(target.kind, target.planId, joinWords(sent, heard));
     onInstructAgain();
-  }
-
-  /**
-   * @param stream a workstream of a cut
-   * @returns its name, with its description when it carries one
-   */
-  function streamLine(stream: WorkstreamRecord): string {
-    const description = stream.description?.trim() ?? '';
-    const plans = stream.staged_plans
-      .map((plan) => `${plan.title || plan.plan_id} (${plan.status})`)
-      .join(', ');
-    return `${stream.name}${description ? ` — ${description}` : ''}: ${plans || '—'}`;
   }
 
   $: beforeStream =
@@ -316,6 +342,17 @@
     {$t('start.decomposition.title', { epic: decomposition?.epic_id ?? '' })}
   </h2>
 
+  {#if pendingWords.length > goneWords.length}
+    <p class="decomposition-review__notice" role="status" data-testid="decomposition-words-waiting">
+      {$t('decomposition.words_waiting')}
+    </p>
+  {/if}
+  <WordsGone
+    words={goneWords.map((one) => ({ kept: one, plan: one.planName, words: one.text }))}
+    disabled={held}
+    ondrop={dropGone}
+  />
+
   {#if readBack}
     <section class="decomposition-review__read-back" data-testid="decomposition-read-back">
       <h3>
@@ -327,11 +364,11 @@
         {#if !readBack.planId && readBack.beforeCut && readBack.afterCut}
           <dt>{$t('decomposition.workstream_label')}</dt>
           <dd class="decomposition-review__old" data-testid="read-back-before">
-            − {readBack.beforeCut.workstreams.map(streamLine).join(', ')}
+            − {cutLine(readBack.beforeCut)}
           </dd>
           <dt>{$t('start.decomposition.after')}</dt>
           <dd class="decomposition-review__new" data-testid="read-back-after">
-            + {readBack.afterCut.workstreams.map(streamLine).join(', ')}
+            + {cutLine(readBack.afterCut)}
           </dd>
         {/if}
         {#if readBack.planId && beforeStream?.name !== afterStream?.name}
@@ -585,7 +622,7 @@
         disabledReason={failures.length > 0
           ? $t('start.decomposition.checks_fail', { count: failures.length })
           : undefined}
-        onclick={onAgree}
+        onclick={() => void agree()}
       >
         {$t('start.decomposition.agree')}
       </Button>
@@ -609,6 +646,13 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-3, 0.75rem);
+  }
+
+  .decomposition-review__notice {
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-md);
+    background-color: var(--color-attention-subtle);
   }
 
   .decomposition-review__stream {

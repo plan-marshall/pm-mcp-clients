@@ -95,6 +95,7 @@ final class SpeechRegistry {
     private static final String PATH_INJECT = "/mock/inject";
     private static final String LINK_ALLOW = "allow";
     private static final String LINK_BACK = "back";
+    private static final String LINK_STEP_OUT = "step_out";
     private static final String INVALID_METHOD = "method is one of local, provider";
     private static final String KEY_TRANSCRIPTION = "transcription";
     private static final String KEY_METHODS = "methods";
@@ -217,6 +218,9 @@ final class SpeechRegistry {
     private @Nullable ConsentedAddress consentedAddress;
 
     private @Nullable String origin;
+
+    /** Whether the walk was opened from the overview of a later run, which the settings called. */
+    private volatile boolean openedFromLaterRun;
     private final Deque<SpeechMethod> pending = new ArrayDeque<>();
     private final Set<SpeechMethod> granted = EnumSet.noneOf(SpeechMethod.class);
     /** The methods consented to for this walk only, which no withdrawal of a remembered consent undoes. */
@@ -352,6 +356,7 @@ final class SpeechRegistry {
 
     private void resetWalk(@Nullable String from) {
         origin = from;
+        openedFromLaterRun = MockRuntimeEngine.isLaterRun(from);
         pending.clear();
         granted.clear();
         grantedOnce.clear();
@@ -449,6 +454,15 @@ final class SpeechRegistry {
     }
 
     /**
+     * @param stateId a state
+     * @return whether the state is one of a walk opened from a later run of the roles: it belongs to
+     *         that run, which the operator can leave for the settings from every question
+     */
+    boolean isWalkOfLaterRun(@Nullable String stateId) {
+        return openedFromLaterRun && isWalkState(stateId);
+    }
+
+    /**
      * Completes a state's representation with what the role holds now: the role itself on the
      * overview that opens the walk, the methods with the recorded model file and provider on
      * {@code roles.speech} and the check that returned there, the consent asked on
@@ -476,9 +490,10 @@ final class SpeechRegistry {
         }
         if (STATE_CHOOSE.equals(stateId)) {
             chooseFacts(facts);
+            served.put(KEY_LINKS, offeredLinks(representation, stateId));
         } else if (STATE_CONSENT.equals(stateId)) {
             consentFacts(facts);
-            served.put(KEY_LINKS, offeredLinks(representation, currentConsent().consentKind()));
+            served.put(KEY_LINKS, offeredLinks(representation, stateId));
             served.put(OperatorStateResource.FIELD_REVISION, consentRevision);
         } else if (STATE_CHECK.equals(stateId)) {
             if (walkCheck != null) {
@@ -543,7 +558,7 @@ final class SpeechRegistry {
         }
     }
 
-    private static List<Object> offeredLinks(Map<?, ?> representation, ConsentKind kind) {
+    private List<Object> offeredLinks(Map<?, ?> representation, @Nullable String stateId) {
         var offered = new ArrayList<Object>();
         var links = JsonTree.asArray(representation.get(KEY_LINKS));
         if (links == null) {
@@ -551,8 +566,8 @@ final class SpeechRegistry {
         }
         for (var item : links) {
             var link = JsonTree.asObject(item);
-            var answer = link != null ? ConsentAnswer.fromWire(JsonTree.string(link, KEY_ID)) : null;
-            if (answer == null || kind.answers().contains(answer)) {
+            var linkId = link != null ? JsonTree.string(link, KEY_ID) : null;
+            if (linkId == null || offersLink(stateId, linkId)) {
                 offered.add(item);
             }
         }
@@ -563,9 +578,12 @@ final class SpeechRegistry {
      * @param stateId the state
      * @param linkId  a link of the state's scenario definition
      * @return whether the state offers the link now: a consent offers only the answers of the kind
-     *         it asks
+     *         it asks, and a question of the walk offers {@code step_out} only within a later run
      */
     synchronized boolean offersLink(@Nullable String stateId, String linkId) {
+        if (LINK_STEP_OUT.equals(linkId) && isWalkState(stateId)) {
+            return isWalkOfLaterRun(stateId);
+        }
         if (!STATE_CONSENT.equals(stateId)) {
             return true;
         }
@@ -587,6 +605,13 @@ final class SpeechRegistry {
             String channel) {
         if (LINK_SPEECH.equals(linkId) && !isWalkState(stateId)) {
             resetWalk(stateId);
+            return Step.to(scenarioNext);
+        }
+        if (LINK_STEP_OUT.equals(linkId) && isWalkState(stateId)) {
+            if (!isWalkOfLaterRun(stateId)) {
+                return Step.refused(ApiErrorCode.ACT_NOT_AVAILABLE, "the first run has no settings to step out to");
+            }
+            resetWalk(null);
             return Step.to(scenarioNext);
         }
         if (STATE_CHOOSE.equals(stateId)) {

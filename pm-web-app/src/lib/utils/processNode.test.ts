@@ -44,7 +44,7 @@ function nodeIn(state: string, overrides: Partial<ProcessNode> = {}): ProcessNod
 describe('getNodeStateText', () => {
   it('names the waiting state the runtime sends as waiting_for_operator', () => {
     const english = useCatalogue('en');
-    expect(getNodeStateText(nodeIn('waiting_for_operator'), english)).toBe('waiting for you');
+    expect(getNodeStateText(nodeIn('waiting_for_operator'), english)).toBe('waits for you');
 
     const german = useCatalogue('de');
     expect(getNodeStateText(nodeIn('waiting_for_operator'), german)).toBe('wartet auf dich');
@@ -54,8 +54,8 @@ describe('getNodeStateText', () => {
     ['done', 'done', 'fertig'],
     ['running', 'running', 'läuft'],
     ['failed', 'failed', 'fehlgeschlagen'],
-    ['planned', 'planned', 'geplant'],
-    ['not_taken', 'not taken', 'nicht genommen'],
+    ['planned', 'not reached', 'nicht erreicht'],
+    ['not_taken', 'not needed', 'nicht gebraucht'],
     ['not_in_plan', 'not in this plan', 'nicht in diesem Plan'],
   ])('names the %s state', (state, english, german) => {
     expect(getNodeStateText(nodeIn(state), useCatalogue('en'))).toBe(english);
@@ -74,9 +74,7 @@ describe('getNodeStateText', () => {
   it('names the run a node is in', () => {
     const english = useCatalogue('en');
     expect(getNodeStateText(nodeIn('done', { run_count: 2 }), english)).toBe('done ×2');
-    expect(getNodeStateText(nodeIn('running', { current_run: 3 }), english)).toBe(
-      'running · run 3',
-    );
+    expect(getNodeStateText(nodeIn('running', { current_run: 3 }), english)).toBe('run 3');
   });
 });
 

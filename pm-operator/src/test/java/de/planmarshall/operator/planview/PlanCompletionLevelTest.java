@@ -32,6 +32,17 @@ import org.junit.jupiter.api.Test;
 @DisplayName("PlanCompletionLevel")
 class PlanCompletionLevelTest {
 
+    private static final String PATH = "pm-mcp-clients \u203a Fix Relay Transport";
+
+    @Test
+    @DisplayName("the path goes on from the plan's own to the report (CR2-110)")
+    void breadcrumbGoesOnFromThePlan() throws Exception {
+        var level = new PlanCompletionLevel(PlanCompletionReport.fromJson(REPORT), PATH);
+
+        assertEquals(PATH + " \u203a completion report", level.breadcrumb("en"));
+        assertEquals(PATH + " \u203a Abschlussbericht", level.breadcrumb("de"));
+    }
+
     private static final String REPORT = """
                         {
                           "plan_id": "fix-relay",
@@ -59,7 +70,7 @@ class PlanCompletionLevelTest {
                         """;
 
     private static String text() throws Exception {
-        var level = new PlanCompletionLevel(PlanCompletionReport.fromJson(REPORT));
+        var level = new PlanCompletionLevel(PlanCompletionReport.fromJson(REPORT), PATH);
         return level.rows("en").stream().map(TuiRow::line).collect(Collectors.joining("\n"));
     }
 
@@ -71,7 +82,7 @@ class PlanCompletionLevelTest {
     @Test
     @DisplayName("the completion level shows Change when the report carries a size and no line without")
     void changeSizeLine() throws Exception {
-        var withChange = new PlanCompletionLevel(PlanCompletionReport.fromJson(REPORT_WITH_CHANGE));
+        var withChange = new PlanCompletionLevel(PlanCompletionReport.fromJson(REPORT_WITH_CHANGE), PATH);
         var line = withChange.rows("en").stream()
                             .filter(row -> "completion:change".equals(row.id()))
                             .map(TuiRow::line)
@@ -88,7 +99,7 @@ class PlanCompletionLevelTest {
                             () -> assertTrue(line.contains("+340"), line),
                             () -> assertTrue(line.contains("\u221227"), line),
                             () -> assertTrue(line.contains("2 unplanned"), line),
-                            () -> assertFalse(new PlanCompletionLevel(PlanCompletionReport.fromJson(REPORT))
+                            () -> assertFalse(new PlanCompletionLevel(PlanCompletionReport.fromJson(REPORT), PATH)
                                                 .rows("en").stream()
                                                 .anyMatch(row -> "completion:change".equals(row.id()))));
     }
@@ -97,7 +108,7 @@ class PlanCompletionLevelTest {
     @DisplayName("the report names its outcome, reason, deliverables, decisions and tokens")
     void reportLines() throws Exception {
         var text = text();
-        var level = new PlanCompletionLevel(PlanCompletionReport.fromJson(REPORT));
+        var level = new PlanCompletionLevel(PlanCompletionReport.fromJson(REPORT), PATH);
         assertEquals("fix-relay", level.planId());
         assertTrue(text.contains("fix-relay \u00b7 completion report"), text);
         assertFalse(text.contains("fix-relay \u00b7 fix-relay"), text);
@@ -149,7 +160,7 @@ class PlanCompletionLevelTest {
                               "duration_seconds": 300
                             }
                             """.formatted(endedAt);
-        var level = new PlanCompletionLevel(PlanCompletionReport.fromJson(minimal));
+        var level = new PlanCompletionLevel(PlanCompletionReport.fromJson(minimal), PATH);
         var text = level.rows("en").stream().map(TuiRow::line).collect(Collectors.joining("\n"));
         assertAll(
                             () -> assertTrue(text.contains(Display.time("en", endedAt, Display.TimeStyle.SHORT, Clock.systemDefaultZone())), text),
@@ -169,7 +180,7 @@ class PlanCompletionLevelTest {
         var withoutTimes = """
                             {"plan_id": "%s", "title": "Docs", "outcome": "no_change"}
                             """.formatted(planId);
-        var level = new PlanCompletionLevel(PlanCompletionReport.fromJson(withoutTimes));
+        var level = new PlanCompletionLevel(PlanCompletionReport.fromJson(withoutTimes), PATH);
 
         var english = summary(level, "en");
         var german = summary(level, "de");
@@ -192,7 +203,7 @@ class PlanCompletionLevelTest {
     void sanitizes() throws Exception {
         var injected = REPORT.replace("the relay transport is hardened",
                             "\\u001B[31mthe relay transport is hardened\\u001B[0m");
-        var level = new PlanCompletionLevel(PlanCompletionReport.fromJson(injected));
+        var level = new PlanCompletionLevel(PlanCompletionReport.fromJson(injected), PATH);
         var text = level.rows("en").stream().map(TuiRow::line).collect(Collectors.joining("\n"));
         assertFalse(text.contains("\u001B[31m"), "control sequence must be stripped");
         assertTrue(text.contains("the relay transport is hardened"));
@@ -203,7 +214,7 @@ class PlanCompletionLevelTest {
     void sanitizesDiagram() throws Exception {
         var injected = REPORT.replace("relay -> cursor\\n  +--> sse",
                             "relay \\u001B[31m-> cursor\\n  +--> sse");
-        var level = new PlanCompletionLevel(PlanCompletionReport.fromJson(injected));
+        var level = new PlanCompletionLevel(PlanCompletionReport.fromJson(injected), PATH);
         var text = level.rows("en").stream().map(TuiRow::line).collect(Collectors.joining("\n"));
         assertAll(
                             () -> assertFalse(text.contains("\u001B[31m"), "control sequence must be stripped"),
@@ -215,7 +226,7 @@ class PlanCompletionLevelTest {
     @Test
     @DisplayName("completion report in German translates outcome, summary and deliverable state")
     void germanCompletionReport() throws Exception {
-        var level = new PlanCompletionLevel(PlanCompletionReport.fromJson(REPORT));
+        var level = new PlanCompletionLevel(PlanCompletionReport.fromJson(REPORT), PATH);
         var text = level.rows("de").stream().map(TuiRow::line).collect(Collectors.joining("\n"));
         assertAll(
                             () -> assertTrue(text.contains("zusammengeführt"), text),

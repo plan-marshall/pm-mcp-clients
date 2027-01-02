@@ -1,4 +1,4 @@
-import type { EpicDecomposition, StagedPlanRecord } from '../api/client';
+import type { EpicDecomposition, StagedPlanRecord, WorkstreamRecord } from '../api/client';
 
 /** The plan an instruction changed, with its old and its new side: a removal has no new side and
  * an addition no old one. A cut-level read-back carries both cuts instead of one plan. */
@@ -114,6 +114,29 @@ export function cutChanged(before: EpicDecomposition, after: EpicDecomposition):
     }
   }
   return false;
+}
+
+/**
+ * @param stream a workstream of a cut
+ * @returns its name, with its description when it carries one, and its plans with their states
+ */
+function streamLine(stream: WorkstreamRecord): string {
+  const description = stream.description?.trim() ?? '';
+  const plans = stream.staged_plans
+    .map((plan) => `${plan.title || plan.plan_id} (${plan.status})`)
+    .join(', ');
+  const name = description ? `${stream.name} — ${description}` : stream.name;
+  return `${name}: ${plans || '—'}`;
+}
+
+/**
+ * Writes a whole cut as one side of a read-back, for a change no single plan carries.
+ *
+ * @param cut the decomposition to write
+ * @returns its workstreams in order, each with its plans
+ */
+export function cutLine(cut: EpicDecomposition): string {
+  return cut.workstreams.map(streamLine).join(', ');
 }
 
 /**

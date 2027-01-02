@@ -9,6 +9,7 @@
  */
 package de.planmarshall.api.process;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -260,7 +261,7 @@ class ProcessTreeTest {
         var origin = new ChatOrigin(Generators.nonBlankStrings().next(), Generators.nonBlankStrings().next());
         var tree = new ProcessTree(planId, planId, project, null, "execute", "running", null,
                 false, 2, new ProcessTokens(0L, 0L, 0L, false, 0, 0, true, false),
-                List.of(), List.of(), null, null, 0L, null, null, origin);
+                List.of(), List.of(), null, null, 0L, null, null, origin, null);
 
         var json = tree.toJson();
         var parsed = ProcessTree.fromJson(json);
@@ -270,6 +271,33 @@ class ProcessTreeTest {
         assertTrue(json.contains("\"origin\""));
         assertEquals(origin, parsed.origin());
         assertThrows(JsonFormatException.class, () -> ProcessTree.fromMap(malformed));
+    }
+
+    @Test
+    @DisplayName("should carry how the plan ended through a round-trip and read an end that misses its outcome or has a time that is none")
+    void shouldRoundTripHowThePlanEnded() throws Exception {
+        var planId = Generators.nonBlankStrings().next();
+        var ended = new ProcessEnded(Generators.nonBlankStrings().next(), Generators.nonBlankStrings().next(),
+                Instant.ofEpochSecond(Generators.longs(1_700_000_000L, 1_900_000_000L).next()));
+        var running = ProcessTree.fromMap(Map.of("plan_id", planId));
+        var document = new LinkedHashMap<>(running.toMap());
+        document.put("ended", ended.toMap());
+
+        var parsed = ProcessTree.fromMap(document);
+        var withoutOutcome = new LinkedHashMap<>(document);
+        withoutOutcome.put("ended", Map.of("reason", planId));
+        var withoutTime = new LinkedHashMap<>(document);
+        withoutTime.put("ended", Map.of("outcome", "merged", "ended_at", "yesterday"));
+
+        assertAll(
+                () -> assertNull(running.ended()),
+                () -> assertFalse(running.toMap().containsKey("ended")),
+                () -> assertEquals(ended, parsed.ended()),
+                () -> assertEquals(ended, ProcessTree.fromJson(parsed.toJson()).ended()),
+                () -> assertEquals(new ProcessEnded("merged", null, null),
+                        ProcessEnded.fromMap(new ProcessEnded("merged", null, null).toMap())),
+                () -> assertEquals(new ProcessEnded("ended", planId, null), ProcessTree.fromMap(withoutOutcome).ended()),
+                () -> assertEquals(new ProcessEnded("merged", null, null), ProcessTree.fromMap(withoutTime).ended()));
     }
 
     @Nested

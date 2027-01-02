@@ -147,7 +147,7 @@ In the console and as direct verbs:
   plans [--project <project_id>] [--by plan|epic] [--ended] [--json]
                               the overview of running work, full screen (15-overview); E shows the ended work, R the reports
   plan <plan_id> [--print] [--json] [--all|--depth <n>] [--time] [--tokens [--components]] [--activity <task_id> [--watch]]
-                              a plan's process as a tree, its tokens so far, what a task's worker does;
+                              what a plan does and what happened in it, every step (--all), its tokens so far, what a task's worker does;
                               opens full screen in a terminal, prints with --print (16-plan-view)
   plan <plan_id> --changes [--file <path>]
                               the plan's changes, or one file's hunks; prints into the scrollback, each

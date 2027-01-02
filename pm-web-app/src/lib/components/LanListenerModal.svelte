@@ -63,6 +63,9 @@
     };
   });
 
+  /** Whether the listener was on at the last read that answered or act that turned it off. */
+  let lastEnabled: boolean | null = null;
+
   async function load(): Promise<void> {
     const sequence = ++loadSequence;
     readAttempts += 1;
@@ -70,6 +73,11 @@
     try {
       const next = await apiClient.getConnectionStatus();
       if (!isMounted || sequence !== loadSequence) return;
+      // What an act said goes once the listener was changed elsewhere since: that it is off when it
+      // is on again, and that turning it off failed when it is off.
+      if (lastEnabled === false && next.lan_enabled) notice = '';
+      if (lastEnabled && !next.lan_enabled) error = '';
+      lastEnabled = next.lan_enabled;
       status = next;
       // The error and its act leave only now, with the answer.
       readError = null;
@@ -91,10 +99,18 @@
     try {
       await apiClient.turnOffLanListener();
       notice = $t('devices.listener_off.done');
+      // The act itself says how the listener stands, before any read: one that finds it on again
+      // takes the word back.
+      lastEnabled = false;
       await load();
       onChanged();
     } catch (err: unknown) {
-      error = actFailureText(err, $t('web.settings.devices.listener_off_failed'));
+      if (lastEnabled === false) {
+        // Only the answer was lost: a read found the listener off meanwhile.
+        notice = $t('devices.listener_off.done');
+      } else {
+        error = actFailureText(err, $t('web.settings.devices.listener_off_failed'));
+      }
     } finally {
       turningOff = false;
     }

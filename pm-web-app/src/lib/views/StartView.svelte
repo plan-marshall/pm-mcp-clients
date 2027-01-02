@@ -228,7 +228,10 @@
   let refusedFreeId: string | null = null;
   /** The title the runtime proposed with that free id: under another title the id is a new one. */
   let refusedFreeTitle: string | null = null;
-  let readyTouched = false;
+  /** Whether the person typed the title of ② Ready: another proposal replaces it until then. */
+  let readyTitleTyped = false;
+  /** Whether the person changed the mark of ② Ready. */
+  let readyMarkTouched = false;
   let parameters: Record<string, string> = {};
 
   /** Whether the runtime answered a creation with a state that is neither a start nor a refusal. */
@@ -451,14 +454,15 @@
     (!issueSubmitting && issueReference.trim().length > 0) ||
     (!prSubmitting && prReference.trim().length > 0) ||
     acceptReason.trim().length > 0;
+  /** Whether a title, an id or the mark was typed at ② Ready; it stays when the step is left. */
+  $: readyTyped = readyTitleTyped || readyTypedId !== null || readyMarkTouched;
   /**
-   * Whether the page holds text that was typed and not sent: the text of ① on every step of an
-   * entry that is not started yet, since a start would pass over it, or a title, an id or the mark
-   * at ② Ready. Leaving then asks first; the entry and its sources wait in the runtime and are
-   * never what would be lost.
+   * Whether the page holds text that was typed and not sent, on every step of an entry that is not
+   * started yet: the text of ①, since a start would pass over it, or a title, an id or the mark of
+   * ② Ready, which waits for the step also while another one is shown. Leaving then asks first; the
+   * entry and its sources wait in the runtime and are never what would be lost.
    */
-  $: typedAndNotSent =
-    (UNSTARTED_STEPS.has(entryStep) && sourceTextTyped) || (entryStep === 'ready' && readyTouched);
+  $: typedAndNotSent = UNSTARTED_STEPS.has(entryStep) && (sourceTextTyped || readyTyped);
 
   const descriptionKeyboard = createFormKeyboard(() => void addDescription());
   const issueKeyboard = createFormKeyboard(() => void submitIssue());
@@ -850,7 +854,8 @@
     createdTitle = '';
     // The state and what was typed at ② Ready: the next entry is applied as a new one.
     lastState = '';
-    readyTouched = false;
+    readyTitleTyped = false;
+    readyMarkTouched = false;
     readyTitle = '';
     readyTypedId = null;
     parkedMark = null;
@@ -1103,22 +1108,19 @@
         if (snapshot?.touched) parkedMark = snapshot;
       }
       lastState = id;
-      if (isReady(id) && !readyTouched) {
-        applyReady(resource.start.ready ?? null);
-      }
       if (id === 'recipe.parameters') {
         applyParameters(resource.start.entry?.recipe?.parameters ?? []);
       }
     }
-    if (isReady(id) && !readyTouched) {
+    if (isReady(id)) {
       applyReady(resource.start.ready ?? null);
     }
   }
 
   function applyReady(readyState: StartReadyResource | null): void {
     if (!readyState) return;
-    readyTitle = readyState.title ?? '';
-    readyTypedId = null;
+    // Each field knows for itself whether it was typed: an id or a mark does not hold the title.
+    if (!readyTitleTyped) readyTitle = readyState.title ?? '';
     if (readyState.parameters.length > 0) {
       applyParameters(readyState.parameters);
     }
@@ -1860,10 +1862,10 @@
    * is committed until the person agrees to what is shown now. A read that answered while the
    * check was under way keeps the page; the agreement then stands where the checked plans are
    * those of the click and those on the page.
+   *
+   * @param agreedTo the draft as it stood at the click
    */
-  async function commitDecomposition(): Promise<void> {
-    const agreedTo = decomposition;
-    if (agreedTo === null) return;
+  async function commitDecomposition(agreedTo: EpicDecomposition): Promise<void> {
     // The acts are held for the entry shown now, and freed only while it is still shown.
     const running = beginAct();
     decompositionError = '';
@@ -1985,7 +1987,13 @@
   </div>
 {/snippet}
 
-<UnsavedChangesGuard bind:this={leaveGuard} dirty={typedAndNotSent} closes="step" />
+<!-- A step that goes on passes over the text of ① only: what was typed at ② goes along. -->
+<UnsavedChangesGuard
+  bind:this={leaveGuard}
+  dirty={typedAndNotSent}
+  dirtyWhenClosing={sourceTextTyped}
+  closes="step"
+/>
 
 <div
   class="start-view"
@@ -2178,11 +2186,10 @@
         overlapMaxFiles={ready?.overlap_max_files ?? null}
         {busy}
         onTitle={(value) => {
-          readyTouched = true;
+          readyTitleTyped = true;
           readyTitle = value;
         }}
         onId={(value) => {
-          readyTouched = true;
           readyTypedId = value;
         }}
         onSubmit={create}
@@ -2193,8 +2200,8 @@
         <section
           class="start-view__identity"
           data-testid="ready-mark"
-          on:input={() => (readyTouched = true)}
-          on:change={() => (readyTouched = true)}
+          on:input={() => (readyMarkTouched = true)}
+          on:change={() => (readyMarkTouched = true)}
         >
           <h3 class="start-view__identity-title">{$t('common.mark.title')}</h3>
           <IdentityMarkChoice

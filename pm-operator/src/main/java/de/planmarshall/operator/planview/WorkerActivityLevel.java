@@ -48,13 +48,16 @@ public final class WorkerActivityLevel {
     private static final String OFF_TRACK_ROW_ID = "activity:off_track";
     private static final String ENTRY_PREFIX = "activity:entry:";
     private static final int WRAP_MARGIN = 6;
+    private static final int MIN_WRAP = 20;
+    /** The cells of a line an entry cannot use: the cursor before it and the last column. */
+    private static final int ROW_MARGIN = 3;
 
     private TaskActivity activity;
     private final String planId;
-    private final @Nullable String planTitle;
-    private final String nodeId;
+    private final String path;
     private String taskState;
     private final Clock clock;
+    private final boolean ascii;
     /** The name of each entry the level holds, in the order of the entries; a name is given once. */
     private final List<Long> names = new ArrayList<>();
     private final Set<Long> openedEntries = new HashSet<>();
@@ -83,50 +86,27 @@ public final class WorkerActivityLevel {
 
     /**
      * @param planId   the plan id
-     * @param nodeId   the leaf's node id
+     * @param path     the path to the step the task belongs to
      * @param activity the task's activity
      */
-    public WorkerActivityLevel(String planId, @Nullable String nodeId, TaskActivity activity) {
-        this(planId, null, nodeId, activity);
+    public WorkerActivityLevel(String planId, String path, TaskActivity activity) {
+        this(planId, path, activity, null, Clock.systemDefaultZone(), false);
     }
 
     /**
      * @param planId    the plan id
-     * @param planTitle the plan's title, or {@code null} to fall back to the id
-     * @param nodeId    the leaf's node id
-     * @param activity  the task's activity
-     */
-    public WorkerActivityLevel(String planId, @Nullable String planTitle, @Nullable String nodeId,
-                        TaskActivity activity) {
-        this(planId, planTitle, nodeId, activity, "running");
-    }
-
-    /**
-     * @param planId    the plan id
-     * @param planTitle the plan's title, or {@code null} to fall back to the id
-     * @param nodeId    the leaf's node id
-     * @param activity  the task's activity
-     * @param taskState the leaf task's wire status, or {@code null} when the caller has none
-     */
-    public WorkerActivityLevel(String planId, @Nullable String planTitle, @Nullable String nodeId,
-                        TaskActivity activity, @Nullable String taskState) {
-        this(planId, planTitle, nodeId, activity, taskState, Clock.systemDefaultZone());
-    }
-
-    /**
-     * @param planId    the plan id
-     * @param planTitle the plan's title, or {@code null} to fall back to the id
-     * @param nodeId    the leaf's node id
+     * @param path      the path to the step the task belongs to ({@link PlanPath})
      * @param activity  the task's activity
      * @param taskState the leaf task's wire status, or {@code null} when the caller has none
      * @param clock     the clock whose zone the times of the entries are shown in
+     * @param ascii     whether the screen writes the rows in the ASCII table, which takes more cells
      */
-    public WorkerActivityLevel(String planId, @Nullable String planTitle, @Nullable String nodeId,
-                        TaskActivity activity, @Nullable String taskState, Clock clock) {
+    public WorkerActivityLevel(String planId, String path, TaskActivity activity, @Nullable String taskState,
+                        Clock clock, boolean ascii) {
+        this.ascii = ascii;
         this.clock = Objects.requireNonNull(clock, "clock");
         this.planId = Objects.requireNonNull(planId, "planId");
-        this.planTitle = planTitle;
-        this.nodeId = nodeId != null ? nodeId : "";
+        this.path = Objects.requireNonNull(path, "path");
         this.activity = Objects.requireNonNull(activity, "activity");
         this.taskState = taskState != null && !taskState.isBlank() ? taskState : "running";
         nameEntries(Map.of());
@@ -145,11 +125,6 @@ public final class WorkerActivityLevel {
     /** @return the task id */
     public String taskId() {
         return activity.taskId();
-    }
-
-    /** @return the leaf node id */
-    public String nodeId() {
-        return nodeId;
     }
 
     /**
@@ -277,12 +252,10 @@ public final class WorkerActivityLevel {
     }
 
     /**
-     * @return the header path from the plan through the leaf to the task
+     * @return the path of the plan view, on to the task
      */
     public String breadcrumb() {
-        return PlanViewFormatting.planLabel(planTitle, planId, false)
-                            + PlanViewFormatting.PATH_SEPARATOR
-                            + PlanViewFormatting.clean(nodeId) + PlanViewFormatting.PATH_SEPARATOR
+        return path + PlanViewFormatting.PATH_SEPARATOR
                             + PlanViewFormatting.clean(activity.taskId());
     }
 
@@ -295,22 +268,17 @@ public final class WorkerActivityLevel {
     }
 
     /**
-     * Opens an activity entry so that its full text is drawn below the row; an entry is opened
-     * once and never toggled closed, and a row that is not an entry opens nothing.
+     * Opens an activity entry so that its full text is drawn below the row; an entry is opened once and never
+     * toggled closed. An entry its row shows whole opens nothing, and neither does a row that is no entry.
      *
-     * @param rowId the selected row
+     * @param rowId   the selected row
+     * @param locale  the interface locale
+     * @param columns the terminal's width in columns
      * @return {@code true} when the entry became open
      */
-    public boolean openRow(@Nullable String rowId) {
-        if (!isEntryRowId(rowId)) {
-            return false;
-        }
-        try {
-            var name = Long.valueOf(rowId.substring(ENTRY_PREFIX.length()));
-            return names.contains(name) && openedEntries.add(name);
-        } catch (NumberFormatException _) {
-            return false;
-        }
+    public boolean openRow(@Nullable String rowId, String locale, int columns) {
+        var name = nameOf(rowId);
+        return name != null && opens(rowId, locale, columns) && openedEntries.add(name);
     }
 
     /**
@@ -398,8 +366,9 @@ public final class WorkerActivityLevel {
         for (var line : lines) {
             var text = line.text();
             var name = names.get(line.entryIndex());
-            var details = openedEntries.contains(name)
-                                ? String.join("\n", wrap(text, Math.max(20, columns - WRAP_MARGIN))) : null;
+            // Below the row stands what it says and nothing that makes it a row, so nobody takes it for
+            // another entry.
+            var details = openedEntries.contains(name) && !fits(text, columns) ? opened(line, columns) : null;
             rows.add(new TuiRow(ENTRY_PREFIX + name, List.of(TuiSegment.plain(text)), details,
                                 false, false));
         }
@@ -412,6 +381,48 @@ public final class WorkerActivityLevel {
      */
     public List<TuiRow> rows(String locale) {
         return rows(locale, 1000);
+    }
+
+    /** What an entry says, under where its row says it; a narrow terminal leaves less room before it. */
+    private String opened(ActivityLines.Line line, int columns) {
+        int room = Math.max(MIN_WRAP, columns - WRAP_MARGIN);
+        int before = TuiLayout.displayWidth(written(line.text())) - TuiLayout.displayWidth(written(line.says()));
+        var indent = " ".repeat(Math.clamp((long) before - 2, 0, room - MIN_WRAP));
+        return indent + String.join("\n" + indent, wrap(written(line.says()), room - indent.length()));
+    }
+
+    /** Whether the row of an entry already shows all of it. */
+    private boolean fits(String text, int columns) {
+        return TuiLayout.displayWidth(written(text)) <= columns - ROW_MARGIN;
+    }
+
+    private String written(String text) {
+        return ascii ? Glyphs.ascii(text) : text;
+    }
+
+    /**
+     * @param rowId   the selected row, or {@code null}
+     * @param locale  the interface locale
+     * @param columns the terminal's width in columns
+     * @return whether the row is an entry that holds more than its row shows and is not open yet
+     */
+    public boolean opens(@Nullable String rowId, String locale, int columns) {
+        var name = nameOf(rowId);
+        return name != null && names.contains(name) && !openedEntries.contains(name)
+                            && ActivityLines.of(locale, clock, activity.entries()).stream()
+                            .filter(line -> names.get(line.entryIndex()).equals(name))
+                            .anyMatch(line -> !fits(line.text(), columns));
+    }
+
+    private static @Nullable Long nameOf(@Nullable String rowId) {
+        if (rowId == null || !isEntryRowId(rowId)) {
+            return null;
+        }
+        try {
+            return Long.valueOf(rowId.substring(ENTRY_PREFIX.length()));
+        } catch (NumberFormatException _) {
+            return null;
+        }
     }
 
     private static List<String> wrap(String text, int width) {

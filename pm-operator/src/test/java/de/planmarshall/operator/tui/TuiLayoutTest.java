@@ -24,6 +24,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.jline.utils.AttributedString;
 
@@ -35,6 +36,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("TuiLayout")
 @EnableGeneratorController
@@ -73,9 +75,9 @@ class TuiLayoutTest {
     void filterEditingLooksDifferent() {
         var row = TuiRow.leaf("a", "alpha");
         var editing = new TuiScreen("Running work", TuiLevel.Kind.OVERVIEW, List.of(row), 0, "fix", false, true,
-                            0, null, null, null, 0, 0, 0, null, true);
+                            0, null, null, null, 0, 0, 0, null, true, null);
         var applied = new TuiScreen("Running work", TuiLevel.Kind.OVERVIEW, List.of(row), 0, "fix", false, true,
-                            0, null, null, null, 0, 0, 0, null, false);
+                            0, null, null, null, 0, 0, 0, null, false, null);
         var editingLines = plainLines(layout.render(editing, 80, 10));
         var appliedLines = plainLines(layout.render(applied, 80, 10));
 
@@ -95,7 +97,7 @@ class TuiLayoutTest {
     @DisplayName("a filter without a match writes what it found and how to get back (CR2-060)")
     void filterNoMatchNamesIt() {
         var screen = new TuiScreen("Running work", TuiLevel.Kind.OVERVIEW, List.of(), -1, "zzz", false, true,
-                            0, null, null, null, 0, 0, 0, null, false);
+                            0, null, null, null, 0, 0, 0, null, false, null);
         var lines = plainLines(layout.render(screen, 80, 10));
 
         assertAll(
@@ -975,4 +977,85 @@ class TuiLayoutTest {
                                                 TuiLayout.messageLineCount(screen.rows().subList(0, 1), 80, false)));
     }
 
+    @Nested
+    @DisplayName("the head above the rows and the links of a screen")
+    class HeadAndLinks {
+
+        private final String url = "https://example.org/" + Generators.letterStrings(3, 8).next() + "/pull/41";
+
+        private TuiScreen screen(TuiHead head, List<TuiRow> rows, int selected) {
+            return new TuiScreen("Plan", TuiLevel.Kind.PLAN, rows, selected, "", false, true, 0, null, null, null, 0, 0, 0,
+                                null, false, head);
+        }
+
+        private List<TuiRow> manyRows(int count) {
+            return IntStream.range(0, count).mapToObj(index -> TuiRow.openable("r" + index, "row " + index + ".", null)).toList();
+        }
+
+        @Test
+        @DisplayName("the head stays while the rows scroll below it, and its right end is never cut (CR2-055)")
+        void headStays() {
+            var words = Generators.letterStrings(100, 120).next();
+            var head = new TuiHead(List.of(new TuiHead.Line(List.of(TuiSegment.plain(words)), "12 min", null)));
+
+            var lines = new TuiLayout("en", false).render(screen(head, manyRows(40), 39), 80, 20).stream()
+                                .map(AttributedString::toString).toList();
+
+            assertAll(
+                                () -> assertEquals(20, lines.size()),
+                                () -> assertTrue(lines.get(2).startsWith("  " + words.substring(0, 20)), lines.get(2)),
+                                () -> assertTrue(lines.get(2).endsWith("\u2026  12 min"), lines.get(2)),
+                                () -> assertTrue(lines.get(3).startsWith("\u2500"), lines.get(3)),
+                                () -> assertTrue(lines.stream().anyMatch(line -> line.contains("row 39.")), lines.toString()),
+                                () -> assertTrue(lines.stream().noneMatch(line -> line.contains("row 0.")), lines.toString()));
+        }
+
+        @Test
+        @DisplayName("a screen page of the rows is shorter by the head and its rule")
+        void pageIsShorterByTheHead() {
+            var head = new TuiHead(List.of(new TuiHead.Line("a"), new TuiHead.Line("b")));
+
+            assertAll(
+                                () -> assertEquals(TuiLayout.pageRows(24, null) - 3, TuiLayout.pageRows(24, null, head)),
+                                () -> assertEquals(TuiLayout.pageRows(24, null), TuiLayout.pageRows(24, null, null)));
+        }
+
+        @Test
+        @DisplayName("a link stands where its whole word is drawn, in columns, also behind a wide letter (CR2-043)")
+        void linkStandsAtItsWord() {
+            var head = new TuiHead(List.of(new TuiHead.Line(List.of(TuiSegment.plain("\u6e2f #412 #41 x")), "", new TuiLink("#41", url))));
+            var row = TuiRow.openable("r", "merged #41", null).linked(new TuiLink("#41", url));
+
+            var links = new TuiLayout("en", false).frame(screen(head, List.of(row), 0), 80, 20).links();
+
+            assertAll(
+                                () -> assertEquals(2, links.size(), links.toString()),
+                                () -> assertEquals(2, links.getFirst().line()),
+                                () -> assertEquals(10, links.getFirst().column()),
+                                () -> assertEquals("#41", links.getFirst().text().toString()),
+                                () -> assertEquals(url, links.getFirst().url()));
+        }
+
+        @ParameterizedTest(name = "ascii {0}")
+        @ValueSource(booleans = {false, true})
+        @DisplayName("a number the cut leaves the beginning of is no link to another one")
+        void cutNumberIsNoLink(boolean ascii) {
+            var drawing = new TuiLayout("en", ascii);
+
+            var links = IntStream.range(50, 80).boxed().flatMap(before -> drawing.frame(screen(null,
+                                List.of(TuiRow.openable("r", "x".repeat(before) + " #412 and more", null).linked(new TuiLink("#41", url))), 0),
+                                80, 20).links().stream()).toList();
+
+            assertEquals(List.of(), links);
+        }
+
+        @Test
+        @DisplayName("a word the line has no room for is no link")
+        void cutWordIsNoLink() {
+            var head = new TuiHead(List.of(new TuiHead.Line(List.of(TuiSegment.plain("x".repeat(90) + " #41")), "",
+                                new TuiLink("#41", url))));
+
+            assertEquals(List.of(), new TuiLayout("en", false).frame(screen(head, manyRows(1), 0), 80, 20).links());
+        }
+    }
 }

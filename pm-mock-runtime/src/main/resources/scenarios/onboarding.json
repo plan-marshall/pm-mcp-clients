@@ -2252,6 +2252,15 @@
             "rel": "abort",
             "method": "POST",
             "href": "/api/v1/onboarding/roles/speech-back"
+          },
+          {
+            "id": "step_out",
+            "rel": "abort",
+            "method": "POST",
+            "href": "/api/v1/onboarding/settings",
+            "params": {
+              "reason": "text[1..2000]"
+            }
           }
         ]
       },
@@ -2265,6 +2274,11 @@
           "method": "POST",
           "href": "/api/v1/onboarding/roles/speech-back",
           "next": "roles.review"
+        },
+        "step_out": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/settings",
+          "next": "settings.choose"
         }
       }
     },
@@ -2358,6 +2372,15 @@
             "rel": "alt",
             "method": "POST",
             "href": "/api/v1/onboarding/roles/speech-decline"
+          },
+          {
+            "id": "step_out",
+            "rel": "abort",
+            "method": "POST",
+            "href": "/api/v1/onboarding/settings",
+            "params": {
+              "reason": "text[1..2000]"
+            }
           }
         ]
       },
@@ -2376,6 +2399,11 @@
           "method": "POST",
           "href": "/api/v1/onboarding/roles/speech-decline",
           "next": "roles.speech-write"
+        },
+        "step_out": {
+          "method": "POST",
+          "href": "/api/v1/onboarding/settings",
+          "next": "settings.choose"
         }
       }
     },

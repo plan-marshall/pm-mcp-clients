@@ -4937,6 +4937,97 @@ describe('what was typed in the start stays or is asked about (PLAN-UI3-31)', ()
     expect(act).toHaveBeenCalledWith('ent-3f9a2c41', 'back', {});
   });
 
+  describe('what was typed at ② after Back (PLAN-UI3-40)', () => {
+    /**
+     * @param at the step the entry stands on
+     * @param title the title the runtime proposes at ②
+     * @returns the epic's entry at that step
+     */
+    function epicAt(at: 'sources' | 'ready', title = EPIC_READY.title) {
+      return {
+        ...representation({
+          entry: entry({
+            kind: 'epic',
+            state: `start-epic.${at}`,
+            sources: [source()],
+            can_continue: at === 'sources',
+          }),
+          ...(at === 'ready' ? { ready: { ...EPIC_READY, title } } : {}),
+        }),
+        links: [{ id: 'back', rel: 'alt', method: 'POST', href: '/back' }],
+      };
+    }
+
+    /** What is typed into each of the fields of ②. */
+    const TYPED = [
+      [
+        'a title',
+        () => fireEvent.input(screen.getByTestId('ready-title'), { target: { value: 'My Epic' } }),
+      ],
+      [
+        'an id',
+        () => fireEvent.input(screen.getByTestId('ready-id'), { target: { value: 'my-epic' } }),
+      ],
+      ['a mark', async () => fireEvent.click(await screen.findByRole('radio', { name: /Tone 2/ }))],
+    ] as const;
+
+    /** Opens the epic at ②, whose Back leads to ① and whose Continue proposes another title. */
+    async function openReady(): Promise<void> {
+      messagesStore.set(loadMessages('en'));
+      arrangeOpen(epicAt('ready'));
+      vi.spyOn(apiClient, 'getIdentityMarkProposal').mockResolvedValue({
+        letters: 'RH',
+        colour: 'tone:1',
+      });
+      vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+        project_id: PROJECT,
+        display_name: PROJECT,
+        mark: { letters: 'CL', colour: 'indigo' },
+        epics: [],
+      } as never);
+      vi.spyOn(apiClient, 'actEntry')
+        .mockResolvedValueOnce(epicAt('sources'))
+        .mockResolvedValueOnce(epicAt('ready', 'Proposed Anew'));
+      render(StartView, { projectId: PROJECT, kind: 'epic' });
+      await screen.findByTestId('ready-title');
+    }
+
+    it.each(TYPED)('asks before %s typed at ② is lost from ①, and Continue asks nothing', async (_what, type) => {
+      await openReady();
+      await type();
+
+      await fireEvent.click(screen.getByTestId('start-back'));
+      await screen.findByTestId('start-sources-step');
+
+      await vi.waitFor(() => expect(leavingAsks()).toBe(true));
+      // Going on loses nothing of it: the step opens without a question.
+      await fireEvent.click(screen.getByTestId('source-continue'));
+      await screen.findByTestId('ready-title');
+      expect(screen.queryByTestId('unsaved-changes-dialog')).toBeNull();
+    });
+
+    it('asks nothing at ① about a ② where nothing was typed', async () => {
+      await openReady();
+
+      await fireEvent.click(screen.getByTestId('start-back'));
+      await screen.findByTestId('start-sources-step');
+
+      expect(leavingAsks()).toBe(false);
+    });
+
+    it.each(TYPED.slice(1))('takes the title proposed from changed sources where only %s was typed', async (_what, type) => {
+      await openReady();
+      await type();
+
+      await fireEvent.click(screen.getByTestId('start-back'));
+      await fireEvent.click(await screen.findByTestId('source-continue'));
+
+      await vi.waitFor(() =>
+        expect(screen.getByTestId('ready-title')).toHaveValue('Proposed Anew'),
+      );
+    });
+  });
+
   it('keeps text typed into a reference while Continue is under way', async () => {
     arrangeOpen(sources({ can_continue: true, sources: [source()] }));
     const started = held<ReturnType<typeof readyEntry>>();

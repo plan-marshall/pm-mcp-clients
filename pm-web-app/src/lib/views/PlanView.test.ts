@@ -1875,7 +1875,7 @@ describe('PlanView component', () => {
     await fireEvent.click(screen.getByTestId('select-node-execute.envelope.remediation'));
 
     expect(screen.getByTestId('node-narrative-title')).toHaveTextContent('remediation.ci-failure');
-    expect(screen.getByTestId('node-narrative-state')).toHaveTextContent('planned');
+    expect(screen.getByTestId('node-narrative-state')).toHaveTextContent('not reached');
   });
 
   it('makes the rail node a separately announced selection control', async () => {
@@ -1980,7 +1980,7 @@ describe('PlanView component', () => {
 
       const child = await screen.findByTestId('node-execute.skipped');
       expect(child).toHaveClass('flow-rail__node--not_taken');
-      expect(child).toHaveTextContent('not taken');
+      expect(child).toHaveTextContent('not needed');
     });
 
     it('renders a sanity-check root with its title, state word and the neutral icon', async () => {
@@ -1998,7 +1998,7 @@ describe('PlanView component', () => {
 
       const row = screen.getByTestId('select-node-sanity-check');
       expect(row.querySelector('.node-title')?.textContent).toBe('sanity-check');
-      expect(row).toHaveTextContent('planned');
+      expect(row).toHaveTextContent('not reached');
       expect(row.querySelector('[data-workflow-icon]')).toHaveAttribute(
         'data-workflow-icon',
         'workflow.default',

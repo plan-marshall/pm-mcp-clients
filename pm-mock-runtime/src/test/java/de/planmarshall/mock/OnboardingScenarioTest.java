@@ -73,6 +73,7 @@ import de.planmarshall.mock.scenario.StateDefinition;
 class OnboardingScenarioTest {
 
     private static final String STATE_VERIFY_PROVIDERS = "settings.verify-providers";
+    private static final String STATE_PROVIDERS_VERIFIED = "providers.verified";
     private static final String LINK_SETTINGS = "settings";
 
     @Test
@@ -1204,7 +1205,7 @@ class OnboardingScenarioTest {
                             linkIds(scenario, "providers.verify-consent")),
                     () -> assertEquals(List.of("yes", "yes_remember", "no"),
                             linkIds(scenario, "roles.consent")),
-                    () -> assertEquals(List.of("yes", "yes_remember", "no"),
+                    () -> assertEquals(List.of("yes", "yes_remember", "no", "step_out"),
                             linkIds(scenario, "roles.speech-consent")),
                     () -> assertEquals(List.of("yes", "yes_remember", "no"),
                             linkIds(scenario, "harness.consent")),
@@ -1614,7 +1615,7 @@ class OnboardingScenarioTest {
         @Test
         @DisplayName("settings.verify-providers does not record an unready provider as verified")
         void verifyProvidersKeepsUnreadyProviderUnverified() throws Exception {
-            var scenario = withUnreadyProviders(new ScenarioRegistry().resolve(StandardScenarios.ONBOARDING));
+            var scenario = withUnreadyProvider(new ScenarioRegistry().resolve(StandardScenarios.ONBOARDING), "github");
             try (var runtime = MockRuntime.start(MockRuntimeConfig.builder()
                          .initialScenario(scenario).timing(MockTiming.ORDERED).build())) {
                 var client = new UnixSocketHttpClient(runtime.socketPath());
@@ -1629,6 +1630,31 @@ class OnboardingScenarioTest {
                 var body = new String(config.body(), StandardCharsets.UTF_8);
                 assertTrue(body.contains("github"), body);
                 assertFalse(body.contains("github (verified)"), body);
+            }
+        }
+
+        @ParameterizedTest(name = "a declared row: {0}")
+        @CsvSource({"true,sonar", "false,sonar (verified)"})
+        @DisplayName("the check of one credential records what its row says, and ready where the scenario declares no row")
+        void shouldRecordTheDeclaredOutcomeOfOneCredential(boolean declared, String recorded) throws Exception {
+            var scenario = withUnreadyProvider(new ScenarioRegistry().resolve(StandardScenarios.ONBOARDING),
+                    declared ? "sonar" : "github");
+            try (var runtime = MockRuntime.start(MockRuntimeConfig.builder()
+                         .initialScenario(scenario).timing(MockTiming.ORDERED).build())) {
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = Map.of("Authorization", "Bearer " + runtime.token());
+                runtime.goToState("providers.select@later");
+                stepBody(client, auth, Map.of("link", "set", "providers", List.of("sonar")));
+                stepBody(client, auth, Map.of("link", "verify_providers", "key", "sonar"));
+
+                var result = step(client, auth, "yes");
+
+                var config = client.send(HttpRequest.get("/api/v1/config").withHeader("Authorization", "Bearer " + runtime.token())).bodyText();
+                assertAll(
+                        () -> assertEquals(STATE_PROVIDERS_VERIFIED, result.get("state")),
+                        () -> assertEquals(!declared, Objects.requireNonNull(JsonTree.asObject(Objects.requireNonNull(
+                                JsonTree.asArray(result.get("providers"))).getFirst())).get("ready"), "the served row"),
+                        () -> assertTrue(config.contains("\"" + recorded + "\""), config));
             }
         }
 
@@ -1767,7 +1793,9 @@ class OnboardingScenarioTest {
 
     private static Map<String, Object> step(UnixSocketHttpClient client, Map<String, String> auth, String link)
             throws Exception {
-        return stepBody(client, auth, Map.of("link", link));
+        return stepBody(client, auth, "step_out".equals(link)
+                ? Map.of("link", link, "reason", Generators.nonBlankStrings().next())
+                : Map.of("link", link));
     }
 
     private static Map<String, Object> stepBody(UnixSocketHttpClient client, Map<String, String> auth,
@@ -1813,21 +1841,22 @@ class OnboardingScenarioTest {
     }
 
     /**
-     * Copies a scenario with the providers of its {@code settings.verify-providers} state declared
-     * not ready, so the check that state runs finds no ready provider.
+     * Copies a scenario with one provider in its {@code providers.verified} state, declared not
+     * ready, so a check ends in a result without a ready provider.
      *
-     * @param base the scenario to copy
+     * @param base     the scenario to copy
+     * @param provider the provider of the unready row
      * @return the copy with an unready provider list
      */
-    private static Scenario withUnreadyProviders(Scenario base) {
-        var state = Objects.requireNonNull(base.state(STATE_VERIFY_PROVIDERS));
+    private static Scenario withUnreadyProvider(Scenario base, String provider) {
+        var state = Objects.requireNonNull(base.state(STATE_PROVIDERS_VERIFIED));
         var representation = new LinkedHashMap<>(Objects.requireNonNull(JsonTree.asObject(state.representation())));
         var facts = new LinkedHashMap<>(Objects.requireNonNull(
                 JsonTree.asObject(representation.get(OperatorStateResource.FIELD_FACTS))));
-        facts.put("providers", List.of(Map.of("provider", "github", "ready", false)));
+        facts.put("providers", List.of(Map.of("provider", provider, "ready", false)));
         representation.put(OperatorStateResource.FIELD_FACTS, facts);
         var states = new LinkedHashMap<>(base.states());
-        states.put(STATE_VERIFY_PROVIDERS, new StateDefinition(representation, state.links(), state.events(),
+        states.put(STATE_PROVIDERS_VERIFIED, new StateDefinition(representation, state.links(), state.events(),
                 state.auto(), state.chatFailures()));
         return new Scenario(base.formatVersion(), base.name(), base.description(), base.start(), base.pairingCode(),
                 base.routes(), states);

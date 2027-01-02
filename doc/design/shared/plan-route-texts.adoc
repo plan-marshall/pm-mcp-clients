@@ -43,6 +43,10 @@ Keys of the area `plan_view` and, for one unit, of the area `designer`, shared b
 |{merges, select, yes {the merge} other {the end of the plan}}, or execute once more
 |{merges, select, yes {der Merge} other {das Ende des Plans}} oder noch einmal execute
 
+|`plan.route.names`
+|{first} and {last}
+|{first} und {last}
+
 |`plan.route.again`
 |runs again after this
 |läuft danach wieder

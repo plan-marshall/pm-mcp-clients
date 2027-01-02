@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -28,6 +29,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
@@ -43,6 +45,8 @@ import de.planmarshall.operator.ConsoleNoticeBuffer;
 import de.planmarshall.operator.LoadRefusal;
 import de.planmarshall.operator.OperatorContext;
 import de.planmarshall.operator.OverviewStateStore;
+import de.planmarshall.operator.planview.PlanViewLevel;
+import de.planmarshall.operator.tui.TuiHead;
 import de.planmarshall.operator.tui.TuiKeyAction;
 import de.planmarshall.operator.tui.TuiKeyRegistry;
 import de.planmarshall.operator.tui.TuiLevel;
@@ -171,12 +175,17 @@ class OverviewKeysTest {
     }
 
     private void open(int columns, int rows, String lang) throws IOException {
+        open(columns, rows, lang, OverviewFullScreenApp.InitialSelection.DEFAULT);
+    }
+
+    private void open(int columns, int rows, String lang, OverviewFullScreenApp.InitialSelection selection)
+                        throws IOException {
         virtual = VirtualScreenTerminal.create(columns, rows);
         var env = new HashMap<>(fixture.environment());
         env.put("LANG", lang);
         var context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env),
                             virtual::terminal, null);
-        app = new OverviewFullScreenApp(context, virtual.terminal(), OverviewFullScreenApp.InitialSelection.DEFAULT,
+        app = new OverviewFullScreenApp(context, virtual.terminal(), selection,
                             CLOCK, new OverviewStateStore(context.stateDirectory()), new ConsoleNoticeBuffer());
         app.loadInitialData(context.runtime(false));
         keys = app.keyHandler();
@@ -438,12 +447,58 @@ class OverviewKeysTest {
         assertEquals("a opens the actions of a plan or epic row.", app.buildScreen().status());
     }
 
+    private void serveTwoPagesOfNeeds() {
+        bodyOf.put("/api/v1/machine/needs-operator", needs(decision("Q-1")).replace("\"total_pages\":1", "\"total_pages\":2")
+                            .replace("\"has_older\":false", "\"has_older\":true").replace("\"total\":1", "\"total\":2"));
+        bodyOf.put("/api/v1/machine/needs-operator?page=2", needs(decision("Q-2")).replace("\"page\":1", "\"page\":2")
+                            .replace("\"total\":1", "\"total\":2"));
+    }
+
+    @Test
+    @DisplayName("a question is answered by its id alone only while one page of the needs holds them all")
+    void shortIdNeedsTheWholeList() throws Exception {
+        bodyOf.put("/api/v1/plans/" + PLAN + "/process", process(PLAN).replace("\"phase_state\":\"running\"",
+                            "\"phase_state\":\"waiting_for_you\""));
+        open(120, 30, "en_US.UTF-8", OverviewFullScreenApp.InitialSelection.plan(PLAN));
+        var whole = headCommands();
+        failingPath = "/api/v1/machine/needs-operator";
+        app.refreshActiveLevels();
+        var refused = headCommands();
+        failingPath = null;
+        serveTwoPagesOfNeeds();
+        app.refreshActiveLevels();
+
+        assertAll(
+                            () -> assertEquals(List.of("answer Q-1"), whole),
+                            () -> assertEquals(List.of("answer fix-relay/Q-1"), refused),
+                            () -> assertEquals(List.of("answer fix-relay/Q-1"), headCommands()));
+    }
+
+    @Test
+    @DisplayName("a plan opened from its project names the question it asks now, not the one the overview read")
+    void openedPlanNamesItsPresentQuestion() throws Exception {
+        bodyOf.put("/api/v1/plans/" + PLAN + "/process", process(PLAN).replace("\"phase_state\":\"running\"",
+                            "\"phase_state\":\"waiting_for_you\""));
+        open(120, 30, "en_US.UTF-8", new OverviewFullScreenApp.InitialSelection(PROJECT, null, false, null, false, false, null, null, null));
+        bodyOf.put("/api/v1/machine/needs-operator", needs(decision("Q-2")));
+        app.stack().select(PLAN);
+
+        keys.handle(TuiKeyAction.OPEN);
+
+        assertAll(
+                            () -> assertEquals(TuiLevel.Kind.PLAN, app.stack().level().kind()),
+                            () -> assertEquals(List.of("answer Q-2"), headCommands()));
+    }
+
+    private List<String> headCommands() {
+        return Objects.requireNonNull(app.buildScreen().head()).lines().stream().map(TuiHead.Line::right)
+                            .filter(right -> right.startsWith("answer")).toList();
+    }
+
     @Test
     @DisplayName("the needs of every page of the runtime's list are reached in the view (CR2-003)")
     void needsOfEveryPage() throws Exception {
-        bodyOf.put("/api/v1/machine/needs-operator", needs(decision("Q-1")).replace("\"total_pages\":1", "\"total_pages\":2")
-                            .replace("\"has_older\":false", "\"has_older\":true").replace("\"total\":1", "\"total\":2"));
-        bodyOf.put("/api/v1/machine/needs-operator?page=2", needs(decision("Q-2")).replace("\"page\":1", "\"page\":2"));
+        serveTwoPagesOfNeeds();
 
         open(120, 30);
 
@@ -745,5 +800,111 @@ class OverviewKeysTest {
 
     private static NeedsOperatorItem needsItem() throws IOException {
         return NeedsOperatorPage.fromJson(needs(decision("Q-1"))).items().getFirst();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"en_US.UTF-8, Ended work, Nothing has ended yet.", "de_DE.UTF-8, Beendete Arbeit, Noch ist nichts beendet."})
+    @DisplayName("ended work asked for without a project answers about ended work, not about what runs (CR2-051)")
+    void endedWorkWithoutAProject(String lang, String title, String nothing) throws Exception {
+        bodyOf.put("/api/v1/projects", "{\"projects\":[]}");
+        open(100, 30, lang, new OverviewFullScreenApp.InitialSelection(null, null, true));
+
+        var screen = app.buildScreen();
+
+        assertAll(
+                            () -> assertEquals(TuiLevel.Kind.ENDED, app.stack().level().kind()),
+                            () -> assertTrue(screen.breadcrumb().contains(title), screen.breadcrumb()),
+                            () -> assertEquals(List.of(nothing), screen.rows().stream().map(TuiRow::line).toList()));
+    }
+
+    @Test
+    @DisplayName("ended work asked for while the projects cannot be read says so, never that nothing has ended")
+    void endedWorkWithoutAnAnswer() throws Exception {
+        failingPath = "/api/v1/projects";
+        open(100, 30, "en_US.UTF-8", new OverviewFullScreenApp.InitialSelection(null, null, true));
+
+        var shown = app.buildScreen().rows().stream().map(TuiRow::line).toList();
+
+        assertAll(
+                            () -> assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind()),
+                            () -> assertFalse(shown.toString().contains("Nothing has ended"), shown.toString()),
+                            () -> assertTrue(shown.toString().contains("The runtime refused the request"), shown.toString()));
+    }
+
+    @Test
+    @DisplayName("all steps open without the filter that found their row on the route")
+    void allStepsStartWithoutAFilter() throws Exception {
+        bodyOf.put("/api/v1/plans/" + PLAN + "/process", process(PLAN).replace("\"nodes\":[]",
+                            "\"nodes\":[{\"node_id\":\"execute\",\"title\":\"phase execute\",\"kind\":\"phase\",\"state\":\"running\"}]"));
+        open(100, 30, "en_US.UTF-8", OverviewFullScreenApp.InitialSelection.plan(PLAN));
+        keys.filter("all");
+        app.stack().select(PlanViewLevel.ALL_STEPS_ROW_ID);
+
+        keys.handle(TuiKeyAction.OPEN);
+
+        assertAll(
+                            () -> assertEquals("", app.stack().filter()),
+                            () -> assertTrue(rowIds().contains("node:execute"), rowIds().toString()),
+                            () -> assertEquals("node:execute", app.stack().selected().id()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    @DisplayName("Esc on all steps closes the help or the filter first, then goes back to the route, and only then leaves the plan")
+    void escapeOnAllSteps(boolean help) throws Exception {
+        bodyOf.put("/api/v1/plans/" + PLAN + "/process", process(PLAN).replace("\"nodes\":[]",
+                            "\"nodes\":[{\"node_id\":\"execute\",\"title\":\"phase execute\",\"kind\":\"phase\",\"state\":\"running\"}]"));
+        open(100, 30, "en_US.UTF-8", OverviewFullScreenApp.InitialSelection.plan(PLAN));
+        app.stack().select(PlanViewLevel.ALL_STEPS_ROW_ID);
+        keys.handle(TuiKeyAction.OPEN);
+        if (help) {
+            keys.handle(TuiKeyAction.HELP);
+        } else {
+            keys.filter("exec");
+        }
+
+        keys.handle(TuiKeyAction.BACK);
+        var helpGone = !app.stack().helpVisible() && app.stack().filter().isEmpty();
+        var stillAll = !rowIds().contains(PlanViewLevel.ALL_STEPS_ROW_ID);
+        keys.handle(TuiKeyAction.BACK);
+
+        assertAll(
+                            () -> assertTrue(helpGone, "the first Esc closes what lies over the steps"),
+                            () -> assertTrue(stillAll, "the first Esc leaves all steps open"),
+                            () -> assertTrue(rowIds().contains(PlanViewLevel.ALL_STEPS_ROW_ID), rowIds().toString()),
+                            () -> assertEquals(TuiLevel.Kind.PLAN, app.stack().level().kind()));
+    }
+
+    @Test
+    @DisplayName("the last row of ended work reads the older entries; a read that fails keeps it for another try (CR2-052)")
+    void olderEntriesAreARow() throws Exception {
+        var first = "pln-" + Generators.integers(100, 499).next();
+        var older = "pln-" + Generators.integers(500, 999).next();
+        bodyOf.put("/api/v1/projects/" + PROJECT + "/ended?page=1", endedPage(1, first));
+        bodyOf.put("/api/v1/projects/" + PROJECT + "/ended?page=2", endedPage(2, older));
+        open(100, 30, "en_US.UTF-8", new OverviewFullScreenApp.InitialSelection(PROJECT, null, true));
+        assertEquals(List.of(first, EndedWorkLevel.OLDER_ROW_ID), rowIds());
+
+        failingPath = "/api/v1/projects/" + PROJECT + "/ended?page=2";
+        app.stack().select(EndedWorkLevel.OLDER_ROW_ID);
+        keys.handle(TuiKeyAction.OPEN);
+        var said = app.buildScreen().status();
+        assertAll(
+                            () -> assertEquals(List.of(first, EndedWorkLevel.OLDER_ROW_ID), rowIds()),
+                            () -> assertTrue(said != null && !said.isBlank(), "the status row says that the read failed"));
+
+        failingPath = null;
+        keys.handle(TuiKeyAction.OPEN);
+
+        assertAll(
+                            () -> assertEquals(List.of(first, older), rowIds()),
+                            () -> assertEquals(older, app.stack().selected().id()));
+    }
+
+    private static String endedPage(int page, String planId) {
+        return "{\"project_id\":\"" + PROJECT + "\",\"page\":" + page + ",\"total_pages\":2,\"has_newer\":" + (page > 1)
+                            + ",\"has_older\":" + (page < 2) + ",\"items\":[{\"id\":\"" + planId
+                            + "\",\"kind\":\"plan\",\"title\":\"" + planId + "\",\"outcome\":\"merged\",\"ended_at\":\""
+                            + CLOCK.instant() + "\"}]}";
     }
 }

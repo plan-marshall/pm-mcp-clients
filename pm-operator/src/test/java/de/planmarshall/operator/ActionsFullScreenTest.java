@@ -149,7 +149,7 @@ class ActionsFullScreenTest {
             var thread = ControlFixture.start(control.app(context, virtual,
                                 OverviewFullScreenApp.InitialSelection.plan("fix-relay")), new StringWriter());
             ControlFixture.await(() -> virtual.alternateScreenActive()
-                                && ControlFixture.shows(virtual, "phase execute"));
+                                && ControlFixture.shows(virtual, "All steps"));
             virtual.typeUntil("a", () -> ControlFixture.shows(virtual, "Pause\u2026"));
             assertTrue(ControlFixture.shows(virtual, "Pause\u2026"));
             virtual.typeUntil("\u001b", () -> !ControlFixture.shows(virtual, "Pause\u2026"));
@@ -364,7 +364,7 @@ class ActionsFullScreenTest {
                                 new PrintWriter(out), new PrintWriter(new StringWriter()),
                                 "plan", "fix-relay")));
             ControlFixture.await(() -> virtual.alternateScreenActive()
-                                && ControlFixture.shows(virtual, "phase execute"));
+                                && ControlFixture.shows(virtual, "All steps"));
             virtual.typeUntil("a", () -> ControlFixture.shows(virtual, "Pause\u2026"));
             virtual.typeUntil("p", () -> out.toString().contains("Where does fix-relay hold?"));
 
@@ -408,7 +408,7 @@ class ActionsFullScreenTest {
             ControlFixture.await(() -> virtual.screen().lines().stream()
                                 .anyMatch(line -> line.startsWith("\u203a")
                                                     && line.contains("Fix Relay Transport") && line.contains("execute")));
-            virtual.typeUntil("\r", () -> ControlFixture.shows(virtual, "phase execute"));
+            virtual.typeUntil("\r", () -> ControlFixture.shows(virtual, "All steps"));
             virtual.typeUntil("a", () -> ControlFixture.shows(virtual, "Pause\u2026"));
             // --tui is `plans`: the dialogue is printed on the verb's output, as that verb prints it
             virtual.typeUntil("p", () -> out.toString().contains("Where does fix-relay hold?"));

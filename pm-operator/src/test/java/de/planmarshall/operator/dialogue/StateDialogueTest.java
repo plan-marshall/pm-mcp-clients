@@ -1071,7 +1071,7 @@ class StateDialogueTest {
         var output = writer.toString();
         assertAll(
                             () -> assertEquals(List.of("step_out"), source.sent, output),
-                            () -> assertEquals("Left the settings without a change",
+                            () -> assertEquals("Went back to the settings",
                                                 source.bodies.getFirst().get("reason"), output),
                             () -> assertFalse(output.contains("Reason"), output));
     }

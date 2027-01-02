@@ -122,6 +122,26 @@ export function stepOfRunState(
 }
 
 /**
+ * What the lines of the automatic run say of its steps (`onboarding-steps-4-7.adoc`, The Run): a
+ * line is done once it carries the reason the run decided it for.
+ *
+ * @param state the state the runtime reports, or `null`
+ * @returns whether each step a line names is done; empty for a state of no run and one without lines
+ */
+export function stepsOfRunLines(
+  state: { state?: string | null; results?: unknown } | null | undefined,
+): ReadonlyMap<number, boolean> {
+  const steps = new Map<number, boolean>();
+  if (!state?.state?.startsWith(AUTO_FAMILY) || !Array.isArray(state.results)) return steps;
+  for (const line of state.results as unknown[]) {
+    if (typeof line !== 'object' || line === null) continue;
+    const { aspect, reason } = line as Record<string, unknown>;
+    steps.set(stepOfAspect(aspect), isSaid(reason));
+  }
+  return steps;
+}
+
+/**
  * Whether the onboarding's page shows a later run from the machine settings: the machine is set
  * up, and the state is not one of the first run's own frame (`machine-settings.adoc`, The Aspects).
  *

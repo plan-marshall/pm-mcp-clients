@@ -6,6 +6,7 @@ import { tick } from 'svelte';
 import OnboardingView from './OnboardingView.svelte';
 import { runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
+import { actSettled } from '../test/settled';
 import { apiClient, type OnboardingState } from '../api/client';
 import { scenario } from '../test/scenarioMockFetch';
 import { ruleOf, withoutComments } from '../test/stylesheet';
@@ -278,7 +279,9 @@ describe('the move of the tokens to another store (store.confirm-move)', () => {
 
     expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
     await fireEvent.click(screen.getByRole('button', { name: 'Back to the settings' }));
-    await waitFor(() => expect(step).toHaveBeenCalledWith('step_out', { reason: 'Left the settings without a change' }));
+    await waitFor(() =>
+      expect(step).toHaveBeenCalledWith('step_out', { reason: 'Went back to the settings' }),
+    );
   });
 
   it('says it in German', () => {
@@ -550,10 +553,7 @@ describe('a later run from the settings (the store, the providers, the models)',
       expect(acts.map((act) => act.textContent?.trim())).toEqual(['Back to the settings']);
       await fireEvent.click(acts[0]);
       await waitFor(() =>
-        expect(step).toHaveBeenCalledWith(
-          'step_out',
-          expect.objectContaining({ reason: expect.any(String) }),
-        ),
+        expect(step).toHaveBeenCalledWith('step_out', { reason: 'Went back to the settings' }),
       );
     },
   );
@@ -984,6 +984,29 @@ describe('a token belongs to the provider it was typed for (PLAN-UI3-27)', () =>
       expect(screen.getByRole('heading', { name: 'SonarCloud needs a token' })).toBeInTheDocument(),
     );
     await waitFor(() => expect(screen.getByLabelText('Token')).toHaveFocus());
+  });
+
+  it('leaves the focus where the person moved it while a token is checked (PLAN-UI3-40)', async () => {
+    arrange(tokenState('github', 'GitHub'));
+    let answer: (state: OnboardingState) => void = () => {};
+    vi.spyOn(apiClient, 'stepOnboarding').mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const elsewhere = document.createElement('button');
+    document.body.append(elsewhere);
+    render(OnboardingView);
+    await fireEvent.input(screen.getByLabelText('Token'), { target: { value: 'ghp_first' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Store and check it' }));
+
+    elsewhere.focus();
+    answer(tokenState('sonar', 'SonarCloud'));
+    await screen.findByRole('heading', { name: 'SonarCloud needs a token' });
+    await actSettled(vi.mocked(apiClient.stepOnboarding).mock.results[0]?.value);
+
+    expect(elsewhere).toHaveFocus();
+    elsewhere.remove();
   });
 
   it('empties the field and sends nothing when the state names another provider under a typed token', async () => {

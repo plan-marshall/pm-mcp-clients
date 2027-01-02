@@ -9,6 +9,8 @@
   import TextField from '../components/TextField.svelte';
   import CheckField from '../components/CheckField.svelte';
   import IdentityMarkChoice from '../components/IdentityMarkChoice.svelte';
+  import UnsentIdentity, { type UnsentField } from '../components/UnsentIdentity.svelte';
+  import { focusOpenedHeading } from '../navigation/openedHeading';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import Dialog from '../components/Dialog.svelte';
   import CopyCommand from '../components/CopyCommand.svelte';
@@ -66,6 +68,12 @@
 
   /** The act of recording the step's values, as `runningAct` names it. */
   const SET_ACT = 'set';
+
+  /** The way from the enrolment back to the identity, as the run's link and `runningAct` name it. */
+  const BACK_ACT = 'back';
+
+  /** The state that follows the identity, the one from which a run leads back to it. */
+  const ENROLMENT_STATE = 'project.enrolment';
 
   /** The question to the setup's role, as `runningAct` names it. */
   const CHAT_ACT = 'chat';
@@ -216,15 +224,31 @@
   let chatReturnFocus = $state<HTMLElement | null>(null);
   let confirmAbandon = $state(false);
 
-  /** The identity the operator edits on step 2, and the run it was proposed from. */
+  /** The identity of step 2, as its fields show it and as it is sent. */
   interface IdentityDraft {
     id: string;
     name: string;
     pilot: boolean;
   }
 
-  let identityDraft = $state<IdentityDraft | null>(null);
-  let identityKey = $state('');
+  /**
+   * The fields of the identity the person typed, and no other: `null` until the first edit. What
+   * was not typed is always the run's, also when another client changes it under the open page.
+   */
+  let identityDraft = $state.raw<Partial<IdentityDraft> | null>(null);
+  /** The run that was read last: a failed read or a run that is gone leaves it as it was. */
+  let lastRun = $state.raw<ProjectOnboardingState | null>(null);
+  /** The project the mark was read for. */
+  let markProject: string | null = null;
+  /** Whether the identity on screen is being recorded by this page. */
+  let recordingIdentity = $state(false);
+  /** Whether the run waited at the identity step when its mark was read last. */
+  let wasAtIdentity = false;
+  /**
+   * The mark the person changed, kept beside its fields: they leave the page when another client
+   * moves the run on, and open on it again when the run comes back.
+   */
+  let typedMark = $state.raw<ReturnType<IdentityMarkChoice['park']>>(null);
 
   /**
    * The mark fields of step 2, asked for the mark when the identity is sent: they wait for a
@@ -270,14 +294,20 @@
   const chatOffered = $derived(Boolean(activeProjectId) && run?.chat_available !== false);
   const chatReason = $derived($t(chatReasonKey(run?.chat_disabled_reason)));
   // A complete run waits at no step: every step of its line is done.
-  const stepRows = $derived(buildStepRows(run, isComplete ? PROJECT_STEPS.length + 1 : currentStep));
+  const stepRows = $derived(
+    buildStepRows(run, isComplete ? PROJECT_STEPS.length + 1 : currentStep),
+  );
 
   /**
    * The identity of the run, from the state where it publishes one and from the checkout otherwise
    * (`15-project-onboarding.adoc:65`: the id proposed from the remote's name, the display name from
-   * its owner and name).
+   * its owner and name), with the fields the person typed while the run waits at its step. At any
+   * other step it is the recorded one: what was typed and not sent names nothing.
    */
-  const identity = $derived(identityDraft ?? identityProposal(run));
+  const identity = $derived<IdentityDraft>({
+    ...identityProposal(run),
+    ...(currentStep === 2 ? identityDraft : null),
+  });
 
   // The trail names the project this onboarding run is for, never the run's id.
   $effect(() => {
@@ -323,21 +353,46 @@
       : [],
   );
 
-  // A run that reaches the identity step — or a new run — proposes its values again, and keeps the
-  // operator's edits while the step stays the one on screen.
+  /**
+   * @param before a run of the setup
+   * @param after the run read after it
+   * @returns whether both are the same run; its enrolment gives it a project and keeps its checkout
+   */
+  function isSameRun(before: ProjectOnboardingState, after: ProjectOnboardingState): boolean {
+    // The enrolled run may carry an id of its own, so either of the two names the run.
+    const members = (['onboarding_id', 'checkout_path'] as const).filter(
+      (member) => before[member] && after[member],
+    );
+    if (members.length > 0) return members.some((member) => before[member] === after[member]);
+    return (before.project_id ?? null) === (after.project_id ?? null);
+  }
+
+  // Another run starts without what was typed for the one before. A step another client took, a
+  // read that failed and the run's own enrolment keep it: only the person gives it up. A run that
+  // reaches the identity step under the open page has its mark read then.
   $effect(() => {
-    const shown = `${run?.onboarding_id ?? ''}|${run?.checkout_path ?? ''}`;
-    // An in-progress step is not part of the key: another client advancing the run keeps the
-    // operator's unsaved identity draft and its guard instead of discarding them silently. A
-    // completed run proposes the recorded identity, never a draft left on the way there.
-    const key = `${activeProjectId ?? ''}|${shown}|${isComplete ? 'complete' : ''}`;
-    if (key === identityKey) return;
-    identityKey = key;
-    identityDraft = identityProposal(run);
-    markRefusal = null;
-    markErrors = false;
-    markTouched = false;
-    readHeldMark();
+    const shown = run;
+    const atIdentity = currentStep === 2;
+    const project = activeProjectId;
+    untrack(() => {
+      if (shown === null) {
+        // A read of the mark that answers without its run is dropped: it is made again with it.
+        if (heldMarkReading) markProject = null;
+        return;
+      }
+      const isKept = lastRun !== null && isSameRun(lastRun, shown);
+      const isMarkRead = isKept && atIdentity === wasAtIdentity && project === markProject;
+      lastRun = shown;
+      wasAtIdentity = atIdentity;
+      markProject = project;
+      if (!isKept) {
+        identityDraft = null;
+        markRefusal = null;
+        markErrors = false;
+        markTouched = false;
+      }
+      if (!isMarkRead) readHeldMark();
+    });
   });
 
   // The run the page names is read when the page opens, and again when the page names another
@@ -360,6 +415,7 @@
     runningAct = null;
     isChatting = false;
     awaitingMark = false;
+    recordingIdentity = false;
     isStarting = false;
     isAbandoning = false;
     isRefreshing = false;
@@ -371,6 +427,7 @@
     checkoutTyped = false;
     markTouched = false;
     run = null;
+    lastRun = null;
     beingAdded = null;
     startedRunTarget = null;
     conflict = null;
@@ -457,14 +514,18 @@
   function setIdentityField(field: keyof IdentityDraft, value: string | boolean): void {
     // A conflict card holds the fields still: no act on it replaces what was typed.
     if (conflict !== null) return;
-    identityDraft = { ...identity, [field]: value } as IdentityDraft;
+    identityDraft = { ...identityDraft, [field]: value };
   }
+
+  /** The number of the newest read of the mark: an older answer never replaces a later one. */
+  let heldMarkSequence = 0;
 
   /**
    * Reads the mark of the project the run is for. A project that is only being added holds none
    * yet, so its fields open on the proposal.
    */
   function readHeldMark(): void {
+    const sequence = ++heldMarkSequence;
     const id = activeProjectId;
     if (currentStep !== 2 || !id) {
       heldMark = currentStep === 2 ? null : undefined;
@@ -474,7 +535,8 @@
     }
     heldMark = undefined;
     heldMarkReading = true;
-    const isShown = (): boolean => activeProjectId === id && currentStep === 2;
+    const isShown = (): boolean =>
+      sequence === heldMarkSequence && activeProjectId === id && currentStep === 2;
     void apiClient
       .getProjectDetail(id)
       .then((detail) => {
@@ -593,18 +655,114 @@
   }
 
   /**
-   * Whether the identity on screen differs from the one the run proposed: text the operator typed
-   * and did not record yet.
+   * Whether the person typed an identity that differs from the run's and is not recorded yet.
    */
   const identityChanged = $derived.by(() => {
-    if (!run || identityDraft === null) return false;
-    const proposed = identityProposal(run);
-    return (
-      identityDraft.id !== proposed.id ||
-      identityDraft.name !== proposed.name ||
-      identityDraft.pilot !== proposed.pilot
+    if (!lastRun || identityDraft === null) return false;
+    const ofRun = identityProposal(lastRun);
+    return Object.entries(identityDraft).some(
+      ([field, typed]) => typed !== ofRun[field as keyof IdentityDraft],
     );
   });
+
+  /**
+   * What was typed at ② and not sent when another client moved the run past it or ended it, each
+   * field with what was recorded where the run says it: a run that is gone says nothing any more.
+   */
+  const unsentIdentity = $derived.by<UnsentField[]>(() => {
+    if (!lastRun || isComplete || recordingIdentity) return [];
+    if (goneRun === null && (!run || currentStep <= 2)) return [];
+    const fields: UnsentField[] = [];
+    const ofRun = identityProposal(lastRun);
+    for (const field of ['id', 'name'] as const) {
+      const typed = identityDraft?.[field];
+      if (typed === undefined || typed === ofRun[field]) continue;
+      fields.push({
+        label: $t(`project.identity.${field}`),
+        recorded: typeof run?.[field] === 'string' ? run[field] : null,
+        yours: typed,
+      });
+    }
+    const pilot = identityDraft?.pilot;
+    if (pilot !== undefined && pilot !== ofRun.pilot) {
+      fields.push({
+        label: $t('project.identity.pilot'),
+        recorded: typeof run?.pilot === 'boolean' ? pilotText(run.pilot) : null,
+        yours: pilotText(pilot),
+      });
+    }
+    if (markTouched && typedMark) {
+      fields.push({
+        label: $t('common.mark.title'),
+        recorded: null,
+        yours: markText(typedMark.mark),
+      });
+    }
+    return fields;
+  });
+
+  /**
+   * @param runsPlans the pilot choice
+   * @returns what it means, in words
+   */
+  function pilotText(runsPlans: boolean): string {
+    return $t(
+      runsPlans ? 'project.identity.unsent.runs_plans' : 'project.identity.unsent.runs_no_plans',
+    );
+  }
+
+  /**
+   * @param mark a mark of a project
+   * @returns its letters, its colour and its glyph, in words
+   */
+  function markText(mark: IdentityMarkRecord): string {
+    return [
+      mark.letters,
+      $t(`common.mark.colour.${mark.colour}`),
+      ...(mark.glyph ? [$t(`common.mark.glyph.${mark.glyph}`)] : []),
+    ].join(' · ');
+  }
+
+  /** The way back to ② the run offers, which only its enrolment does. */
+  const backLink = $derived.by(() => {
+    if (run?.state !== ENROLMENT_STATE) return null;
+    const link = run.links?.back;
+    return (typeof link === 'string' ? link : link?.href) || null;
+  });
+
+  /** Goes back to ② with what was typed there: its fields show it, and its own act sends it. */
+  async function takeUnsentIdentity(): Promise<void> {
+    if (!backLink || isSubmitting) return;
+    if (activeProjectId) {
+      await applyStep(BACK_ACT);
+    } else {
+      const isShown = pressedForThisRun();
+      isSubmitting = true;
+      runningAct = BACK_ACT;
+      error = '';
+      try {
+        await apiClient.actByHref(backLink);
+        if (isShown()) await load(run?.checkout_path ?? undefined);
+      } catch (err: unknown) {
+        if (isShown()) error = actFailureText(err, $t('project.settings.update_failed'));
+      } finally {
+        if (isShown()) {
+          isSubmitting = false;
+          runningAct = null;
+        }
+      }
+    }
+    await tick();
+    await focusOpenedHeading({ onlyIfLost: true });
+  }
+
+  /** Gives up what was typed at ②: what was recorded stands. */
+  async function dropUnsentIdentity(): Promise<void> {
+    identityDraft = null;
+    markTouched = false;
+    await tick();
+    await focusOpenedHeading({ onlyIfLost: true });
+  }
 
   /**
    * Whether a form of the setup holds text that leaving the page would lose: a checkout path not
@@ -615,11 +773,11 @@
     // also where a question about a step was typed and never sent.
     !leftByAct &&
       !isComplete &&
-      goneRun === null &&
-      ((isNewRun && checkoutTyped && checkoutDraft.trim() !== '') ||
-        identityChanged ||
+      (identityChanged ||
         markTouched ||
-        chatDraft.trim() !== ''),
+        // A run that is gone takes no path and no question any more; its identity is still shown.
+        (goneRun === null &&
+          ((isNewRun && checkoutTyped && checkoutDraft.trim() !== '') || chatDraft.trim() !== ''))),
   );
 
   /**
@@ -631,7 +789,19 @@
   function submitIdentity(event: SubmitEvent): void {
     event.preventDefault();
     if (!identity.id.trim() || !identity.name.trim() || !canSave) return;
-    saveIdentity();
+    void recordIdentity();
+  }
+
+  /** Records the identity; until the act answered, what was typed is not overtaken but on its way. */
+  async function recordIdentity(): Promise<void> {
+    if (recordingIdentity) return;
+    const isShown = pressedForThisRun();
+    recordingIdentity = true;
+    try {
+      await saveIdentity();
+    } finally {
+      if (isShown()) recordingIdentity = false;
+    }
   }
 
   /** Records the identity with its mark and moves the run on. */
@@ -831,6 +1001,8 @@
    */
   function takeAnswer(answered: ProjectOnboardingState): void {
     loadSequence += 1;
+    // A read beside the act may have missed the run already: the act's answer has it.
+    goneRun = null;
     run = answered;
     isLoading = false;
     loadError = null;
@@ -1294,381 +1466,410 @@
     </div>
 
     <main class="project-onboarding__main">
-    {#if isLoading}
-      <div class="state-card" role="status">
-        <Skeleton shape="card" rows={3} label={$t('project.onboarding.loading')} />
-      </div>
-    {:else if loadError !== null || (projectId && !run)}
-      <div class="state-card" data-testid="project-onboarding-error">
-        <ErrorState
-          code={loadError}
-          params={{ project_id: activeProjectId ?? '…' }}
-          actionLabel={$t('common.action.retry')}
-          onAct={() => load()}
-          titleLevel={2}
-          announce={hasShownRun}
-        />
-      </div>
-    {:else if goneRun !== null}
-      <!-- The run is gone: the page says so and leads to the projects; it starts no other setup. -->
-      <div class="state-card" data-testid="project-onboarding-gone">
-        <div class="state-card__header">
-          <h2 class="state-card__title">{$t('web.nav.gone', { name: goneRun })}</h2>
+      {#if isLoading}
+        <div class="state-card" role="status">
+          <Skeleton shape="card" rows={3} label={$t('project.onboarding.loading')} />
         </div>
-        <div class="state-card__actions">
-          <Button
-            variant="secondary"
-            on:click={() => navigateTo('projects')}
-            data-testid="project-gone-to-projects"
-          >
-            {$t('project.ready.to_projects')}
-          </Button>
+      {:else if loadError !== null || (projectId && !run)}
+        <div class="state-card" data-testid="project-onboarding-error">
+          <ErrorState
+            code={loadError}
+            params={{ project_id: activeProjectId ?? '…' }}
+            actionLabel={$t('common.action.retry')}
+            onAct={() => load()}
+            titleLevel={2}
+            announce={hasShownRun}
+          />
         </div>
-      </div>
-    {:else if isComplete}
-      <div class="state-card" data-testid="project-onboarding-complete">
-        <div class="state-card__header">
-          <span class="badge-success" aria-hidden="true"><Icon name="state.check" size={16} /></span
-          >
-          <h2 class="state-card__title">
-            {#if activeProjectId}
-              <Link
-                href={pathForRoute('project', { projectId: activeProjectId }) ?? ''}
-                label={readyTitle}
-              />
-            {:else}
-              {readyTitle}
-            {/if}
-          </h2>
-          <!-- The run's `summary` is the runtime's own sentence and is not printed: a run that was
-               read draws the card a run answered by its last act draws. -->
-        </div>
-        {#if skippedSteps.length > 0}
-          <!-- What the run skipped, each with the reason the runtime gives, or the word alone. -->
-          <dl class="ready-skipped" data-testid="project-ready-skipped">
-            {#each skippedSteps as step (step.step)}
-              <div class="ready-skipped__step">
-                <dt class="ready-skipped__name">{$t(stepKey(step.step))}</dt>
-                <dd class="ready-skipped__reason">{skippedText(step)}</dd>
-              </div>
-            {/each}
-          </dl>
-        {/if}
-        <!-- The three actions of the project; a run that names no project leads to the projects. -->
-        <div class="state-card__actions">
-          {#if activeProjectId}
-            <ActionBar acts={readyActs} onAct={runReadyAct} />
-          {:else}
+      {:else if goneRun !== null}
+        <!-- The run is gone: the page says so and leads to the projects; it starts no other setup. -->
+        <div class="state-card" data-testid="project-onboarding-gone">
+          <div class="state-card__header">
+            <h2 class="state-card__title">{$t('web.nav.gone', { name: goneRun })}</h2>
+          </div>
+          {#if unsentIdentity.length > 0}
+            <!-- The explorer does not say whether the run was enrolled or abandoned: no reason here. -->
+            <UnsentIdentity
+              fields={unsentIdentity}
+              isOvertaken={false}
+              taking={false}
+              disabled={false}
+              ondrop={() => void dropUnsentIdentity()}
+            />
+          {/if}
+          <div class="state-card__actions">
             <Button
               variant="secondary"
               on:click={() => navigateTo('projects')}
-              data-testid="project-ready-to-projects"
+              data-testid="project-gone-to-projects"
             >
               {$t('project.ready.to_projects')}
             </Button>
-          {/if}
-        </div>
-      </div>
-    {:else if isNewRun}
-      <!-- A form, so Enter in its one field presses the act, as it does for the pairing code. -->
-      <form
-        class="state-card"
-        data-testid="project-checkout-step"
-        novalidate
-        onsubmit={(event) => {
-          event.preventDefault();
-          void startRun();
-        }}
-      >
-        <div class="state-card__header">
-          <h2 class="state-card__title">{$t('project.checkout.title')}</h2>
-          <p class="state-card__summary">{$t('project.adding.path_hint')}</p>
-        </div>
-        <TextField
-          id="project-checkout-path"
-          label={$t('project.checkout.path')}
-          placeholder={$t('project.adding.path_placeholder')}
-          mono
-          bind:value={checkoutDraft}
-          readonly={isStarting}
-          oninput={() => (checkoutTyped = true)}
-          testid="project-checkout-path"
-        />
-        {#if error}
-          <p class="error-text" role="alert">{error}</p>
-        {/if}
-        <div class="state-card__actions">
-          <Button
-            variant="primary"
-            loading={isStarting}
-            disabled={!checkoutDraft.trim()}
-            type="submit"
-            data-testid="project-checkout-start"
-          >
-            {$t('project.onboarding.start')}
-          </Button>
-        </div>
-      </form>
-    {:else if run}
-      <div class="state-card" data-testid="project-onboarding-step">
-        <div class="state-card__header">
-          <!-- The run's summary names the current step ("Identity"), which the heading already
-               names in the operator's language; printing both repeats the step (CC-F-05). -->
-          <h2 class="state-card__title">{$t(stepKey(currentStep))}</h2>
-          {#if run.checkout_path}
-            <p class="state-card__scope mono">{run.checkout_path}</p>
-          {/if}
-          {#if !activeProjectId && currentStep !== 2}
-            <p class="state-card__text" data-testid="project-step-in-terminal">
-              {$t('project.adding.in_terminal')}
-            </p>
-          {/if}
-        </div>
-
-        {#if currentStep === 2}
-          <!-- A form, so Enter in a field presses the step's main act, which stands at the card's
-               foot and names this form. -->
-          <form
-            class="identity"
-            id={IDENTITY_FORM}
-            data-testid="project-identity-step"
-            novalidate
-            onsubmit={submitIdentity}
-          >
-            <h3 class="identity__title">{$t('project.identity.title')}</h3>
-            <TextField
-              label={$t('project.identity.id')}
-              value={identity.id}
-              mono
-              autocomplete="off"
-              spellcheck={false}
-              hint={$t('project.identity.id_hint')}
-              readonly={identityHeld}
-              testid="project-identity-id"
-              oninput={(event) =>
-                setIdentityField('id', (event.currentTarget as HTMLInputElement).value)}
-            />
-            <TextField
-              label={$t('project.identity.name')}
-              value={identity.name}
-              autocomplete="off"
-              readonly={identityHeld}
-              testid="project-identity-name"
-              oninput={(event) =>
-                setIdentityField('name', (event.currentTarget as HTMLInputElement).value)}
-            />
-            {#if typeof run?.pilot === 'boolean'}
-              <CheckField
-                label={$t('project.identity.pilot')}
-                description={$t('project.identity.pilot_hint')}
-                checked={identity.pilot}
-                disabled={identityHeld}
-                testid="project-identity-pilot"
-                onchange={(checked) => setIdentityField('pilot', checked)}
-              />
-            {/if}
-            {#if heldMarkFailed}
-              <div class="identity-mark-unread" data-testid="project-identity-mark-unread">
-                <p class="identity-mark-unread__text" role="status">
-                  {$t('common.mark.held_failed')}
-                </p>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  loading={heldMarkReading}
-                  on:click={readHeldMark}
-                  data-testid="project-identity-mark-read-again"
-                >
-                  {$t('common.action.retry')}
-                </Button>
-              </div>
-            {:else if heldMark !== undefined}
-              <!-- A field of the mark the person changed is unsent text of this step. The proposal the
-                   page writes into the fields raises no event, so it is never counted as a change. -->
-              <div
-                class="identity__mark"
-                role="presentation"
-                oninput={() => {
-                  if (conflict === null) markTouched = true;
-                }}
-                onchange={() => {
-                  if (conflict === null) markTouched = true;
-                }}
-              >
-                <IdentityMarkChoice
-                  bind:this={markChoice}
-                  subject="project"
-                  projectId={identity.id}
-                  current={heldMark}
-                  others={otherMarks}
-                  refusal={markRefusal}
-                  showErrors={markErrors}
-                  disabled={identityHeld}
-                  testid="project-identity-mark"
-                />
-              </div>
-            {/if}
-          </form>
-        {/if}
-
-        {#if needsTerminal}
-          <!-- A step that waits on the terminal says what is missing, the command that supplies it,
-               how the run goes on, and offers the check that reads the machine again before the
-               operator leaves the browser (PLAN-59 D3). -->
-          <section class="needs-terminal" data-testid="project-needs-terminal">
-            <h3 class="needs-terminal__title">
-              <Icon name="state.alert" size={16} />
-              {$t('project.needs_terminal.title')}
-            </h3>
-            <p class="needs-terminal__line">
-              {$t('project.needs_terminal.missing', {
-                what: $t('project.needs_terminal.what'),
-              })}
-            </p>
-            <p class="needs-terminal__command-label">{$t('project.needs_terminal.command')}</p>
-            <span data-testid="project-needs-terminal-command">
-              <CopyCommand command={run.build_environment?.command ?? CAPTURE_COMMAND} />
-            </span>
-            <p class="needs-terminal__line">{$t('project.needs_terminal.after')}</p>
-          </section>
-        {:else if currentStep === 3 && run.build_environment?.captured_at}
-          <!-- The build environment belongs to the enrolment (project-onboarding.adoc#build-environment);
-               while none is captured, the step above says what is missing and how to supply it. -->
-          <section class="build-env" data-testid="project-build-environment">
-            <h3 class="build-env__title">{$t('project.onboarding.build_env.title')}</h3>
-            <p class="build-env__line">
-              {$t('project.enrolment.build_env.captured', {
-                time: formatCapturedAt(run.build_environment.captured_at),
-              })}
-              · {captureSource(run.build_environment)}
-            </p>
-            {#if run.build_environment.variables}
-              <details class="build-env__details">
-                <summary>{$t('project.onboarding.build_env.variables')}</summary>
-                <dl class="build-env__variables">
-                  {#each Object.entries(run.build_environment.variables) as [name, value] (name)}
-                    <div class="build-env__variable">
-                      <dt class="mono">{name}</dt>
-                      <dd class="mono">{value}</dd>
-                    </div>
-                  {/each}
-                </dl>
-              </details>
-            {/if}
-          </section>
-        {/if}
-
-        {#if run.detected_domains?.length}
-          <p class="state-card__text">
-            {$t('project.architecture.domains', { list: run.detected_domains.join(', ') })}
-          </p>
-        {/if}
-        {#if run.discovered_modules?.length}
-          <p class="state-card__text">
-            {$t('project.architecture.modules', {
-              count: run.discovered_modules.length,
-              build_systems: '',
-            })}
-          </p>
-        {/if}
-
-        {#if conflict}
-          <section class="conflict" role="alert" data-testid="project-conflict">
-            <h3 class="conflict__title">
-              {$t('common.conflict.changed', { value: conflict.currentValue })}
-            </h3>
-            <p class="conflict__line">{$t('common.conflict.yours')}: {conflict.wantedValue}</p>
-            <div class="conflict__actions">
-              <Button
-                variant="ghost"
-                on:click={keepCurrentValue}
-                data-testid="project-conflict-keep"
-              >
-                {$t('common.conflict.keep')}
-              </Button>
-              <Button
-                variant="primary"
-                on:click={applyConflictAgain}
-                data-testid="project-conflict-apply"
-              >
-                {$t('common.conflict.apply_again')}
-              </Button>
-            </div>
-          </section>
-        {/if}
-
-        {#if error}
-          <p class="error-text" role="alert">{error}</p>
-        {/if}
-
-        <div class="state-card__actions">
-          <div class="state-card__chat">
-            <Button
-              variant="ghost"
-              disabled={!chatOffered}
-              on:click={openChat}
-              data-testid="project-chat-open"
-            >
-              {$t('project.onboarding.open_chat')}
-            </Button>
-            {#if !chatOffered}
-              <span class="step-chat__reason" data-testid="project-chat-disabled">{chatReason}</span>
-            {/if}
           </div>
-          <!-- The main act first, then the other acts, then the menu; a phone stacks them in this
-               order, so the act that discards the run is never the first one. -->
-          <div class="state-card__acts">
-            {#if currentStep === 2}
-              <Button
-                variant="primary"
-                loading={runningAct === SET_ACT || awaitingMark}
-                disabled={!identity.id.trim() ||
-                  !identity.name.trim() ||
-                  !canSave ||
-                  (isSubmitting && runningAct !== SET_ACT)}
-                disabledReason={!canSave ? $t('project.identity.enrol_in_terminal') : undefined}
-                type="submit"
-                form={IDENTITY_FORM}
-                data-testid="project-identity-save"
-              >
-                {$t('project.identity.save')}
-              </Button>
-            {/if}
-            {#if needsTerminal}
+        </div>
+      {:else if isComplete}
+        <div class="state-card" data-testid="project-onboarding-complete">
+          <div class="state-card__header">
+            <span class="badge-success" aria-hidden="true"
+              ><Icon name="state.check" size={16} /></span
+            >
+            <h2 class="state-card__title">
+              {#if activeProjectId}
+                <Link
+                  href={pathForRoute('project', { projectId: activeProjectId }) ?? ''}
+                  label={readyTitle}
+                />
+              {:else}
+                {readyTitle}
+              {/if}
+            </h2>
+            <!-- The run's `summary` is the runtime's own sentence and is not printed: a run that was
+               read draws the card a run answered by its last act draws. -->
+          </div>
+          {#if skippedSteps.length > 0}
+            <!-- What the run skipped, each with the reason the runtime gives, or the word alone. -->
+            <dl class="ready-skipped" data-testid="project-ready-skipped">
+              {#each skippedSteps as step (step.step)}
+                <div class="ready-skipped__step">
+                  <dt class="ready-skipped__name">{$t(stepKey(step.step))}</dt>
+                  <dd class="ready-skipped__reason">{skippedText(step)}</dd>
+                </div>
+              {/each}
+            </dl>
+          {/if}
+          <!-- The three actions of the project; a run that names no project leads to the projects. -->
+          <div class="state-card__actions">
+            {#if activeProjectId}
+              <ActionBar acts={readyActs} onAct={runReadyAct} />
+            {:else}
               <Button
                 variant="secondary"
-                loading={isRefreshing}
-                on:click={checkAgain}
-                data-testid="project-needs-terminal-check"
+                on:click={() => navigateTo('projects')}
+                data-testid="project-ready-to-projects"
               >
-                {$t('project.needs_terminal.check_again')}
+                {$t('project.ready.to_projects')}
               </Button>
             {/if}
-            {#if activeProjectId}
-              {#each stepLinks as link (link.id)}
-                <Button
-                  variant="secondary"
-                  loading={runningAct === link.id}
-                  disabled={isSubmitting && runningAct !== link.id}
-                  on:click={() => applyStep(link.id)}
-                  data-testid="project-step-link-{link.id}"
-                >
-                  {link.label}
-                </Button>
-              {/each}
-            {/if}
-            <RowMenu
-              items={stepMenuItems}
-              label={$t('project.action.more_for', { project: readyName })}
-              advisory={$t('web.common.more.title')}
-              confirmDestructive={false}
-              data-testid="project-step-menu"
-            />
           </div>
         </div>
-      </div>
-    {/if}
-  </main>
+      {:else if isNewRun}
+        <!-- A form, so Enter in its one field presses the act, as it does for the pairing code. -->
+        <form
+          class="state-card"
+          data-testid="project-checkout-step"
+          novalidate
+          onsubmit={(event) => {
+            event.preventDefault();
+            void startRun();
+          }}
+        >
+          <div class="state-card__header">
+            <h2 class="state-card__title">{$t('project.checkout.title')}</h2>
+            <p class="state-card__summary">{$t('project.adding.path_hint')}</p>
+          </div>
+          <TextField
+            id="project-checkout-path"
+            label={$t('project.checkout.path')}
+            placeholder={$t('project.adding.path_placeholder')}
+            mono
+            bind:value={checkoutDraft}
+            readonly={isStarting}
+            oninput={() => (checkoutTyped = true)}
+            testid="project-checkout-path"
+          />
+          {#if error}
+            <p class="error-text" role="alert">{error}</p>
+          {/if}
+          <div class="state-card__actions">
+            <Button
+              variant="primary"
+              loading={isStarting}
+              disabled={!checkoutDraft.trim()}
+              type="submit"
+              data-testid="project-checkout-start"
+            >
+              {$t('project.onboarding.start')}
+            </Button>
+          </div>
+        </form>
+      {:else if run}
+        <div class="state-card" data-testid="project-onboarding-step">
+          <div class="state-card__header">
+            <!-- The run's summary names the current step ("Identity"), which the heading already
+               names in the operator's language; printing both repeats the step (CC-F-05). -->
+            <h2 class="state-card__title">{$t(stepKey(currentStep))}</h2>
+            {#if run.checkout_path}
+              <p class="state-card__scope mono">{run.checkout_path}</p>
+            {/if}
+            {#if !activeProjectId && currentStep !== 2}
+              <p class="state-card__text" data-testid="project-step-in-terminal">
+                {$t('project.adding.in_terminal')}
+              </p>
+            {/if}
+          </div>
+
+          {#if currentStep === 2}
+            <!-- A form, so Enter in a field presses the step's main act, which stands at the card's
+               foot and names this form. -->
+            <form
+              class="identity"
+              id={IDENTITY_FORM}
+              data-testid="project-identity-step"
+              novalidate
+              onsubmit={submitIdentity}
+            >
+              <h3 class="identity__title">{$t('project.identity.title')}</h3>
+              <TextField
+                label={$t('project.identity.id')}
+                value={identity.id}
+                mono
+                autocomplete="off"
+                spellcheck={false}
+                hint={$t('project.identity.id_hint')}
+                readonly={identityHeld}
+                testid="project-identity-id"
+                oninput={(event) =>
+                  setIdentityField('id', (event.currentTarget as HTMLInputElement).value)}
+              />
+              <TextField
+                label={$t('project.identity.name')}
+                value={identity.name}
+                autocomplete="off"
+                readonly={identityHeld}
+                testid="project-identity-name"
+                oninput={(event) =>
+                  setIdentityField('name', (event.currentTarget as HTMLInputElement).value)}
+              />
+              {#if typeof run?.pilot === 'boolean'}
+                <CheckField
+                  label={$t('project.identity.pilot')}
+                  description={$t('project.identity.pilot_hint')}
+                  checked={identity.pilot}
+                  disabled={identityHeld}
+                  testid="project-identity-pilot"
+                  onchange={(checked) => setIdentityField('pilot', checked)}
+                />
+              {/if}
+              {#if heldMarkFailed}
+                <div class="identity-mark-unread" data-testid="project-identity-mark-unread">
+                  <p class="identity-mark-unread__text" role="status">
+                    {$t('common.mark.held_failed')}
+                  </p>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    loading={heldMarkReading}
+                    on:click={readHeldMark}
+                    data-testid="project-identity-mark-read-again"
+                  >
+                    {$t('common.action.retry')}
+                  </Button>
+                </div>
+              {:else if heldMark !== undefined}
+                <!-- A field of the mark the person changed is unsent text of this step. The proposal the
+                   page writes into the fields raises no event, so it is never counted as a change. -->
+                <div
+                  class="identity__mark"
+                  role="presentation"
+                  oninput={() => {
+                    if (conflict === null) markTouched = true;
+                  }}
+                  onchange={() => {
+                    if (conflict === null) markTouched = true;
+                  }}
+                >
+                  <IdentityMarkChoice
+                    bind:this={markChoice}
+                    subject="project"
+                    projectId={identity.id}
+                    current={heldMark}
+                    restored={markTouched ? typedMark : null}
+                    onchange={() => {
+                      const shown = markChoice?.park();
+                      if (shown?.touched) typedMark = shown;
+                    }}
+                    others={otherMarks}
+                    refusal={markRefusal}
+                    showErrors={markErrors}
+                    disabled={identityHeld}
+                    testid="project-identity-mark"
+                  />
+                </div>
+              {/if}
+            </form>
+          {/if}
+
+          {#if unsentIdentity.length > 0}
+            <UnsentIdentity
+              fields={unsentIdentity}
+              isOvertaken
+              taking={runningAct === BACK_ACT}
+              disabled={isSubmitting && runningAct !== BACK_ACT}
+              ontake={backLink ? () => void takeUnsentIdentity() : undefined}
+              ondrop={() => void dropUnsentIdentity()}
+            />
+          {/if}
+
+          {#if needsTerminal}
+            <!-- A step that waits on the terminal says what is missing, the command that supplies it,
+               how the run goes on, and offers the check that reads the machine again before the
+               operator leaves the browser (PLAN-59 D3). -->
+            <section class="needs-terminal" data-testid="project-needs-terminal">
+              <h3 class="needs-terminal__title">
+                <Icon name="state.alert" size={16} />
+                {$t('project.needs_terminal.title')}
+              </h3>
+              <p class="needs-terminal__line">
+                {$t('project.needs_terminal.missing', {
+                  what: $t('project.needs_terminal.what'),
+                })}
+              </p>
+              <p class="needs-terminal__command-label">{$t('project.needs_terminal.command')}</p>
+              <span data-testid="project-needs-terminal-command">
+                <CopyCommand command={run.build_environment?.command ?? CAPTURE_COMMAND} />
+              </span>
+              <p class="needs-terminal__line">{$t('project.needs_terminal.after')}</p>
+            </section>
+          {:else if currentStep === 3 && run.build_environment?.captured_at}
+            <!-- The build environment belongs to the enrolment (project-onboarding.adoc#build-environment);
+               while none is captured, the step above says what is missing and how to supply it. -->
+            <section class="build-env" data-testid="project-build-environment">
+              <h3 class="build-env__title">{$t('project.onboarding.build_env.title')}</h3>
+              <p class="build-env__line">
+                {$t('project.enrolment.build_env.captured', {
+                  time: formatCapturedAt(run.build_environment.captured_at),
+                })}
+                · {captureSource(run.build_environment)}
+              </p>
+              {#if run.build_environment.variables}
+                <details class="build-env__details">
+                  <summary>{$t('project.onboarding.build_env.variables')}</summary>
+                  <dl class="build-env__variables">
+                    {#each Object.entries(run.build_environment.variables) as [name, value] (name)}
+                      <div class="build-env__variable">
+                        <dt class="mono">{name}</dt>
+                        <dd class="mono">{value}</dd>
+                      </div>
+                    {/each}
+                  </dl>
+                </details>
+              {/if}
+            </section>
+          {/if}
+
+          {#if run.detected_domains?.length}
+            <p class="state-card__text">
+              {$t('project.architecture.domains', { list: run.detected_domains.join(', ') })}
+            </p>
+          {/if}
+          {#if run.discovered_modules?.length}
+            <p class="state-card__text">
+              {$t('project.architecture.modules', {
+                count: run.discovered_modules.length,
+                build_systems: '',
+              })}
+            </p>
+          {/if}
+
+          {#if conflict}
+            <section class="conflict" role="alert" data-testid="project-conflict">
+              <h3 class="conflict__title">
+                {$t('common.conflict.changed', { value: conflict.currentValue })}
+              </h3>
+              <p class="conflict__line">{$t('common.conflict.yours')}: {conflict.wantedValue}</p>
+              <div class="conflict__actions">
+                <Button
+                  variant="ghost"
+                  on:click={keepCurrentValue}
+                  data-testid="project-conflict-keep"
+                >
+                  {$t('common.conflict.keep')}
+                </Button>
+                <Button
+                  variant="primary"
+                  on:click={applyConflictAgain}
+                  data-testid="project-conflict-apply"
+                >
+                  {$t('common.conflict.apply_again')}
+                </Button>
+              </div>
+            </section>
+          {/if}
+
+          {#if error}
+            <p class="error-text" role="alert">{error}</p>
+          {/if}
+
+          <div class="state-card__actions">
+            <div class="state-card__chat">
+              <Button
+                variant="ghost"
+                disabled={!chatOffered}
+                on:click={openChat}
+                data-testid="project-chat-open"
+              >
+                {$t('project.onboarding.open_chat')}
+              </Button>
+              {#if !chatOffered}
+                <span class="step-chat__reason" data-testid="project-chat-disabled"
+                  >{chatReason}</span
+                >
+              {/if}
+            </div>
+            <!-- The main act first, then the other acts, then the menu; a phone stacks them in this
+               order, so the act that discards the run is never the first one. -->
+            <div class="state-card__acts">
+              {#if currentStep === 2}
+                <Button
+                  variant="primary"
+                  loading={runningAct === SET_ACT || awaitingMark}
+                  disabled={!identity.id.trim() ||
+                    !identity.name.trim() ||
+                    !canSave ||
+                    (isSubmitting && runningAct !== SET_ACT)}
+                  disabledReason={!canSave ? $t('project.identity.enrol_in_terminal') : undefined}
+                  type="submit"
+                  form={IDENTITY_FORM}
+                  data-testid="project-identity-save"
+                >
+                  {$t('project.identity.save')}
+                </Button>
+              {/if}
+              {#if needsTerminal}
+                <Button
+                  variant="secondary"
+                  loading={isRefreshing}
+                  on:click={checkAgain}
+                  data-testid="project-needs-terminal-check"
+                >
+                  {$t('project.needs_terminal.check_again')}
+                </Button>
+              {/if}
+              {#if activeProjectId}
+                {#each stepLinks as link (link.id)}
+                  <Button
+                    variant="secondary"
+                    loading={runningAct === link.id}
+                    disabled={isSubmitting && runningAct !== link.id}
+                    on:click={() => applyStep(link.id)}
+                    data-testid="project-step-link-{link.id}"
+                  >
+                    {link.label}
+                  </Button>
+                {/each}
+              {/if}
+              <RowMenu
+                items={stepMenuItems}
+                label={$t('project.action.more_for', { project: readyName })}
+                advisory={$t('web.common.more.title')}
+                confirmDestructive={false}
+                data-testid="project-step-menu"
+              />
+            </div>
+          </div>
+        </div>
+      {/if}
+    </main>
   </div>
 </div>
 

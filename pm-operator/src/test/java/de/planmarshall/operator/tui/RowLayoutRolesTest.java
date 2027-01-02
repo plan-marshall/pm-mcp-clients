@@ -38,6 +38,7 @@ import de.planmarshall.api.system.SystemSnapshot;
 import de.planmarshall.api.system.SystemWindow;
 import de.planmarshall.operator.OperatorStyle;
 import de.planmarshall.operator.overview.ProjectWorkLevel;
+import de.planmarshall.operator.planview.PlanFacts;
 import de.planmarshall.operator.planview.PlanViewLevel;
 import de.planmarshall.operator.projects.ProjectsExplorerLevel;
 import de.planmarshall.operator.reports.ReportsLevel;
@@ -66,9 +67,9 @@ class RowLayoutRolesTest {
     private static final String TASK_ROLE = "role" + word();
     private static final String TASK_HARNESS = "harness" + word();
     private static final String TASK_MODEL = "model" + word();
-    private static final String TASK_DONE = "T" + word();
-    private static final String TASK_FAILED = "T" + word();
-    private static final String TASK_WAITING = "T" + word();
+    private static final String TASK_DONE = "TASK-" + word();
+    private static final String TASK_FAILED = "TASK-" + word();
+    private static final String TASK_WAITING = "TASK-" + word();
     private static final String REPORT_ID = "rep" + word();
     private static final String PLAN_DONE = "done" + word();
     private static final String PLAN_FAILED = "failed" + word();
@@ -203,7 +204,9 @@ class RowLayoutRolesTest {
     class PlanView {
 
         private List<TuiRow> rows() throws Exception {
-            return new PlanViewLevel(ProcessTree.fromJson(PLAN_TREE)).rows("en");
+            var view = new PlanViewLevel(ProcessTree.fromJson(PLAN_TREE), null, PlanFacts.NONE, Clock.systemUTC(), false);
+            view.expandAll(null);
+            return view.rows("en");
         }
 
         @Test
@@ -212,17 +215,17 @@ class RowLayoutRolesTest {
             var rows = rows();
             assertAll(
                                 () -> assertEquals(Style.Role.DONE,
-                                                    roleOf(cells(row(rows, "task:" + TASK_DONE)), "done")),
+                                                    roleOf(cells(row(rows, "task:" + TASK_DONE)), "\u2713")),
                                 () -> assertEquals(Style.Role.DANGER,
-                                                    roleOf(cells(row(rows, "task:" + TASK_FAILED)), "failed")),
+                                                    roleOf(cells(row(rows, "task:" + TASK_FAILED)), "\u2717")),
                                 () -> assertEquals(Style.Role.ATTENTION,
-                                                    roleOf(cells(row(rows, "task:" + TASK_WAITING)), "waiting")));
+                                                    roleOf(cells(row(rows, "task:" + TASK_WAITING)), "!")));
         }
 
         @Test
         @DisplayName("the done state cell keeps its whole text with the roles switched off")
         void plainTextUnchanged() throws Exception {
-            assertPlainCell(row(rows(), "task:" + TASK_DONE), RowLayout.Kind.STATE, "\u2713 done");
+            assertPlainCell(row(rows(), "task:" + TASK_DONE), RowLayout.Kind.STATE, "\u2713");
         }
     }
 
