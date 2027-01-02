@@ -9,12 +9,20 @@
  */
 package de.planmarshall.operator.dialogue;
 
+import java.util.HashMap;
 import java.util.function.Consumer;
 import lombok.experimental.UtilityClass;
 import org.jline.reader.LineReader;
-import org.jline.reader.LineReaderBuilder;
+import org.jline.reader.MaskingCallback;
+import org.jline.reader.UserInterruptException;
+import org.jline.reader.impl.LineReaderImpl;
+import org.jline.reader.impl.history.DefaultHistory;
 import org.jline.terminal.Terminal;
 import org.jline.utils.InfoCmp.Capability;
+import org.jline.utils.Signals;
+import org.jspecify.annotations.Nullable;
+
+import de.planmarshall.operator.SecretReader;
 
 /**
  * The one place that builds a line reader of the operator client. A typed line is taken as it was
@@ -29,7 +37,12 @@ import org.jline.utils.InfoCmp.Capability;
  * typed backslash before {@code E} is the start of a key, and the editor drops it when no
  * {@code [M} follows.
  *
- * <p>No other class calls {@link LineReaderBuilder}; {@code LineReaderFactoryGuardTest} fails when
+ * <p>{@code Ctrl+C} leaves a question on every terminal. A dumb terminal stays in line mode, so the
+ * key never reaches the editor as a character: the system turns it into a signal, which would end
+ * the process. While such a reader reads, it hands the signal to the editor, which answers it as the
+ * key on every other terminal.
+ *
+ * <p>No other class builds a {@link LineReaderImpl}; {@code LineReaderFactoryGuardTest} fails when
  * one does.
  */
 @UtilityClass
@@ -40,23 +53,21 @@ public class LineReaders {
      * @return the reader of a dialogue on that terminal
      */
     public static LineReader on(Terminal terminal) {
-        return asTyped(builder(terminal).build(), terminal);
+        return on(terminal, _ -> {
+        });
     }
 
     /**
      * @param terminal the terminal the reader reads from and draws on
-     * @param settings what the caller adds to the builder: a completer, options, variables
+     * @param settings what the caller sets on the reader: a completer, options, variables
      * @return the reader on that terminal with the caller's settings
      */
-    public static LineReader on(Terminal terminal, Consumer<LineReaderBuilder> settings) {
-        var builder = builder(terminal);
-        settings.accept(builder);
-        return asTyped(builder.build(), terminal);
-    }
-
-    private static LineReaderBuilder builder(Terminal terminal) {
-        return LineReaderBuilder.builder().terminal(terminal)
-                            .option(LineReader.Option.DISABLE_EVENT_EXPANSION, true);
+    public static LineReader on(Terminal terminal, Consumer<LineReaderImpl> settings) {
+        var reader = new InterruptibleReader(terminal);
+        reader.setHistory(new DefaultHistory());
+        reader.option(LineReader.Option.DISABLE_EVENT_EXPANSION, true);
+        settings.accept(reader);
+        return asTyped(reader, terminal);
     }
 
     /**
@@ -85,5 +96,35 @@ public class LineReaders {
             }
         }
         return reader;
+    }
+
+    /** The line editor that takes {@code Ctrl+C} on a terminal in line mode too. */
+    private static final class InterruptibleReader extends LineReaderImpl {
+
+        private static final String INTERRUPT = "INT";
+
+        InterruptibleReader(Terminal terminal) {
+            super(terminal, terminal.getName(), new HashMap<>());
+        }
+
+        /** Every other form of reading a line of the editor ends here. */
+        @Override
+        public String readLine(@Nullable String prompt, @Nullable String rightPrompt, @Nullable MaskingCallback masking,
+                            @Nullable String buffer) {
+            if (!SecretReader.staysInLineMode(terminal)) {
+                return super.readLine(prompt, rightPrompt, masking, buffer);
+            }
+            var previous = Signals.register(INTERRUPT, () -> terminal.raise(Terminal.Signal.INT));
+            try {
+                return super.readLine(prompt, rightPrompt, masking, buffer);
+            } catch (UserInterruptException interrupt) {
+                // The terminal drew ^C behind the prompt and stayed on that line.
+                terminal.writer().println();
+                terminal.writer().flush();
+                throw interrupt;
+            } finally {
+                Signals.unregister(INTERRUPT, previous);
+            }
+        }
     }
 }

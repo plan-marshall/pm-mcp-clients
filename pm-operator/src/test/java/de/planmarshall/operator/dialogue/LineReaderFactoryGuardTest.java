@@ -31,8 +31,9 @@ import org.junit.jupiter.api.Test;
 @DisplayName("line reader factory guard")
 class LineReaderFactoryGuardTest {
 
-    /** The class of JLine only the factory may name. */
+    /** The classes of JLine only the factory may name. */
     private static final String BUILDER = "LineReader" + "Builder";
+    private static final String EDITOR = "LineReader" + "Impl";
 
     /** The factory, where the builder is called. */
     private static final String FACTORY = "LineReaders.java";
@@ -56,6 +57,7 @@ class LineReaderFactoryGuardTest {
         var planted = "class S {\n  Object r = " + BUILDER + ".builder().build();\n}";
 
         assertEquals(List.of("Sample.java:2"), scan(planted, "Sample.java"));
+        assertEquals(List.of("Sample.java:1"), scan("Object r = new " + EDITOR + "(terminal);", "Sample.java"));
         assertEquals(List.of(), scan(planted, FACTORY));
     }
 
@@ -66,7 +68,7 @@ class LineReaderFactoryGuardTest {
         var violations = new ArrayList<String>();
         var lines = text.split("\n", -1);
         for (int index = 0; index < lines.length; index++) {
-            if (lines[index].contains(BUILDER)) {
+            if (lines[index].contains(BUILDER) || lines[index].contains(EDITOR)) {
                 violations.add(name + ":" + (index + 1));
             }
         }

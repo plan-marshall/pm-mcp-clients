@@ -70,7 +70,7 @@ class LineReadersTest {
     @Test
     @DisplayName("the reader with the console's settings carries the same rule beside them")
     void theSettingsKeepTheRule() throws Exception {
-        var reader = LineReaders.on(typing(""), settings -> settings.variable(LineReader.BELL_STYLE, word));
+        var reader = LineReaders.on(typing(""), settings -> settings.setVariable(LineReader.BELL_STYLE, word));
 
         assertAll(
                             () -> assertTrue(reader.isSet(LineReader.Option.DISABLE_EVENT_EXPANSION)),

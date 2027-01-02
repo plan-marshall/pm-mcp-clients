@@ -239,13 +239,13 @@ public final class PmConsole {
         var variables = completionVariables(locale());
         variables.put(LineReader.HISTORY_FILE, historyFile);
         var reader = LineReaders.on(terminal, settings -> {
-            settings.completer(completer)
-                                .completionMatcher(new ConsoleCompletionMatcher())
-                                .option(LineReader.Option.COMPLETE_MATCHER_TYPO, true)
-                                .variables(variables);
+            settings.setCompleter(completer);
+            settings.setCompletionMatcher(new ConsoleCompletionMatcher());
+            settings.option(LineReader.Option.COMPLETE_MATCHER_TYPO, true);
+            variables.forEach(settings::setVariable);
             if (!capability.bellEnabled()) {
                 // A dumb terminal carries no audible or visible bell; JLine silences every beep.
-                settings.variable(LineReader.BELL_STYLE, "none");
+                settings.setVariable(LineReader.BELL_STYLE, "none");
             }
             if (!capability.attributesEnabled()) {
                 // A dumb terminal has no completion menu that draws a cursor: Tab completes the
