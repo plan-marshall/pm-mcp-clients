@@ -70,7 +70,8 @@ vi.mock('../lib/stores/heldFigure', async () => {
 
 // The offline notice's act is observed without reconnecting a live stream in the shell test.
 vi.mock('../lib/stores/runtime', async () => {
-  const actual = await vi.importActual<typeof import('../lib/stores/runtime')>('../lib/stores/runtime');
+  const actual =
+    await vi.importActual<typeof import('../lib/stores/runtime')>('../lib/stores/runtime');
   return { ...actual, retryEventStream: vi.fn() };
 });
 
@@ -144,9 +145,7 @@ describe('the app shell', () => {
     expect(badge.querySelector('.chip')).not.toBeNull();
     const description = screen.getByTestId('header-machine-connection');
     expect(description).toHaveAttribute('data-connection-mode', 'loopback');
-    await waitFor(() =>
-      expect(description).toHaveTextContent('2 paired devices'),
-    );
+    await waitFor(() => expect(description).toHaveTextContent('2 paired devices'));
     expect(screen.queryByTestId('connection-status-banner')).not.toBeInTheDocument();
   });
 
@@ -357,16 +356,23 @@ describe('the app shell', () => {
   it.each([
     ['signal', 'by a signal'],
     ['service_manager', 'by the service manager'],
-  ])('offers no Keep it running for a drain asked %s, which could only be refused (WR2-028)', async (askedBy, sentence) => {
-    await renderDraining({ drain_remaining_count: 1 });
+  ])(
+    'offers no Keep it running for a drain asked %s, which could only be refused (WR2-028)',
+    async (askedBy, sentence) => {
+      await renderDraining({ drain_remaining_count: 1 });
 
-    handleRuntimeEvent('runtime.draining', { asked_by: askedBy, withdrawable: false, then: 'exit' });
+      handleRuntimeEvent('runtime.draining', {
+        asked_by: askedBy,
+        withdrawable: false,
+        then: 'exit',
+      });
 
-    await waitFor(() => expect(screen.getByTestId('draining-asked')).toHaveTextContent(sentence));
-    const banner = screen.getByTestId('draining-banner');
-    expect(within(banner).queryByRole('button', { name: 'Keep it running' })).toBeNull();
-    expect(within(banner).getByRole('button', { name: 'Stop now' })).toBeInTheDocument();
-  });
+      await waitFor(() => expect(screen.getByTestId('draining-asked')).toHaveTextContent(sentence));
+      const banner = screen.getByTestId('draining-banner');
+      expect(within(banner).queryByRole('button', { name: 'Keep it running' })).toBeNull();
+      expect(within(banner).getByRole('button', { name: 'Stop now' })).toBeInTheDocument();
+    },
+  );
 
   it('offers no Keep it running where the status says the drain cannot be withdrawn (review)', async () => {
     // A page loaded during the drain of a signal got no event: only the status says it.
@@ -380,11 +386,17 @@ describe('the app shell', () => {
   it('offers no Keep it running where the event says the drain cannot be withdrawn (review)', async () => {
     await renderDraining({ drain_remaining_count: 1 });
 
-    handleRuntimeEvent('runtime.draining', { asked_by: 'operator', withdrawable: false, then: 'exit' });
+    handleRuntimeEvent('runtime.draining', {
+      asked_by: 'operator',
+      withdrawable: false,
+      then: 'exit',
+    });
 
     await waitFor(() => expect(screen.getByTestId('draining-asked')).toBeInTheDocument());
     expect(
-      within(screen.getByTestId('draining-banner')).queryByRole('button', { name: 'Keep it running' }),
+      within(screen.getByTestId('draining-banner')).queryByRole('button', {
+        name: 'Keep it running',
+      }),
     ).toBeNull();
   });
 
@@ -394,9 +406,15 @@ describe('the app shell', () => {
     await screen.findByTestId('drain-withdrawn');
 
     // A later drain whose event was lost with the stream, read from the status, and its end.
-    runtimeStore.update((s) => ({ ...s, ...lifecycleFieldsOf({ ...STATUS, lifecycle_state: 'draining' }) }));
+    runtimeStore.update((s) => ({
+      ...s,
+      ...lifecycleFieldsOf({ ...STATUS, lifecycle_state: 'draining' }),
+    }));
     await waitFor(() => expect(screen.queryByTestId('drain-withdrawn')).toBeNull());
-    runtimeStore.update((s) => ({ ...s, ...lifecycleFieldsOf({ ...STATUS, lifecycle_state: 'running' }) }));
+    runtimeStore.update((s) => ({
+      ...s,
+      ...lifecycleFieldsOf({ ...STATUS, lifecycle_state: 'running' }),
+    }));
 
     await waitFor(() => expect(screen.queryByTestId('draining-banner')).toBeNull());
     expect(screen.queryByTestId('drain-withdrawn')).toBeNull();
@@ -405,7 +423,11 @@ describe('the app shell', () => {
   it('offers Keep it running, under the name of the design, for a drain asked in a client (WR2-238)', async () => {
     await renderDraining({ drain_remaining_count: 1 });
 
-    handleRuntimeEvent('runtime.draining', { asked_by: 'operator', withdrawable: true, then: 'exit' });
+    handleRuntimeEvent('runtime.draining', {
+      asked_by: 'operator',
+      withdrawable: true,
+      then: 'exit',
+    });
 
     await waitFor(() => expect(screen.getByTestId('draining-asked')).toBeInTheDocument());
     const banner = screen.getByTestId('draining-banner');
@@ -414,7 +436,9 @@ describe('the app shell', () => {
   });
 
   it('names what the drain still runs once, in its line (WR2-238)', async () => {
-    await renderDraining({ drain_remaining_items: ['execute task of fix-relay', 'build of fix-relay'] });
+    await renderDraining({
+      drain_remaining_items: ['execute task of fix-relay', 'build of fix-relay'],
+    });
 
     const banner = screen.getByTestId('draining-banner');
     expect(banner.textContent?.split('build of fix-relay')).toHaveLength(2);
@@ -449,11 +473,17 @@ describe('the app shell', () => {
     vi.spyOn(apiClient, 'withdrawStop').mockResolvedValue(undefined as never);
 
     await fireEvent.click(
-      within(screen.getByTestId('draining-banner')).getByRole('button', { name: 'Keep it running' }),
+      within(screen.getByTestId('draining-banner')).getByRole('button', {
+        name: 'Keep it running',
+      }),
     );
 
     expect(await screen.findByTestId('drain-withdrawn')).toBeInTheDocument();
-    handleRuntimeEvent('runtime.draining', { asked_by: 'operator', withdrawable: true, then: 'exit' });
+    handleRuntimeEvent('runtime.draining', {
+      asked_by: 'operator',
+      withdrawable: true,
+      then: 'exit',
+    });
     await waitFor(() => expect(screen.queryByTestId('drain-withdrawn')).toBeNull());
   });
 
@@ -484,9 +514,7 @@ describe('the app shell', () => {
 
     attentionStore.update((state) => ({ ...state, leftNotice: kind, leftSeq: 1 }));
 
-    await waitFor(() =>
-      expect(screen.getByTestId('arrival-notices')).toHaveTextContent(sentence),
-    );
+    await waitFor(() => expect(screen.getByTestId('arrival-notices')).toHaveTextContent(sentence));
   });
 
   it.each([
@@ -605,7 +633,7 @@ describe('the app shell', () => {
     );
     expect(stopNow).not.toHaveBeenCalled();
     await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
-    expect(stopNow).toHaveBeenCalledWith('now');
+    expect(stopNow).toHaveBeenCalledWith('now', 'exit');
 
     // The accepted stop ends the drain at once, even before a lifecycle event arrives.
     await waitFor(() => {
@@ -633,15 +661,26 @@ describe('the app shell', () => {
       makeRuntimeState({
         isInitialized: false,
         isDraining: true,
-        drainInfo: { askedBy: 'operator', count: 1, items: ['build of fix-relay'] },
+        drainInfo: {
+          askedBy: 'operator',
+          count: 1,
+          items: ['build of fix-relay'],
+          after: 'restart',
+        },
       }),
     );
-    vi.spyOn(apiClient, 'stopRuntime').mockResolvedValue({ lifecycle_state: 'running' });
+    const stopNow = vi
+      .spyOn(apiClient, 'stopRuntime')
+      .mockResolvedValue({ lifecycle_state: 'running' });
 
     render(Layout);
     const banner = await screen.findByTestId('draining-banner');
+    expect(within(banner).getByTestId('draining-text')).toHaveTextContent(
+      'Restarting … the clients connect again by themselves.',
+    );
     await fireEvent.click(within(banner).getByRole('button', { name: 'Stop now' }));
     await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+    expect(stopNow).toHaveBeenCalledWith('now', 'restart');
 
     await waitFor(() => expect(screen.queryByTestId('draining-banner')).not.toBeInTheDocument());
     expect(get(runtimeStore)).toMatchObject({ isDraining: false, isStopped: false });
@@ -1342,16 +1381,19 @@ describe('the stream offline notice', () => {
     vi.spyOn(apiClient, 'subscribeEvents').mockReturnValue(() => {});
   });
 
-  it.each(EVENT_STREAM_STATES)('draws no status named live in the top bar while the stream is %s', async (streamState) => {
-    render(Layout);
-    await screen.findByTestId('top-bar');
-    runtimeStore.set(makeRuntimeState({ streamState }));
-    await tick();
+  it.each(EVENT_STREAM_STATES)(
+    'draws no status named live in the top bar while the stream is %s',
+    async (streamState) => {
+      render(Layout);
+      await screen.findByTestId('top-bar');
+      runtimeStore.set(makeRuntimeState({ streamState }));
+      await tick();
 
-    const topBar = screen.getByTestId('top-bar');
-    expect(within(topBar).queryByRole('status')).not.toBeInTheDocument();
-    expect(within(topBar).queryByText(/^Live$/)).not.toBeInTheDocument();
-  });
+      const topBar = screen.getByTestId('top-bar');
+      expect(within(topBar).queryByRole('status')).not.toBeInTheDocument();
+      expect(within(topBar).queryByText(/^Live$/)).not.toBeInTheDocument();
+    },
+  );
 
   it.each(EVENT_STREAM_STATES.filter((state) => state !== 'offline'))(
     'draws no offline notice while the stream is %s',
@@ -1485,9 +1527,7 @@ describe('the stream offline notice', () => {
     runtimeStore.set(makeRuntimeState({ streamState: 'offline', isOffline: true }));
 
     expect(await screen.findByTestId('unreachable-view')).toBeInTheDocument();
-    expect(
-      screen.queryByRole('heading', { name: /^No live connection/ }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /^No live connection/ })).not.toBeInTheDocument();
     expect(screen.queryByTestId('error-state')).not.toBeInTheDocument();
   });
 
@@ -1497,9 +1537,7 @@ describe('the stream offline notice', () => {
     runtimeStore.set(makeRuntimeState({ isPaired: false, streamState: 'offline' }));
     await tick();
 
-    expect(
-      screen.queryByRole('heading', { name: /^No live connection/ }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /^No live connection/ })).not.toBeInTheDocument();
     expect(screen.queryByTestId('error-state')).not.toBeInTheDocument();
   });
 
@@ -1509,9 +1547,7 @@ describe('the stream offline notice', () => {
     runtimeStore.set(makeRuntimeState({ isPaired: true, isRevoked: true, streamState: 'offline' }));
     await tick();
 
-    expect(
-      screen.queryByRole('heading', { name: /^No live connection/ }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /^No live connection/ })).not.toBeInTheDocument();
     expect(screen.queryByTestId('error-state')).not.toBeInTheDocument();
   });
 });
@@ -2158,29 +2194,32 @@ describe('the tab title', () => {
     });
   });
 
-  it.each(['en', 'de'] as const)('names a plan and an epic by their titles in %s', async (locale) => {
-    const catalogue = loadMessages(locale);
-    vi.spyOn(apiClient, 'getMessages').mockResolvedValue(catalogue);
-    messagesStore.set(catalogue);
+  it.each(['en', 'de'] as const)(
+    'names a plan and an epic by their titles in %s',
+    async (locale) => {
+      const catalogue = loadMessages(locale);
+      vi.spyOn(apiClient, 'getMessages').mockResolvedValue(catalogue);
+      messagesStore.set(catalogue);
 
-    render(Layout);
+      render(Layout);
 
-    runtimeStore.update((state) => ({
-      ...state,
-      currentRoute: 'plan',
-      selectedPlanId: 'drop-legacy-api',
-      currentProcessTree: planTree('drop-legacy-api', 'Drop the legacy API'),
-    }));
-    await waitFor(() => expect(document.title).toBe('Drop the legacy API'));
+      runtimeStore.update((state) => ({
+        ...state,
+        currentRoute: 'plan',
+        selectedPlanId: 'drop-legacy-api',
+        currentProcessTree: planTree('drop-legacy-api', 'Drop the legacy API'),
+      }));
+      await waitFor(() => expect(document.title).toBe('Drop the legacy API'));
 
-    runtimeStore.update((state) => ({
-      ...state,
-      currentRoute: 'epic',
-      selectedEpicId: 'relay-hardening',
-      currentEpicTitle: { epicId: 'relay-hardening', title: 'Relay hardening' },
-    }));
-    await waitFor(() => expect(document.title).toBe('Relay hardening'));
-  });
+      runtimeStore.update((state) => ({
+        ...state,
+        currentRoute: 'epic',
+        selectedEpicId: 'relay-hardening',
+        currentEpicTitle: { epicId: 'relay-hardening', title: 'Relay hardening' },
+      }));
+      await waitFor(() => expect(document.title).toBe('Relay hardening'));
+    },
+  );
 
   it('keeps the open-decision count before the plan title', async () => {
     const catalogue = loadMessages('en');

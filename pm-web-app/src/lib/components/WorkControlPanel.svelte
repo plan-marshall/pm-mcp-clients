@@ -1,9 +1,13 @@
 <script lang="ts">
-  import { onDestroy, tick } from 'svelte';
+  import { onDestroy, onMount, tick } from 'svelte';
   import { currentLocale, t } from '../i18n';
   import { formatTime } from '../display/format';
-  import { awaitedText } from '../utils/holdAwaits';
+  import { awaitedText, holdCauseText } from '../utils/holdAwaits';
   import { stripControlSequences } from '../utils/outputSafety';
+  import { focusOpenedHeading } from '../navigation/openedHeading';
+  import { subscribeRuntimeEvents } from '../stores/eventStream';
+  import ErrorState from './ErrorState.svelte';
+  import Skeleton from './Skeleton.svelte';
   import ActionBar from './ActionBar.svelte';
   import Button from './Button.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
@@ -22,7 +26,7 @@
     type PlanSettingsRecord,
     type WorkActions,
   } from '../api/client';
-  import { actFailureText } from '../api/errors';
+  import { actFailureText, errorCodeOf } from '../api/errors';
   import { passesLeaveGuards } from '../forms';
   import {
     openCompletionReport,
@@ -132,6 +136,8 @@
   let busy = $state(false);
   let notice = $state('');
   let failure = $state('');
+  /** The hold-read warning currently shown, so a later successful read clears only that one. */
+  let holdReadFailure = $state('');
   let alive = true;
   let holdRequest = 0;
   let holdDialog = 0;
@@ -201,6 +207,10 @@
   let epicSettingsNotice = $state('');
 
   let holds = $state<HoldRecord[]>([]);
+  /** The error code of a failed read of the acts, or null while the read succeeded or runs. */
+  let loadFailed = $state<string | null>(null);
+  /** The panel's own root element: the focus recovery searches its own acts, never another panel's. */
+  let rootElement: HTMLElement | null = null;
   let holdOutcome = $state<HoldResolutionResult | null>(null);
   let holdOpen = $state(false);
   let activeHold = $state<HoldRecord | null>(null);
@@ -235,7 +245,9 @@
   let automatic = $derived(autoValue ?? authoritativeAuto !== false);
   let commonFiles = $derived(overlapValue ?? authoritativeOverlap ?? 0);
   let hasEpicResource = $derived(autoStart !== null || overlapMaxFiles !== null);
-  let offerEpicSettings = $derived(subjectKind === 'epic' && !ended && (!hideBar || hasEpicResource));
+  let offerEpicSettings = $derived(
+    subjectKind === 'epic' && !ended && (!hideBar || hasEpicResource),
+  );
 
   /**
    * The acts of the subject's kind the panel runs, derived from the action tables with the plan
@@ -333,9 +345,7 @@
       destructive: spec.destructive,
       disabled,
       disabledReason: waitingForEpic
-        ? $t(
-            resourceFailed ? 'control.epic.next_unreadable' : 'control.epic.next_waiting',
-          )
+        ? $t(resourceFailed ? 'control.epic.next_unreadable' : 'control.epic.next_waiting')
         : noNextPlan
           ? $t('control.epic.next_none', { reasons: nextBlockedReason })
           : actReasonOf(spec),
@@ -386,7 +396,11 @@
     return $t(`control.plan.${action}`);
   }
 
-  /** The act a plan's end is named by: cancel, abandon, or the abort of an integrity hold. */
+  /**
+   * The wording of a plan's end: cancel, abandon, or the abort of an integrity hold. The action
+   * the runtime offers for all three is `cancel` or `abandon`; abort is only the word for a plan
+   * held by an integrity hold.
+   */
   function endAct(): 'cancel' | 'abandon' | 'abort' {
     if (actions?.hold_kind === 'integrity_hold') {
       return 'abort';
@@ -454,9 +468,66 @@
       target.focus();
       return;
     }
-    document
-      .querySelector<HTMLButtonElement>('[data-testid="control-actions"] button:not([disabled])')
-      ?.focus();
+    const ownAct = rootElement?.querySelector<HTMLButtonElement>(
+      '[data-testid="control-actions"] button:not([disabled])',
+    );
+    if (ownAct) ownAct.focus();
+    else void focusOpenedHeading({ onlyIfLost: true });
+  });
+
+  /** The events that change what the acts or holds of the subject offer. */
+  const CONTROL_EVENTS: ReadonlySet<string> = new Set([
+    'phase.changed',
+    'plan.wait_changed',
+    'activity.changed',
+    'plan.revision_queued',
+    'needs_operator.changed',
+    'condition.raised',
+    'condition.cleared',
+    'hold.opened',
+    'hold.changed',
+    'hold.cleared',
+    'scope.started',
+    'scope.ended',
+    'task.off_track',
+    'step.opened',
+    'step.closed',
+    'instance.changed',
+    'reset',
+  ]);
+
+  /**
+   * @param event an event of the stream
+   * @param data its payload
+   * @returns whether the event names this panel's subject or one of its holds
+   */
+  function namesSubject(event: string, data: unknown): boolean {
+    if (!CONTROL_EVENTS.has(event)) return false;
+    if (event === 'reset') return true;
+    const payload = (data ?? {}) as Record<string, unknown>;
+    // The stream delivers the envelope's data, whose scope names the subject of the event.
+    const scope = payload['scope'];
+    if (scope !== null && typeof scope === 'object') {
+      const record = scope as Record<string, unknown>;
+      const kind = record['kind'];
+      const id = record['id'];
+      if (typeof kind === 'string' && kind !== subjectKind) return false;
+      if (id === subjectId) return true;
+    }
+    const candidates = [
+      payload['plan_id'],
+      payload['epic_id'],
+      payload['subject_id'],
+      payload['id'],
+    ];
+    return candidates.some((value) => value === subjectId);
+  }
+
+  onMount(() => {
+    const unsubscribe = subscribeRuntimeEvents((event, data) => {
+      if (namesSubject(event, data)) void load({ silent: true });
+    });
+    return () => unsubscribe();
   });
 
   /** Why the archive cannot run, or `undefined` while it can. */
@@ -635,7 +706,8 @@
   async function confirmEnd(): Promise<void> {
     if (!endReason.trim()) return;
     const opening = dialogOpening;
-    const act = endAct();
+    // The act the runtime offers is cancel or abandon; abort of an integrity hold is its wording.
+    const act = endAction;
     const accepted = await handleAction(act, {
       reason: endReason.trim(),
       close_pr: closePullRequest,
@@ -693,13 +765,19 @@
   });
 
   let loadGeneration = 0;
+  /** The newest started hold read; only that read may commit hold data. */
+  let holdReadSeq = 0;
   /** Whether a read of the panel's state is running, so a retry cannot start a second one. */
   let loadPending = $state(false);
 
-  async function load(): Promise<void> {
-    setFailure('');
+  async function load(options: { silent?: boolean } = {}): Promise<void> {
+    if (!options.silent) {
+      setFailure('');
+      holdReadFailure = '';
+    }
     loadPending = true;
     const generation = ++loadGeneration;
+    loadFailed = null;
     /** Whether this read is still the latest started for the panel. */
     const current = (): boolean => alive && generation === loadGeneration;
     try {
@@ -722,11 +800,28 @@
           archiveCheckFailed = true;
         }
       } else {
-        const nextHolds = await apiClient.getPlanHolds(subjectId).catch(() => []);
-        if (!current()) return;
-        holds = nextHolds;
-        if (activeHold !== null) {
-          activeHold = nextHolds.find((hold) => hold.hold_id === activeHold?.hold_id) ?? null;
+        const holdSeq = ++holdReadSeq;
+        try {
+          const nextHolds = await apiClient.getPlanHolds(subjectId);
+          if (!current()) return;
+          if (holdSeq !== holdReadSeq) return;
+          holds = nextHolds;
+          if (holdReadFailure && failure === holdReadFailure) {
+            setFailure('');
+          }
+          holdReadFailure = '';
+          if (activeHold !== null) {
+            const pinned = nextHolds.find((hold) => hold.hold_id === activeHold?.hold_id);
+            if (pinned) activeHold = pinned;
+            else if (holdOpen) closeHold();
+            else activeHold = null;
+          }
+        } catch (err: unknown) {
+          if (!current() || holdSeq !== holdReadSeq) return;
+          // A failed read keeps the last shown holds and an open confirmation, and says so.
+          const message = $t('control.hold.read_failed', { reason: reasonOf(err) });
+          holdReadFailure = message;
+          setFailure(message);
         }
       }
     } catch (err: unknown) {
@@ -738,7 +833,13 @@
         archiveCheckFailed = true;
         archiveCheck = null;
       }
-      setFailure($t('control.action.failed', { reason: reasonOf(err) }));
+      loadFailed = errorCodeOf(err) || 'server_failed';
+      actions = null;
+      if (hideBar) {
+        setFailure($t('control.action.failed', { reason: reasonOf(err) }));
+      } else if (!options.silent) {
+        setFailure('');
+      }
     } finally {
       // The newest read owns the flag: an earlier answer that lands late must not claim the panel
       // is idle while the read it started with is still running.
@@ -846,9 +947,7 @@
           overlapBaseline = undefined;
         }
       }
-      setNotice(
-        noticeFor(action, wanted, previousAuto, response, runningAtStart, scopeAtStart),
-      );
+      setNotice(noticeFor(action, wanted, previousAuto, response, runningAtStart, scopeAtStart));
       await load();
       if (!ownsSubject(subject)) return false;
       onChanged();
@@ -1041,11 +1140,12 @@
   }
 
   async function resolveHold(payload: { act: string; reason?: string }): Promise<void> {
-    const hold = activeHold ?? holds[0];
+    const hold = activeHold;
     if (!hold) return;
     const subject = subjectIdentity();
     const opening = holdDialog;
     busy = true;
+    setFailure('');
     try {
       const result = await apiClient.resolveHold(
         subjectId,
@@ -1065,10 +1165,16 @@
           holdOpen = false;
           activeHold = null;
         }
+        // An act that ends the plan says so, never that it goes on.
+        const endsPlan =
+          subjectKind === 'plan' &&
+          (payload.act === 'end_plan' || payload.act === 'abort' || payload.act === 'cancel');
         setNotice(
-          $t('control.hold.released', {
-            subject: result.subject || subjectId,
-          }),
+          endsPlan
+            ? $t('control.plan.ended_notice', { plan: subjectId })
+            : $t('control.hold.released', {
+                subject: result.subject || subjectId,
+              }),
         );
       } else if (sameOpening) {
         activeHold = holds.find((entry) => entry.hold_id === hold.hold_id) ?? hold;
@@ -1088,7 +1194,9 @@
   function closeHold(): void {
     holdOpen = false;
     holdDialog += 1;
+    activeHold = null;
     holdOutcome = null;
+    setFailure('');
   }
 
   /**
@@ -1102,14 +1210,22 @@
     const explicit = wanted !== null && wanted !== undefined;
     const subject = subjectIdentity();
     const request = ++holdRequest;
+    setFailure('');
     holdOutcome = null;
     const wantedId = explicit
       ? wanted!.hold_id
       : (activeHold?.hold_id ?? holds[0]?.hold_id ?? null);
     if (subjectKind === 'plan') {
       try {
-        const nextHolds = await apiClient.getPlanHolds(subjectId);
-        if (request !== holdRequest || !ownsSubject(subject)) return;
+        let nextHolds: HoldRecord[] | null = null;
+        // A newer panel read started while this read ran owns the list: read again until no newer
+        // read overtook this one, so an older response never restores a cleared hold.
+        while (nextHolds === null) {
+          const holdSeq = ++holdReadSeq;
+          const answer = await apiClient.getPlanHolds(subjectId);
+          if (request !== holdRequest || !ownsSubject(subject)) return;
+          if (holdReadSeq === holdSeq) nextHolds = answer;
+        }
         holds = nextHolds;
       } catch (err: unknown) {
         if (request !== holdRequest || !ownsSubject(subject)) return;
@@ -1133,12 +1249,13 @@
   this={hideBar ? 'div' : 'section'}
   class="work-control"
   data-testid="work-control"
+  bind:this={rootElement}
   aria-label={hideBar ? undefined : $t('control.actions.title', { subject: subjectId })}
 >
   {#if notice && !onNoticeChange}
     <p class="work-control__notice" data-testid="control-notice" role="status">{notice}</p>
   {/if}
-  {#if failure && showInlineFailure}
+  {#if failure && showInlineFailure && !holdOpen}
     <p class="work-control__failure" data-testid="control-failure" role="alert">{failure}</p>
   {/if}
 
@@ -1147,7 +1264,7 @@
       {#each holds as hold (hold.hold_id)}
         <li class="control-hold" data-testid={`control-hold-${hold.hold_id}`}>
           <div class="control-hold__text">
-            <span class="control-hold__cause">{stripControlSequences(hold.cause)}</span>
+            <span class="control-hold__cause">{holdCauseText(hold, $t)}</span>
             {#if hold.since}
               <span class="control-hold__since text-muted"
                 >{$t('control.hold.since', {
@@ -1156,7 +1273,9 @@
               >
             {/if}
             {#if hold.awaited}
-              <span class="control-hold__awaited text-muted" data-testid={`hold-awaited-${hold.hold_id}`}
+              <span
+                class="control-hold__awaited text-muted"
+                data-testid={`hold-awaited-${hold.hold_id}`}
                 >{$t('control.hold.awaits')}: {awaitedText(hold, $t, $currentLocale)}</span
               >
             {/if}
@@ -1165,6 +1284,7 @@
             variant="secondary"
             size="sm"
             data-testid={`open-hold-${hold.hold_id}`}
+            aria-label={`${$t('control.hold.resolve_title')}: ${holdCauseText(hold, $t)}`}
             on:click={() => void openHold(hold)}
           >
             {$t('control.hold.resolve_title')}
@@ -1183,8 +1303,20 @@
       <div data-testid="control-actions">
         <ActionBar acts={barActs} {busy} {compact} onAct={chooseAct} />
       </div>
+    {:else if loadFailed !== null}
+      <div data-testid="control-actions">
+        <ErrorState
+          code={loadFailed}
+          actionLabel={$t('common.action.retry')}
+          onAct={() => void load()}
+          titleLevel={3}
+          compact
+        />
+      </div>
     {:else}
-      <p class="control-actions__empty" data-testid="control-actions-empty">…</p>
+      <div data-testid="control-actions" class="control-actions__loading">
+        <Skeleton shape="row" label={$t('control.actions.loading')} />
+      </div>
     {/if}
   {/if}
 
@@ -1338,7 +1470,10 @@
         loading={busy}
         on:click={confirmOverScope}
       >
-        {$t('control.epic.start_over_scope', { running: running === null ? 'unknown' : running + 1, scope })}
+        {$t('control.epic.start_over_scope', {
+          running: running === null ? 'unknown' : running + 1,
+          scope,
+        })}
       </Button>
     </svelte:fragment>
   </Dialog>
@@ -1439,7 +1574,9 @@
         </Button>
       </p>
     {:else}
-      <p class="control-body__line">…</p>
+      <p class="control-body__line">
+        <Skeleton shape="row" label={$t('control.archive.checking')} />
+      </p>
     {/if}
     {#if failure}
       <p class="control-body__hint" role="alert" data-testid="control-dialog-failure">{failure}</p>
@@ -1553,13 +1690,15 @@
 {/if}
 
 <HoldResolutionModal
-  hold={activeHold ?? holds[0] ?? null}
+  hold={holdOpen ? activeHold : (activeHold ?? holds[0] ?? null)}
   open={holdOpen && !compact}
   {busy}
+  {failure}
   project={projectId}
   outcome={holdOutcome}
   onResolve={resolveHold}
   onClose={closeHold}
+  onActStart={() => setFailure('')}
 />
 
 <style>
@@ -1621,12 +1760,6 @@
   .work-control__failure {
     background-color: var(--color-danger-subtle);
     color: var(--color-danger);
-  }
-
-  .control-actions__empty {
-    margin: 0;
-    font-size: var(--text-sm);
-    color: var(--color-text-muted);
   }
 
   .control-body__choices {

@@ -29,8 +29,8 @@ source of these texts, and this design does not repeat them.
 |Wartet auf
 
 |`control.hold.awaits.ci`
-|{cause, select, long_running {the checks of #{number} · running for {elapsed} · expected {expected}} other {the checks of #{number} · no change for {quiet} · expected {expected}}}
-|{cause, select, long_running {die Checks von #{number} · laufen seit {elapsed} · erwartet {expected}} other {die Checks von #{number} · keine Änderung seit {quiet} · erwartet {expected}}}
+|{cause, select, long_running {the checks of #{number} · running for {elapsed}{expected, select, none {} other { · expected {expected}}}} other {the checks of #{number} · no change for {quiet}{expected, select, none {} other { · expected {expected}}}}}
+|{cause, select, long_running {die Checks von #{number} · laufen seit {elapsed}{expected, select, none {} other { · erwartet {expected}}}} other {die Checks von #{number} · keine Änderung seit {quiet}{expected, select, none {} other { · erwartet {expected}}}}}
 
 |`control.hold.before`
 |What happened before
@@ -96,3 +96,5 @@ source of these texts, and this design does not repeat them.
 |When the scope is full, answer no: start no plan
 |Ist der Umfang voll, antworte nein: starte keinen Plan
 |===
+
+The cause sentences of the holds are in the packs for every cause of the closed lists of the six kinds: `control.hold.cause.<kind>.<cause>` names the cause (19 causes over `stalled`, `overdue`, `condition`, `integrity_hold`, `held`, `landing_failed`) and `control.hold.cause.<kind>` is the sentence of the kind, used where a cause is not in its list. Both languages carry all 25 keys. The panel's waiting texts `control.actions.loading` and `control.archive.checking` are in the packs as well.

@@ -493,6 +493,18 @@ Keys of the area `designer`, which only the web app loads (link:../shared/texts-
 |Removed: {level, select, project {the project's copy} other {this machine's copy}} of {unit}.
 |Entfernt: {level, select, project {die Kopie des Projekts} other {die Kopie dieser Maschine}} von {unit}.
 
+|`designer.remove.conflict`
+|The unit changed meanwhile: nothing was removed.
+|Die Einheit hat sich inzwischen geändert: Nichts wurde entfernt.
+
+|`designer.remove.conflict_copy`
+|{level}, revision {revision} · {digest} stands.
+|{level}, Revision {revision} · {digest} gilt.
+
+|`designer.remove.unknown`
+|The removal was sent but not confirmed; check the installed units before you remove it again.
+|Das Entfernen wurde gesendet, aber nicht bestätigt; prüfe die installierten Einheiten, bevor du sie erneut entfernst.
+
 |`designer.phone.note`
 |Edit and place it on a wider screen.
 |Bearbeite und platziere sie auf einem breiteren Bildschirm.

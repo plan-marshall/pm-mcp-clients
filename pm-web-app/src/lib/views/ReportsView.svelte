@@ -23,7 +23,13 @@
   } from '../api/client';
   import { actFailureText, errorCodeOf } from '../api/errors';
   import { pathForRoute } from '../routes';
-  import { runtimeStore, openProjectInExplorer, refreshReportsCount, navigateTo, announceNavigation } from '../stores/runtime';
+  import {
+    runtimeStore,
+    openProjectInExplorer,
+    refreshReportsCount,
+    navigateTo,
+    announceNavigation,
+  } from '../stores/runtime';
   import { writeAddress, type WriteIntent } from '../navigation/history';
   import { passesLeaveGuards } from '../forms';
   import { buildHaystack, matchesHaystack, tokenize } from '../utils/filterText';
@@ -133,6 +139,11 @@
    * event is a no-op for the same reason.
    */
   const countedReadIds = new Set<string>();
+  /**
+   * The reports whose unread state is currently part of `unreadCount`: kept independently of
+   * whether their row is on the loaded page, so a read of an off-page report still moves the count.
+   */
+  const unreadInCountIds = new Set<string>();
 
   /**
    * Records one request holding a row's read.
@@ -320,7 +331,10 @@
    */
   function putUnread(ids: string[]): void {
     const again = new Set(ids);
-    for (const id of again) countedReadIds.delete(id);
+    for (const id of again) {
+      countedReadIds.delete(id);
+      unreadInCountIds.add(id);
+    }
     if (ids.some((id) => pendingReadIds.has(id))) isReadOwed = true;
     retainedReadIds = Object.fromEntries(
       Object.entries(retainedReadIds).filter(([id]) => !again.has(id)),
@@ -759,9 +773,14 @@
       );
     } else if (!viewOfDetail(requestedReport.detail)) {
       stayAtTheList(
-        $t(requestedReport.detail ? 'operator.reports.detail_unreadable' : 'operator.reports.no_detail', {
-          id: requestedReport.id,
-        }),
+        $t(
+          requestedReport.detail
+            ? 'operator.reports.detail_unreadable'
+            : 'operator.reports.no_detail',
+          {
+            id: requestedReport.id,
+          },
+        ),
       );
     } else {
       // The address already names the report: opening it writes no step of its own.
@@ -818,6 +837,7 @@
         // older report on another client must move the unread count too.
         const newlyRead = [...new Set(ids)].filter((id) => !countedReadIds.has(id));
         for (const id of newlyRead) countedReadIds.add(id);
+        for (const id of ids) unreadInCountIds.delete(id);
         for (const id of ids.filter((read) => arriving.has(read))) readWhileArriving.add(id);
         if (isUndoing) for (const id of ids) readWhileUndoing.add(id);
         // The row of the open detail stays beside it, also where the report was unread again.
@@ -868,6 +888,7 @@
     arriving.add(reportId);
     arrivalOrder.set(reportId, ++arrivals);
     unreadCount++;
+    unreadInCountIds.add(reportId);
     // A list on its way may be older than this report: it is read again instead of being shown.
     listEpoch++;
     const generation = loadGeneration;
@@ -1006,6 +1027,10 @@
         if (!pendingReadIds.has(id) && !retainedReadIds[id]) countedReadIds.delete(id);
       }
       unreadCount = page.unread_count ?? items.length;
+      for (const row of items) {
+        if (row.read_at) unreadInCountIds.delete(row.id);
+        else unreadInCountIds.add(row.id);
+      }
       hasOlder = page.has_older;
       olderCount = page.older_count;
       hasShownList = true;
@@ -1093,7 +1118,8 @@
       const project = row.from?.project;
       if (!project) continue;
       projectMarks.set(project, row.from?.project_mark ?? null);
-      if (row.from?.epic) epicMarks.set(epicKey(project, row.from.epic), row.from.epic_mark ?? null);
+      if (row.from?.epic)
+        epicMarks.set(epicKey(project, row.from.epic), row.from.epic_mark ?? null);
     }
     const unread = new Set<string>();
     for (const row of items) {
@@ -1124,7 +1150,8 @@
         from: {
           ...row.from,
           project_mark: projectMarks.get(project) ?? null,
-          epic_mark: epic && epicMarks.has(epic) ? (epicMarks.get(epic) ?? null) : row.from.epic_mark,
+          epic_mark:
+            epic && epicMarks.has(epic) ? (epicMarks.get(epic) ?? null) : row.from.epic_mark,
         },
       };
     });
@@ -1143,6 +1170,9 @@
         (i) => !existingIds.has(i.id) && !countedReadIds.has(i.id),
       );
       items = [...items, ...newItems];
+      for (const item of newItems) {
+        if (!item.read_at) unreadInCountIds.add(item.id);
+      }
       hasOlder = page.has_older;
       olderCount = page.older_count;
     } catch (err: unknown) {
@@ -1196,6 +1226,7 @@
         countedReadIds.add(item.id);
         unreadCount = Math.max(0, unreadCount - 1);
       }
+      unreadInCountIds.delete(item.id);
       releasePendingRead(item.id);
       if (retain) {
         // The detail may have closed while the request was in flight; a row no longer beside an
@@ -1237,22 +1268,44 @@
    */
   async function markAllShownRead() {
     if (isMarkingAll || matchingItems.length === 0) return;
-    isMarkingAll = true;
-    const marking = ++markings;
-    const since = unreadEvents;
     const shownIds = matchingItems.map((i) => i.id);
-    const shownIdSet = new Set(shownIds);
     const unreadIds = matchingItems
       .filter((i) => !i.read_at && !countedReadIds.has(i.id))
       .map((i) => i.id);
+    await markReportsRead(shownIds, unreadIds);
+  }
+
+  /**
+   * Marks the given reports read. The ids are fixed by the press that started the act, so a retry
+   * marks the same set even when the filter cleared or a report arrived meanwhile.
+   *
+   * @param shownIds the reports the press marked
+   * @param unreadIds those the page held as unread at the press
+   */
+  async function markReportsRead(shownIds: string[], unreadAtPress: string[]) {
+    if (isMarkingAll || shownIds.length === 0) return;
+    isMarkingAll = true;
+    const marking = ++markings;
+    const since = unreadEvents;
+    const shownIdSet = new Set(shownIds);
+    const unreadIds = shownIds.filter((id) => {
+      if (countedReadIds.has(id)) return false;
+      const row = items.find((entry) => entry.id === id);
+      if (row) return !row.read_at;
+      return unreadAtPress.includes(id) || unreadAgainAt.has(id);
+    });
     for (const id of shownIds) holdPendingRead(id);
 
     // Pre-mark retention for the open report among shown items before the network request
     // so an early report.read event does not discard it while in flight.
     let preMarkedRetention = false;
     if (activeDetailPlanId !== null) {
-      for (const item of matchingItems) {
-        if (planIdOf(item) === activeDetailPlanId && !retainedReadIds[item.id]) {
+      for (const item of items) {
+        if (
+          shownIdSet.has(item.id) &&
+          planIdOf(item) === activeDetailPlanId &&
+          !retainedReadIds[item.id]
+        ) {
           retainedReadIds[item.id] = true;
           preMarkedRetention = true;
         }
@@ -1272,13 +1325,19 @@
       const areAllMarked =
         unreadIds.length === shownIds.length && answer.marked_count === shownIds.length;
       const marked = answer.report_ids ?? (areAllMarked ? shownIds : []);
-      offerUndo(marking, stillRead(marked, since), answer.report_ids?.length ?? answer.marked_count);
+      offerUndo(
+        marking,
+        stillRead(marked, since),
+        answer.report_ids?.length ?? answer.marked_count,
+      );
       // Count every shown read the view has not counted yet, the retained open row included. The
       // `report.read` event and this response report the same read; the marker the event set keeps
       // whichever arrives first from counting it twice.
       const newlyRead = shownIds.filter((id) => !countedReadIds.has(id));
       for (const id of newlyRead) countedReadIds.add(id);
-      unreadCount = Math.max(0, unreadCount - newlyRead.length);
+      const newlyCounted = newlyRead.filter((id) => unreadInCountIds.has(id));
+      for (const id of newlyCounted) unreadInCountIds.delete(id);
+      unreadCount = Math.max(0, unreadCount - newlyCounted.length);
 
       for (const item of items) {
         if (!shownIdSet.has(item.id)) continue;
@@ -1302,7 +1361,9 @@
       for (const id of shownIds) releasePendingRead(id);
       // After the release, which can read the list again: a read takes the failure said before away.
       if (failed) {
-        sayFailed(actFailureText(failure, $t('report.list.mark_all_failed')), markAllShownRead);
+        sayFailed(actFailureText(failure, $t('report.list.mark_all_failed')), () =>
+          markReportsRead(shownIds, unreadIds),
+        );
       }
       if (failed) {
         // Clear any unconfirmed retention marker once the last hold on it settles on failure,
@@ -1348,7 +1409,8 @@
     // kept in the store so the writer reproduces the same address, and the address is replaced
     // with it now that the row is known.
     const report = reportId
-      ? (items.find((item) => item.id === reportId) ?? items.find((item) => planIdOf(item) === planId))
+      ? (items.find((item) => item.id === reportId) ??
+        items.find((item) => planIdOf(item) === planId))
       : items.find((item) => planIdOf(item) === planId);
     const effectiveReportId = reportId ?? report?.id ?? null;
     activeDetailReportId = effectiveReportId;
@@ -1382,10 +1444,13 @@
    * @returns the plan or the epic that ended, or `null` where the subject names its own
    */
   function ownNameOf(report: ReportItem): string | null {
-    const named = report.kind === 'plan.ended' ? 'plan' : report.kind === 'epic.ended' ? 'epic' : null;
+    const named =
+      report.kind === 'plan.ended' ? 'plan' : report.kind === 'epic.ended' ? 'epic' : null;
     if (named === null) return null;
     const fromParams = report.subject_params?.[named];
-    return report.from?.[named] || (typeof fromParams === 'string' && fromParams ? fromParams : null);
+    return (
+      report.from?.[named] || (typeof fromParams === 'string' && fromParams ? fromParams : null)
+    );
   }
 
   /**
@@ -1488,7 +1553,11 @@
 
     switch (detail.view) {
       case 'completion':
-        showDetail(detail.id, item.id, intent ?? (activeDetailPlanId === null ? 'push' : 'replace'));
+        showDetail(
+          detail.id,
+          item.id,
+          intent ?? (activeDetailPlanId === null ? 'push' : 'replace'),
+        );
         break;
       case 'plan':
         navigateTo('plan', { planId: detail.id });
@@ -1706,7 +1775,9 @@
           <FilterInput
             value={query}
             label={$t('common.filter.label', { what: $t('report.list.title') })}
-            placeholder={$t(hasRoomForLongHint ? 'report.filter.placeholder' : 'common.filter.placeholder')}
+            placeholder={$t(
+              hasRoomForLongHint ? 'report.filter.placeholder' : 'common.filter.placeholder',
+            )}
             resultCount={isFiltered ? matchingItems.length : undefined}
             onchange={(value) => (query = value)}
           />
@@ -1869,10 +1940,7 @@
 {#snippet detailPane()}
   {#if activeDetailPlanId}
     {#key activeDetailPlanId}
-      <CompletionReportView
-        planId={activeDetailPlanId}
-        titleLevel={isNarrow ? 1 : 2}
-      />
+      <CompletionReportView planId={activeDetailPlanId} titleLevel={isNarrow ? 1 : 2} />
     {/key}
   {/if}
 {/snippet}
@@ -1880,7 +1948,9 @@
 {#snippet reportCard(item: ReportItem)}
   {@const isActive =
     activeDetailPlanId !== null &&
-    (activeDetailReportId ? item.id === activeDetailReportId : activeDetailPlanId === planIdOf(item))}
+    (activeDetailReportId
+      ? item.id === activeDetailReportId
+      : activeDetailPlanId === planIdOf(item))}
   {@const unread = isUnread(item)}
   <article
     class="report-card list-row"
@@ -1927,7 +1997,8 @@
             label={unread ? $t('report.state.unread') : $t('report.state.read')}
           />
         </span>
-        <span class="item-time text-muted" title={reportMoment(item)}>{formatReportTime(item)}</span>
+        <span class="item-time text-muted" title={reportMoment(item)}>{formatReportTime(item)}</span
+        >
         <div class="report-card__menu">
           <RowMenu
             icon="act.more"

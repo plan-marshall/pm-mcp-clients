@@ -16,6 +16,7 @@ import { PLAN_ACTS, EPIC_ACTS, handledActIds, tableActIds } from '../actions/byS
 import { get } from 'svelte/store';
 import { runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
+import { ClientError } from '../api/errors';
 import { mountDirtyForm } from '../test/leaveGuard';
 
 /**
@@ -96,12 +97,24 @@ describe('WorkControlPanel component', () => {
     vi.spyOn(apiClient, 'getPlanHolds').mockResolvedValue([]);
   });
 
-  it('renders no acts while the actions are still loading', async () => {
+  it('draws a skeleton while the actions are still loading', async () => {
     vi.spyOn(apiClient, 'getPlanActions').mockReturnValue(new Promise(() => {}));
     render(WorkControlPanel, { props: { subjectId: 'fix-relay', subjectKind: 'plan' } });
 
-    expect(await screen.findByTestId('control-actions-empty')).toBeInTheDocument();
-    expect(screen.queryByTestId('control-actions')).not.toBeInTheDocument();
+    const actions = await screen.findByTestId('control-actions');
+    expect(within(actions).getByTestId('skeleton')).toBeInTheDocument();
+    expect(within(actions).getByLabelText('Reading the actions…')).toBeInTheDocument();
+  });
+
+  it('says that the actions could not be read and offers Try again (WC-008)', async () => {
+    vi.spyOn(apiClient, 'getPlanActions')
+      .mockRejectedValueOnce(new ClientError('timeout'))
+      .mockResolvedValue(running);
+    render(WorkControlPanel, { props: { subjectId: 'fix-relay', subjectKind: 'plan' } });
+
+    await fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByTestId('action-pause')).toBeInTheDocument();
   });
 
   it('loads the plan actions and offers them', async () => {
@@ -142,7 +155,9 @@ describe('WorkControlPanel component', () => {
     const pauseDialog = await screen.findByRole('dialog', { name: 'Pause fix-relay?' });
     expect(pauseDialog).toBeInTheDocument();
     expect(pauseDialog).toHaveTextContent('the task finishes; nothing new starts');
-    expect(pauseDialog).toHaveTextContent('what runs is withdrawn; it runs again when the plan starts');
+    expect(pauseDialog).toHaveTextContent(
+      'what runs is withdrawn; it runs again when the plan starts',
+    );
     expect(pauseDialog).toHaveTextContent('the phase runs to its end');
     await fireEvent.click(screen.getByLabelText('After the current phase'));
     await fireEvent.click(screen.getByTestId('pause-confirm'));
@@ -165,9 +180,7 @@ describe('WorkControlPanel component', () => {
 
     await openOverflow();
     await fireEvent.click(screen.getByTestId('action-cancel'));
-    expect(
-      await screen.findByRole('dialog', { name: 'End fix-relay?' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'End fix-relay?' })).toBeInTheDocument();
     expect(screen.getByTestId('confirm-dialog-confirm')).toHaveAttribute('aria-disabled', 'true');
     expect(
       document.getElementById(
@@ -274,7 +287,13 @@ describe('WorkControlPanel component', () => {
                     tokens_so_far: 0,
                   },
                 ],
-                leaf_job: { job_id: 'j-1', kind: 'build', status: 'running', duration_seconds: 10, tokens_so_far: 0 },
+                leaf_job: {
+                  job_id: 'j-1',
+                  kind: 'build',
+                  status: 'running',
+                  duration_seconds: 10,
+                  tokens_so_far: 0,
+                },
               },
             ],
             leaf_tasks: [],
@@ -307,9 +326,7 @@ describe('WorkControlPanel component', () => {
     await openOverflow();
     await fireEvent.click(screen.getByTestId('action-abandon'));
 
-    expect(
-      await screen.findByRole('dialog', { name: 'Abandon fix-relay?' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Abandon fix-relay?' })).toBeInTheDocument();
     expect(screen.queryByTestId('control-end-what-ends')).not.toBeInTheDocument();
   });
 
@@ -431,7 +448,7 @@ describe('WorkControlPanel component', () => {
     await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
 
     await waitFor(() => {
-      expect(apiClient.applyPlanAction).toHaveBeenCalledWith('relay-cursor-order', 'abort', {
+      expect(apiClient.applyPlanAction).toHaveBeenCalledWith('relay-cursor-order', 'cancel', {
         reason: 'replaced',
         close_pr: false,
       });
@@ -464,9 +481,7 @@ describe('WorkControlPanel component', () => {
 
     await openOverflow();
     await fireEvent.click(screen.getByTestId('action-cancel'));
-    expect(await screen.findByTestId('confirm-dialog')).toHaveTextContent(
-      'End relay-hardening?',
-    );
+    expect(await screen.findByTestId('confirm-dialog')).toHaveTextContent('End relay-hardening?');
     expect(screen.getByTestId('epic-cancel-plans')).toHaveTextContent('2 running · 1 paused');
     expect(apply).not.toHaveBeenCalled();
 
@@ -711,7 +726,7 @@ describe('WorkControlPanel component', () => {
       subject_id: 'fix-relay',
       subject_kind: 'plan',
       kind: 'condition',
-      cause: 'held for the old plan',
+      cause: 'precondition_unmet',
       attempts: 1,
       acts: ['retry'],
     };
@@ -720,7 +735,7 @@ describe('WorkControlPanel component', () => {
       subject_id: 'relay-metrics',
       subject_kind: 'plan',
       kind: 'condition',
-      cause: 'held for the new plan',
+      cause: 'precondition_unmet',
       attempts: 1,
       acts: ['retry'],
     };
@@ -751,11 +766,15 @@ describe('WorkControlPanel component', () => {
     await rerender({ subjectId: 'relay-metrics', subjectKind: 'plan' });
     await waitFor(() => expect(apiClient.getPlanActions).toHaveBeenLastCalledWith('relay-metrics'));
     await fireEvent.click(await screen.findByTestId('action-resolve_hold'));
-    expect(await screen.findByTestId('hold-modal')).toHaveTextContent('held for the new plan');
+    expect(await screen.findByTestId('hold-modal')).toHaveTextContent(
+      'A precondition of the step is not met.',
+    );
 
     settleA([holdA]);
     await tick();
-    expect(screen.getByTestId('hold-modal')).toHaveTextContent('held for the new plan');
+    expect(screen.getByTestId('hold-modal')).toHaveTextContent(
+      'A precondition of the step is not met.',
+    );
     expect(screen.queryByTestId('control-hold-H-0001')).not.toBeInTheDocument();
     expect(screen.getByTestId('control-hold-H-0002')).toBeInTheDocument();
   });
@@ -1184,9 +1203,12 @@ describe('WorkControlPanel component', () => {
   });
 
   it('keeps Save out of a conflict, so a second Save cannot overwrite the foreign value', async () => {
-    const update = vi
-      .spyOn(apiClient, 'updatePlanSettings')
-      .mockResolvedValue({ applied: false, conflict: true, revision: 8, current_value: 'landing.main' });
+    const update = vi.spyOn(apiClient, 'updatePlanSettings').mockResolvedValue({
+      applied: false,
+      conflict: true,
+      revision: 8,
+      current_value: 'landing.main',
+    });
     render(WorkControlPanel, { props: { subjectId: 'fix-relay', subjectKind: 'plan' } });
 
     await openOverflow();
@@ -1205,7 +1227,8 @@ describe('WorkControlPanel component', () => {
     expect(update.mock.calls[1][3]).toBe(8);
   });
 
-  it('shows a conflict and applies the same change against the current revision', async () => {    vi.spyOn(apiClient, 'updatePlanSettings').mockResolvedValueOnce({
+  it('shows a conflict and applies the same change against the current revision', async () => {
+    vi.spyOn(apiClient, 'updatePlanSettings').mockResolvedValueOnce({
       applied: false,
       conflict: true,
       revision: 8,
@@ -1366,7 +1389,9 @@ describe('WorkControlPanel component', () => {
 
     await fireEvent.keyDown(window, { key: 'Escape' });
 
-    await waitFor(() => expect(screen.queryByTestId('control-dialog-pause')).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.queryByTestId('control-dialog-pause')).not.toBeInTheDocument(),
+    );
     expect(document.activeElement).toBe(pause);
   });
 
@@ -1399,7 +1424,12 @@ describe('WorkControlPanel component', () => {
         inBar: false,
         openerId: 'action-bar-overflow',
       },
-      { act: 'archive', name: 'Archive relay-hardening?', inBar: false, openerId: 'action-bar-overflow' },
+      {
+        act: 'archive',
+        name: 'Archive relay-hardening?',
+        inBar: false,
+        openerId: 'action-bar-overflow',
+      },
     ];
     for (const entry of cases) {
       let opener: HTMLElement | null;
@@ -1514,19 +1544,22 @@ describe('WorkControlPanel component', () => {
   });
 
   it('lists every hold with its cause, since when and what it awaits, and opens no dialogue on its own (WR2-121, WR2-122, WR2-123, WR2-142)', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-30T10:00:00Z'));
     const holds = [
       {
         hold_id: 'H-0001',
         subject_id: 'fix-relay',
         subject_kind: 'plan',
         kind: 'overdue',
-        cause: 'the checks of #214 wait too long',
+        cause: 'no_change',
         since: '2026-12-30T10:00:00Z',
         attempts: 0,
         acts: ['observe_now', 'cancel_run', 'end_plan'],
+        pull_request_url: 'https://github.com/plan-marshall/pm-mcp-clients/pull/214',
         awaited: {
           kind: 'wait',
-          id: 'CI #214',
+          id: 'ci-214',
           since: '2026-12-30T09:00:00Z',
           duration: 900,
           last_change: '2026-12-30T09:15:00Z',
@@ -1537,7 +1570,7 @@ describe('WorkControlPanel component', () => {
         subject_id: 'fix-relay',
         subject_kind: 'plan',
         kind: 'condition',
-        cause: 'the build job waits',
+        cause: 'precondition_unmet',
         since: '2026-12-30T10:00:00Z',
         attempts: 0,
         acts: ['retry'],
@@ -1553,7 +1586,7 @@ describe('WorkControlPanel component', () => {
         subject_id: 'fix-relay',
         subject_kind: 'plan',
         kind: 'condition',
-        cause: 'the plan reads cui-http, which this project may not read',
+        cause: 'precondition_unmet',
         attempts: 1,
         acts: ['retry', 'end_plan'],
       },
@@ -1565,7 +1598,7 @@ describe('WorkControlPanel component', () => {
     expect(list).toContainElement(screen.getByTestId('control-hold-H-0001'));
     expect(list).toContainElement(screen.getByTestId('control-hold-H-0002'));
     expect(screen.getByTestId('control-hold-H-0001')).toHaveTextContent(
-      'the checks of #214 wait too long',
+      'The awaited object showed no change within its bound.',
     );
     expect(screen.getByTestId('hold-awaited-H-0001')).toHaveTextContent(
       'Awaits: the checks of #214 · no change for 45 min · expected 15 min',
@@ -1574,12 +1607,353 @@ describe('WorkControlPanel component', () => {
       /Awaits: job build-17 · since .* · expected 10 min/,
     );
     expect(screen.getByTestId('open-hold-H-0001')).toHaveTextContent('Unblock');
+    expect(screen.getByTestId('open-hold-H-0001')).toHaveAccessibleName(
+      'Unblock: The awaited object showed no change within its bound.',
+    );
+    expect(screen.getByTestId('open-hold-H-0002')).toHaveAccessibleName(
+      'Unblock: A precondition of the step is not met.',
+    );
     expect(screen.queryByTestId('hold-modal')).not.toBeInTheDocument();
 
     await fireEvent.click(screen.getByTestId('open-hold-H-0002'));
     expect(await screen.findByTestId('hold-modal')).toHaveTextContent(
-      'the plan reads cui-http, which this project may not read',
+      'A precondition of the step is not met.',
     );
+    vi.useRealTimers();
+  });
+
+  it('uses the sentence of the kind where a cause is not in the closed list', async () => {
+    vi.spyOn(apiClient, 'getPlanHolds').mockResolvedValue([
+      {
+        hold_id: 'H-0001',
+        subject_id: 'fix-relay',
+        subject_kind: 'plan',
+        kind: 'condition',
+        cause: 'a future cause',
+        attempts: 0,
+        acts: ['retry'],
+      },
+    ]);
+    render(WorkControlPanel, { props: { subjectId: 'fix-relay', subjectKind: 'plan' } });
+
+    expect(await screen.findByTestId('control-hold-H-0001')).toHaveTextContent(
+      'A condition holds the plan.',
+    );
+    expect(screen.getByTestId('control-hold-H-0001')).not.toHaveTextContent('a future cause');
+  });
+
+  it('says that a plan ended when a hold act released it, never that it goes on', async () => {
+    const hold = {
+      hold_id: 'H-0001',
+      subject_id: 'fix-relay',
+      subject_kind: 'plan',
+      kind: 'condition',
+      cause: 'precondition_unmet',
+      attempts: 0,
+      acts: ['end_plan'],
+    };
+    vi.spyOn(apiClient, 'getPlanHolds')
+      .mockResolvedValueOnce([hold])
+      .mockResolvedValueOnce([hold])
+      .mockResolvedValue([]);
+    vi.spyOn(apiClient, 'resolveHold').mockResolvedValue({
+      hold_id: 'H-0001',
+      released: true,
+      subject: 'fix-relay',
+    });
+    render(WorkControlPanel, { props: { subjectId: 'fix-relay', subjectKind: 'plan' } });
+
+    await screen.findByTestId('control-hold-H-0001');
+    await fireEvent.click(screen.getByTestId('open-hold-H-0001'));
+    await fireEvent.click(await screen.findByTestId('hold-act-end_plan'));
+    await fireEvent.input(screen.getByTestId('hold-reason'), {
+      target: { value: 'obsolete' },
+    });
+    await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+
+    expect(await screen.findByTestId('control-notice')).toHaveTextContent(
+      'fix-relay has ended. Find it under Ended work.',
+    );
+    expect(screen.getByTestId('control-notice')).not.toHaveTextContent('goes on');
+  });
+
+  it('keeps the confirmation and its typed reason while the act runs and when it is refused', async () => {
+    const hold = {
+      hold_id: 'H-0001',
+      subject_id: 'fix-relay',
+      subject_kind: 'plan',
+      kind: 'condition',
+      cause: 'precondition_unmet',
+      attempts: 0,
+      acts: ['end_plan'],
+    };
+    vi.spyOn(apiClient, 'getPlanHolds').mockResolvedValueOnce([hold]).mockResolvedValueOnce([hold]);
+    let rejectResolve: (reason: unknown) => void = () => {};
+    vi.spyOn(apiClient, 'resolveHold').mockReturnValue(
+      new Promise((_resolve, reject) => {
+        rejectResolve = reject;
+      }) as never,
+    );
+    render(WorkControlPanel, { props: { subjectId: 'fix-relay', subjectKind: 'plan' } });
+
+    await screen.findByTestId('control-hold-H-0001');
+    await fireEvent.click(screen.getByTestId('open-hold-H-0001'));
+    await fireEvent.click(await screen.findByTestId('hold-act-end_plan'));
+    await fireEvent.input(screen.getByTestId('hold-reason'), {
+      target: { value: 'the reason typed' },
+    });
+    await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('confirm-dialog-confirm')).toHaveAttribute('aria-busy', 'true'),
+    );
+    expect(screen.getByTestId('hold-confirm')).toBeInTheDocument();
+    expect(screen.getByTestId('hold-reason')).toHaveValue('the reason typed');
+
+    rejectResolve(new ClientError('timeout'));
+    expect(await screen.findByTestId('hold-confirm-failure')).toHaveTextContent(
+      'The act did not go through: Try again; if it keeps taking this long, check that the runtime is running.',
+    );
+    expect(screen.getByTestId('hold-confirm')).toBeInTheDocument();
+    expect(screen.getByTestId('hold-reason')).toHaveValue('the reason typed');
+  });
+
+  it('moves the focus to the page heading when no act is left in its own panel', async () => {
+    const planA: WorkActions = {
+      ...running,
+      subject_id: 'plan-a',
+      actions: [
+        { action: 'pause', available: true },
+        { action: 'cancel', available: true },
+      ],
+    };
+    const planAEnded: WorkActions = {
+      ...planA,
+      state: 'ended',
+      actions: [],
+    };
+    const planB: WorkActions = { ...running, subject_id: 'plan-b' };
+    vi.spyOn(apiClient, 'getPlanActions').mockImplementation(async (id) =>
+      id === 'plan-a' ? planA : planB,
+    );
+    const pauseA = Promise.withResolvers<WorkActions>();
+    vi.spyOn(apiClient, 'applyPlanAction').mockReturnValue(pauseA.promise);
+    const heading = document.createElement('h1');
+    heading.textContent = 'Page heading';
+    document.body.append(heading);
+    try {
+      const other = render(WorkControlPanel, {
+        props: { subjectId: 'plan-b', subjectKind: 'plan' },
+      });
+      const own = render(WorkControlPanel, {
+        props: { subjectId: 'plan-a', subjectKind: 'plan' },
+      });
+      await within(own.container).findByTestId('action-pause');
+      await within(other.container).findByTestId('action-pause');
+      vi.mocked(apiClient.getPlanActions).mockImplementation(async (id) =>
+        id === 'plan-a' ? planAEnded : planB,
+      );
+      await fireEvent.click(within(own.container).getByTestId('action-pause'));
+      await fireEvent.click(await screen.findByTestId('pause-confirm'));
+      pauseA.resolve(planA);
+
+      await waitFor(() => expect(document.activeElement).toBe(heading));
+      expect(within(other.container).getByTestId('action-pause')).not.toHaveFocus();
+    } finally {
+      heading.remove();
+    }
+  });
+
+  it('moves the focus into its own panel, not into a second panel on the page', async () => {
+    const planA: WorkActions = {
+      ...running,
+      subject_id: 'plan-a',
+      actions: [
+        { action: 'pause', available: true },
+        { action: 'cancel', available: true },
+      ],
+    };
+    const planAPaused: WorkActions = {
+      ...planA,
+      state: 'paused',
+      actions: [{ action: 'start', available: true }],
+    };
+    const planB: WorkActions = {
+      ...running,
+      subject_id: 'plan-b',
+      actions: [
+        { action: 'pause', available: true },
+        { action: 'cancel', available: true },
+      ],
+    };
+    vi.spyOn(apiClient, 'getPlanActions').mockImplementation(async (id) =>
+      id === 'plan-a' ? planA : planB,
+    );
+    const pauseA = Promise.withResolvers<WorkActions>();
+    vi.spyOn(apiClient, 'applyPlanAction').mockReturnValue(pauseA.promise);
+
+    const second = render(WorkControlPanel, {
+      props: { subjectId: 'plan-b', subjectKind: 'plan' },
+    });
+    const first = render(WorkControlPanel, {
+      props: { subjectId: 'plan-a', subjectKind: 'plan' },
+    });
+    await within(first.container).findByTestId('action-pause');
+    await within(second.container).findByTestId('action-pause');
+
+    vi.mocked(apiClient.getPlanActions).mockImplementation(async (id) =>
+      id === 'plan-a' ? planAPaused : planB,
+    );
+    await fireEvent.click(within(first.container).getByTestId('action-pause'));
+    await fireEvent.click(await screen.findByTestId('pause-confirm'));
+    pauseA.resolve(planA);
+
+    await waitFor(() => expect(within(first.container).getByTestId('action-start')).toHaveFocus());
+    expect(within(second.container).getByTestId('action-pause')).not.toHaveFocus();
+  });
+
+  it('reads the acts and holds again when an event of the subject arrives, not for another subject', async () => {
+    let handler: ((event: string, data: unknown) => void) | null = null;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((listen) => {
+      handler = listen as (event: string, data: unknown) => void;
+      return () => {};
+    });
+    const holdA = {
+      hold_id: 'H-0001',
+      subject_id: 'fix-relay',
+      subject_kind: 'plan',
+      kind: 'condition',
+      cause: 'precondition_unmet',
+      attempts: 0,
+      acts: ['retry'],
+    };
+    const holdB = { ...holdA, hold_id: 'H-0002', cause: 'footprint_violation' };
+    const actions = vi.spyOn(apiClient, 'getPlanActions').mockResolvedValue(running);
+    const holds = vi
+      .spyOn(apiClient, 'getPlanHolds')
+      .mockResolvedValueOnce([holdA])
+      .mockResolvedValue([holdB]);
+    render(WorkControlPanel, { props: { subjectId: 'fix-relay', subjectKind: 'plan' } });
+
+    await screen.findByTestId('control-hold-H-0001');
+    const actionsBefore = actions.mock.calls.length;
+    const holdsBefore = holds.mock.calls.length;
+    const emit = (event: string, data: unknown) =>
+      (handler as ((event: string, data: unknown) => void) | null)?.(event, data);
+    emit('hold.opened', {
+      scope: { kind: 'plan', id: 'fix-relay' },
+      hold_id: 'H-0002',
+      kind: 'held',
+    });
+    await waitFor(() => expect(screen.getByTestId('control-hold-H-0002')).toBeInTheDocument());
+    expect(holds.mock.calls.length).toBeGreaterThan(holdsBefore);
+    expect(actions.mock.calls.length).toBeGreaterThan(actionsBefore);
+
+    const readAgain = holds.mock.calls.length;
+    emit('hold.cleared', {
+      scope: { kind: 'plan', id: 'fix-relay' },
+      hold_id: 'H-0002',
+      kind: 'held',
+      cleared_by: 'act',
+    });
+    await waitFor(() => expect(holds.mock.calls.length).toBeGreaterThan(readAgain));
+
+    const beforeOther = holds.mock.calls.length;
+    emit('hold.opened', {
+      scope: { kind: 'plan', id: 'relay-other' },
+      hold_id: 'H-0003',
+      kind: 'held',
+    });
+    await tick();
+    expect(holds.mock.calls).toHaveLength(beforeOther);
+  });
+
+  it('waits for a newer hold read before opening a hold after an event', async () => {
+    let handler: ((event: string, data: unknown) => void) | null = null;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((listen) => {
+      handler = listen as (event: string, data: unknown) => void;
+      return () => {};
+    });
+    const hold: HoldRecord = {
+      hold_id: 'H-0001',
+      subject_id: 'fix-relay',
+      subject_kind: 'plan',
+      kind: 'condition',
+      cause: 'precondition_unmet',
+      attempts: 0,
+      acts: ['retry'],
+    };
+    const openRead = Promise.withResolvers<HoldRecord[]>();
+    const loadRead = Promise.withResolvers<HoldRecord[]>();
+    const holds = vi
+      .spyOn(apiClient, 'getPlanHolds')
+      .mockResolvedValueOnce([hold])
+      .mockReturnValueOnce(openRead.promise as never)
+      .mockReturnValueOnce(loadRead.promise as never)
+      .mockResolvedValue([]);
+    render(WorkControlPanel, { props: { subjectId: 'fix-relay', subjectKind: 'plan' } });
+
+    // The operator clicks Unblock just before a hold event starts a newer panel read.
+    await screen.findByTestId('open-hold-H-0001');
+    await fireEvent.click(screen.getByTestId('open-hold-H-0001'));
+    await waitFor(() => expect(holds).toHaveBeenCalledTimes(2));
+    (handler as ((event: string, data: unknown) => void) | null)?.('hold.cleared', {
+      scope: { kind: 'plan', id: 'fix-relay' },
+      hold_id: 'H-0001',
+      kind: 'held',
+      cleared_by: 'act',
+    });
+    await waitFor(() => expect(holds).toHaveBeenCalledTimes(3));
+    openRead.resolve([hold]);
+    await waitFor(() => expect(holds).toHaveBeenCalledTimes(4));
+    loadRead.reject(new ClientError('timeout'));
+
+    await waitFor(() => expect(screen.queryByTestId('hold-modal')).not.toBeInTheDocument());
+    expect(screen.queryByTestId('hold-act-retry')).not.toBeInTheDocument();
+  });
+
+  it('keeps a newer open-hold read when an older panel hold read settles after it', async () => {
+    let handler: ((event: string, data: unknown) => void) | null = null;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((listen) => {
+      handler = listen as (event: string, data: unknown) => void;
+      return () => {};
+    });
+    const hold: HoldRecord = {
+      hold_id: 'H-0001',
+      subject_id: 'fix-relay',
+      subject_kind: 'plan',
+      kind: 'condition',
+      cause: 'precondition_unmet',
+      attempts: 0,
+      acts: ['retry'],
+    };
+    const panelRead = Promise.withResolvers<HoldRecord[]>();
+    const holds = vi
+      .spyOn(apiClient, 'getPlanHolds')
+      .mockResolvedValueOnce([hold])
+      .mockReturnValueOnce(panelRead.promise as never)
+      .mockResolvedValue([]);
+    vi.spyOn(apiClient, 'getPlanActions').mockResolvedValue(running);
+    render(WorkControlPanel, { props: { subjectId: 'fix-relay', subjectKind: 'plan' } });
+
+    // An event starts a panel read that captures the old hold and stays pending.
+    await screen.findByTestId('open-hold-H-0001');
+    (handler as ((event: string, data: unknown) => void) | null)?.('hold.opened', {
+      scope: { kind: 'plan', id: 'fix-relay' },
+      hold_id: 'H-0001',
+      kind: 'condition',
+    });
+    await waitFor(() => expect(holds).toHaveBeenCalledTimes(2));
+
+    // The hold cleared; the operator's open-hold read sees no hold.
+    await fireEvent.click(screen.getByTestId('open-hold-H-0001'));
+    await waitFor(() => expect(holds).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(screen.queryByTestId('control-hold-H-0001')).toBeNull());
+
+    // The older panel read answers later and must not restore the cleared hold.
+    panelRead.resolve([hold]);
+    await tick();
+    expect(screen.queryByTestId('control-hold-H-0001')).toBeNull();
   });
 
   describe('the chat act', () => {
@@ -1609,20 +1983,23 @@ describe('WorkControlPanel component', () => {
         props: { subjectId: 'relay-hardening', subjectKind: 'epic' as const, ended: true },
         address: '/epics/relay-hardening?chat=open',
       },
-    ])('opens the page with its chat for $name, and draws no chat itself', async ({ props, address }) => {
-      const request = vi.spyOn(apiClient, 'request');
+    ])(
+      'opens the page with its chat for $name, and draws no chat itself',
+      async ({ props, address }) => {
+        const request = vi.spyOn(apiClient, 'request');
 
-      render(WorkControlPanel, { props: { ...props, projectId: 'pm-mcp-clients' } });
-      await fireEvent.click(await screen.findByTestId('action-chat'));
+        render(WorkControlPanel, { props: { ...props, projectId: 'pm-mcp-clients' } });
+        await fireEvent.click(await screen.findByTestId('action-chat'));
 
-      await waitFor(() =>
-        expect(window.location.pathname + window.location.search).toBe(address),
-      );
-      expect(get(runtimeStore).chatOpen).toBe(true);
-      // The chat stands beside its subject on that page: the panel reads none and draws none.
-      expect(screen.queryByTestId('chat')).toBeNull();
-      expect(request.mock.calls.filter(([, path]) => String(path).endsWith('/chat'))).toEqual([]);
-    });
+        await waitFor(() =>
+          expect(window.location.pathname + window.location.search).toBe(address),
+        );
+        expect(get(runtimeStore).chatOpen).toBe(true);
+        // The chat stands beside its subject on that page: the panel reads none and draws none.
+        expect(screen.queryByTestId('chat')).toBeNull();
+        expect(request.mock.calls.filter(([, path]) => String(path).endsWith('/chat'))).toEqual([]);
+      },
+    );
 
     it('opens neither the page nor the chat while a form with unsaved changes keeps the page', async () => {
       const before = window.location.pathname + window.location.search;
@@ -1856,25 +2233,54 @@ describe('WorkControlPanel component', () => {
 
   describe('epic settings act (PLAN-16 D3)', () => {
     it.each([
-      { state: 'running', actions: [{ action: 'next', available: true }, { action: 'auto', available: true }, { action: 'common_files', available: true }] },
-      { state: 'waiting', actions: [{ action: 'next', available: true }, { action: 'auto', available: true }, { action: 'common_files', available: true }] },
-      { state: 'held', actions: [{ action: 'auto', available: true }, { action: 'chat', available: true }] },
+      {
+        state: 'running',
+        actions: [
+          { action: 'next', available: true },
+          { action: 'auto', available: true },
+          { action: 'common_files', available: true },
+        ],
+      },
+      {
+        state: 'waiting',
+        actions: [
+          { action: 'next', available: true },
+          { action: 'auto', available: true },
+          { action: 'common_files', available: true },
+        ],
+      },
+      {
+        state: 'held',
+        actions: [
+          { action: 'auto', available: true },
+          { action: 'chat', available: true },
+        ],
+      },
       { state: 'landing', actions: [{ action: 'chat', available: true }] },
-    ])('offers Epic settings… on a $state epic even when the server omits settings', async ({ state, actions }) => {
-      vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
-        subject_id: 'relay-hardening',
-        subject_kind: 'epic',
-        state,
-        actions,
-      });
+    ])(
+      'offers Epic settings… on a $state epic even when the server omits settings',
+      async ({ state, actions }) => {
+        vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+          subject_id: 'relay-hardening',
+          subject_kind: 'epic',
+          state,
+          actions,
+        });
 
-      render(WorkControlPanel, {
-        props: { subjectId: 'relay-hardening', subjectKind: 'epic', autoStart: true, overlapMaxFiles: 0, scope: 3 },
-      });
+        render(WorkControlPanel, {
+          props: {
+            subjectId: 'relay-hardening',
+            subjectKind: 'epic',
+            autoStart: true,
+            overlapMaxFiles: 0,
+            scope: 3,
+          },
+        });
 
-      const menu = await openOverflow();
-      expect(within(menu).getByTestId('action-settings')).toHaveTextContent('Epic settings…');
-    });
+        const menu = await openOverflow();
+        expect(within(menu).getByTestId('action-settings')).toHaveTextContent('Epic settings…');
+      },
+    );
 
     it('does not offer Epic settings… on an ended epic', async () => {
       render(WorkControlPanel, {
@@ -1900,7 +2306,13 @@ describe('WorkControlPanel component', () => {
       });
 
       render(WorkControlPanel, {
-        props: { subjectId: 'relay-hardening', subjectKind: 'epic', autoStart: true, overlapMaxFiles: 2, scope: 3 },
+        props: {
+          subjectId: 'relay-hardening',
+          subjectKind: 'epic',
+          autoStart: true,
+          overlapMaxFiles: 2,
+          scope: 3,
+        },
       });
 
       const menu = await openOverflow();
@@ -1926,7 +2338,13 @@ describe('WorkControlPanel component', () => {
       });
 
       render(WorkControlPanel, {
-        props: { subjectId: 'relay-hardening', subjectKind: 'epic', autoStart: false, overlapMaxFiles: 1, scope: 2 },
+        props: {
+          subjectId: 'relay-hardening',
+          subjectKind: 'epic',
+          autoStart: false,
+          overlapMaxFiles: 1,
+          scope: 2,
+        },
       });
 
       const menu = await openOverflow();
@@ -2096,11 +2514,20 @@ describe('WorkControlPanel component', () => {
         state: 'running',
         auto_enabled: true,
         overlap_max_files: 0,
-        actions: [{ action: 'next', available: true }, { action: 'auto', available: true }],
+        actions: [
+          { action: 'next', available: true },
+          { action: 'auto', available: true },
+        ],
       });
 
       render(WorkControlPanel, {
-        props: { subjectId: 'relay-hardening', subjectKind: 'epic', autoStart: true, overlapMaxFiles: 0, scope: 3 },
+        props: {
+          subjectId: 'relay-hardening',
+          subjectKind: 'epic',
+          autoStart: true,
+          overlapMaxFiles: 0,
+          scope: 3,
+        },
       });
 
       const trigger = await screen.findByTestId('action-bar-overflow');
@@ -2123,7 +2550,10 @@ describe('WorkControlPanel component', () => {
         state: 'running',
         auto_enabled: true,
         overlap_max_files: 0,
-        actions: [{ action: 'next', available: true }, { action: 'auto', available: true }],
+        actions: [
+          { action: 'next', available: true },
+          { action: 'auto', available: true },
+        ],
       });
 
       render(WorkControlPanel, {
@@ -2254,7 +2684,12 @@ describe('WorkControlPanel component', () => {
 
     const sheet = stylesheetOf(path.resolve(__dirname, 'WorkControlPanel.svelte'));
     const body = styleRulesOf(sheet)
-      .filter((rule) => rule.selector.split(',').map((part) => part.trim()).includes('.control-body__check'))
+      .filter((rule) =>
+        rule.selector
+          .split(',')
+          .map((part) => part.trim())
+          .includes('.control-body__check'),
+      )
       .map((rule) => rule.body)
       .join('\n');
     expect(body).toContain('border-block-end: 1px solid var(--color-border)');

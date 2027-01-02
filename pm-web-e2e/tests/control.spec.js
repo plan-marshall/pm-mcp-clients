@@ -80,11 +80,11 @@ test.describe('Controlling work (UC-CTL-1..5)', () => {
       `${BASE}/api/v1/plans/relay-cursor-order/holds/H-0001/resolve`,
       { headers: auth(), data: { act: 'retry' } },
     );
-    expect((await retry.json()).released).toBe(false);
+    expect(retry.status()).toBe(409);
 
     const accept = await request.post(
       `${BASE}/api/v1/plans/relay-cursor-order/holds/H-0001/resolve`,
-      { headers: auth(), data: { act: 'accept' } },
+      { headers: auth(), data: { act: 'accept-edit' } },
     );
     expect((await accept.json()).released).toBe(true);
   });
@@ -223,24 +223,28 @@ test.describe('Controlling work (UC-CTL-1..5)', () => {
 
     // The holds are listed; the dialogue opens only from the Unblock act, titled by the cause.
     await page.getByTestId('open-hold-H-0001').click();
-    const dialog = page.getByRole('dialog', { name: /references\.json changed outside the runtime/ });
+    const dialog = page.getByRole('dialog', {
+      name: /The store file differs from its recorded digest\./,
+    });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByTestId('key-value-list')).toContainText('references.json');
-    await expect(page.getByTestId('hold-act-retry')).toHaveClass(/btn--secondary/);
+    await expect(page.getByTestId('hold-act-accept-edit')).toHaveClass(/btn--secondary/);
     await expect(page.getByTestId('hold-close-button')).toHaveClass(/btn--ghost/);
 
     // An act that cannot be undone opens its own confirmation, with the reason as a TextField.
-    await page.getByTestId('hold-act-accept').click();
+    await page.getByTestId('hold-act-accept-edit').click();
     const confirm = page.getByRole('dialog', { name: 'Accept the change' });
     await expect(confirm).toBeVisible();
     await confirm.getByRole('textbox', { name: 'Reason for this act' }).fill('the change is mine');
     await confirm.getByRole('button', { name: 'Back' }).click();
 
-    await page.getByTestId('hold-act-retry').click();
-    await expect(page.getByTestId('hold-still-held')).toContainText(
-      /Still held: .*references\.json changed outside the runtime/,
-      { timeout: 5000 },
-    );
+    await page.getByTestId('hold-act-accept-edit').click();
+    await page
+      .getByRole('dialog', { name: 'Accept the change' })
+      .getByRole('button', { name: 'Accept the change' })
+      .click();
+    await expect(page.getByTestId('open-hold-H-0001')).toHaveCount(0, { timeout: 5000 });
+    await expect(page.getByTestId('control-notice')).toContainText('relay-cursor-order goes on');
   });
 
   test('shows a held item with its acts', async ({ page, request }) => {
@@ -248,9 +252,9 @@ test.describe('Controlling work (UC-CTL-1..5)', () => {
 
     await page.goto('/plans/relay-docs');
     await page.getByTestId('open-hold-H-0002').click();
-    const held = page.getByRole('dialog', { name: /waits: overlap with relay-auth-v2/ });
+    const held = page.getByRole('dialog', { name: /The task that served the item was lost\./ });
     await expect(held).toBeVisible();
-    await expect(page.getByTestId('hold-act-end_plan')).toBeVisible();
+    await expect(page.getByTestId('hold-act-cancel')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(held).toHaveCount(0);
   });
@@ -263,7 +267,9 @@ test.describe('Controlling work (UC-CTL-1..5)', () => {
     await page.goto('/plans/relay-cursor-order');
     const opener = page.getByTestId('open-hold-H-0001');
     await opener.click();
-    const dialog = page.getByRole('dialog', { name: /references\.json changed outside the runtime/ });
+    const dialog = page.getByRole('dialog', {
+      name: /The store file differs from its recorded digest\./,
+    });
     await expect(dialog).toBeVisible();
 
     await page.keyboard.press('Escape');

@@ -397,7 +397,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String PATH_ENTRIES_PREFIX = "/api/v1/entries/";
     private static final String SEGMENT_EVENTS = "/events";
     private static final String SEGMENT_LINKS = "/links/";
-    private static final String ACTION_ACCEPT = "accept";
+    private static final String ACTION_ACCEPT = "accept-edit";
+    private static final String ACTION_REBASELINE = "rebaseline";
+    private static final String ACTION_RETRY_NOW = "retry_now";
+    private static final String ACTION_RECYCLE_WORKER = "recycle_worker";
     private static final String ACTION_PAUSE = "pause";
     private static final String ACTION_ABANDON = "abandon";
     private static final String ACTION_COMMON_FILES = "common_files";
@@ -670,7 +673,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String STATUS_STAGED = "staged";
     /** The row status of a plan an epic's cancel ended with the epic. */
     private static final String STATUS_CANCELLED = "cancelled";
+    private static final String STATUS_ABORTED = "aborted";
     private static final String HOLD_KIND_CONDITION = "condition";
+    private static final String HOLD_KIND_INTEGRITY = "integrity_hold";
     /** When the mock reminds of a postponed cleanup again. */
     private static final String CLEANUP_REMIND_AT = "2026-10-19T03:00:00Z";
     /** The steps of the machine's onboarding, the {@code of} of its {@code progress.changed}. */
@@ -696,7 +701,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     /** The row statuses and outcomes that name a plan that has ended, whatever word they carry. */
     static final Set<String> TERMINAL_ROW_STATUSES = Set.of(STATUS_SHIPPED, STATUS_FAILED, STATE_MERGED,
             STATUS_COMPLETED, STATUS_LANDED, STATUS_CANCELLED, STATUS_ABANDONED, STATUS_RETURNED,
-            STATUS_HANDED_BACK, OUTCOME_NO_CHANGE, WORD_RELEASED, "aborted");
+            STATUS_HANDED_BACK, OUTCOME_NO_CHANGE, WORD_RELEASED, STATUS_ABORTED);
     /** The member an epic's {@code next} answer names the plan it started with. */
     private static final String FIELD_STARTED_PLAN = "started_plan";
     /** The member an epic's {@code next} answer names the rows it could not start with. */
@@ -1058,6 +1063,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private final AtomicReference<CleanupDurations> cleanupDurations =
             new AtomicReference<>(CleanupDurations.defaults());
     private final List<CleanupResidue> cleanupResidues = new ArrayList<>();
+    /** The decision taken on the current cleanup job, and who took it (act_not_available/conflict answers name both). */
+    private @Nullable String cleanupDecision;
+    private @Nullable String cleanupDecisionWho;
 
     /** The build environment the terminal client last sent with a project onboarding. */
     private Map<String, String> lastBuildEnvironment = Map.of();
@@ -4917,7 +4925,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return true;
         }
         if (METHOD_DELETE.equals(method)) {
-            handleDesignerRemove(response, unit, target, isWeb);
+            handleDesignerRemove(request, response, unit, target, isWeb);
             return true;
         }
         return false;
@@ -4997,9 +5005,15 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return Map.of(KEY_ERROR, ERR_NO_PROJECT_TO_COMPOSE, KEY_MESSAGE,
                     "No project is enrolled: a unit for this machine is placed once a project exists");
         }
-        var bodyDigest = JsonTree.string(body, FIELD_DIGEST);
-        if (bodyDigest != null && existing != null && !existing.levels().isEmpty()) {
-            var currentDigest = existing.levels().getFirst().digest();
+        var level = DesignerRegistry.MACHINE.equals(target)
+                ? WorkflowUnit.LEVEL_MACHINE : WorkflowUnit.LEVEL_PROJECT;
+        var atTarget = existing != null
+                ? existing.levels().stream().filter(entry -> entry.level().equals(level))
+                .findFirst().orElse(null)
+                : null;
+        if (atTarget != null) {
+            var bodyDigest = JsonTree.string(body, FIELD_DIGEST);
+            var currentDigest = atTarget.digest();
             if (!currentDigest.isBlank() && !currentDigest.equals(bodyDigest)) {
                 return Map.of(KEY_ERROR, ERR_CONFLICT, KEY_MESSAGE,
                         unit + " changed since the comparison", KEY_CURRENT, existing.toMap());
@@ -5024,21 +5038,37 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         return isWeb ? CHANNEL_WEB : CHANNEL_CLI;
     }
 
-    private void handleDesignerRemove(MockHttpResponse response, String unit, String target, boolean isWeb)
-            throws IOException {
+    private void handleDesignerRemove(MockHttpRequest request, MockHttpResponse response, String unit,
+            String target, boolean isWeb) throws IOException {
         if (!isValidUnitName(unit)) {
             response.json(400, unitNameInvalid(unit));
             return;
         }
+        var body = readBodyMap(request);
         Map<String, Object> refusal = null;
         UnitPlacingResult removed = null;
         synchronized (this) {
             var existing = designer.findUnit(target, unit);
+            var level = DesignerRegistry.MACHINE.equals(target)
+                    ? WorkflowUnit.LEVEL_MACHINE : WorkflowUnit.LEVEL_PROJECT;
+            var atTarget = existing != null
+                    ? existing.levels().stream().filter(entry -> entry.level().equals(level))
+                    .findFirst().orElse(null)
+                    : null;
             if (existing != null && WorkflowUnit.GROUP_COMPILED_ONLY.equals(existing.group())) {
                 refusal = Map.of(KEY_ERROR, ERR_UNIT_NOT_DESIGNABLE, KEY_MESSAGE,
                         unit + " is compiled only and can never be removed");
+            } else if (existing == null || atTarget == null) {
+                refusal = Map.of(KEY_ERROR, ERR_UNIT_NOT_DESIGNABLE, KEY_MESSAGE,
+                        unit + " has no copy at this level");
             } else {
-                removed = designer.remove(unit, target);
+                var digest = JsonTree.string(body, FIELD_DIGEST);
+                if (digest == null || !digest.equals(atTarget.digest())) {
+                    refusal = Map.of(KEY_ERROR, ERR_CONFLICT, KEY_MESSAGE,
+                            unit + " changed since it was read", KEY_CURRENT, existing.toMap());
+                } else {
+                    removed = designer.remove(unit, target);
+                }
             }
         }
         if (refusal != null) {
@@ -7829,16 +7859,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     published.add(Map.entry(ActivityChangedEvent.EVENT_NAME,
                             planActivityEvent(planId, ACTIVITY_RUNNING, null)));
                 }
-                case ACTION_CANCEL, ACTION_ABANDON -> {
-                    controlPlanStates.put(planId, STATE_ENDED);
-                    controlPlanPausePoints.remove(planId);
-                    controlPlanOverrides.put(planId, STATE_ENDED);
-                    var given = actionRequest.reason();
-                    published.add(Map.entry(EventName.SCOPE_ENDED.wire(),
-                            planCancelled(planId, given == null ? "Cancelled by operator" : given)));
-                    clearHoldsOf(planId).forEach(cleared ->
-                            published.add(Map.entry(HoldChangedEvent.EVENT_CLEARED, cleared)));
-                }
+                case ACTION_CANCEL, ACTION_ABANDON -> endPlanByAction(
+                        planId, actionRequest.reason(), published);
                 default -> {
                     // chat and settings open a dialogue; the state is unchanged
                 }
@@ -8270,7 +8292,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 return;
             }
             var act = resolution.act();
-            if ("cancel_epic".equals(act) && epicRoute && controlEpicStates.containsKey(planId)) {
+            if ((ACTION_CANCEL.equals(act) || "cancel_epic".equals(act))
+                    && epicRoute && controlEpicStates.containsKey(planId)) {
                 // The hold is an epic's: its ending act ends the epic, never a plan of the same id.
                 clearHoldsOf(planId).forEach(cleared -> published.add(
                         () -> broadcastEvent(HoldChangedEvent.EVENT_CLEARED, cleared)));
@@ -8283,7 +8306,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 published.add(() -> broadcastEvent(EventName.SCOPE_ENDED.wire(), ended));
                 result = new HoldResolutionResult(holdId, true, null, planId);
             } else if (isEndingHoldAct(act)) {
-                result = endPlanByHold(planId, holdId, act, resolution.reason(), published);
+                result = endPlanByHold(planId, holdId, hold, act, resolution.reason(), published);
+            } else if (ACTION_REBASELINE.equals(act)) {
+                result = rebaselineProject(planId, holdId, published);
             } else if (releasesHold(hold, act) || observationReleases(planId, holdId, act)) {
                 result = releaseHold(planId, holdId, hold, published);
             } else if (ACTION_OBSERVE_NOW.equals(act)) {
@@ -8299,15 +8324,19 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     /** True for an act that ends the plan the hold stops. */
     private static boolean isEndingHoldAct(String act) {
-        return ACTION_ABORT.equals(act) || "end_plan".equals(act) || "cancel_epic".equals(act);
+        return ACTION_ABORT.equals(act) || "end_plan".equals(act) || "cancel_epic".equals(act)
+                || ACTION_CANCEL.equals(act);
     }
 
     /** True for an act that releases the hold; a retry of an integrity hold only counts an attempt. */
     private static boolean releasesHold(HoldRecord hold, String act) {
-        var released = ACTION_ACCEPT.equals(act) || ACTION_RETRY.equals(act) || "grant".equals(act)
+        var released = ACTION_ACCEPT.equals(act) || "accept".equals(act) || ACTION_REBASELINE.equals(act)
+                || ACTION_RETRY.equals(act) || ACTION_RETRY_NOW.equals(act)
+                || ACTION_RECYCLE_WORKER.equals(act) || "grant".equals(act)
                 || "add_credential".equals(act) || "raise_budget".equals(act)
-                || "give_up_removal".equals(act) || "recycle".equals(act) || ACTION_CANCEL_RUN.equals(act);
-        return released && !("integrity_hold".equals(hold.kind()) && ACTION_RETRY.equals(act));
+                || "give_up_removal".equals(act) || "give_up_landing".equals(act) || "give_up".equals(act)
+                || "recycle".equals(act) || ACTION_CANCEL_RUN.equals(act);
+        return released && !(HOLD_KIND_INTEGRITY.equals(hold.kind()) && ACTION_RETRY.equals(act));
     }
 
     /** True when the act observes an overdue wait whose awaited object the state scripts as changed. */
@@ -8316,18 +8345,63 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /** Ends the plan: clears its holds, then queues the cancellation; called under the control lock. */
-    private HoldResolutionResult endPlanByHold(String planId, String holdId, String act, @Nullable String reason,
-            List<Runnable> published) {
+    private HoldResolutionResult endPlanByHold(String planId, String holdId, HoldRecord hold, String act,
+            @Nullable String reason, List<Runnable> published) {
         clearHoldsOf(planId).forEach(cleared -> published.add(
                 () -> broadcastEvent(HoldChangedEvent.EVENT_CLEARED, cleared)));
         controlPlanStates.put(planId, STATE_ENDED);
         controlPlanPausePoints.remove(planId);
+        var integrity = HOLD_KIND_INTEGRITY.equals(hold.kind()) || ACTION_ABORT.equals(act);
         var endReason = reason;
         if (endReason == null) {
-            endReason = ACTION_ABORT.equals(act) ? "Integrity hold aborted" : "Ended by operator";
+            endReason = integrity ? "Integrity hold aborted" : "Ended by operator";
         }
-        var cancelled = planCancelled(planId, endReason);
-        published.add(() -> broadcastEvent(EventName.SCOPE_ENDED.wire(), cancelled));
+        var ended = planEnded(planId, endReason, integrity ? STATUS_ABORTED : STATUS_CANCELLED);
+        published.add(() -> broadcastEvent(EventName.SCOPE_ENDED.wire(), ended));
+        return new HoldResolutionResult(holdId, true, null, planId);
+    }
+
+    /**
+     * Accepts the project's changed git metadata as baseline: clears the matching metadata holds
+     * of every plan of the same project, resumes each plan only once no hold remains, and leaves
+     * unrelated holds untouched.
+     */
+    private HoldResolutionResult rebaselineProject(String planId, String holdId, List<Runnable> published) {
+        var projects = planProjects();
+        var project = projects.get(planId);
+        var cleared = new ArrayList<HoldRecord>();
+        var iterator = controlHolds.entrySet().iterator();
+        while (iterator.hasNext()) {
+            var entry = iterator.next();
+            var candidate = entry.getValue();
+            var sameProject = planId.equals(candidate.subjectId())
+                    || (project != null && project.equals(projects.get(candidate.subjectId())));
+            if (sameProject && HOLD_KIND_INTEGRITY.equals(candidate.kind())
+                    && "git_metadata_changed".equals(candidate.cause())) {
+                cleared.add(candidate);
+                iterator.remove();
+            }
+        }
+        for (var entry : cleared) {
+            var event = holdEvent(EventName.HOLD_CLEARED, entry);
+            published.add(() -> broadcastEvent(HoldChangedEvent.EVENT_CLEARED, event));
+        }
+        var subjects = new LinkedHashSet<String>();
+        subjects.add(planId);
+        for (var entry : cleared) {
+            subjects.add(entry.subjectId());
+        }
+        for (var subject : subjects) {
+            var stillHeld = controlHolds.values().stream()
+                    .anyMatch(held -> subject.equals(held.subjectId()));
+            if (!stillHeld && "held".equals(controlPlanStates.get(subject))) {
+                controlPlanStates.put(subject, ACTIVITY_RUNNING);
+                planActivities.put(subject, ACTIVITY_RUNNING);
+                controlPlanOverrides.put(subject, ACTIVITY_RUNNING);
+                var event = planActivityEvent(subject, ACTIVITY_RUNNING, null);
+                published.add(() -> broadcastEvent(ActivityChangedEvent.EVENT_NAME, event));
+            }
+        }
         return new HoldResolutionResult(holdId, true, null, planId);
     }
 
@@ -8380,11 +8454,33 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @param reason the operator's reason
      * @return its {@code scope.ended} as it travels through the mock
      */
+    private void endPlanByAction(String planId, @Nullable String given,
+            List<Map.Entry<String, Object>> published) {
+        var integrity = controlHolds.values().stream()
+                .anyMatch(hold -> planId.equals(hold.subjectId())
+                        && HOLD_KIND_INTEGRITY.equals(hold.kind()));
+        controlPlanStates.put(planId, STATE_ENDED);
+        controlPlanPausePoints.remove(planId);
+        controlPlanOverrides.put(planId, STATE_ENDED);
+        var reason = given;
+        if (reason == null) {
+            reason = integrity ? "Integrity hold aborted" : "Cancelled by operator";
+        }
+        published.add(Map.entry(EventName.SCOPE_ENDED.wire(),
+                planEnded(planId, reason, integrity ? STATUS_ABORTED : STATUS_CANCELLED)));
+        clearHoldsOf(planId).forEach(cleared ->
+                published.add(Map.entry(HoldChangedEvent.EVENT_CLEARED, cleared)));
+    }
+
     private static Map<String, Object> planCancelled(String planId, String reason) {
+        return planEnded(planId, reason, STATUS_CANCELLED);
+    }
+
+    private static Map<String, Object> planEnded(String planId, String reason, String outcome) {
         return CatalogueEvents.withOwn(
                 CatalogueEvents.members(KEY_KIND, PlanStartResult.KIND_PLAN, KEY_ID, planId,
-                        "terminal_reason", STATUS_CANCELLED, KEY_REASON, reason),
-                Map.of(KEY_PLAN_ID, planId, CONST_OUTCOME, STATUS_CANCELLED));
+                        "terminal_reason", outcome, KEY_REASON, reason),
+                Map.of(KEY_PLAN_ID, planId, CONST_OUTCOME, outcome));
     }
 
     /**
@@ -9275,12 +9371,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             copy.put("upgrade_withdrawable", true);
         }
         if (lifecycleState == RuntimeLifecycleState.DRAINING) {
-            // The live form names what it still runs: the count is the list's own length, so the
-            // clients never derive a figure the runtime did not send. One read keeps the two in
-            // step when a shrink lands between them.
+            // The live form names what it still runs and what follows the drain: the count is the
+            // list's own length, so the clients never derive a figure the runtime did not send.
             var items = drainRemainingItems.get();
             copy.put("drain_remaining_items", items);
             copy.put("drain_remaining_count", items.size());
+            copy.put(KEY_THEN, drainThen);
         }
         return copy;
     }
@@ -13541,6 +13637,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             drainRemainingItems.set(List.of());
             dropBufferedDrainFrames();
 
+            cleanupDecision = null;
+            cleanupDecisionWho = null;
             keptItems.clear();
             keptProjects.clear();
             keptProjects.put(ITEM_TOKEN_USAGE, CONST_PM_MCP_CORE);
@@ -14959,7 +15057,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             throws IOException {
         var path = request.path();
         var method = request.method();
-        var isStop = "/api/v1/operator/runtime/stop".equals(path) || "/api/v1/runtime/stop".equals(path);
+        var isStop = "/api/v1/operator/runtime/stop".equals(path);
         if (METHOD_POST.equals(method) && isStop) {
             handlePostStopRuntime(request, response, isWeb);
             return true;
@@ -14993,7 +15091,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return true;
         }
         if ("GET".equals(method) && "/api/v1/system/cleanup/kept".equals(path)) {
-            handleGetKeptCleanup(response);
+            handleGetKeptCleanup(request, response);
             return true;
         }
         if ("PUT".equals(method) && "/api/v1/system/cleanup/kept".equals(path)) {
@@ -15009,7 +15107,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             }
             if (sub.endsWith(SEGMENT_REMIND)) {
                 var jobId = sub.substring(0, sub.length() - SEGMENT_REMIND.length());
-                handleRemindCleanupJob(response, jobId);
+                handleRemindCleanupJob(response, jobId, isWeb);
                 return true;
             }
             if (sub.endsWith(SEGMENT_IGNORE)) {
@@ -15216,22 +15314,28 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
         if (stopNowBody != null) {
             // Outside systemLock: the scenario's move takes the engine monitor (see the lock order).
-            followStopNowLink(request);
+            // A restart runs again at once, so the state's stop_now link to a stopped state is not taken.
+            if (!THEN_RESTART.equalsIgnoreCase(stopRequest.then())) {
+                followStopNowLink(request);
+            }
             response.json(200, stopNowBody);
         }
     }
 
     private Map<String, Object> executeStopNow(String thenVal) {
+        var restart = THEN_RESTART.equalsIgnoreCase(thenVal);
         cancelDrainTasks();
         drainGeneration.incrementAndGet();
         drainingBy = null;
         canWithdrawStop = false;
         drainRemainingItems.set(List.of());
-        lifecycleState = RuntimeLifecycleState.STOPPING;
+        lifecycleState = restart ? RuntimeLifecycleState.RUNNING : RuntimeLifecycleState.STOPPING;
         broadcastEvent(EVENT_RUNTIME_STOPPING, Map.of(KEY_THEN, thenVal));
+        var state = restart ? ACTIVITY_RUNNING : LIFECYCLE_STOPPING;
         return Map.of(
-                KEY_STATUS, LIFECYCLE_STOPPING,
-                KEY_STATE, LIFECYCLE_STOPPING,
+                KEY_STATUS, state,
+                KEY_STATE, state,
+                KEY_LIFECYCLE_STATE, state,
                 KEY_THEN, thenVal
         );
     }
@@ -15515,10 +15619,15 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     private void handleGetCleanup(MockHttpResponse response) throws IOException {
         synchronized (systemLock) {
-            if (activeCleanupJob != null && activeCleanupJob.isOpen()) {
-                // The resource carries the durations in force, the kept count and the residue
-                // beside the open job as well (cleanup.adoc#requests).
+            if (activeCleanupJob != null) {
+                // The resource carries the job in each of its four states (its links only while it
+                // is open), beside the durations in force, the kept count and the residue
+                // (cleanup.adoc#requests).
                 var resp = new LinkedHashMap<>(activeCleanupJob.toMap());
+                if (activeCleanupJob.state() != CleanupJobState.OPEN) {
+                    resp.put(KEY_LINKS, Map.of());
+                    resp.put("next_check_at", SWEEP_TOMORROW);
+                }
                 resp.put(KEY_KEPT_COUNT, keptItems.size());
                 resp.put(FIXTURE_DURATIONS, cleanupDurations.get().toMap());
                 resp.put(FIXTURE_RESIDUE, cleanupResidues.stream().map(CleanupResidue::toMap).toList());
@@ -15533,6 +15642,35 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 response.json(200, resp);
             }
         }
+    }
+
+    /**
+     * @param job the job another request decided before the current one
+     * @return the refusal of a decision on a job already decided, naming the decision and who took it
+     */
+    private Map<String, Object> alreadyDecidedCleanup(CleanupJob job) {
+        var decision = alreadyDecidedLink(job);
+        var who = cleanupDecisionWho != null ? cleanupDecisionWho : ACTOR_CONSOLE;
+        var body = new LinkedHashMap<String, Object>();
+        body.put(KEY_ERROR, ApiErrorCode.ACT_NOT_AVAILABLE.wire());
+        body.put(KEY_MESSAGE, "The cleanup job was already decided");
+        body.put(CONST_DECISION, decision);
+        body.put("who", who);
+        body.put(KEY_JOB_ID, job.jobId());
+        return body;
+    }
+
+    private String alreadyDecidedLink(CleanupJob job) {
+        if (cleanupDecision != null) {
+            return cleanupDecision;
+        }
+        if (job.state() == CleanupJobState.POSTPONED) {
+            return LINK_REMIND;
+        }
+        if (job.state() == CleanupJobState.DONE) {
+            return LINK_IGNORE;
+        }
+        return LINK_DELETE;
     }
 
     private void handleDeleteCleanupJob(MockHttpRequest request, MockHttpResponse response, String jobId, boolean isWeb) throws IOException {
@@ -15552,15 +15690,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 response.json(404, Map.of(KEY_ERROR, ERR_SCOPE_NOT_FOUND, KEY_MESSAGE, MESSAGE_CLEANUP_JOB_NOT_FOUND + jobId));
                 return;
             }
-            if (activeCleanupJob.state() == CleanupJobState.DONE) {
-                var done = activeCleanupJob.summary();
-                response.json(200, Map.of(
-                        KEY_STATUS, KEY_DELETED,
-                        KEY_JOB_ID, jobId,
-                        CONST_DECISION, LINK_DELETE,
-                        FIELD_FREED_BYTES, done.freedBytes(),
-                        KEY_KEPT_COUNT, keptItems.size()
-                ));
+            if (activeCleanupJob.state() != CleanupJobState.OPEN) {
+                response.json(409, alreadyDecidedCleanup(activeCleanupJob));
                 return;
             }
 
@@ -15573,13 +15704,15 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             var deletedEpics = adjustedSummary.epicsCount();
             var deletedLogs = adjustedSummary.logsCount();
 
+            cleanupDecision = LINK_DELETE;
+            cleanupDecisionWho = isWeb ? ACTOR_WEB_APP : ACTOR_CONSOLE;
             activeCleanupJob = new CleanupJob(
                     activeCleanupJob.jobId(),
                     CleanupJobState.DONE,
                     activeCleanupJob.dueSince(),
                     adjustedSummary,
                     activeCleanupJob.projectItems(),
-                    activeCleanupJob.links()
+                    Map.of()
             );
 
             broadcastEvent(EVENT_CLEANUP_DECIDED, new CleanupDecidedEvent(jobId, LINK_DELETE, null).toMap());
@@ -15594,6 +15727,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     KEY_STATUS, KEY_DELETED,
                     KEY_JOB_ID, jobId,
                     CONST_DECISION, LINK_DELETE,
+                    "who", cleanupDecisionWho,
                     FIELD_FREED_BYTES, freedBytes,
                     KEY_KEPT_COUNT, keptItems.size()
             ));
@@ -15663,30 +15797,26 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         );
     }
 
-    private void handleRemindCleanupJob(MockHttpResponse response, String jobId) throws IOException {
+    private void handleRemindCleanupJob(MockHttpResponse response, String jobId, boolean isWeb) throws IOException {
         synchronized (systemLock) {
             if (activeCleanupJob == null || !activeCleanupJob.jobId().equals(jobId)) {
                 response.json(404, Map.of(KEY_ERROR, ERR_SCOPE_NOT_FOUND, KEY_MESSAGE, MESSAGE_CLEANUP_JOB_NOT_FOUND + jobId));
                 return;
             }
-            if (activeCleanupJob.state() == CleanupJobState.POSTPONED) {
-                response.json(200, Map.of(
-                        KEY_STATUS, "postponed",
-                        KEY_JOB_ID, jobId,
-                        CONST_DECISION, LINK_REMIND,
-                        KEY_REMIND_AFTER_DAYS, cleanupDurations.get().remindAfterDays(),
-                        "remind_at", CLEANUP_REMIND_AT
-                ));
+            if (activeCleanupJob.state() != CleanupJobState.OPEN) {
+                response.json(409, alreadyDecidedCleanup(activeCleanupJob));
                 return;
             }
 
+            cleanupDecision = LINK_REMIND;
+            cleanupDecisionWho = isWeb ? ACTOR_WEB_APP : ACTOR_CONSOLE;
             activeCleanupJob = new CleanupJob(
                     activeCleanupJob.jobId(),
                     CleanupJobState.POSTPONED,
                     activeCleanupJob.dueSince(),
                     activeCleanupJob.summary(),
                     activeCleanupJob.projectItems(),
-                    activeCleanupJob.links()
+                    Map.of()
             );
 
             broadcastEvent(EVENT_CLEANUP_DECIDED,
@@ -15708,13 +15838,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 response.json(404, Map.of(KEY_ERROR, ERR_SCOPE_NOT_FOUND, KEY_MESSAGE, MESSAGE_CLEANUP_JOB_NOT_FOUND + jobId));
                 return;
             }
-            if (activeCleanupJob.state() == CleanupJobState.DONE) {
-                response.json(200, Map.of(
-                        KEY_STATUS, "done",
-                        KEY_JOB_ID, jobId,
-                        CONST_DECISION, LINK_IGNORE,
-                        KEY_KEPT_COUNT, keptItems.size()
-                ));
+            if (activeCleanupJob.state() != CleanupJobState.OPEN) {
+                response.json(409, alreadyDecidedCleanup(activeCleanupJob));
                 return;
             }
 
@@ -15725,13 +15850,15 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 }
             }
 
+            cleanupDecision = LINK_IGNORE;
+            cleanupDecisionWho = isWeb ? ACTOR_WEB_APP : ACTOR_CONSOLE;
             activeCleanupJob = new CleanupJob(
                     activeCleanupJob.jobId(),
                     CleanupJobState.DONE,
                     activeCleanupJob.dueSince(),
                     activeCleanupJob.summary(),
                     activeCleanupJob.projectItems(),
-                    activeCleanupJob.links()
+                    Map.of()
             );
 
             broadcastEvent(EVENT_CLEANUP_DECIDED, new CleanupDecidedEvent(jobId, LINK_IGNORE, null).toMap());
@@ -15740,6 +15867,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     KEY_STATUS, "done",
                     KEY_JOB_ID, jobId,
                     CONST_DECISION, LINK_IGNORE,
+                    "who", cleanupDecisionWho,
                     KEY_KEPT_COUNT, keptItems.size()
             ));
         }
@@ -15799,40 +15927,100 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         return map;
     }
 
-    private void handleGetKeptCleanup(MockHttpResponse response) throws IOException {
+    private void handleGetKeptCleanup(MockHttpRequest request, MockHttpResponse response) throws IOException {
+        var query = Objects.requireNonNullElse(request.query(), "");
+        var pageParam = queryParam(query, "page");
+        var sizeParam = queryParam(query, "page_size");
         var list = new ArrayList<Map<String, Object>>();
         synchronized (systemLock) {
             for (var k : keptItems) {
                 list.add(keptItemMap(k));
             }
         }
-        response.json(200, list);
+        // A page request carries the page object; a plain read keeps the bare list of the contract's
+        // array (the terminal client reads the whole list).
+        if (pageParam == null) {
+            response.json(200, list);
+            return;
+        }
+        var page = Math.max(1, parsePositive(pageParam, 1));
+        var pageSize = Math.max(1, parsePositive(sizeParam, 2));
+        var fromLong = (long) (page - 1) * pageSize;
+        var from = (int) Math.min(list.size(), fromLong);
+        var to = (int) Math.min(list.size(), fromLong + pageSize);
+        var pageBody = new LinkedHashMap<String, Object>();
+        pageBody.put(KEY_ITEMS, list.subList(from, to));
+        pageBody.put("page", page);
+        pageBody.put("page_size", pageSize);
+        pageBody.put("has_more", to < list.size());
+        pageBody.put("total", list.size());
+        response.json(200, pageBody);
+    }
+
+    private static @Nullable String queryParam(@Nullable String query, String name) {
+        if (query == null) {
+            return null;
+        }
+        for (var part : query.split("&")) {
+            if (part.startsWith(name + "=")) {
+                return part.substring(name.length() + 1);
+            }
+        }
+        return null;
+    }
+
+    private static int parsePositive(@Nullable String value, int fallback) {
+        if (value == null) {
+            return fallback;
+        }
+        try {
+            var parsed = Integer.parseInt(value);
+            return parsed > 0 ? parsed : fallback;
+        }
+        catch (NumberFormatException _) {
+            return fallback;
+        }
     }
 
     private void handlePutKeptCleanup(MockHttpRequest request, MockHttpResponse response) throws IOException {
         List<String> retainedIds = new ArrayList<>();
-        if (request.body().length > 0) {
-            try {
-                var parsed = JsonTree.asObject(JsonTree.parse(request.body()));
-                if (parsed != null && parsed.get("item_ids") instanceof List<?> list) {
-                    for (var obj : list) {
-                        retainedIds.add(String.valueOf(obj));
-                    }
-                }
-            }
-            catch (IOException _) {
-                // A body the parser refuses leaves the defaults in place.
-            }
+        if (request.body().length == 0) {
+            response.json(400, Map.of(KEY_ERROR, ERR_INVALID_ARGUMENTS, KEY_MESSAGE,
+                    "the kept list is the list that stays; item_ids is required"));
+            return;
         }
-        var updatedList = new ArrayList<Map<String, Object>>();
+        Map<String, Object> parsed;
+        try {
+            parsed = JsonTree.asObject(JsonTree.parse(request.body()));
+        }
+        catch (IOException _) {
+            response.json(400, Map.of(KEY_ERROR, ERR_INVALID_ARGUMENTS, KEY_MESSAGE,
+                    "the kept list body is no JSON object"));
+            return;
+        }
+        if (parsed == null || parsed.containsKey("all")) {
+            response.json(400, Map.of(KEY_ERROR, ERR_INVALID_ARGUMENTS, KEY_MESSAGE,
+                    "the kept list is the list that stays; there is no 'all' member"));
+            return;
+        }
+        if (!(parsed.get("item_ids") instanceof List<?> list)) {
+            response.json(400, Map.of(KEY_ERROR, ERR_INVALID_ARGUMENTS, KEY_MESSAGE,
+                    "the kept list is the list that stays; item_ids is required"));
+            return;
+        }
+        for (var obj : list) {
+            retainedIds.add(String.valueOf(obj));
+        }
+        var released = 0;
         synchronized (systemLock) {
+            var before = keptItems.size();
             keptItems.removeIf(item -> !retainedIds.contains(item.id()));
             keptProjects.keySet().removeIf(id -> !retainedIds.contains(id));
-            for (var k : keptItems) {
-                updatedList.add(keptItemMap(k));
-            }
+            released = before - keptItems.size();
         }
-        response.json(200, updatedList);
+        var answer = new LinkedHashMap<String, Object>();
+        answer.put("released_count", released);
+        response.json(200, answer);
     }
 
     /** @return the current runtime lifecycle state */

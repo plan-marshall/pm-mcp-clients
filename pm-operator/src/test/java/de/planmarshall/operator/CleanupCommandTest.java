@@ -165,6 +165,37 @@ class CleanupCommandTest {
     }
 
     @Test
+    @DisplayName("cleanup shows a postponed and a deleting job read-only instead of nothing is due")
+    void cleanupShowsPostponedAndDeletingJobReadOnly() throws Exception {
+        PmOperatorTest.writeLiveRecord(fixture);
+        var answers = new ArrayDeque<String>();
+        for (var state : List.of(CleanupJobState.POSTPONED, CleanupJobState.DELETING)) {
+            var body = new LinkedHashMap<>(sampleJob().toMap());
+            body.put("state", state.value());
+            body.put("next_check_at", "tomorrow 03:00");
+            answers.add(JsonTree.write(body));
+        }
+        fixture.start((request, response) -> {
+            if ("/api/v1/system/cleanup".equals(request.target()) && !answers.isEmpty()) {
+                response.json(200, answers.removeFirst());
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        for (var state : List.of(CleanupJobState.POSTPONED, CleanupJobState.DELETING)) {
+            out.getBuffer().setLength(0);
+            int code = execute("cleanup");
+            var output = out.toString();
+            assertAll(
+                                () -> assertEquals(0, code, output),
+                                () -> assertTrue(output.contains("Cleanup cln-0007"), output),
+                                () -> assertTrue(output.contains("fix-relay"), output),
+                                () -> assertFalse(output.contains("Nothing is due"), state + ": " + output));
+        }
+    }
+
+    @Test
     @DisplayName("the open job's footer names the runtime's durations and leaves out a sweep it does not name")
     void cleanupOpenJobFooterFollowsTheRuntime() throws Exception {
         PmOperatorTest.writeLiveRecord(fixture);

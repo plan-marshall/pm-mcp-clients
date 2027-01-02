@@ -2712,7 +2712,7 @@
                   "subject_id": "relay-cursor-order",
                   "subject_kind": "plan",
                   "kind": "integrity_hold",
-                  "cause": "the plan's store file references.json changed outside the runtime",
+                  "cause": "store_tampered",
                   "attempts": 0,
                   "file_path": "references.json",
                   "recorded_size": 4812,
@@ -2720,9 +2720,8 @@
                   "current_size": 5034,
                   "current_digest": "b70d41aa9a44",
                   "acts": [
-                    "retry",
-                    "accept",
-                    "abort"
+                    "accept-edit",
+                    "cancel"
                   ]
                 },
                 {
@@ -2730,12 +2729,12 @@
                   "subject_id": "relay-docs",
                   "subject_kind": "plan",
                   "kind": "held",
-                  "cause": "waits: overlap with relay-auth-v2 (2 files)",
+                  "cause": "lost",
                   "attempts": 1,
                   "last_tried_at": "2026-10-16T10:14:00Z",
                   "acts": [
                     "retry",
-                    "end_plan"
+                    "cancel"
                   ]
                 }
               ],
@@ -9489,7 +9488,7 @@
                   "subject_id": "relay-cursor-order",
                   "subject_kind": "plan",
                   "kind": "integrity_hold",
-                  "cause": "the plan's store file references.json changed outside the runtime",
+                  "cause": "store_tampered",
                   "attempts": 0,
                   "file_path": "references.json",
                   "recorded_size": 4812,
@@ -9497,9 +9496,8 @@
                   "current_size": 5034,
                   "current_digest": "b70d41aa9a44",
                   "acts": [
-                    "retry",
-                    "accept",
-                    "abort"
+                    "accept-edit",
+                    "cancel"
                   ]
                 },
                 {
@@ -9507,12 +9505,12 @@
                   "subject_id": "relay-docs",
                   "subject_kind": "plan",
                   "kind": "held",
-                  "cause": "waits: overlap with relay-auth-v2 (2 files)",
+                  "cause": "lost",
                   "attempts": 1,
                   "last_tried_at": "2026-10-16T10:14:00Z",
                   "acts": [
                     "retry",
-                    "end_plan"
+                    "cancel"
                   ]
                 },
                 {
@@ -9520,11 +9518,12 @@
                   "subject_id": "fix-relay",
                   "subject_kind": "plan",
                   "kind": "stalled",
-                  "cause": "no progress for twenty minutes",
+                  "cause": "no_progress",
                   "attempts": 0,
                   "acts": [
-                    "retry",
-                    "end_plan"
+                    "retry_now",
+                    "recycle_worker",
+                    "cancel"
                   ]
                 },
                 {
@@ -9532,12 +9531,12 @@
                   "subject_id": "fix-relay",
                   "subject_kind": "plan",
                   "kind": "condition",
-                  "cause": "waits for the base branch to carry the relay fix",
+                  "cause": "precondition_unmet",
                   "attempts": 2,
                   "last_tried_at": "2026-10-16T09:14:00Z",
                   "acts": [
                     "retry",
-                    "end_plan"
+                    "cancel"
                   ]
                 },
                 {
@@ -9545,12 +9544,12 @@
                   "subject_id": "fix-relay",
                   "subject_kind": "plan",
                   "kind": "landing_failed",
-                  "cause": "the landing failed: checks_fail",
+                  "cause": "refused_merge",
                   "attempts": 1,
                   "pull_request_url": "https://github.com/plan-marshall/pm-mcp-clients/pull/214",
                   "acts": [
                     "retry",
-                    "end_plan"
+                    "cancel"
                   ]
                 }
               ]
@@ -9858,7 +9857,7 @@
                   "subject_id": "relay-cursor-order",
                   "subject_kind": "plan",
                   "kind": "integrity_hold",
-                  "cause": "the plan's store file references.json changed outside the runtime",
+                  "cause": "store_tampered",
                   "attempts": 0,
                   "file_path": "references.json",
                   "recorded_size": 4812,
@@ -9866,9 +9865,8 @@
                   "current_size": 5034,
                   "current_digest": "b70d41aa9a44",
                   "acts": [
-                    "retry",
-                    "accept",
-                    "abort"
+                    "accept-edit",
+                    "cancel"
                   ]
                 },
                 {
@@ -9876,12 +9874,12 @@
                   "subject_id": "relay-docs",
                   "subject_kind": "plan",
                   "kind": "held",
-                  "cause": "waits: overlap with relay-auth-v2 (2 files)",
+                  "cause": "lost",
                   "attempts": 1,
                   "last_tried_at": "2026-10-16T10:14:00Z",
                   "acts": [
                     "retry",
-                    "end_plan"
+                    "cancel"
                   ]
                 },
                 {
@@ -9889,7 +9887,7 @@
                   "subject_id": "fix-relay",
                   "subject_kind": "plan",
                   "kind": "overdue",
-                  "cause": "the checks of #214 have not changed for 47 min",
+                  "cause": "no_change",
                   "attempts": 0,
                   "since": "2026-10-16T14:49:00Z",
                   "awaited": {
@@ -9902,7 +9900,7 @@
                   "acts": [
                     "observe_now",
                     "cancel_run",
-                    "end_plan"
+                    "cancel"
                   ],
                   "pull_request_url": "https://github.com/plan-marshall/pm-mcp-clients/pull/214"
                 }
@@ -9933,7 +9931,7 @@
                   "subject_id": "relay-cursor-order",
                   "subject_kind": "plan",
                   "kind": "integrity_hold",
-                  "cause": "the plan's store file references.json changed outside the runtime",
+                  "cause": "store_tampered",
                   "attempts": 0,
                   "file_path": "references.json",
                   "recorded_size": 4812,
@@ -9941,9 +9939,8 @@
                   "current_size": 5034,
                   "current_digest": "b70d41aa9a44",
                   "acts": [
-                    "retry",
-                    "accept",
-                    "abort"
+                    "accept-edit",
+                    "cancel"
                   ]
                 },
                 {
@@ -9951,12 +9948,12 @@
                   "subject_id": "relay-docs",
                   "subject_kind": "plan",
                   "kind": "held",
-                  "cause": "waits: overlap with relay-auth-v2 (2 files)",
+                  "cause": "lost",
                   "attempts": 1,
                   "last_tried_at": "2026-10-16T10:14:00Z",
                   "acts": [
                     "retry",
-                    "end_plan"
+                    "cancel"
                   ]
                 },
                 {
@@ -9964,7 +9961,7 @@
                   "subject_id": "fix-relay",
                   "subject_kind": "plan",
                   "kind": "overdue",
-                  "cause": "the checks of #214 have not changed for 47 min",
+                  "cause": "no_change",
                   "attempts": 0,
                   "since": "2026-10-16T14:49:00Z",
                   "awaited": {
@@ -9977,7 +9974,7 @@
                   "acts": [
                     "observe_now",
                     "cancel_run",
-                    "end_plan"
+                    "cancel"
                   ],
                   "pull_request_url": "https://github.com/plan-marshall/pm-mcp-clients/pull/214"
                 }

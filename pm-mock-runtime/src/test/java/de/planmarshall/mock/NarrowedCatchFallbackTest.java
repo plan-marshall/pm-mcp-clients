@@ -170,17 +170,21 @@ class NarrowedCatchFallbackTest {
     }
 
     @Test
-    @DisplayName("a malformed kept-cleanup body keeps nothing and answers 200")
-    void keptCleanupMalformedBodyKeepsNothing() throws Exception {
+    @DisplayName("a malformed kept-cleanup body is refused invalid_arguments and keeps the list")
+    void keptCleanupMalformedBodyKeepsTheList() throws Exception {
         try (var runtime = MockRuntime.start(StandardScenarios.SYSTEM)) {
             var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
 
             var response = client.send(HttpRequest.json("PUT", "/api/v1/system/cleanup/kept", malformedObject())
-                    .withHeader("Authorization", "Bearer " + runtime.token()));
+                    .withHeader("Authorization", auth));
 
-            assertEquals(200, response.status());
-            assertNotNull(JsonTree.asArray(JsonTree.parse(response.bodyText())),
-                    "the answer is the kept list, empty for a refused body");
+            assertEquals(400, response.status());
+            assertEquals("invalid_arguments",
+                    JsonTree.string(JsonTree.asObject(JsonTree.parse(response.bodyText())), "error"));
+            var kept = JsonTree.asArray(JsonTree.parse(client.send(
+                    HttpRequest.get("/api/v1/system/cleanup/kept").withHeader("Authorization", auth)).bodyText()));
+            assertEquals(4, kept.size(), "a refused body changes no kept item");
         }
     }
 }

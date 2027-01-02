@@ -227,6 +227,24 @@ describe('the figures of the system view', () => {
       expect(within(region).getByRole('button', { name: 'Review…' })).toBeInTheDocument();
       expect(region).not.toHaveTextContent('nothing due');
     });
+
+    it('starts the cleanup line with the first kind due, without a leading separator', async () => {
+      const snapshot = snapshotOf();
+      await show({
+        ...snapshot,
+        cleanup: {
+          ...snapshot.cleanup,
+          plans_count: 0,
+          epics_count: 2,
+          logs_count: 0,
+          freed_bytes: 2097152,
+        },
+      });
+
+      const region = screen.getByRole('region', { name: 'Cleanup' });
+      expect(region).toHaveTextContent('due: 2 epics · frees 2 MB');
+      expect(region).not.toHaveTextContent('· 2 epics');
+    });
   });
 
   describe('together or per project (WR2-239)', () => {

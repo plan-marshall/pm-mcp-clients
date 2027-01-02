@@ -182,6 +182,8 @@ export interface RuntimeState {
      * manager's): the status says it to a page that got no event, the event to one that did.
      */
     canWithdraw?: boolean;
+    /** What follows the drain: `exit` or `restart`, from the event or the status. */
+    after?: 'exit' | 'restart';
   } | null;
   /**
    * Whether the last drain ended because its stop was withdrawn: the frame says so where the line
@@ -1120,10 +1122,13 @@ export function replaceAddress(address: Address): void {
 
 /**
  * @param status the status the runtime reports
+ * @param previousDrainInfo what the store held of the drain, whose `then` stays where the status
+ *   names none
  * @returns the lifecycle fields the store keeps, so every read of them agrees
  */
 export function lifecycleFieldsOf(
   status: StatusResponse,
+  previousDrainInfo?: RuntimeState['drainInfo'],
 ): Pick<RuntimeState, 'isDraining' | 'drainInfo' | 'isStopped'> &
   Partial<Pick<RuntimeState, 'stopWithdrawn'>> {
   // The daemon's own status resource writes the lifecycle under `state`; the mock and the tests
@@ -1131,6 +1136,8 @@ export function lifecycleFieldsOf(
   const lifecycle = status.state ?? status.lifecycle_state;
   const draining = lifecycle === 'draining';
   const stopped = lifecycle === 'stopped';
+  const after =
+    status.then === 'restart' || status.then === 'exit' ? status.then : previousDrainInfo?.after;
   return {
     isDraining: draining,
     drainInfo: draining
@@ -1139,6 +1146,7 @@ export function lifecycleFieldsOf(
           ...((status.drain_withdrawable ?? status.can_withdraw) === false
             ? { canWithdraw: false }
             : {}),
+          ...(after ? { after } : {}),
         }
       : null,
     isStopped: stopped,
@@ -1375,7 +1383,7 @@ export async function initRuntime(keepLive = false): Promise<void> {
       ...route,
       currentState,
       activeStep: stepOfState(currentState?.state),
-      ...lifecycleFieldsOf(status),
+      ...lifecycleFieldsOf(status, s.drainInfo),
       isOffline: false,
       isRevoked: false,
       statusOwed: false,
@@ -2094,7 +2102,7 @@ export function followOwnStop(
       isDraining: true,
       isStopped: false,
       stopWithdrawn: false,
-      drainInfo: { ...s.drainInfo, askedBy: 'operator' },
+      drainInfo: { ...s.drainInfo, askedBy: 'operator', after: then },
     }));
   }
   if (get(runtimeStore).isDraining) void readWhatTheDrainWaitsFor(epoch);
@@ -2104,9 +2112,10 @@ export function followOwnStop(
 function handleLifecycleEvent(event: string, data: unknown): void {
   const epoch = advanceLifecycleEpoch();
   if (event === 'runtime.draining') {
-    const { asked_by, withdrawable } = (data ?? {}) as {
+    const { asked_by, withdrawable, then } = (data ?? {}) as {
       asked_by?: string;
       withdrawable?: boolean;
+      then?: string;
     };
     const askedBy = DRAIN_ASKERS.find((asker) => asker === asked_by);
     runtimeStore.update((s) => ({
@@ -2118,6 +2127,7 @@ function handleLifecycleEvent(event: string, data: unknown): void {
         ...s.drainInfo,
         askedBy,
         canWithdraw: withdrawable === false ? false : undefined,
+        ...(then === 'restart' || then === 'exit' ? { after: then } : {}),
       },
     }));
     void readWhatTheDrainWaitsFor(epoch);
@@ -2520,7 +2530,7 @@ export async function pairBrowser(code: string): Promise<void> {
     startProjectId: requested?.projectId ?? null,
     startEntryId: requested?.entryId ?? null,
     // A browser that pairs during a drain shows the banner at once, not after the next event.
-    ...lifecycleFieldsOf(status),
+    ...lifecycleFieldsOf(status, s.drainInfo),
     isOffline: false,
   }));
   subscribeToEvents();
