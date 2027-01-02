@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-UI3-40",
+  "slug": "no-way-out-loses-typed-text",
+  "workstream": "WS-05",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "ui3-40-no-way-out-loses-typed-text",
+  "pr": "#1101",
+  "landing": "landings/PLAN-UI3-40.md",
+  "seq": 41
+}

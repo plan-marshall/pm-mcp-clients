@@ -8,7 +8,7 @@ workstream: WS-06
 
 ## Objective
 
-The entry explains its choices, the status block leaves out what is unknown, `--no-input` and `q` do what they say while the server works, and a refusal keeps the runtime's reason. Cut out of PLAN-UI3-18 on 2026-12-30. Since 2026-12-31 also what PLAN-UI3-15 left: the web verbs, `status`, and the ids the help promises.
+The entry explains its choices, the status block leaves out what is unknown, `--no-input` and `q` do what they say while the server works, and a refusal keeps the runtime's reason. Cut out of PLAN-UI3-18 on 2026-12-30. Since 2026-12-31 also what PLAN-UI3-15 left: the web verbs, `status`, and the ids the help promises. Since 2027-01-02 what PLAN-UI3-38 left (deliverable 3); the recording limit, its third until then, went to PLAN-UI3-33, so that this plan need not wait for PLAN-UI3-29.
 
 ## Deliverables
 
@@ -51,11 +51,17 @@ The entry explains its choices, the status block leaves out what is unknown, `--
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
    - Persona: plan-marshall:persona-implementer
    - Done when: each blocker, major and minor finding with a visible or reachable effect has a test that fails before its repair and passes after it; one of pure form is repaired where the plan changes the file; each one not repaired stands in the landing with its reason (evidence order: `test-first`).
-3. **The recording limit of the local speech model on the check line**
-   - What: Task 2 of `doc/plans/voice-local-limit.adoc`, the terminal's part: `onboarding-steps-4-7.adoc#speech`, with the text `onboard.roles.speech.limit`, which exists. The record and the mock's two models come from PLAN-UI3-29 (its deliverable 6).
+3. **What PLAN-UI3-38 left in setup and settings** (`landings/PLAN-UI3-38.md`, read at `65bc43d16`, not run)
+   - What:
+     - (major) `config consents` and then `?5` prints a consent as one paragraph without a break: `StartPrompt.java:323` sends a text of several lines through `TerminalSanitizer.sanitizeLine`, which turns each end of a line into a space. Each script stands on a line of its own with its command and its digest (`08-transcripts-later.adoc`), and each line is sanitized for itself. `SettingsAnswersTest:117` asks for the words only and passes.
+     - (minor) What the person chose is lost or told wrong: roles given with `config roles --set` are dropped when a role is open and the way leads over `speech` (`AspectRunSource.java:389`); `--reset` of a role still shows its departure as proposed (`RolesReview.java:90`, `StateDialogue.addRole`); `--set` without an effort sends `effort: ""` (`OfferedValues.java:132`), and values the state marks `available: false` are sent too (`:110`, `:284`); after `step_out` the line says "No setting changed." although a token was stored or a consent remembered (`AspectRunSource.java:278`).
+     - (minor) At the prompt that asks for a token first, `q` and `?` are taken as the token (`StateDialogue.askTokenFirst`). Both work there as in every prompt; a token of one character is none.
+     - (minor) Commands that do not work are printed: the one that goes on with `project setup --entry -- <entry> <step>` lacks `--entry --` (`ProjectSetupChange.java:139`); the help says "Setup step name or number", a number is refused, and the refusal comes only after the operator's check (`ProjectCommand.java:527`); `config set web.lan_port`, our own advice, is refused by the mock, whose values name no `web.*` (`ConfigCommand.java:1144`); `--no-input` at the credentials names the field and not `credentials set` (`ChoicePrompt.java:1130`). `project.kit` and `project.models` have neither title nor explanation (`projects.*.properties`).
+     - (minor) `printNotOffered` ignores a secret that is asked for (`StateDialogue.java:1546`; no state of the mock reaches it). `OnboardingDialogueIT.java:150` does not look at the token that was sent. `SetupScreensTest:75` checks fewer wire names than PLAN-UI3-38 asked. `SetupAndSettingsWalkTest.saysThatNothingChanged` failed once under load in the gate of PLAN-UI3-37 and passed alone: find what it waits for. `language --model es-419` records nothing on the mock.
+     - (minor, CC-129, from PLAN-UI3-32) The dialogues count characters where the views count cells (`ChoicePrompt.java:685-821`, `StateDialogue.java:1280`): they take the width `TuiLayout` computes.
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
    - Persona: plan-marshall:persona-implementer
-   - Done when: against the slow model of the mock the check line names the longest recording in time, in both languages; the fast model shows none (evidence order: `test-first`).
+   - Done when: a test reads the explanation of a consent with two scripts line by line, at 80 columns and in both languages, and a control character in a script does not reach the screen; each value given with `--set` is in the request, or is refused with its reason; no command these screens print is refused by the mock; each other point has a test that fails at `65bc43d16`, or a line in the landing that says why none can (evidence order: `test-first`).
 
 4. **The web verbs say what the runtime did** (left by PLAN-UI3-15, `landings/PLAN-UI3-15.md`, read at `a32afaee2`)
    - What:
@@ -93,7 +99,7 @@ The entry explains its choices, the status block leaves out what is unknown, `--
 
 - **Runner (the operator, 2027-01-01):** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
   - **The browser suite.** Where `pm-web-app` or `pm-web-e2e` changed, `verify -Pe2e -pl pm-web-e2e -am` is a gate too, with the ports of this spec as goals (`-Dpm.mock.webPort=… -Dpm.web.port=…`): the build server drops environment variables.
-- **At most 90 changed files** in a pull request; the estimate is 75, one pull request. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 85, one pull request. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -109,8 +115,11 @@ The entry explains its choices, the status block leaves out what is unknown, `--
 - OBSERVED: each finding was seen on a screen by the review of 2026-12-26 — read in `findings.md` of the review (deliverable 1)
 - HYPOTHESIS: the cause and the files of each finding — read by sub-agents at `a279b859f`, not run; confirm at the lines in `located/` (verify-at-outline)
 - HYPOTHESIS: the findings of the code audit — read at `fbf90c2ef`, not run; confirm at the lines each finding names (verify-at-outline)
+- OBSERVED: the major of deliverable 3 and its points on `--set`, `--reset`, `step_out`, the token's prompt and `--entry` — read again by the orchestrator at `65bc43d16`, not run; the rest by sub-agents only
+  - verdict: corroborated | checked_at: 65bc43d16 | by: ui-improvements-3/cleanup | rescoped: n/a | evidence: StartPrompt.java:323; AspectRunSource.java:278,389; RolesReview.java:90; ProjectSetupChange.java:139
 - OBSERVED: the majors of deliverables 4 to 6, read again by the orchestrator at `a32afaee2`, not run; their minors were read by sub-agents only
-- HYPOTHESIS: the pull request stays at about 75 files — confirm by counting at the setup (verify-at-outline)
+  - verdict: corroborated | checked_at: 65bc43d16 | by: ui-improvements-3/cleanup | rescoped: n/a | evidence: WebCommand.java:926 and EntryFlow.java:813 still send lan; PrintedLines.optionsEnd unchanged; PrintedWatch.java:44 still follows system.metrics
+- HYPOTHESIS: the pull request stays at about 85 files — confirm by counting at the setup (verify-at-outline)
 
 ## Expected Surface
 
@@ -170,11 +179,21 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `pm-mock-runtime/src/main/java/de/planmarshall/mock/runtime/MockRuntimeEngine.java`
 - HYPOTHESIS: `doc/design/terminal-client/01-commands.adoc`
 - HYPOTHESIS: `doc/design/terminal-client/15-overview.adoc`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/StartPrompt.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/dialogue/RolesReview.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/dialogue/OfferedValues.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/ProjectSetupChange.java`
+- HYPOTHESIS: `pm-operator/src/test/java/de/planmarshall/operator/SettingsAnswersTest.java`
+- HYPOTHESIS: `pm-operator/src/test/java/de/planmarshall/operator/SetupAndSettingsWalkTest.java`
+- HYPOTHESIS: `pm-operator/src/test/java/de/planmarshall/operator/dialogue/SetupScreensTest.java`
+- HYPOTHESIS: `pm-operator/src/test/java/de/planmarshall/operator/transcript/OnboardingDialogueIT.java`
+- HYPOTHESIS: `pm-api/src/main/resources/messages/projects.en.properties`
+- HYPOTHESIS: `pm-api/src/main/resources/messages/projects.de.properties`
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-UI3-18, PLAN-UI3-29, PLAN-UI3-38
-- PLAN-UI3-29 brings the record and the mock of the recording limit (its deliverable 6). PLAN-UI3-18 changes the same dialogue first; PLAN-UI3-19 and PLAN-UI3-21 follow this plan.
+- Depends on: PLAN-UI3-18, PLAN-UI3-38
+- Both changed the same dialogue first; PLAN-UI3-19 and PLAN-UI3-21 follow this plan.
 
 ## Hand-Off Command
 
