@@ -696,12 +696,12 @@ public final class OverviewFullScreenApp {
             if (response.status() == 200) {
                 var first = parsed(response, NeedsOperatorPage::fromJson);
                 var items = new ArrayList<>(first.items());
-                var failed = readOlderPages(runtime, first, items);
-                if (failed != null) {
+                var older = readOlderPages(runtime, first, items);
+                if (older.refusal() != null) {
                     keepUnreadNeeds(first, items);
                 }
-                cachedNeedsOperator.set(new NeedsOperatorPage(1, 1, false, failed != null, first.total(), items));
-                refuseNeeds(failed);
+                cachedNeedsOperator.set(new NeedsOperatorPage(1, 1, false, !older.whole(), first.total(), items));
+                refuseNeeds(older.refusal());
                 return;
             }
             keepNeeds(LoadRefusal.of(locale, response, NEEDS_LEVEL));
@@ -720,15 +720,24 @@ public final class OverviewFullScreenApp {
     }
 
     /**
+     * How the reading of the later pages of the needs list ended.
+     *
+     * @param refusal the refusal of a later page the runtime failed to serve, or {@code null}
+     * @param whole   whether the last page was read and the list did not change between the first page and it
+     */
+    private record OlderNeeds(@Nullable LoadRefusal refusal, boolean whole) {
+    }
+
+    /**
      * Reads the pages after the first: the heading of the band counts every need, so each of them has to be
      * reached. A later page that is gone ends the reading and leaves what was read.
      *
      * @param runtime the runtime client
      * @param first   the first page
      * @param items   the needs of the first page, to which those of the later pages are added
-     * @return the refusal of a later page the runtime failed to serve, or {@code null}
+     * @return how the reading ended
      */
-    private @Nullable LoadRefusal readOlderPages(RuntimeClient runtime, NeedsOperatorPage first,
+    private OlderNeeds readOlderPages(RuntimeClient runtime, NeedsOperatorPage first,
                         List<NeedsOperatorItem> items) {
         @Nullable NeedsOperatorPage page = first;
         int number = 1;
@@ -737,19 +746,19 @@ public final class OverviewFullScreenApp {
             try {
                 var response = read(runtime, HttpRequest.get(MachineApiPaths.NEEDS_OPERATOR + "?page=" + number));
                 if (response.status() >= SERVER_ERROR) {
-                    return LoadRefusal.of(locale, response, NEEDS_LEVEL);
+                    return new OlderNeeds(LoadRefusal.of(locale, response, NEEDS_LEVEL), false);
                 }
                 page = response.status() == 200 ? parsed(response, NeedsOperatorPage::fromJson) : null;
             } catch (UnreadableAnswerException | IllegalArgumentException _) {
-                return LoadRefusal.unreadable(locale, NEEDS_LEVEL);
+                return new OlderNeeds(LoadRefusal.unreadable(locale, NEEDS_LEVEL), false);
             } catch (IOException _) {
-                return LoadRefusal.unreachable(locale, NEEDS_LEVEL);
+                return new OlderNeeds(LoadRefusal.unreachable(locale, NEEDS_LEVEL), false);
             }
             if (page != null) {
                 items.addAll(page.items());
             }
         }
-        return null;
+        return new OlderNeeds(null, page != null && !page.hasOlder() && page.total() == first.total());
     }
 
     /**

@@ -450,7 +450,8 @@ class OverviewKeysTest {
     private void serveTwoPagesOfNeeds() {
         bodyOf.put("/api/v1/machine/needs-operator", needs(decision("Q-1")).replace("\"total_pages\":1", "\"total_pages\":2")
                             .replace("\"has_older\":false", "\"has_older\":true").replace("\"total\":1", "\"total\":2"));
-        bodyOf.put("/api/v1/machine/needs-operator?page=2", needs(decision("Q-2")).replace("\"page\":1", "\"page\":2"));
+        bodyOf.put("/api/v1/machine/needs-operator?page=2", needs(decision("Q-2")).replace("\"page\":1", "\"page\":2")
+                            .replace("\"total\":1", "\"total\":2"));
     }
 
     @ParameterizedTest(name = "{0} fails")
@@ -470,6 +471,21 @@ class OverviewKeysTest {
         assertAll(
                             () -> assertEquals(List.of("answer Q-1"), whole),
                             () -> assertEquals(List.of("answer fix-relay/Q-1"), headCommands()));
+    }
+
+    @ParameterizedTest(name = "the last page read says that there are more: {0}")
+    @ValueSource(booleans = {true, false})
+    @DisplayName("a needs list that grew while it was read does not make a question's id unique")
+    void grownNeedsProveNoUniqueId(boolean more) throws Exception {
+        serveTwoPagesOfNeeds();
+        bodyOf.computeIfPresent("/api/v1/machine/needs-operator?page=2", (_, body) -> body.replace("\"total\":2", "\"total\":3")
+                            .replace("\"has_older\":false", "\"has_older\":" + more));
+        bodyOf.put("/api/v1/plans/" + PLAN + "/process", process(PLAN).replace("\"phase_state\":\"running\"",
+                            "\"phase_state\":\"waiting_for_you\""));
+
+        open(120, 30, "en_US.UTF-8", OverviewFullScreenApp.InitialSelection.plan(PLAN));
+
+        assertEquals(List.of("answer fix-relay/Q-1"), headCommands());
     }
 
     private List<String> headCommands() {

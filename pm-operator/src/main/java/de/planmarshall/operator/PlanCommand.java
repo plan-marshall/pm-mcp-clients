@@ -393,6 +393,7 @@ public final class PlanCommand implements Callable<Integer> {
     /** All that needs the operator, as far as the pages can be read, with the number the runtime counts. */
     private static @Nullable NeedsOperatorPage needs(RuntimeClient runtime) {
         NeedsOperatorPage read = null;
+        boolean changed = false;
         try {
             for (int number = 1; ; number++) {
                 var path = number == 1 ? MachineApiPaths.NEEDS_OPERATOR : MachineApiPaths.NEEDS_OPERATOR + "?page=" + number;
@@ -403,7 +404,9 @@ public final class PlanCommand implements Callable<Integer> {
                 var page = NeedsOperatorPage.fromJson(response.bodyText());
                 var items = new ArrayList<NeedsOperatorItem>(read == null ? List.of() : read.items());
                 items.addAll(page.items());
-                read = new NeedsOperatorPage(1, page.totalPages(), false, page.hasOlder(), page.total(), items);
+                // Where the list changed between two pages, an item may stand on none of those that were read.
+                changed = changed || read != null && read.total() != page.total();
+                read = new NeedsOperatorPage(1, page.totalPages(), false, page.hasOlder() || changed, page.total(), items);
                 if (!page.hasOlder() || page.items().isEmpty() || number >= page.totalPages()) {
                     return read;
                 }
