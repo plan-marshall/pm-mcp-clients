@@ -765,6 +765,8 @@
   });
 
   let loadGeneration = 0;
+  /** The newest started hold read; only that read may commit hold data. */
+  let holdReadSeq = 0;
   /** Whether a read of the panel's state is running, so a retry cannot start a second one. */
   let loadPending = $state(false);
 
@@ -798,9 +800,11 @@
           archiveCheckFailed = true;
         }
       } else {
+        const holdSeq = ++holdReadSeq;
         try {
           const nextHolds = await apiClient.getPlanHolds(subjectId);
           if (!current()) return;
+          if (holdSeq !== holdReadSeq) return;
           holds = nextHolds;
           if (holdReadFailure && failure === holdReadFailure) {
             setFailure('');
@@ -813,7 +817,7 @@
             else activeHold = null;
           }
         } catch (err: unknown) {
-          if (!current()) return;
+          if (!current() || holdSeq !== holdReadSeq) return;
           // A failed read keeps the last shown holds and an open confirmation, and says so.
           const message = $t('control.hold.read_failed', { reason: reasonOf(err) });
           holdReadFailure = message;
@@ -1217,10 +1221,10 @@
         // A newer panel read started while this read ran owns the list: read again until no newer
         // read overtook this one, so an older response never restores a cleared hold.
         while (nextHolds === null) {
-          const generation = loadGeneration;
+          const holdSeq = ++holdReadSeq;
           const answer = await apiClient.getPlanHolds(subjectId);
           if (request !== holdRequest || !ownsSubject(subject)) return;
-          if (loadGeneration === generation) nextHolds = answer;
+          if (holdReadSeq === holdSeq) nextHolds = answer;
         }
         holds = nextHolds;
       } catch (err: unknown) {

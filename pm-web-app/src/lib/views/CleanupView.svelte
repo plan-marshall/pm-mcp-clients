@@ -205,7 +205,8 @@
    * @param kind the kind of the item, a plan or an epic
    * @param id its id
    */
-  function openPreview(kind: string, id: string): void {
+  function openPreview(kind: string, id: string, projectId: string): void {
+    openedProject = { key: `${kind}:${id}`, projectId };
     const open = { kind, id } as NonNullable<Address['open']>;
     const intent = previewItem || previewKept ? 'replace' : 'push';
     runtimeStore.update((s) => ({ ...s, openObject: open }));
@@ -229,6 +230,7 @@
 
   /** Takes the open item out of the store and the address without moving the history. */
   function dropOpened(): void {
+    openedProject = null;
     runtimeStore.update((s) => ({ ...s, openObject: null }));
     writeAddress({ route: 'cleanup' }, 'replace');
   }
@@ -476,18 +478,57 @@
    */
   let isNothingChecked = $derived(allItems.length > 0 && uncheckedItems.length === allItems.length);
 
+  /** The project of the item the operator opened, paired with its open key. */
+  let openedProject = $state.raw<{ key: string; projectId: string } | null>(null);
+
+  /**
+   * @param open the item the address names
+   * @returns its project id, or `null` where the opened identity cannot be resolved
+   */
+  function openedProjectOf(open: { kind: string; id: string }): string | null {
+    const key = `${open.kind}:${open.id}`;
+    if (openedProject?.key === key) return openedProject.projectId;
+    const projects = new Set<string>();
+    for (const project of job?.projects ?? []) {
+      for (const item of project.items) {
+        if (item.kind === open.kind && item.id === open.id) projects.add(project.project_id);
+      }
+    }
+    for (const kept of keptItems) {
+      if (kept.kind === open.kind && kept.item_id === open.id) projects.add(kept.project_id ?? '');
+    }
+    const [only] = projects;
+    return projects.size === 1 && only !== undefined ? only : null;
+  }
+
   /** The item the address opens beside the job (`?open={kind}:{id}`), where the job holds it. */
   let previewItem = $derived.by<CleanupItemEntry | null>(() => {
     const open = $runtimeStore.openObject;
     if (!open || jobState === 'done') return null;
-    return allItems.find((item) => item.kind === open.kind && item.id === open.id) ?? null;
+    const projectId = openedProjectOf(open);
+    if (projectId === null) return null;
+    return (
+      allItems.find(
+        (item) =>
+          item.kind === open.kind && item.id === open.id && projectIdOfItem(item) === projectId,
+      ) ?? null
+    );
   });
 
   /** The kept item the address opens; an item of the job comes first. */
   let previewKept = $derived.by<CleanupKeptItem | null>(() => {
     const open = $runtimeStore.openObject;
     if (!open || previewItem) return null;
-    return keptItems.find((kept) => kept.kind === open.kind && kept.item_id === open.id) ?? null;
+    const projectId = openedProjectOf(open);
+    if (projectId === null) return null;
+    return (
+      keptItems.find(
+        (kept) =>
+          kept.kind === open.kind &&
+          kept.item_id === open.id &&
+          (kept.project_id ?? '') === projectId,
+      ) ?? null
+    );
   });
 
   /** The item that stands open, as `kind:id`, or `null`. */
@@ -816,42 +857,61 @@
   /**
    * @param failed the items the runtime could not delete
    * @param counts the counts of what was checked
-   * @returns the counts of what was really deleted
+   * @returns the counts of what was really deleted; a count whose failed item is not loaded is
+   *   omitted where the item's own figure is unknown
    */
   function minusFailed(failed: unknown, counts: KindCounts): KindCounts {
     const next = { ...counts };
     if (!Array.isArray(failed)) return next;
+    let logsUncertain = false;
+    let reportsUncertain = false;
+    let allUncertain = false;
     for (const raw of failed) {
       if (raw === null || typeof raw !== 'object') continue;
       const entry = raw as { id?: unknown; kind?: unknown };
+      const entryKind = typeof entry.kind === 'string' ? entry.kind : '';
       const candidates = allItems.filter(
         (candidate) => typeof entry.id === 'string' && candidate.id === entry.id,
       );
-      const entryKind = typeof entry.kind === 'string' ? entry.kind : null;
-      const item =
-        entryKind !== null
-          ? candidates.find((candidate) => candidate.kind === entryKind)
-          : candidates[0];
-      const kind = entryKind ?? item?.kind ?? '';
-      const own = item ? countsOfItem(item) : kindCountsOf(kind);
-      next.plans = Math.max(0, next.plans - own.plans);
-      next.epics = Math.max(0, next.epics - own.epics);
-      next.logs = Math.max(0, next.logs - own.logs);
-      next.reports = Math.max(0, next.reports - own.reports);
-      next.projects = Math.max(0, next.projects - own.projects);
+      const sameKind =
+        entryKind === ''
+          ? candidates
+          : candidates.filter((candidate) => candidate.kind === entryKind);
+      const item = sameKind.length === 1 ? sameKind[0] : undefined;
+      if (item) {
+        const own = countsOfItem(item);
+        next.plans = Math.max(0, next.plans - own.plans);
+        next.epics = Math.max(0, next.epics - own.epics);
+        next.logs = Math.max(0, next.logs - own.logs);
+        next.reports = Math.max(0, next.reports - own.reports);
+        next.projects = Math.max(0, next.projects - own.projects);
+        continue;
+      }
+      switch (entryKind) {
+        case 'plan':
+          next.plans = Math.max(0, next.plans - 1);
+          logsUncertain = true;
+          break;
+        case 'epic':
+          next.epics = Math.max(0, next.epics - 1);
+          break;
+        case 'logs':
+          logsUncertain = true;
+          break;
+        case 'read_reports':
+          reportsUncertain = true;
+          break;
+        case 'unenrolled_project':
+          next.projects = Math.max(0, next.projects - 1);
+          break;
+        default:
+          allUncertain = true;
+      }
     }
+    if (allUncertain) return { plans: 0, epics: 0, logs: 0, reports: 0, projects: 0 };
+    if (logsUncertain) next.logs = 0;
+    if (reportsUncertain) next.reports = 0;
     return next;
-  }
-
-  /** @param kind an item kind @returns the counts of one item of that kind */
-  function kindCountsOf(kind: string): KindCounts {
-    return {
-      plans: kind === 'plan' ? 1 : 0,
-      epics: kind === 'epic' ? 1 : 0,
-      logs: kind === 'logs' ? 1 : 0,
-      reports: kind === 'reports' || kind === 'read_reports' ? 1 : 0,
-      projects: kind === 'unenrolled_project' || kind === 'unenrolled' ? 1 : 0,
-    };
   }
 
   async function confirmDelete() {
@@ -875,10 +935,34 @@
       }
       ownDecisionAnswered(jobId);
       const deleted = minusFailed(res.failed, checked);
-      actionSuccess = $t('system.cleanup.deleted', {
-        what: whatOf(deleted),
-        size: formatBytes(res.freed_bytes ?? 0, $currentLocale),
-      });
+      const what = whatOf(deleted);
+      const size = formatBytes(res.freed_bytes ?? 0, $currentLocale);
+      const deletedText = what
+        ? $t('system.cleanup.deleted', { what, size })
+        : $t('system.cleanup.deleted_unknown', { size });
+      const failedEntries = Array.isArray(res.failed)
+        ? res.failed.filter((entry): entry is NonNullable<typeof entry> => Boolean(entry))
+        : [];
+      const failedCount = Math.max(failedEntries.length, res.failed_count ?? 0);
+      const reasons = [
+        ...new Set(
+          failedEntries
+            .map((entry) =>
+              typeof entry.reason === 'string' ? stripControlSequences(entry.reason).trim() : '',
+            )
+            .filter((reason) => reason !== ''),
+        ),
+      ];
+      const failureText =
+        failedCount > 0
+          ? reasons.length > 0
+            ? $t('system.cleanup.not_deleted', {
+                count: failedCount,
+                reason: reasons.join('; '),
+              })
+            : $t('system.cleanup.not_deleted_no_reason', { count: failedCount })
+          : '';
+      actionSuccess = failureText ? `${deletedText} ${failureText}` : deletedText;
       closeDeleteModal();
       // The act that had the focus is gone with what it deleted: the focus goes to the page's
       // heading instead of falling to the page (`navigation.adoc#keys`).
@@ -1464,7 +1548,7 @@
                             size="sm"
                             aria-label={$t('system.cleanup.preview.open', { item: item.title })}
                             data-open-key={`${item.kind}:${item.id}`}
-                            onclick={() => openPreview(item.kind, item.id)}
+                            onclick={() => openPreview(item.kind, item.id, projectIdOfItem(item))}
                           >
                             {$t('system.cleanup.details.open')}
                           </Button>
@@ -1584,7 +1668,7 @@
                       size="sm"
                       aria-label={$t('system.cleanup.preview.open', { item: k.title })}
                       data-open-key={`${k.kind}:${k.item_id}`}
-                      onclick={() => openPreview(k.kind, k.item_id)}
+                      onclick={() => openPreview(k.kind, k.item_id, k.project_id ?? '')}
                     >
                       {$t('system.cleanup.details.open')}
                     </Button>

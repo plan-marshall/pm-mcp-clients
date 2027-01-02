@@ -139,6 +139,11 @@
    * event is a no-op for the same reason.
    */
   const countedReadIds = new Set<string>();
+  /**
+   * The reports whose unread state is currently part of `unreadCount`: kept independently of
+   * whether their row is on the loaded page, so a read of an off-page report still moves the count.
+   */
+  const unreadInCountIds = new Set<string>();
 
   /**
    * Records one request holding a row's read.
@@ -326,7 +331,10 @@
    */
   function putUnread(ids: string[]): void {
     const again = new Set(ids);
-    for (const id of again) countedReadIds.delete(id);
+    for (const id of again) {
+      countedReadIds.delete(id);
+      unreadInCountIds.add(id);
+    }
     if (ids.some((id) => pendingReadIds.has(id))) isReadOwed = true;
     retainedReadIds = Object.fromEntries(
       Object.entries(retainedReadIds).filter(([id]) => !again.has(id)),
@@ -829,6 +837,7 @@
         // older report on another client must move the unread count too.
         const newlyRead = [...new Set(ids)].filter((id) => !countedReadIds.has(id));
         for (const id of newlyRead) countedReadIds.add(id);
+        for (const id of ids) unreadInCountIds.delete(id);
         for (const id of ids.filter((read) => arriving.has(read))) readWhileArriving.add(id);
         if (isUndoing) for (const id of ids) readWhileUndoing.add(id);
         // The row of the open detail stays beside it, also where the report was unread again.
@@ -879,6 +888,7 @@
     arriving.add(reportId);
     arrivalOrder.set(reportId, ++arrivals);
     unreadCount++;
+    unreadInCountIds.add(reportId);
     // A list on its way may be older than this report: it is read again instead of being shown.
     listEpoch++;
     const generation = loadGeneration;
@@ -1017,6 +1027,10 @@
         if (!pendingReadIds.has(id) && !retainedReadIds[id]) countedReadIds.delete(id);
       }
       unreadCount = page.unread_count ?? items.length;
+      for (const row of items) {
+        if (row.read_at) unreadInCountIds.delete(row.id);
+        else unreadInCountIds.add(row.id);
+      }
       hasOlder = page.has_older;
       olderCount = page.older_count;
       hasShownList = true;
@@ -1156,6 +1170,9 @@
         (i) => !existingIds.has(i.id) && !countedReadIds.has(i.id),
       );
       items = [...items, ...newItems];
+      for (const item of newItems) {
+        if (!item.read_at) unreadInCountIds.add(item.id);
+      }
       hasOlder = page.has_older;
       olderCount = page.older_count;
     } catch (err: unknown) {
@@ -1209,6 +1226,7 @@
         countedReadIds.add(item.id);
         unreadCount = Math.max(0, unreadCount - 1);
       }
+      unreadInCountIds.delete(item.id);
       releasePendingRead(item.id);
       if (retain) {
         // The detail may have closed while the request was in flight; a row no longer beside an
@@ -1264,12 +1282,18 @@
    * @param shownIds the reports the press marked
    * @param unreadIds those the page held as unread at the press
    */
-  async function markReportsRead(shownIds: string[], unreadIds: string[]) {
+  async function markReportsRead(shownIds: string[], unreadAtPress: string[]) {
     if (isMarkingAll || shownIds.length === 0) return;
     isMarkingAll = true;
     const marking = ++markings;
     const since = unreadEvents;
     const shownIdSet = new Set(shownIds);
+    const unreadIds = shownIds.filter((id) => {
+      if (countedReadIds.has(id)) return false;
+      const row = items.find((entry) => entry.id === id);
+      if (row) return !row.read_at;
+      return unreadAtPress.includes(id) || unreadAgainAt.has(id);
+    });
     for (const id of shownIds) holdPendingRead(id);
 
     // Pre-mark retention for the open report among shown items before the network request
@@ -1309,10 +1333,10 @@
       // Count every shown read the view has not counted yet, the retained open row included. The
       // `report.read` event and this response report the same read; the marker the event set keeps
       // whichever arrives first from counting it twice.
-      const loaded = new Set(items.map((item) => item.id));
       const newlyRead = shownIds.filter((id) => !countedReadIds.has(id));
       for (const id of newlyRead) countedReadIds.add(id);
-      const newlyCounted = newlyRead.filter((id) => loaded.has(id));
+      const newlyCounted = newlyRead.filter((id) => unreadInCountIds.has(id));
+      for (const id of newlyCounted) unreadInCountIds.delete(id);
       unreadCount = Math.max(0, unreadCount - newlyCounted.length);
 
       for (const item of items) {

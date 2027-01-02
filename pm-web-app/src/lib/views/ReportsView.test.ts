@@ -4817,4 +4817,88 @@ describe('ReportsView component', () => {
       }
     });
   });
+
+  it('re-evaluates unread state for the fixed ids when a failed mark-all is retried', async () => {
+    const readA: ReportItem = {
+      ...mockReports[0]!,
+      id: 'rep-0142',
+      read_at: '2026-10-16T11:30:00Z',
+    };
+    const pageWithRead: ReportsPage = {
+      items: [readA, mockReports[1]!],
+      unread_count: 1,
+      has_older: false,
+      older_count: 0,
+    };
+    const allUnread: ReportsPage = {
+      items: [mockReports[0]!, mockReports[1]!],
+      unread_count: 2,
+      has_older: false,
+      older_count: 0,
+    };
+    vi.spyOn(apiClient, 'getReports')
+      .mockResolvedValueOnce(pageWithRead)
+      .mockResolvedValue(allUnread);
+    const first = Promise.withResolvers<{ marked_count: number }>();
+    const mark = vi
+      .spyOn(apiClient, 'markAllReportsRead')
+      .mockReturnValueOnce(first.promise)
+      .mockResolvedValue({ marked_count: 2 });
+    render(ReportsView);
+    await screen.findByText('Ended: merged (#214)');
+
+    await fireEvent.click(screen.getByRole('button', { name: /Mark all shown read/i }));
+    await waitFor(() => expect(mark).toHaveBeenCalledTimes(1));
+    eventHandler?.('report.unread', { report_ids: ['rep-0142'] });
+    await waitFor(() => expect(apiClient.getReports).toHaveBeenCalledTimes(2));
+    first.reject(new ClientError('timeout'));
+    const alert = await screen.findByRole('alert');
+
+    await fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(mark).toHaveBeenCalledTimes(2));
+    expect(mark).toHaveBeenLastCalledWith(['rep-0142', 'rep-0139']);
+    await waitFor(() => expect(screen.getByTestId('reports-undo')).toBeInTheDocument());
+  });
+
+  it('keeps the unread count true for an off-page report marked read before a failed reload', async () => {
+    const initialPage: ReportsPage = {
+      items: [mockReports[0]!, mockReports[1]!],
+      unread_count: 2,
+      has_older: false,
+      older_count: 0,
+    };
+    const movedPage: ReportsPage = {
+      items: [mockReports[1]!],
+      unread_count: 2,
+      has_older: true,
+      older_count: 1,
+    };
+    vi.spyOn(apiClient, 'getReports')
+      .mockResolvedValueOnce(initialPage)
+      .mockResolvedValueOnce(movedPage)
+      .mockRejectedValue(new ClientError('timeout'));
+    const first = Promise.withResolvers<{ marked_count: number }>();
+    const mark = vi.spyOn(apiClient, 'markAllReportsRead').mockReturnValueOnce(first.promise);
+    render(ReportsView);
+    await screen.findByText('Ended: merged (#214)');
+
+    await fireEvent.click(screen.getByRole('button', { name: /Mark all shown read/i }));
+    await waitFor(() => expect(mark).toHaveBeenCalledTimes(1));
+    eventHandler?.('report.read', { report_ids: [] });
+    await waitFor(() => expect(apiClient.getReports).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText('Ended: no change')).toBeInTheDocument();
+    expect(screen.getByTestId('unread-count')).toHaveTextContent('2 unread reports');
+
+    first.resolve({ marked_count: 2 });
+    await waitFor(() =>
+      expect(
+        screen.getByText('The machine did not answer within the time this client allows.'),
+      ).toBeInTheDocument(),
+    );
+    expect(screen.queryByTestId('unread-count')).toBeNull();
+
+    eventHandler?.('report.read', { report_ids: ['rep-0142'] });
+    await tick();
+    expect(screen.queryByTestId('unread-count')).toBeNull();
+  });
 });

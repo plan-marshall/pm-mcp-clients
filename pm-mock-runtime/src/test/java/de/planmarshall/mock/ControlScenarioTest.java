@@ -286,11 +286,14 @@ class ControlScenarioTest {
                     Map.of("hold_id", "H-R4", "subject_id", "fix-relay", "kind", "held",
                             "cause", "lost", "attempts", 1, "acts", List.of("retry", "cancel")),
                     Map.of("hold_id", "H-R5", "subject_id", "relay-metrics", "kind", "integrity_hold",
+                            "cause", "git_metadata_changed", "attempts", 0, "acts", List.of("rebaseline", "cancel")),
+                    Map.of("hold_id", "H-R6", "subject_id", "relay-cursor-order", "kind", "integrity_hold",
                             "cause", "git_metadata_changed", "attempts", 0, "acts", List.of("rebaseline", "cancel")));
             var plans = List.of(
                     Map.of("plan_id", "fix-relay", "state", "held"),
                     Map.of("plan_id", "drop-legacy-api", "state", "held"),
                     Map.of("plan_id", "relay-metrics", "state", "held"),
+                    Map.of("plan_id", "relay-cursor-order", "state", "held"),
                     Map.of("plan_id", "session-log", "state", "held"));
             var representation = Map.of(
                     "scope", Map.of("kind", "workspace", "project_id", "pm-mcp-clients"),
@@ -306,6 +309,9 @@ class ControlScenarioTest {
 
             try (var runtime = MockRuntime.start(MockRuntimeConfig.builder().scenario(base.name())
                          .initialScenario(scenario).timing(MockTiming.ORDERED).build())) {
+                runtime.engine().broadcast("activity.changed", Map.of("plan_id", "relay-metrics",
+                        "activity", "held"));
+                assertEquals("held", processActivity(runtime, "relay-metrics"));
                 var rebaseline = resolve(runtime, "fix-relay", "H-R1", "rebaseline");
 
                 assertAll("rebaseline clears the project's metadata holds and keeps the others",
@@ -314,9 +320,23 @@ class ControlScenarioTest {
                         () -> assertTrue(holds(runtime, "drop-legacy-api").isEmpty()),
                         () -> assertTrue(holds(runtime, "relay-metrics").isEmpty()),
                         () -> assertEquals(List.of("H-R3"), holdIds(runtime, "session-log")),
+                        () -> assertEquals(List.of("H-R6"), holdIds(runtime, "relay-cursor-order")),
                         () -> assertEquals("held", actions(runtime, "fix-relay").state()),
-                        () -> assertEquals("running", actions(runtime, "relay-metrics").state()));
+                        () -> assertEquals("running", actions(runtime, "relay-metrics").state()),
+                        () -> assertEquals("running", processActivity(runtime, "relay-metrics")));
+
+                // An unknown project clears only the named plan's hold, never a foreign project's.
+                resolve(runtime, "relay-cursor-order", "H-R6", "rebaseline");
+                assertAll("rebaseline for an unknown project leaves other projects untouched",
+                        () -> assertTrue(holds(runtime, "relay-cursor-order").isEmpty()),
+                        () -> assertEquals(List.of("H-R3"), holdIds(runtime, "session-log")),
+                        () -> assertEquals(List.of("H-R4"), holdIds(runtime, "fix-relay")));
             }
+        }
+
+        private static String processActivity(MockRuntime runtime, String planId) throws Exception {
+            return JsonTree.string(JsonTree.asObject(JsonTree.parse(
+                    get(runtime, "/api/v1/plans/" + planId + "/process").body())), "activity");
         }
 
         private static List<String> holdIds(MockRuntime runtime, String planId) throws Exception {

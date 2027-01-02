@@ -130,9 +130,10 @@ export function unitNameOf(text: string): string | null {
   const lines = text.split('\n').map((line) => (line.endsWith('\r') ? line.slice(0, -1) : line));
   let index = 0;
   // The body starts below the frontmatter where the text opens one (closed or not); the lexer
-  // skips blank lines and comments before the header.
-  if (lines[0] === OPEN) {
-    const close = lines.indexOf(OPEN, 1);
+  // skips blank lines and comments before the header. The closing delimiter is looked up once.
+  const opened = lines[0] === OPEN;
+  const close = opened ? lines.indexOf(OPEN, 1) : -1;
+  if (opened) {
     index = close > 0 ? close + 1 : 1;
   }
   while (index < lines.length) {
@@ -142,7 +143,7 @@ export function unitNameOf(text: string): string | null {
       continue;
     }
     // An unclosed frontmatter still holds field lines before its header; skip those too.
-    if (lines[0] === OPEN && !lines.includes(OPEN, 1) && /^[A-Za-z][\w-]*:/.test(line)) {
+    if (opened && close < 0 && /^[A-Za-z][\w-]*:/.test(line)) {
       index++;
       continue;
     }

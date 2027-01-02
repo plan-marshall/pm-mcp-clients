@@ -1912,6 +1912,50 @@ describe('WorkControlPanel component', () => {
     expect(screen.queryByTestId('hold-act-retry')).not.toBeInTheDocument();
   });
 
+  it('keeps a newer open-hold read when an older panel hold read settles after it', async () => {
+    let handler: ((event: string, data: unknown) => void) | null = null;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((listen) => {
+      handler = listen as (event: string, data: unknown) => void;
+      return () => {};
+    });
+    const hold: HoldRecord = {
+      hold_id: 'H-0001',
+      subject_id: 'fix-relay',
+      subject_kind: 'plan',
+      kind: 'condition',
+      cause: 'precondition_unmet',
+      attempts: 0,
+      acts: ['retry'],
+    };
+    const panelRead = Promise.withResolvers<HoldRecord[]>();
+    const holds = vi
+      .spyOn(apiClient, 'getPlanHolds')
+      .mockResolvedValueOnce([hold])
+      .mockReturnValueOnce(panelRead.promise as never)
+      .mockResolvedValue([]);
+    vi.spyOn(apiClient, 'getPlanActions').mockResolvedValue(running);
+    render(WorkControlPanel, { props: { subjectId: 'fix-relay', subjectKind: 'plan' } });
+
+    // An event starts a panel read that captures the old hold and stays pending.
+    await screen.findByTestId('open-hold-H-0001');
+    (handler as ((event: string, data: unknown) => void) | null)?.('hold.opened', {
+      scope: { kind: 'plan', id: 'fix-relay' },
+      hold_id: 'H-0001',
+      kind: 'condition',
+    });
+    await waitFor(() => expect(holds).toHaveBeenCalledTimes(2));
+
+    // The hold cleared; the operator's open-hold read sees no hold.
+    await fireEvent.click(screen.getByTestId('open-hold-H-0001'));
+    await waitFor(() => expect(holds).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(screen.queryByTestId('control-hold-H-0001')).toBeNull());
+
+    // The older panel read answers later and must not restore the cleared hold.
+    panelRead.resolve([hold]);
+    await tick();
+    expect(screen.queryByTestId('control-hold-H-0001')).toBeNull();
+  });
+
   describe('the chat act', () => {
     beforeEach(() => {
       window.history.replaceState({}, '', '/');

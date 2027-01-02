@@ -72,6 +72,15 @@ describe('frontmatter', () => {
     );
   });
 
+  it('refuses a modification date that does not exist on the calendar', () => {
+    const impossible = unit.replace(
+      'modification_date: 2026-10-14',
+      'modification_date: 2026-02-30',
+    );
+
+    expect(coreRefusal(impossible)?.reason).toBe('the field modification_date');
+  });
+
   it('takes the old form, a block below the header, for no frontmatter', () => {
     const old = 'workflow x version 1 format 1\n---\nname: Old\n---\nstate a\n';
 

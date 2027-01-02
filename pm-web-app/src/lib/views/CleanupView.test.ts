@@ -2130,6 +2130,9 @@ describe('CleanupView component', () => {
     expect(notice).toHaveTextContent('34 logs');
     expect(notice).not.toHaveTextContent('12 plans');
     expect(notice).not.toHaveTextContent('40 logs');
+    expect(notice).toHaveTextContent(
+      '1 item could not be deleted and comes back in the next cleanup.',
+    );
   });
 
   it('sends nothing when the fresh kept read fails, then sends the staying list on the next press', async () => {
@@ -2202,5 +2205,214 @@ describe('CleanupView component', () => {
 
     expect(await screen.findByTestId('cleanup-none')).toBeInTheDocument();
     expect(screen.queryByTestId('cleanup-error')).toBeNull();
+  });
+
+  it('omits an unknown logs count and names a failed unloaded plan with its reason', async () => {
+    const job: CleanupJob = {
+      ...mockJob,
+      summary: {
+        ...mockJob.summary,
+        plans_count: 2,
+        epics_count: 0,
+        logs_count: 10,
+        read_reports_count: 0,
+        unenrolled_projects_count: 0,
+        freed_bytes: 2048,
+      },
+      projects: [
+        {
+          project_id: 'pm-mcp-clients',
+          display_name: 'pm-mcp-clients',
+          items: [
+            {
+              id: 'plan-loaded',
+              kind: 'plan',
+              title: 'Loaded plan',
+              freed_bytes: 1024,
+              logs_count: 4,
+            },
+          ],
+        },
+      ],
+    };
+    vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue(job);
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: [] });
+    vi.spyOn(apiClient, 'executeCleanup').mockResolvedValue({
+      status: 'deleted',
+      freed_bytes: 1024,
+      failed: [{ id: 'plan-missing', kind: 'plan', title: 'Missing plan', reason: 'busy' }],
+    });
+    render(CleanupView);
+    await fireEvent.click(await screen.findByRole('button', { name: /^Delete 2 plans/ }));
+    await fireEvent.click(
+      within(screen.getByTestId('cleanup-confirm')).getByRole('button', { name: 'Delete' }),
+    );
+
+    const notice = await result();
+    expect(notice).toHaveTextContent('1 plan');
+    expect(notice).not.toHaveTextContent('logs');
+    expect(notice).toHaveTextContent(
+      '1 item could not be deleted and comes back in the next cleanup: busy.',
+    );
+  });
+
+  it('closes an opened job item when a reset replaces it with another project’s kept item of the same id', async () => {
+    const openJob: CleanupJob = {
+      ...mockJob,
+      job_id: 'cln-1001',
+      summary: {
+        ...mockJob.summary,
+        plans_count: 1,
+        epics_count: 0,
+        logs_count: 0,
+        read_reports_count: 0,
+        unenrolled_projects_count: 0,
+        freed_bytes: 1,
+      },
+      projects: [
+        {
+          project_id: 'project-a',
+          display_name: 'Project A',
+          items: [
+            {
+              id: 'shared-plan',
+              kind: 'plan',
+              title: 'Plan of A',
+              freed_bytes: 1,
+            },
+          ],
+        },
+      ],
+    };
+    const doneJob: CleanupJob = {
+      ...openJob,
+      job_id: 'cln-1002',
+      state: 'done',
+      summary: { ...openJob.summary, plans_count: 0, freed_bytes: 0 },
+      projects: [],
+    };
+    const keptB: CleanupKeptItem = {
+      item_id: 'shared-plan',
+      kind: 'plan',
+      title: 'Plan of B',
+      project_id: 'project-b',
+      why: 'ignore',
+      kept_at: '2026-10-10',
+      who: 'the console',
+    };
+    vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValueOnce(openJob).mockResolvedValue(doneJob);
+    vi.spyOn(apiClient, 'getKeptCleanup')
+      .mockResolvedValueOnce({ items: [] })
+      .mockResolvedValue({ items: [keptB] });
+    render(CleanupView);
+    await screen.findByText('Plan of A');
+    await fireEvent.click(screen.getByRole('button', { name: 'Open Plan of A read-only' }));
+    expect(screen.getByTestId('cleanup-preview')).toHaveTextContent('Plan of A');
+
+    eventHandler?.('reset', {});
+
+    await waitFor(() => expect(screen.queryByTestId('cleanup-preview')).toBeNull());
+    expect(screen.queryByText('Plan of B')).toBeNull();
+  });
+
+  it('omits uncertain logs and reports while counting unloaded failed singles it knows', async () => {
+    const job: CleanupJob = {
+      ...mockJob,
+      summary: {
+        ...mockJob.summary,
+        plans_count: 1,
+        epics_count: 1,
+        logs_count: 10,
+        read_reports_count: 5,
+        unenrolled_projects_count: 1,
+        freed_bytes: 5,
+      },
+      projects: [
+        {
+          project_id: 'pm-mcp-clients',
+          display_name: 'pm-mcp-clients',
+          items: [
+            {
+              id: 'plan-1',
+              kind: 'plan',
+              title: 'fix-relay',
+              freed_bytes: 1,
+              logs_count: 4,
+            },
+          ],
+        },
+      ],
+    };
+    vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue(job);
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: [] });
+    vi.spyOn(apiClient, 'executeCleanup').mockResolvedValue({
+      status: 'deleted',
+      freed_bytes: 1,
+      failed: [
+        { id: 'epic-missing', kind: 'epic' },
+        { id: 'logs-missing', kind: 'logs' },
+        { id: 'reports-missing', kind: 'read_reports' },
+        { id: 'project-missing', kind: 'unenrolled_project' },
+      ],
+    });
+    render(CleanupView);
+    await fireEvent.click(await screen.findByRole('button', { name: /^Delete 1 plan/ }));
+    await fireEvent.click(
+      within(screen.getByTestId('cleanup-confirm')).getByRole('button', { name: 'Delete' }),
+    );
+
+    const notice = await result();
+    expect(notice).toHaveTextContent('1 plan');
+    expect(notice).not.toHaveTextContent('logs');
+    expect(notice).not.toHaveTextContent('read reports');
+    expect(notice).not.toHaveTextContent('epics');
+    expect(notice).not.toHaveTextContent('unenrolled');
+    expect(notice).toHaveTextContent('4 items could not be deleted');
+  });
+
+  it('reports no exact count when a failed item has an unknown kind', async () => {
+    const job: CleanupJob = {
+      ...mockJob,
+      summary: {
+        ...mockJob.summary,
+        plans_count: 1,
+        epics_count: 0,
+        logs_count: 0,
+        read_reports_count: 0,
+        unenrolled_projects_count: 0,
+        freed_bytes: 1,
+      },
+      projects: [
+        {
+          project_id: 'pm-mcp-clients',
+          display_name: 'pm-mcp-clients',
+          items: [
+            {
+              id: 'plan-1',
+              kind: 'plan',
+              title: 'fix-relay',
+              freed_bytes: 1,
+            },
+          ],
+        },
+      ],
+    };
+    vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue(job);
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: [] });
+    vi.spyOn(apiClient, 'executeCleanup').mockResolvedValue({
+      status: 'deleted',
+      freed_bytes: 1,
+      failed: [{ id: 'later-kind', kind: 'future_kind' }],
+    });
+    render(CleanupView);
+    await fireEvent.click(await screen.findByRole('button', { name: /^Delete 1 plan/ }));
+    await fireEvent.click(
+      within(screen.getByTestId('cleanup-confirm')).getByRole('button', { name: 'Delete' }),
+    );
+
+    const notice = await result();
+    expect(notice).toHaveTextContent('Deleted;');
+    expect(notice).not.toHaveTextContent('1 plan');
+    expect(notice).toHaveTextContent('1 item could not be deleted');
   });
 });

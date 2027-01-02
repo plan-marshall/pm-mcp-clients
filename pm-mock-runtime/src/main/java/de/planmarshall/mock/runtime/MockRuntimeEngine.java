@@ -8374,8 +8374,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         while (iterator.hasNext()) {
             var entry = iterator.next();
             var candidate = entry.getValue();
-            var sameProject = project == null || project.equals(projects.get(candidate.subjectId()))
-                    || planId.equals(candidate.subjectId());
+            var sameProject = planId.equals(candidate.subjectId())
+                    || (project != null && project.equals(projects.get(candidate.subjectId())));
             if (sameProject && HOLD_KIND_INTEGRITY.equals(candidate.kind())
                     && "git_metadata_changed".equals(candidate.cause())) {
                 cleared.add(candidate);
@@ -8396,6 +8396,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     .anyMatch(held -> subject.equals(held.subjectId()));
             if (!stillHeld && "held".equals(controlPlanStates.get(subject))) {
                 controlPlanStates.put(subject, ACTIVITY_RUNNING);
+                planActivities.put(subject, ACTIVITY_RUNNING);
+                controlPlanOverrides.put(subject, ACTIVITY_RUNNING);
+                var event = planActivityEvent(subject, ACTIVITY_RUNNING, null);
+                published.add(() -> broadcastEvent(ActivityChangedEvent.EVENT_NAME, event));
             }
         }
         return new HoldResolutionResult(holdId, true, null, planId);

@@ -87,10 +87,15 @@ const FIELDS: Record<string, (value: string) => boolean> = {
   exit: (value) => /^[a-z][a-z0-9_-]{0,31}$/.test(value) && value !== 'stepped_out',
   entry_description: (value) => lengthIn(value, 1, 500),
   exit_description: (value) => lengthIn(value, 1, 500),
-  modification_date: (value) =>
-    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
-    !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) &&
-    value <= new Date().toISOString().slice(0, 10),
+  modification_date: (value) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const parsed = Date.parse(`${value}T00:00:00Z`);
+    return (
+      !Number.isNaN(parsed) &&
+      new Date(parsed).toISOString().slice(0, 10) === value &&
+      value <= new Date().toISOString().slice(0, 10)
+    );
+  },
   version: (value) => value.length <= 64 && /^\d+\.\d+\.\d+(-[A-Za-z0-9.-]+)?$/.test(value),
   author: (value) => lengthIn(value, 1, 100),
 };
