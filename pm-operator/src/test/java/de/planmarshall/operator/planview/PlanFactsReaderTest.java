@@ -245,7 +245,7 @@ class PlanFactsReaderTest {
 
     @Test
     @DisplayName("the question the plan waits with speaks before an older one that still stands in the needs list")
-    void presentQuestionBeforeAnAnsweredOne() throws Exception {
+    void presentQuestionBeforeAnAnsweredOne() {
         servePlan(waiting("decision", question("Q-2")));
         var old = need(planId, "Q-1", Generators.letterStrings(8, 16).next());
 

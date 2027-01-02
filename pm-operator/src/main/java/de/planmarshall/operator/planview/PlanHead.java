@@ -141,23 +141,12 @@ record PlanHead(RouteSign sign, String state, String time, String command, List<
         }
 
         private String words(StateSentence sentence, @Nullable OpenWait wait, TimeGroup group) {
-            if (wait != null && wait.usageLimit() != null && sentence.timeFrom() == StateSentence.TimeFrom.WAIT) {
-                return text("common.time.state.usage_limit", Map.of("harness",
-                                    PlanViewFormatting.clean(wait.usageLimit().harness()),
-                                    "time", clockTime(wait.usageLimit().resetsAt())));
+            var exact = wait != null && sentence.timeFrom() == StateSentence.TimeFrom.WAIT ? wordsOf(wait) : null;
+            if (exact == null) {
+                exact = wordsOfTheOnlyWait(group);
             }
-            if (wait != null && wait.knownReason() == WaitReason.SERVER_RETRY && sentence.timeFrom() == StateSentence.TimeFrom.WAIT) {
-                return text("common.time.state.retry", Map.of());
-            }
-            if (group == TimeGroup.BUILD && route.buildWaitsForASlot()) {
-                return text("common.time.state.build_slot", Map.of());
-            }
-            var waits = waitsOf(group);
-            if (waits.size() == 1 && (group == TimeGroup.EXTERNAL || group == TimeGroup.OTHER_WORK)) {
-                var exact = PlanWaits.alone(locale, waits.getFirst());
-                if (exact != null) {
-                    return exact;
-                }
+            if (exact != null) {
+                return exact;
             }
             if (group == TimeGroup.BUILD || (wait == null && group == TimeGroup.MODELS)) {
                 return text("common.time.now." + group.wire(), Map.of());
@@ -168,6 +157,27 @@ record PlanHead(RouteSign sign, String state, String time, String command, List<
                                     : tree.phaseState());
             }
             return stateWords(sentence, wait);
+        }
+
+        /** What the wait itself says beyond its group, or {@code null}. */
+        private @Nullable String wordsOf(OpenWait wait) {
+            var limit = wait.usageLimit();
+            if (limit != null) {
+                return text("common.time.state.usage_limit", Map.of("harness", PlanViewFormatting.clean(limit.harness()),
+                                    "time", clockTime(limit.resetsAt())));
+            }
+            return wait.knownReason() == WaitReason.SERVER_RETRY ? text("common.time.state.retry", Map.of()) : null;
+        }
+
+        /** Words more exact than those of the group, where it waits for one thing alone, or {@code null}. */
+        private @Nullable String wordsOfTheOnlyWait(TimeGroup group) {
+            if (group == TimeGroup.BUILD && route.buildWaitsForASlot()) {
+                return text("common.time.state.build_slot", Map.of());
+            }
+            var waits = waitsOf(group);
+            return waits.size() == 1 && (group == TimeGroup.EXTERNAL || group == TimeGroup.OTHER_WORK)
+                                ? PlanWaits.alone(locale, waits.getFirst())
+                                : null;
         }
 
         /** The state of a plan whose wait has no known group may be one without a text of its own. */

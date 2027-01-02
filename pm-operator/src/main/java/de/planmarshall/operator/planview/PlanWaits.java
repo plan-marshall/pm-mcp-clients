@@ -70,7 +70,10 @@ final class PlanWaits {
                             : (asked.text() + " ").startsWith(lastSegment(address) + " "))) {
             return asked.text();
         }
-        return address == null ? text(locale, hold ? HELD : "common.time.now.operator", Map.of()) : question(wait, address);
+        if (address != null) {
+            return question(wait, address);
+        }
+        return text(locale, hold ? HELD : "common.time.now.operator", Map.of());
     }
 
     /**
