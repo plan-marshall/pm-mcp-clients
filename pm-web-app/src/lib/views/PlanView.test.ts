@@ -75,11 +75,15 @@ function journal(
  *   body
  */
 function activityRowTexts(): string[][] {
-  return screen.getAllByTestId('activity-entry').map((row) => [
-    row.querySelector('.entry-time')?.textContent ?? '',
-    (row.querySelector('[data-testid="activity-kind"]')?.textContent ?? '').replace(/\s+/g, ' ').trim(),
-    (row.querySelector('.entry-body')?.textContent ?? '').replace(/\s+/g, ' ').trim(),
-  ]);
+  return screen
+    .getAllByTestId('activity-entry')
+    .map((row) => [
+      row.querySelector('.entry-time')?.textContent ?? '',
+      (row.querySelector('[data-testid="activity-kind"]')?.textContent ?? '')
+        .replace(/\s+/g, ' ')
+        .trim(),
+      (row.querySelector('.entry-body')?.textContent ?? '').replace(/\s+/g, ' ').trim(),
+    ]);
 }
 
 /** Opens the Process tab on the outline view: the stored choice the Flow / Outline switch remembers. */
@@ -189,7 +193,13 @@ describe('PlanView component', () => {
       journal(3, at(14, 2, 15), 'tool_result', { result: { bytes: 2048, failed: false } }),
       journal(4, at(14, 2, 20), 'tool_call', { tool: { name: 'bash', target: './mvnw test' } }),
       journal(5, at(14, 2, 58), 'tool_result', { result: { bytes: 4096, failed: true } }),
-      journal(6, at(14, 3, 2), 'file_changed', { path: 'pm-relay/src/main/java/Transport.java' }, 'runtime'),
+      journal(
+        6,
+        at(14, 3, 2),
+        'file_changed',
+        { path: 'pm-relay/src/main/java/Transport.java' },
+        'runtime',
+      ),
     ],
   };
 
@@ -316,9 +326,9 @@ describe('PlanView component', () => {
     // The tokens line is not mono as a whole: only its figure is, and the switch keeps the baseline.
     expect(screen.getByTestId('plan-tokens')).not.toHaveClass('mono');
     expect(screen.getByTestId('plan-tokens').querySelector('.tokens-value')).toHaveClass('mono');
-    expect(ruleOf(stylesheetOf(path.resolve(__dirname, 'PlanView.svelte')), '.plan-tokens')).toMatch(
-      /align-items:\s*baseline;/,
-    );
+    expect(
+      ruleOf(stylesheetOf(path.resolve(__dirname, 'PlanView.svelte')), '.plan-tokens'),
+    ).toMatch(/align-items:\s*baseline;/);
     expect(screen.getByTestId('tokens-toggle').className).toContain('btn--secondary');
   });
 
@@ -692,7 +702,9 @@ describe('PlanView component', () => {
 
     const prunedBox = await screen.findByTestId('not-in-plan-box');
     // The reason reaches the screen as its catalogue word, never as the raw wire value.
-    expect(prunedBox).toHaveTextContent('not in this plan: refine, outline (the planning lane this plan did not take)');
+    expect(prunedBox).toHaveTextContent(
+      'not in this plan: refine, outline (the planning lane this plan did not take)',
+    );
     expect(prunedBox).not.toHaveTextContent('other_lane');
 
     // A part left out of the plan can be selected and shows its reason (Settle first).
@@ -769,10 +781,7 @@ describe('PlanView component', () => {
 
       await screen.findByTestId('plan-error');
       const holder = screen.getByTestId('plan-view-up');
-      expect(holder.querySelector('[data-testid="up-link"]')).toHaveAttribute(
-        'href',
-        '/overview',
-      );
+      expect(holder.querySelector('[data-testid="up-link"]')).toHaveAttribute('href', '/overview');
     } finally {
       window.matchMedia = original;
     }
@@ -1217,7 +1226,11 @@ describe('PlanView component', () => {
       task_id: taskId,
       entries:
         taskId === 'TASK-001'
-          ? [journal(1, at(13, 40, 2), 'text', { text: 'The transport now reconnects with backoff.' })]
+          ? [
+              journal(1, at(13, 40, 2), 'text', {
+                text: 'The transport now reconnects with backoff.',
+              }),
+            ]
           : mockActivity.entries,
     }));
 
@@ -1469,7 +1482,9 @@ describe('PlanView component', () => {
 
     expect(screen.queryByTestId('select-node-execute.pruned')).not.toBeInTheDocument();
     expect(screen.getByTestId('not-in-plan-box')).toHaveTextContent('removed step');
-    expect(screen.getByTestId('not-in-plan-box')).toHaveTextContent('a way of working this plan did not choose');
+    expect(screen.getByTestId('not-in-plan-box')).toHaveTextContent(
+      'a way of working this plan did not choose',
+    );
     expect(screen.getByTestId('not-in-plan-box')).not.toHaveTextContent('plan_default');
 
     const narrative = await screen.findByTestId('node-narrative');
@@ -2019,13 +2034,9 @@ describe('PlanView component', () => {
     });
 
     it('paints the running bar with the running token and the done bar with success, never the brand colour', () => {
-      expect(ruleOf(flowRailStyles, '.flow-rail__node--running')).toContain(
-        'var(--color-running)',
-      );
+      expect(ruleOf(flowRailStyles, '.flow-rail__node--running')).toContain('var(--color-running)');
       expect(ruleOf(flowRailStyles, '.flow-rail__node--running')).not.toContain('--color-brand');
-      expect(ruleOf(flowRailStyles, '.flow-rail__node--success')).toContain(
-        'var(--color-success)',
-      );
+      expect(ruleOf(flowRailStyles, '.flow-rail__node--success')).toContain('var(--color-success)');
     });
 
     it('opens a sub-workflow one step down with the path and Back to, returns the focus to the opener and goes back one step on Escape', async () => {
@@ -2392,7 +2403,10 @@ describe('PlanView component', () => {
 
     it('walks every ancestor of a rail node up to the page and clips no focus ring on any that scrolls or clips', async () => {
       const ringWidth = 4;
-      const tokensCss = fs.readFileSync(path.resolve(__dirname, '../../styles/tokens.css'), 'utf-8');
+      const tokensCss = fs.readFileSync(
+        path.resolve(__dirname, '../../styles/tokens.css'),
+        'utf-8',
+      );
       const spacing: Record<string, number> = {};
       for (const match of tokensCss.matchAll(/(--space-\d+)\s*:\s*([\d.]+)rem/g)) {
         spacing[match[1]] = Number.parseFloat(match[2]) * 16;
@@ -2410,7 +2424,8 @@ describe('PlanView component', () => {
         for (const rule of rules) {
           for (const part of rule.selector.split(',')) {
             const compounds = part.trim().split(/\s+/).filter(Boolean);
-            if (compounds.length === 0 || !matchesCompound(compounds.at(-1) ?? '', element)) continue;
+            if (compounds.length === 0 || !matchesCompound(compounds.at(-1) ?? '', element))
+              continue;
             let cursor: Element | null = element.parentElement;
             let matched = true;
             for (let index = compounds.length - 2; index >= 0; index -= 1) {
@@ -2453,8 +2468,10 @@ describe('PlanView component', () => {
         if (shorthand) {
           const values = shorthand.split(/\s+/).map(px);
           if (values.length === 1) sides.fill(values[0]);
-          if (values.length === 2) [sides[0], sides[1], sides[2], sides[3]] = [values[0], values[1], values[0], values[1]];
-          if (values.length === 3) [sides[0], sides[1], sides[2], sides[3]] = [values[0], values[1], values[2], values[1]];
+          if (values.length === 2)
+            [sides[0], sides[1], sides[2], sides[3]] = [values[0], values[1], values[0], values[1]];
+          if (values.length === 3)
+            [sides[0], sides[1], sides[2], sides[3]] = [values[0], values[1], values[2], values[1]];
           if (values.length >= 4) [sides[0], sides[1], sides[2], sides[3]] = values.slice(0, 4);
         }
         const inline = declarations['padding-inline'];
@@ -2826,11 +2843,12 @@ describe('PlanView component', () => {
 
     const badge = await screen.findByTestId('tool-failed');
     expect(badge.textContent?.trim()).toBe('failed · 4 KB');
-    const undefinedBadge =
-      /^(badge|badge--state|badge--state-.*|badge--warning|badge--danger)$/;
+    const undefinedBadge = /^(badge|badge--state|badge--state-.*|badge--warning|badge--danger)$/;
     const classes = [
       ...Array.from(badge.classList),
-      ...Array.from(badge.querySelectorAll('*')).flatMap((element) => Array.from(element.classList)),
+      ...Array.from(badge.querySelectorAll('*')).flatMap((element) =>
+        Array.from(element.classList),
+      ),
     ];
     expect(classes.filter((name) => undefinedBadge.test(name))).toEqual([]);
     expect(badge.querySelector('.status-label')).not.toBeNull();
@@ -3043,11 +3061,7 @@ describe('PlanView’s Changes tab', () => {
       };
       vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(enginePlan);
       runtimeStore.update((state) => ({ ...state, phaseNode: 'phases.execute/execute.envelope' }));
-      window.history.replaceState(
-        {},
-        '',
-        '/plans/fix-relay?node=phases.execute/execute.envelope',
-      );
+      window.history.replaceState({}, '', '/plans/fix-relay?node=phases.execute/execute.envelope');
       adoptRouteFromLocation();
 
       render(PlanView);
@@ -4367,7 +4381,13 @@ describe('PlanView activity rows (PLAN-55 D3)', () => {
       tokens_so_far: 48000,
       entries: [
         journal(1, at(14, 3, 40), 'link', { link: { rel: 'yield', target: null } }, 'server'),
-        journal(2, at(14, 3, 41), 'link', { link: { rel: 'submit', target: 'TASK-003' } }, 'server'),
+        journal(
+          2,
+          at(14, 3, 41),
+          'link',
+          { link: { rel: 'submit', target: 'TASK-003' } },
+          'server',
+        ),
         journal(3, at(14, 3, 42), 'link', { link: { rel: 'next', target: 'TASK-004' } }, 'server'),
       ],
     });
@@ -4619,8 +4639,9 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
       'The machine is not reachable',
     );
     // The tab keeps its panels: a failed re-read is said beside the read, never as a blank page.
-    expect(screen.getByTestId('plan-intent-panel')).toBeInTheDocument();
-    expect(screen.queryByTestId('error-state')).toBeNull();
+    const tab = screen.getByTestId('plan-intent-panel-tab');
+    expect(within(tab).getByTestId('plan-intent-panel')).toBeInTheDocument();
+    expect(within(tab).queryByTestId('error-state')).toBeNull();
 
     const before = read.mock.calls.length;
     await fireEvent.click(screen.getByTestId('plan-intent-refresh-retry'));
@@ -4930,7 +4951,9 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
 
     // The newest read answers the newer revision and says the change, although only the overtaken
     // read was the runtime's event.
-    expect(await screen.findByTestId('plan-intent-changed')).toHaveTextContent('the record changed');
+    expect(await screen.findByTestId('plan-intent-changed')).toHaveTextContent(
+      'the record changed',
+    );
 
     // The overtaken answer lands last and changes nothing.
     releaseEventRead?.(intentRecord);
@@ -5077,7 +5100,8 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
     render(PlanView);
     await screen.findByTestId('plan-title');
     const column = screen.getByTestId('object-page-main');
-    const observed = (): number => observe.mock.calls.filter(([target]) => target === column).length;
+    const observed = (): number =>
+      observe.mock.calls.filter(([target]) => target === column).length;
     await waitFor(() => expect(observed()).toBe(1));
 
     // Every event of the runtime reads the process again and replaces the plan the view holds.
@@ -5694,7 +5718,6 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
       await waitFor(() => expect(getDetail).toHaveBeenCalledWith('pm-mcp-core'));
       expect(await screen.findByTestId('work-item-core-plan')).toBeInTheDocument();
     });
-
   });
 });
 
@@ -6311,7 +6334,9 @@ describe('PlanView chat side column', () => {
       // The one chat of the page is the column's: the panel of the plan's acts draws none.
       expect(screen.getAllByTestId('chat')).toEqual([chat]);
       expect(screen.getByTestId('object-page')).not.toContainElement(chat);
-      expect(await within(column).findByText('You cancelled it: replaced by relay-v2.')).toBeInTheDocument();
+      expect(
+        await within(column).findByText('You cancelled it: replaced by relay-v2.'),
+      ).toBeInTheDocument();
       expect(within(column).getByText('read only: the archive stays as it is')).toBeInTheDocument();
       expect(request).toHaveBeenCalledWith('GET', ENDED_CHAT);
       expect(get(runtimeStore).chatOpen).toBe(true);
@@ -6352,9 +6377,7 @@ describe('PlanView chat side column', () => {
       const request = arrangeEnded((method, address) => {
         accepted = accepted || (method === 'POST' && address.endsWith('/proposal/accept'));
         return endedChat(subject, {
-          proposal: followUpProposal(
-            accepted ? { state: 'applied', entry_id: 'ent-7c1d' } : {},
-          ),
+          proposal: followUpProposal(accepted ? { state: 'applied', entry_id: 'ent-7c1d' } : {}),
         });
       });
       const process = vi.mocked(apiClient.getPlanProcess);
@@ -6392,9 +6415,7 @@ describe('PlanView chat side column', () => {
     });
 
     it('does not read the plan again for a follow-up applied before the chat opened', async () => {
-      arrangeEnded(() =>
-        endedChat(subject, { proposal: followUpProposal({ state: 'applied' }) }),
-      );
+      arrangeEnded(() => endedChat(subject, { proposal: followUpProposal({ state: 'applied' }) }));
       const process = vi.mocked(apiClient.getPlanProcess);
 
       render(PlanView);
@@ -6529,8 +6550,10 @@ describe('PlanView draws the entries of the activity journal (PLAN-34 D3)', () =
 
   /** One entry of each kind of the journal, a kind no client knows, and a text the journal cut. */
   const allKinds: ActivityEntry[] = [
-    journal(1, at(14, 2, 11), 'text', { text: 'Reading the relay\'s transport.' }),
-    journal(2, at(14, 2, 14), 'tool_call', { tool: { name: 'read', target: 'pm-relay/Transport.java' } }),
+    journal(1, at(14, 2, 11), 'text', { text: "Reading the relay's transport." }),
+    journal(2, at(14, 2, 14), 'tool_call', {
+      tool: { name: 'read', target: 'pm-relay/Transport.java' },
+    }),
     journal(3, at(14, 2, 15), 'tool_result', { result: { bytes: 2048, failed: false } }),
     journal(4, at(14, 2, 20), 'tool_call', { tool: { name: 'bash', target: './mvnw test' } }),
     journal(5, at(14, 2, 58), 'tool_result', { result: { bytes: 4096, failed: true } }),
@@ -6540,8 +6563,20 @@ describe('PlanView draws the entries of the activity journal (PLAN-34 D3)', () =
     journal(9, at(14, 3, 40), 'link', { link: { rel: 'submit', target: 'TASK-003' } }, 'server'),
     journal(10, at(14, 3, 41), 'question', { question_id: 'Q-014' }, 'server'),
     journal(11, at(14, 3, 50), 'answer_ack', { question_id: 'Q-014' }, 'server'),
-    journal(12, at(14, 3, 55), 'signal', { signal: { signal: 'repeating', action: 'nudge' } }, 'server'),
-    journal(13, at(14, 4, 0), 'egress', { egress: { destination: 'registry.example.org:443' } }, 'server'),
+    journal(
+      12,
+      at(14, 3, 55),
+      'signal',
+      { signal: { signal: 'repeating', action: 'nudge' } },
+      'server',
+    ),
+    journal(
+      13,
+      at(14, 4, 0),
+      'egress',
+      { egress: { destination: 'registry.example.org:443' } },
+      'server',
+    ),
     journal(
       14,
       at(14, 4, 5),
@@ -6694,9 +6729,24 @@ describe('PlanView draws the entries of the activity journal (PLAN-34 D3)', () =
   it('reads the activity page by page and opens the stream at the last position it holds', async () => {
     const getActivity = vi
       .spyOn(apiClient, 'getTaskActivity')
-      .mockResolvedValueOnce({ ...task, entries: allKinds.slice(0, 2), next_cursor: 2, has_more: true })
-      .mockResolvedValueOnce({ ...task, entries: allKinds.slice(2, 4), next_cursor: 4, has_more: true })
-      .mockResolvedValue({ ...task, entries: allKinds.slice(4), next_cursor: allKinds.length, has_more: false });
+      .mockResolvedValueOnce({
+        ...task,
+        entries: allKinds.slice(0, 2),
+        next_cursor: 2,
+        has_more: true,
+      })
+      .mockResolvedValueOnce({
+        ...task,
+        entries: allKinds.slice(2, 4),
+        next_cursor: 4,
+        has_more: true,
+      })
+      .mockResolvedValue({
+        ...task,
+        entries: allKinds.slice(4),
+        next_cursor: allKinds.length,
+        has_more: false,
+      });
 
     render(PlanView);
     await screen.findByTestId('activity-feed');
@@ -6716,7 +6766,12 @@ describe('PlanView draws the entries of the activity journal (PLAN-34 D3)', () =
   it('stops reading pages when a page does not move the position on', async () => {
     const getActivity = vi
       .spyOn(apiClient, 'getTaskActivity')
-      .mockResolvedValueOnce({ ...task, entries: allKinds.slice(0, 2), next_cursor: 2, has_more: true })
+      .mockResolvedValueOnce({
+        ...task,
+        entries: allKinds.slice(0, 2),
+        next_cursor: 2,
+        has_more: true,
+      })
       .mockResolvedValue({ ...task, entries: [], next_cursor: 2, has_more: true });
 
     render(PlanView);
@@ -6748,13 +6803,20 @@ describe('PlanView draws the entries of the activity journal (PLAN-34 D3)', () =
   it('draws a call without its result, and adds the result to its row when it arrives', async () => {
     vi.spyOn(apiClient, 'getTaskActivity').mockResolvedValue({
       ...task,
-      entries: [journal(1, at(14, 2, 20), 'tool_call', { tool: { name: 'bash', target: './mvnw test' } })],
+      entries: [
+        journal(1, at(14, 2, 20), 'tool_call', { tool: { name: 'bash', target: './mvnw test' } }),
+      ],
     });
 
     render(PlanView);
     await screen.findByTestId('activity-feed');
-    await waitFor(() => expect(activityRowTexts()).toEqual([['14:02:20', 'tool', 'bash ./mvnw test']]));
-    emit!('activity', journal(2, at(14, 2, 58), 'tool_result', { result: { bytes: 4096, failed: true } }));
+    await waitFor(() =>
+      expect(activityRowTexts()).toEqual([['14:02:20', 'tool', 'bash ./mvnw test']]),
+    );
+    emit!(
+      'activity',
+      journal(2, at(14, 2, 58), 'tool_result', { result: { bytes: 4096, failed: true } }),
+    );
 
     await waitFor(() =>
       expect(activityRowTexts()).toEqual([['14:02:20', 'tool', 'bash ./mvnw test failed · 4 KB']]),
@@ -6922,7 +6984,9 @@ describe('PlanView draws the entries of the activity journal (PLAN-34 D3)', () =
           tool: { name: `${esc}bash`, target: `${esc}rm${osc} -rf` },
         }),
         journal(3, at(14, 3, 2), 'file_changed', { path: `${esc}a/${osc}b.java` }, 'runtime'),
-        journal(4, at(14, 4, 0), 'egress', { egress: { destination: `${esc}evil.example${osc}:443` } }),
+        journal(4, at(14, 4, 0), 'egress', {
+          egress: { destination: `${esc}evil.example${osc}:443` },
+        }),
         journal(5, at(14, 4, 1), 'link', { link: { rel: `${esc}odd`, target: `${esc}TASK-1` } }),
         journal(6, at(14, 4, 2), 'question', { question_id: `${esc}Q-001` }, 'server'),
         journal(7, at(14, 4, 3), 'attempt_end', { end: `${esc}odd_end` }, 'server'),
@@ -7012,7 +7076,13 @@ describe('PlanView draws the entries of the activity journal (PLAN-34 D3)', () =
       vi.spyOn(apiClient, 'getTaskActivity').mockResolvedValue({
         ...task,
         entries: [
-          journal(1, at(14, 4, 0), 'egress', { egress: { destination: 'registry.example.org:443' } }, 'server'),
+          journal(
+            1,
+            at(14, 4, 0),
+            'egress',
+            { egress: { destination: 'registry.example.org:443' } },
+            'server',
+          ),
         ],
       });
 
@@ -7033,7 +7103,8 @@ describe('PlanView draws the entries of the activity journal (PLAN-34 D3)', () =
       journal(seq, at(14, 2, seq), 'tool_call', { tool: { name: 'read', target } });
     const result = (seq: number, bytes: number, failed: boolean) =>
       journal(seq, at(14, 2, seq), 'tool_result', { result: { bytes, failed } });
-    const text = (seq: number, words: string) => journal(seq, at(14, 2, seq), 'text', { text: words });
+    const text = (seq: number, words: string) =>
+      journal(seq, at(14, 2, seq), 'text', { text: words });
 
     /** A read the test answers when it chooses to. */
     function deferredRead(): {
@@ -7048,7 +7119,12 @@ describe('PlanView draws the entries of the activity journal (PLAN-34 D3)', () =
     }
 
     it('reads again on reset after a lost result, so each result stands on its own call', async () => {
-      const whole = [call(1, 'A.java'), call(2, 'B.java'), result(3, 2048, false), result(4, 4096, true)];
+      const whole = [
+        call(1, 'A.java'),
+        call(2, 'B.java'),
+        result(3, 2048, false),
+        result(4, 4096, true),
+      ];
       const getActivity = vi
         .spyOn(apiClient, 'getTaskActivity')
         .mockResolvedValueOnce({ ...task, entries: whole.slice(0, 2) })
@@ -7204,7 +7280,10 @@ describe('PlanView draws the entries of the activity journal (PLAN-34 D3)', () =
         .spyOn(apiClient, 'getTaskActivity')
         .mockResolvedValueOnce({ ...task, entries: [text(1, 'one')] })
         .mockReturnValueOnce(second.promise)
-        .mockResolvedValue({ ...task, entries: [text(1, 'one'), text(2, 'two'), text(3, 'three')] });
+        .mockResolvedValue({
+          ...task,
+          entries: [text(1, 'one'), text(2, 'two'), text(3, 'three')],
+        });
 
       render(PlanView);
       await screen.findByTestId('activity-feed');

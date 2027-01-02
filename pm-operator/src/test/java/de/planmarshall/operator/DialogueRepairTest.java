@@ -238,7 +238,11 @@ class DialogueRepairTest {
         @Test
         @DisplayName("CR2-107: where several things hold the plan, the verb without an id asks which one")
         void severalHoldsAreAsked() throws Exception {
-            serve("[" + hold("H-1", first, "retry") + "," + hold("H-2", second, "recycle") + "]");
+            // The runtime serves cause codes: the kind names the cause when the code is unknown, and
+            // the chosen hold's own cause is printed.
+            var overdue = hold("H-2", "no_change", "recycle")
+                                .replace("\"kind\":\"stalled\"", "\"kind\":\"overdue\"");
+            serve("[" + hold("H-1", first, "retry") + "," + overdue + "]");
 
             var code = run("2\nq\n", "plan", "resolve", plan);
 
@@ -246,8 +250,9 @@ class DialogueRepairTest {
             assertAll(
                                 () -> assertEquals(3, code, shown + err),
                                 () -> assertTrue(shown.contains("Several things hold " + plan + ". Which one?"), shown),
-                                () -> assertTrue(shown.contains("cause   " + second), shown),
-                                () -> assertFalse(shown.contains("cause   " + first), shown));
+                                () -> assertTrue(shown.contains(
+                                                    "cause   The awaited object showed no change within its bound."), shown),
+                                () -> assertFalse(shown.contains("cause   The plan is making no progress."), shown));
         }
 
         @Test

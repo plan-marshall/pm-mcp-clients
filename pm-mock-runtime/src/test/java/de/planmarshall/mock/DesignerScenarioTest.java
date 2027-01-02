@@ -43,16 +43,18 @@ import de.planmarshall.api.json.JsonTree;
 class DesignerScenarioTest {
 
     private static final String VALID_UNIT = """
-            workflow phase-6-finalize version 5 format 1
             ---
             name: Finalize
             description: Settles and reviews the plan's change, lands it.
             type: subworkflow
+            icon: phase.finalize
+            entry: start
+            exit: merged
+            modification_date: 2026-10-14
+            version: 0.9.0
             author: Oliver Wolff
-            release: 0.9.0
-            entry start
-            exit merged
             ---
+            workflow phase-6-finalize version 5 format 1
             state finalize.review
               done -> finalize.archive-plan
             state finalize.archive-plan
@@ -61,12 +63,16 @@ class DesignerScenarioTest {
             """;
 
     private static final String MACHINE_UNIT = """
-            workflow landing.custom version 1 format 1
             ---
             name: Custom Landing
             description: Lands the plan a custom way.
+            type: subworkflow
+            icon: workflow.default
+            modification_date: 2026-10-14
+            version: 1.0.0
             author: Oliver Wolff
             ---
+            workflow landing.custom version 1 format 1
             state landing.open
               done -> merged
             """;
@@ -172,7 +178,8 @@ class DesignerScenarioTest {
             assertFalse(result.valid());
             assertEquals(WorkflowValidationResult.Stage.STATUS_FAILED, result.stages().getFirst().status());
             assertEquals(WorkflowValidationResult.Stage.STATUS_NOT_RUN, result.stages().get(1).status());
-            assertEquals("Rule 1", result.findings().getFirst().rule());
+            assertEquals("FRONTMATTER", result.findings().getFirst().rule());
+            assertEquals(1, result.findings().getFirst().line());
             assertNull(result.structure());
         }
     }
@@ -190,17 +197,21 @@ class DesignerScenarioTest {
                     .withHeader("Authorization", auth));
             var result = WorkflowValidationResult.fromJson(new String(res.body()));
             assertFalse(result.valid());
-            assertEquals(WorkflowValidationResult.Stage.STATUS_FAILED, result.stages().get(1).status());
-            assertEquals("frontmatter.missing", result.findings().getFirst().rule());
+            assertEquals(WorkflowValidationResult.Stage.STATUS_FAILED, result.stages().getFirst().status());
+            assertEquals("FRONTMATTER", result.findings().getFirst().rule());
+            assertEquals(1, result.findings().getFirst().line());
 
-            var forbidden = JsonTree.write(Map.of(
-                    "text", "workflow landing.custom version 1 format 1\n---\nname: Custom\nauthor: Oliver Wolff\n---\ngoto merged\n"));
+            var forbidden = JsonTree.write(Map.of("text", String.join("\n",
+                    "---", "name: Test Unit", "description: A custom landing.", "type: subworkflow",
+                    "icon: workflow.default", "modification_date: 2026-10-14", "version: 1.0.0",
+                    "author: Oliver Wolff", "---", "workflow landing.custom version 1 format 1",
+                    "state s", "  goto merged", "")));
             var forbiddenRes = client.send(HttpRequest.json("POST", "/api/v1/workflows/validate", forbidden)
                     .withHeader("Authorization", auth));
             var forbiddenResult = WorkflowValidationResult.fromJson(new String(forbiddenRes.body()));
             assertFalse(forbiddenResult.valid());
             assertEquals("Rule 6", forbiddenResult.findings().getFirst().rule());
-            assertEquals(6, forbiddenResult.findings().getFirst().line());
+            assertEquals(12, forbiddenResult.findings().getFirst().line());
         }
     }
 
@@ -244,9 +255,10 @@ class DesignerScenarioTest {
                 var units = WorkflowUnit.parseList(new String(listRes.body()));
                 assertEquals(3, units.size());
 
-                var removed = client.send(new HttpRequest("DELETE",
+                var removed = client.send(HttpRequest.json("DELETE",
                         "/api/v1/projects/pm-mcp-clients/workflows/landing.custom",
-                        Map.of("Authorization", auth), new byte[0]));
+                        "{\"digest\":\"sha256:placed-landing.custom-r1\"}")
+                        .withHeader("Authorization", auth));
                 assertEquals(200, removed.status());
                 assertEquals("workflow.unit_deleted", sse.next().event());
 
@@ -323,8 +335,9 @@ class DesignerScenarioTest {
             assertEquals("machine", result.target());
             assertEquals("sha256:machine-r2", result.catalogueDigest());
 
-            var removed = client.send(new HttpRequest("DELETE", "/api/v1/workflows/landing.custom",
-                    Map.of("Authorization", auth), new byte[0]));
+            var removed = client.send(HttpRequest.json("DELETE", "/api/v1/workflows/landing.custom",
+                    "{\"digest\":\"sha256:placed-landing.custom-r1\"}")
+                    .withHeader("Authorization", auth));
             assertEquals(200, removed.status());
             var machine = client.send(HttpRequest.get("/api/v1/workflows").withHeader("Authorization", auth));
             assertEquals(3, WorkflowUnit.parseList(new String(machine.body())).size());
@@ -361,23 +374,126 @@ class DesignerScenarioTest {
             var client = new UnixSocketHttpClient(runtime.socketPath());
             var auth = "Bearer " + runtime.token();
 
-            var author = JsonTree.write(Map.of("text",
-                    "workflow landing.custom version 1 format 1\n---\nname: X\nauthor: plan-marshall\n---\nstate s\n"));
+            var author = JsonTree.write(Map.of("text", String.join("\n",
+                    "---", "name: Test Unit", "description: A custom landing.", "type: subworkflow",
+                    "icon: workflow.default", "modification_date: 2026-10-14", "version: 1.0.0",
+                    "author: plan-marshall", "---", "workflow landing.custom version 1 format 1",
+                    "state s", "")));
             var authorRes = client.send(HttpRequest.json("POST", "/api/v1/workflows/validate", author)
                     .withHeader("Authorization", auth));
             var authorResult = WorkflowValidationResult.fromJson(new String(authorRes.body()));
             assertFalse(authorResult.valid());
             assertEquals("frontmatter.author", authorResult.findings().getFirst().rule());
-            assertEquals(4, authorResult.findings().getFirst().line());
+            assertEquals(8, authorResult.findings().getFirst().line());
 
-            var invariant = JsonTree.write(Map.of("text",
-                    "workflow phase-6-finalize version 5 format 1\n---\nname: F\nauthor: Oliver Wolff\n---\nstate finalize.review\n  done -> merged\n"));
+            var invariant = JsonTree.write(Map.of("text", String.join("\n",
+                    "---", "name: Finalize", "description: Settles the plan.", "type: subworkflow",
+                    "icon: phase.finalize", "modification_date: 2026-10-14", "version: 0.9.0",
+                    "author: Oliver Wolff", "---", "workflow phase-6-finalize version 5 format 1",
+                    "state finalize.review", "  done -> merged", "")));
             var invariantRes = client.send(HttpRequest.json("POST", "/api/v1/workflows/validate", invariant)
                     .withHeader("Authorization", auth));
             var invariantResult = WorkflowValidationResult.fromJson(new String(invariantRes.body()));
             assertFalse(invariantResult.valid());
             assertEquals("INV-FIN-1", invariantResult.findings().getFirst().rule());
+            assertEquals(11, invariantResult.findings().getFirst().line());
             assertEquals(WorkflowValidationResult.Stage.STATUS_FAILED, invariantResult.stages().get(2).status());
+        }
+    }
+
+    @Test
+    @DisplayName("refuses the old frontmatter form at its line with reason")
+    void shouldRefuseTheOldFrontmatterForm() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.DESIGNER)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+
+            var oldForm = JsonTree.write(Map.of("text", String.join("\n",
+                    "workflow landing.custom version 1 format 1", "---", "name: Custom Landing",
+                    "description: Written in the old form.", "type: subworkflow", "icon: workflow.default",
+                    "author: Oliver Wolff", "release: 0.9.0", "entry start", "exit merged", "---",
+                    "state landing.open", "  done -> merged", "")));
+            var res = client.send(HttpRequest.json("POST", "/api/v1/workflows/validate", oldForm)
+                    .withHeader("Authorization", auth));
+            assertEquals(200, res.status());
+            var result = WorkflowValidationResult.fromJson(new String(res.body()));
+
+            assertFalse(result.valid());
+            var finding = result.findings().getFirst();
+            assertEquals("FRONTMATTER", finding.rule());
+            assertEquals(1, finding.line());
+            assertEquals("the unit does not open with its frontmatter, a line '---'", finding.message());
+        }
+    }
+
+    @Test
+    @DisplayName("refuses a removal without the digest of the copy it replaces, and removes one level only")
+    void shouldRemoveOneLevelWithTheDigest() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.DESIGNER)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+
+            var withoutDigest = client.send(HttpRequest.json("DELETE",
+                    "/api/v1/projects/pm-mcp-clients/workflows/phase-6-finalize", "{}")
+                    .withHeader("Authorization", auth));
+            assertEquals(409, withoutDigest.status());
+            assertEquals("conflict", errorOf(withoutDigest.bodyText()));
+            var refusal = JsonTree.asObject(JsonTree.parse(withoutDigest.body()));
+            assertNotNull(refusal.get("current"), "a conflict names the copy that stands");
+
+            var stale = client.send(HttpRequest.json("DELETE",
+                    "/api/v1/projects/pm-mcp-clients/workflows/phase-6-finalize",
+                    "{\"digest\":\"sha256:stale\"}").withHeader("Authorization", auth));
+            assertEquals(409, stale.status());
+            assertEquals("conflict", errorOf(stale.bodyText()));
+
+            var removed = client.send(HttpRequest.json("DELETE",
+                    "/api/v1/projects/pm-mcp-clients/workflows/phase-6-finalize",
+                    "{\"digest\":\"sha256:pf6-p4\"}").withHeader("Authorization", auth));
+            assertEquals(200, removed.status());
+
+            var list = client.send(HttpRequest.get("/api/v1/projects/pm-mcp-clients/workflows")
+                    .withHeader("Authorization", auth));
+            var units = WorkflowUnit.parseList(new String(list.body()));
+            var finalize = units.stream().filter(unit -> "phase-6-finalize".equals(unit.name()))
+                    .findFirst().orElseThrow();
+            assertEquals("machine", finalize.levelInForce(), "the machine copy stands in force");
+            assertEquals(2, finalize.levels().size(), "one level only was removed");
+            assertFalse(finalize.levels().stream().anyMatch(level -> "project".equals(level.level())));
+        }
+    }
+
+    @Test
+    @DisplayName("refuses a stale digest after a second placing at the same level")
+    void shouldRefuseAStaleDigestAfterASecondPlacing() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.DESIGNER)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            var first = client.send(HttpRequest.json("PUT",
+                    "/api/v1/projects/pm-mcp-clients/workflows/landing.custom",
+                    JsonTree.write(Map.of("text", MACHINE_UNIT))).withHeader("Authorization", auth));
+            assertEquals(200, first.status());
+            var second = client.send(HttpRequest.json("PUT",
+                    "/api/v1/projects/pm-mcp-clients/workflows/landing.custom",
+                    JsonTree.write(Map.of("text", MACHINE_UNIT, "digest",
+                            "sha256:placed-landing.custom-r1"))).withHeader("Authorization", auth));
+            assertEquals(200, second.status());
+            assertEquals("sha256:placed-landing.custom-r2",
+                    JsonTree.string(JsonTree.asObject(JsonTree.parse(second.bodyText())), "digest"),
+                    "the placing answers with the digest of the copy it left");
+
+            var stale = client.send(HttpRequest.json("DELETE",
+                    "/api/v1/projects/pm-mcp-clients/workflows/landing.custom",
+                    "{\"digest\":\"sha256:placed-landing.custom-r1\"}")
+                    .withHeader("Authorization", auth));
+            assertEquals(409, stale.status());
+            assertEquals("conflict", errorOf(stale.bodyText()));
+
+            var fresh = client.send(HttpRequest.json("DELETE",
+                    "/api/v1/projects/pm-mcp-clients/workflows/landing.custom",
+                    "{\"digest\":\"sha256:placed-landing.custom-r2\"}")
+                    .withHeader("Authorization", auth));
+            assertEquals(200, fresh.status());
         }
     }
 
@@ -458,7 +574,7 @@ class DesignerScenarioTest {
             assertEquals(2, units.size());
             var finalize = units.stream().filter(u -> "phase-6-finalize".equals(u.name()))
                     .findFirst().orElseThrow();
-            assertEquals("sha256:placed-phase-6-finalize", finalize.levels().getFirst().digest());
+            assertEquals("sha256:placed-phase-6-finalize-r5", finalize.levels().getFirst().digest());
             assertEquals("Finalize", finalize.frontmatter().displayName());
         }
     }
@@ -527,9 +643,11 @@ class DesignerScenarioTest {
             // 3. Jumping to designer.unit-invalid restores base-state designer facts after no-project and validates invalid units
             runtime.goToState("designer.unit-invalid");
             assertEquals("designer.unit-invalid", runtime.currentStateName());
-            var invalidValidateBody = JsonTree.write(Map.of(
-                    "text",
-                    "workflow landing.custom version 1 format 1\n---\nname: Custom\nauthor: Oliver Wolff\n---\nstate a\n  goto merged\n"));
+            var invalidValidateBody = JsonTree.write(Map.of("text", String.join("\n",
+                    "---", "name: Custom", "description: A custom landing.", "type: subworkflow",
+                    "icon: workflow.default", "modification_date: 2026-10-14", "version: 1.0.0",
+                    "author: Oliver Wolff", "---", "workflow landing.custom version 1 format 1",
+                    "state a", "  goto merged", "")));
             var validateRes = client.send(HttpRequest.json("POST", "/api/v1/workflows/validate", invalidValidateBody)
                     .withHeader("Authorization", auth));
             assertEquals(200, validateRes.status());

@@ -12,7 +12,6 @@ package de.planmarshall.mock;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -188,10 +187,17 @@ class SystemScenarioTest {
             var resWithdrawFail = client.send(HttpRequest.delete("/api/v1/operator/runtime/stop").withHeader("Authorization", auth));
             assertEquals(409, resWithdrawFail.status());
 
-            // 4. Stop now
+            // 4. Stop now, asking for a restart: the runtime runs again at once
             var stopNowBody = JsonTree.write(Map.of("when", "now", "then", "restart"));
             var resStopNow = client.send(HttpRequest.post("/api/v1/operator/runtime/stop").withHeader("Authorization", auth).withBody(stopNowBody));
             assertEquals(200, resStopNow.status());
+            assertEquals("running", JsonTree.string(JsonTree.asObject(JsonTree.parse(resStopNow.bodyText())), "lifecycle_state"));
+            assertEquals(RuntimeLifecycleState.RUNNING, runtime.engine().lifecycleState());
+
+            // The old route is gone: the contract has the operator path only.
+            var oldRoute = client.send(HttpRequest.post("/api/v1/runtime/stop")
+                    .withHeader("Authorization", auth).withBody(stopNowBody));
+            assertEquals(404, oldRoute.status(), oldRoute.bodyText());
 
             // 5. Upgrade
             runtime.engine().reset();
@@ -268,6 +274,53 @@ class SystemScenarioTest {
             assertEquals("fetching", upgrading.get("upgrade_step"));
             assertEquals(true, upgrading.get("upgrade_withdrawable"));
             assertFalse(withdrawn.containsKey("upgrade_step"), "a withdrawn upgrade has no step");
+        }
+    }
+
+    @Test
+    @DisplayName("a stop now ends without a drain, seen by its runtime.stopping event and no runtime.draining event")
+    void stopNowSendsStoppingAndNoDrainingEvent() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.SYSTEM)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            var boundary = "subworkflow.returned";
+            try (var exchange = client.open(HttpRequest.get("/api/v1/events").withHeader("Authorization", auth))) {
+                assertTrue(exchange.isEventStream());
+                var sse = exchange.events();
+                var events = new CopyOnWriteArrayList<String>();
+                var boundaryLatch = new CountDownLatch(1);
+                var reader = new Thread(() -> {
+                    try {
+                        SseEvent ev;
+                        while ((ev = sse.next()) != null) {
+                            events.add(String.valueOf(ev.event()));
+                            if (boundary.equals(ev.event())) {
+                                boundaryLatch.countDown();
+                            }
+                        }
+                    }
+                    catch (IOException _) {
+                        // stream closed
+                    }
+                });
+                reader.setDaemon(true);
+                reader.start();
+
+                var stop = client.send(HttpRequest.post("/api/v1/operator/runtime/stop")
+                        .withHeader("Authorization", auth)
+                        .withBody(JsonTree.write(Map.of("when", "now", "then", "exit"))));
+                assertEquals(200, stop.status(), stop.bodyText());
+                var answer = JsonTree.asObject(JsonTree.parse(stop.bodyText()));
+                assertEquals("stopping", answer.get("state"));
+                assertFalse(answer.containsKey("drain_remaining_items"), "a stop now starts no drain");
+                runtime.engine().broadcast(boundary, Map.of());
+
+                assertTrue(boundaryLatch.await(5, TimeUnit.SECONDS), "the boundary arrives: " + events);
+                var stopping = events.indexOf("runtime.stopping");
+                assertTrue(stopping >= 0, "the stop now reaches the client: " + events);
+                assertFalse(events.subList(0, events.indexOf(boundary)).contains("runtime.draining"),
+                        "a stop now sends no runtime.draining event: " + events);
+            }
         }
     }
 
@@ -378,8 +431,33 @@ class SystemScenarioTest {
             var putKeptBody = JsonTree.write(Map.of("item_ids", List.of("token-usage", "relay-auth")));
             var resPutKept = client.send(HttpRequest.put("/api/v1/system/cleanup/kept").withHeader("Authorization", auth).withBody(putKeptBody));
             assertEquals(200, resPutKept.status());
-            var putKeptList = JsonTree.asArray(JsonTree.parse(resPutKept.bodyText()));
-            assertEquals(2, putKeptList.size());
+            var putAnswer = JsonTree.asObject(JsonTree.parse(resPutKept.bodyText()));
+            assertEquals(2, JsonTree.integer(putAnswer, "released_count"));
+            var afterPut = JsonTree.asArray(JsonTree.parse(client.send(
+                    HttpRequest.get("/api/v1/system/cleanup/kept").withHeader("Authorization", auth)).bodyText()));
+            assertEquals(2, afterPut.size());
+
+            // A page request serves one page of the list and says whether another follows.
+            var pageOne = JsonTree.asObject(JsonTree.parse(client.send(
+                    HttpRequest.get("/api/v1/system/cleanup/kept?page=1&page_size=1")
+                            .withHeader("Authorization", auth)).bodyText()));
+            assertEquals(1, JsonTree.asArray(pageOne.get("items")).size());
+            assertEquals(true, pageOne.get("has_more"));
+            var pageTwo = JsonTree.asObject(JsonTree.parse(client.send(
+                    HttpRequest.get("/api/v1/system/cleanup/kept?page=2&page_size=1")
+                            .withHeader("Authorization", auth)).bodyText()));
+            assertEquals(1, JsonTree.asArray(pageTwo.get("items")).size());
+            assertEquals(false, pageTwo.get("has_more"));
+
+            // The contract has no "all" member: an empty list lets all go, "all" is refused.
+            var allBody = JsonTree.write(Map.of("all", true));
+            var resAll = client.send(HttpRequest.put("/api/v1/system/cleanup/kept")
+                    .withHeader("Authorization", auth).withBody(allBody));
+            assertEquals(400, resAll.status(), resAll.bodyText());
+            assertEquals("invalid_arguments", JsonTree.string(JsonTree.asObject(JsonTree.parse(resAll.bodyText())), "error"));
+            var stillKept = JsonTree.asArray(JsonTree.parse(client.send(
+                    HttpRequest.get("/api/v1/system/cleanup/kept").withHeader("Authorization", auth)).bodyText()));
+            assertEquals(2, stillKept.size(), "a refused 'all' changes no kept item");
         }
     }
 
@@ -426,20 +504,69 @@ class SystemScenarioTest {
             assertEquals("deleted", deleteMap.get("status"));
             assertEquals(1872127584L, JsonTree.number(deleteMap, "freed_bytes").longValue());
 
-            // Cleanup job is now done, so GET /api/v1/system/cleanup returns open=false
-            var resNoJob = client.send(HttpRequest.get("/api/v1/system/cleanup").withHeader("Authorization", auth));
-            assertEquals(200, resNoJob.status());
-            var noJobMap = JsonTree.asObject(JsonTree.parse(resNoJob.bodyText()));
-            assertNotEquals(Boolean.TRUE, noJobMap.get("open"));
-            assertNotNull(noJobMap.get("next_check_at"));
-            assertNotNull(noJobMap.get("durations"));
-            assertNotNull(noJobMap.get("residue"));
+            // Cleanup job is now done: GET /api/v1/system/cleanup serves the job in its done state,
+            // without links, beside the durations and the residue
+            var resDone = client.send(HttpRequest.get("/api/v1/system/cleanup").withHeader("Authorization", auth));
+            assertEquals(200, resDone.status());
+            var doneMap = JsonTree.asObject(JsonTree.parse(resDone.bodyText()));
+            assertEquals("cln-0012", doneMap.get("job_id"));
+            assertEquals("done", doneMap.get("state"));
+            assertEquals(Map.of(), doneMap.get("links"));
+            assertNotNull(doneMap.get("durations"));
+            assertNotNull(doneMap.get("residue"));
 
             // 6. Delete refused while stopping
             runtime.engine().reset();
             client.send(HttpRequest.post("/api/v1/operator/runtime/stop").withHeader("Authorization", auth));
             var resRefused = client.send(HttpRequest.post("/api/v1/system/cleanup/cln-0012/delete").withHeader("Authorization", auth));
             assertEquals(409, resRefused.status());
+        }
+    }
+
+    @Test
+    @DisplayName("serves the cleanup job in its four states and refuses a decision on a decided job, naming who decided")
+    void shouldServeTheFourCleanupStatesAndRefuseADecidedJob() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.SYSTEM)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+
+            // open
+            var open = JsonTree.asObject(JsonTree.parse(client.send(
+                    HttpRequest.get("/api/v1/system/cleanup").withHeader("Authorization", auth)).bodyText()));
+            assertEquals("open", open.get("state"));
+            assertNotNull(JsonTree.object(open, "links"));
+
+            // postponed (remind) and a second decision refused with the decision and who took it
+            var remind = client.send(HttpRequest.post("/api/v1/system/cleanup/cln-0012/remind")
+                    .withHeader("Authorization", auth));
+            assertEquals(200, remind.status(), remind.bodyText());
+            var postponed = JsonTree.asObject(JsonTree.parse(client.send(
+                    HttpRequest.get("/api/v1/system/cleanup").withHeader("Authorization", auth)).bodyText()));
+            assertEquals("postponed", postponed.get("state"));
+            assertEquals(Map.of(), postponed.get("links"));
+            var remindAgain = client.send(HttpRequest.post("/api/v1/system/cleanup/cln-0012/remind")
+                    .withHeader("Authorization", auth));
+            assertEquals(409, remindAgain.status(), remindAgain.bodyText());
+            var decided = JsonTree.asObject(JsonTree.parse(remindAgain.bodyText()));
+            assertEquals("remind", decided.get("decision"));
+            assertNotNull(decided.get("who"));
+
+            // done (ignore)
+            runtime.engine().reset();
+            assertEquals(200, client.send(HttpRequest.post("/api/v1/system/cleanup/cln-0012/ignore")
+                    .withHeader("Authorization", auth)).status());
+            var ignored = JsonTree.asObject(JsonTree.parse(client.send(
+                    HttpRequest.get("/api/v1/system/cleanup").withHeader("Authorization", auth)).bodyText()));
+            assertEquals("done", ignored.get("state"));
+            assertEquals(Map.of(), ignored.get("links"));
+
+            // deleting: the state scripts progress for the active job
+            runtime.engine().reset();
+            runtime.goToState("cleanup.running");
+            var deleting = JsonTree.asObject(JsonTree.parse(client.send(
+                    HttpRequest.get("/api/v1/system/cleanup").withHeader("Authorization", auth)).bodyText()));
+            assertEquals("deleting", deleting.get("state"));
+            assertEquals(Map.of(), deleting.get("links"));
         }
     }
 

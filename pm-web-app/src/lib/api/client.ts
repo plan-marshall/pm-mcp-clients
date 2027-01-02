@@ -61,6 +61,8 @@ export interface StatusResponse {
   can_withdraw?: boolean;
   drain_remaining_count?: number;
   drain_remaining_items?: string[];
+  /** What follows a drain: `exit` or `restart`. */
+  then?: string;
   machine?: {
     name?: string;
     onboarded?: boolean;
@@ -1911,6 +1913,8 @@ export interface CleanupDurations {
 
 export interface CleanupJob {
   job_id: string;
+  /** `open`, `postponed`, `deleting` or `done`; only an open job offers its acts. */
+  state?: string;
   due_since?: string;
   summary: CleanupSummary;
   projects: CleanupProjectItem[];
@@ -1920,6 +1924,18 @@ export interface CleanupJob {
   durations: CleanupDurations | null;
   /** When the runtime checks next; it stands in the answer that carries no job. */
   next_check_at?: string;
+  /** The commands the runtime offers, by name; a closed job offers none. */
+  links?: Record<string, string>;
+}
+
+/** What one cleanup delete removed and what it left, as the runtime answers it. */
+export interface CleanupDeleteResult {
+  status?: string;
+  decision?: string;
+  who?: string;
+  freed_bytes?: number;
+  failed?: Array<{ id?: string; kind?: string; title?: string; reason?: string }>;
+  failed_count?: number;
 }
 
 export interface MachineSettingsUpdateResult {
@@ -2775,8 +2791,17 @@ function normaliseCleanupJob(raw: CleanupJob): CleanupJob {
   const job = (raw ?? {}) as unknown as Record<string, unknown>;
   const projectItems = (job['projects'] ?? job['project_items'] ?? []) as unknown[];
   const kept = (job['kept'] ?? []) as unknown[];
+  const links =
+    job['links'] !== null && typeof job['links'] === 'object'
+      ? Object.fromEntries(
+          Object.entries(job['links'] as Record<string, unknown>).filter(
+            (entry): entry is [string, string] => typeof entry[1] === 'string',
+          ),
+        )
+      : undefined;
   return {
     job_id: typeof job['job_id'] === 'string' ? job['job_id'] : '',
+    state: typeof job['state'] === 'string' ? job['state'] : 'open',
     due_since: typeof job['due_since'] === 'string' ? job['due_since'] : undefined,
     summary: normaliseCleanupSummary(job['summary']),
     projects: projectItems.map(normaliseCleanupProject),
@@ -2784,6 +2809,7 @@ function normaliseCleanupJob(raw: CleanupJob): CleanupJob {
     residue: (Array.isArray(job['residue']) ? job['residue'] : []).map(normaliseCleanupResidue),
     durations: normaliseCleanupDurations(job['durations']),
     next_check_at: typeof job['next_check_at'] === 'string' ? job['next_check_at'] : undefined,
+    links,
   };
 }
 
@@ -4325,12 +4351,21 @@ export class ApiClient {
     return this.request<UnitPlacingResult>('PUT', path, payload);
   }
 
+  /**
+   * Removes the copy of one level. The request carries the digest of the copy it replaces, as a
+   * placing does: the runtime refuses a removal that does not name it, or names another copy.
+   *
+   * @param projectId the project whose copy is removed, or `null` for this machine
+   * @param unitId the unit's id
+   * @param digest the digest of the copy the operator saw
+   */
   public async removeWorkflowUnit(
     projectId: string | null,
     unitId: string,
+    digest?: string | null,
   ): Promise<UnitPlacingResult> {
     const path = `${this.workflowBase(projectId)}/${encodeURIComponent(unitId)}`;
-    return this.request<UnitPlacingResult>('DELETE', path);
+    return this.request<UnitPlacingResult>('DELETE', path, digest ? { digest } : undefined);
   }
 
   public async renameDevice(deviceId: string, label: string): Promise<PairedDevice> {
@@ -4426,12 +4461,20 @@ export class ApiClient {
    * @returns the ids that are unread now; a report the cleanup deleted meanwhile is left out
    */
   public async markReportsUnread(ids: string[]): Promise<string[]> {
-    const answer = await this.request<{ report_ids?: unknown }>('POST', '/api/v1/reports/unread', {
-      report_ids: ids,
-    });
-    return Array.isArray(answer.report_ids)
-      ? answer.report_ids.filter((id): id is string => typeof id === 'string')
-      : [];
+    const answer = await this.request<{
+      report_ids?: unknown;
+      count?: unknown;
+      unread_count?: unknown;
+      marked_count?: unknown;
+    }>('POST', '/api/v1/reports/unread', { report_ids: ids });
+    if (Array.isArray(answer.report_ids)) {
+      return answer.report_ids.filter((id): id is string => typeof id === 'string');
+    }
+    // Without ids the count decides, as with the marks read: all of them when it names every id
+    // asked for, else none (which could make another client's reading undone).
+    const raw = answer.count ?? answer.unread_count ?? answer.marked_count;
+    const count = typeof raw === 'number' ? raw : undefined;
+    return count === ids.length ? [...ids] : [];
   }
 
   public async getPlanCompletion(planId: string): Promise<PlanCompletionReport> {
@@ -4596,18 +4639,17 @@ export class ApiClient {
 
   public async stopRuntime(
     when: 'drain' | 'now',
-    then?: 'restart' | 'upgrade',
+    then: 'exit' | 'restart' = 'exit',
     signal?: AbortSignal,
   ): Promise<{ lifecycle_state: string }> {
-    const body: Record<string, unknown> = {
-      now: when === 'now',
-      drain: when === 'drain',
-    };
-    if (then) {
-      // NOSONAR: typescript:S7739 - external wire contract requires 'then' property
-      Reflect.set(body, 'then', then);
-    }
-    return this.request<{ lifecycle_state: string }>('POST', '/api/v1/runtime/stop', body, signal);
+    // The contract's body: `when` is `drain` or `now`, `then` is `exit` or `restart`
+    // (runtime-lifecycle/01-startup-recovery-drain.adoc#runtime-lifecycle-operations).
+    const body = `{"when":${JSON.stringify(when)},"then":${JSON.stringify(then)}}`;
+    return this.requestWithBodyText<{ lifecycle_state: string }>(
+      '/api/v1/operator/runtime/stop',
+      body,
+      signal,
+    );
   }
 
   /**
@@ -4618,7 +4660,7 @@ export class ApiClient {
    * @param signal the caller's bound, where it brings one
    */
   public async withdrawStop(signal?: AbortSignal): Promise<void> {
-    await this.send('DELETE', '/api/v1/runtime/stop', undefined, signal);
+    await this.send('DELETE', '/api/v1/operator/runtime/stop', undefined, signal);
   }
 
   /**
@@ -4671,12 +4713,9 @@ export class ApiClient {
     return normaliseCleanupJob(job);
   }
 
-  public async executeCleanup(
-    jobId: string,
-    excludeIds?: string[],
-  ): Promise<{ status: string; freed_bytes: number }> {
+  public async executeCleanup(jobId: string, excludeIds?: string[]): Promise<CleanupDeleteResult> {
     const body = { unchecked_ids: excludeIds || [] };
-    return this.request<{ status: string; freed_bytes: number }>(
+    return this.request<CleanupDeleteResult>(
       'POST',
       `/api/v1/system/cleanup/${encodeURIComponent(jobId)}/delete`,
       body,
@@ -4700,18 +4739,50 @@ export class ApiClient {
     await this.send('POST', `/api/v1/system/cleanup/${encodeURIComponent(jobId)}/ignore`, {});
   }
 
+  /**
+   * Reads the kept list, all its pages. A page that fails refuses the whole read, so no caller
+   * builds a list that misses items it never saw.
+   *
+   * @returns the kept items of every page
+   */
   public async getKeptCleanup(): Promise<{ items: CleanupKeptItem[] }> {
-    const data = await this.request<CleanupKeptResponse>('GET', '/api/v1/system/cleanup/kept');
-    const rawItems = Array.isArray(data) ? data : (data?.items ?? []);
-    return { items: rawItems.map(normaliseKeptItem) };
+    const items: CleanupKeptItem[] = [];
+    let page = 1;
+    let hasMore = true;
+    let total: number | null = null;
+    while (hasMore) {
+      const data = await this.request<
+        CleanupKeptResponse | { items?: unknown; has_more?: unknown; total?: unknown }
+      >('GET', `/api/v1/system/cleanup/kept?page=${page}&page_size=10000`);
+      const aRecord = data as { items?: unknown; has_more?: unknown; total?: unknown } | null;
+      if (!Array.isArray(data) && typeof aRecord?.total === 'number') {
+        // A newer total means another client changed the list while these pages were read; the
+        // offsets can no longer be trusted, so refuse before a replacement is sent.
+        if (total !== null && aRecord.total !== total) {
+          throw new ClientError('server_failed');
+        }
+        total = aRecord.total;
+      }
+      const rawItems = Array.isArray(data) ? data : (aRecord?.items ?? []);
+      const list = Array.isArray(rawItems) ? rawItems : [];
+      items.push(...list.map(normaliseKeptItem));
+      hasMore = !Array.isArray(data) && aRecord?.has_more === true;
+      page += 1;
+    }
+    if (total !== null && items.length !== total) throw new ClientError('server_failed');
+    return { items };
   }
 
-  public async releaseKeptCleanup(
-    itemIds?: string[],
-    all = false,
-  ): Promise<{ released_count: number }> {
-    const body = all ? { all: true } : { item_ids: itemIds || [] };
-    return this.request<{ released_count: number }>('PUT', '/api/v1/system/cleanup/kept', body);
+  /**
+   * Sends the kept list as the operator leaves it: the items that remain kept. Everything not in
+   * it is let go, so an empty list lets every kept item go.
+   *
+   * @param stayingIds the ids of the items that stay kept
+   */
+  public async releaseKeptCleanup(stayingIds: string[]): Promise<{ released_count: number }> {
+    return this.request<{ released_count: number }>('PUT', '/api/v1/system/cleanup/kept', {
+      item_ids: stayingIds,
+    });
   }
 
   /**
@@ -4860,6 +4931,16 @@ export class ApiClient {
    * @param body the JSON body, where the request has one
    * @param signal the caller's bound, where it brought one
    */
+  private requestWithBodyText<T>(path: string, body: string, signal?: AbortSignal): Promise<T> {
+    return this.exchange<T>(
+      'POST',
+      path,
+      { type: 'application/json', body },
+      signal,
+      ApiClient.REQUEST_TIMEOUT_MS,
+    );
+  }
+
   private async send(
     method: string,
     path: string,

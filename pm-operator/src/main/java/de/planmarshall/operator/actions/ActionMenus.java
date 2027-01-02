@@ -159,10 +159,10 @@ public final class ActionMenus {
                         @Nullable String rowId) {
         var entries = new ArrayList<TuiMenuEntry>();
         var used = new HashSet<String>();
-        addHoldAct(entries, used, locale, ACTION_RETRY);
-        addHoldAct(entries, used, locale, HoldActs.SHOW_PR);
+        addHoldAct(entries, used, locale, null, ACTION_RETRY);
+        addHoldAct(entries, used, locale, null, HoldActs.SHOW_PR);
         if ("removal".equals(kind)) {
-            addHoldAct(entries, used, locale, HoldActs.GIVE_UP_REMOVAL);
+            addHoldAct(entries, used, locale, null, HoldActs.GIVE_UP_REMOVAL);
         }
         return new ActionsMenu(landingId, ActionsMenu.Subject.LANDING, rowId, entries);
     }
@@ -187,17 +187,17 @@ public final class ActionMenus {
     private static boolean addHoldActs(List<TuiMenuEntry> entries, Set<String> used,
                         String locale, HoldRecord hold, String ownEnd) {
         for (var act : hold.acts()) {
-            addHoldAct(entries, used, locale, act);
+            addHoldAct(entries, used, locale, hold, act);
         }
-        return hold.offers(HoldActs.ABORT) || hold.offers(ownEnd);
+        return hold.offers(HoldActs.ABORT) || hold.offers(HoldActs.CANCEL) || hold.offers(ownEnd);
     }
 
     private static void addHoldAct(List<TuiMenuEntry> entries, Set<String> used,
-                        String locale, String act) {
+                        String locale, @Nullable HoldRecord hold, String act) {
         if (!HoldActs.isKnown(locale, act)) {
             return;
         }
-        var label = HoldActs.label(locale, act);
+        var label = HoldActs.label(locale, hold, act);
         entries.add(TuiMenuEntry.enabled(freeKey(used, key(locale, act), label), act, label));
     }
 

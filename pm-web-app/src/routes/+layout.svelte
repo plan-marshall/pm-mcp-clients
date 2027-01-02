@@ -144,13 +144,15 @@
     try {
       const status = await apiClient.getStatus(AbortSignal.timeout(STATE_REFRESH_TIMEOUT_MS));
       if (epoch !== lifecycleEpochOf()) return;
-      const fields = lifecycleFieldsOf(status);
       // No event came since, so it is the drain the store knows: only an event says who asked for it.
-      runtimeStore.update((s) => ({
-        ...s,
-        ...fields,
-        drainInfo: fields.drainInfo && { ...fields.drainInfo, askedBy: s.drainInfo?.askedBy },
-      }));
+      runtimeStore.update((s) => {
+        const fields = lifecycleFieldsOf(status, s.drainInfo);
+        return {
+          ...s,
+          ...fields,
+          drainInfo: fields.drainInfo && { ...fields.drainInfo, askedBy: s.drainInfo?.askedBy },
+        };
+      });
     } catch {
       // The outcome stays unknown; the banner keeps saying so until the next event.
     }
@@ -216,7 +218,8 @@
     drainingFailure = '';
     try {
       const epoch = lifecycleEpochOf();
-      const answer = await apiClient.stopRuntime('now');
+      const then = $runtimeStore.drainInfo?.after ?? 'exit';
+      const answer = await apiClient.stopRuntime('now', then);
       stopNowConfirm = false;
       // A lifecycle event that arrived while the request was pending is newer than this answer.
       const superseded = epoch !== lifecycleEpochOf();
@@ -475,12 +478,22 @@
         <div class="draining-banner" data-testid="draining-banner">
           <span class="draining-line" role="status">
             <span class="draining-text" data-testid="draining-text">
-              {drainCount === undefined
-                ? $t('system.stopping.refused')
-                : $t('system.stopping.line', {
+              {#if $runtimeStore.drainInfo?.after === 'restart'}
+                {$t('system.restart.running')}
+                {#if drainCount !== undefined}
+                  {' '}{$t('system.stopping.line', {
                     count: drainCount,
                     what: drainNames || $t('system.stopping.running_work'),
                   })}
+                {/if}
+              {:else}
+                {drainCount === undefined
+                  ? $t('system.stopping.refused')
+                  : $t('system.stopping.line', {
+                      count: drainCount,
+                      what: drainNames || $t('system.stopping.running_work'),
+                    })}
+              {/if}
             </span>
             {#if drainMore > 0}
               <span class="draining-more" data-testid="draining-more">

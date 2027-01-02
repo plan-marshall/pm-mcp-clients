@@ -134,7 +134,9 @@ test.describe('Process Designer Flow (UC-PLN-3)', () => {
     await expect(page.getByTestId('validation-stage-parse')).toContainText('parses');
     await expect(page.getByTestId('validation-summary')).toContainText('1 finding');
     await page.getByTestId('validation-toggle').click();
-    await expect(page.getByTestId('validation-findings')).toContainText('workflow <name>');
+    await expect(page.getByTestId('validation-findings')).toContainText(
+      'the unit does not open with its frontmatter',
+    );
     await expect(page.getByTestId('place-button')).toBeDisabled();
   });
 
@@ -161,9 +163,10 @@ test.describe('Process Designer Flow (UC-PLN-3)', () => {
     await page
       .getByTestId('workflow-text')
       .fill(
-        'workflow landing.pull-request version 2 format 1\n' +
-          '---\nname: Landing\ntype: subworkflow\nentry start\nexit done\n---\n' +
-          'state start\n  done -> done\n',
+        '---\nname: Landing\ndescription: A unit of the test.\ntype: subworkflow\n' +
+          'icon: workflow.default\nentry: start\nexit: done\nmodification_date: 2026-10-14\n' +
+          'version: 1.0.0\nauthor: Oliver Wolff\n---\n' +
+          'workflow landing.pull-request version 2 format 1\nstate start\n  done -> done\n',
       );
     await expect(page.getByTestId('workflow-text')).toHaveValue(/state start/);
 
@@ -196,12 +199,18 @@ test.describe('Process Designer Flow (UC-PLN-3)', () => {
 
       if (width >= 768) {
         for (const name of ['Units', 'Building blocks', 'About']) {
-          await expectFocusRing(page, page.getByTestId('designer-panel').getByRole('tab', { name }));
+          await expectFocusRing(
+            page,
+            page.getByTestId('designer-panel').getByRole('tab', { name }),
+          );
         }
       } else {
         await page.getByRole('tab', { name: 'Text' }).click();
         await page.getByTestId('panel-open').click();
-        await expect(page.getByTestId('designer-panel')).toHaveAttribute('data-drawer-open', 'true');
+        await expect(page.getByTestId('designer-panel')).toHaveAttribute(
+          'data-drawer-open',
+          'true',
+        );
         // On the phone the drawer is the list of units over the whole width, without tabs of its
         // own: the four tabs of the phone stay the only ones.
         const drawer = page.getByTestId('designer-panel');
@@ -249,9 +258,7 @@ test.describe('Process Designer Flow (UC-PLN-3)', () => {
       if (width < 768) {
         await page.getByRole('tab', { name: 'Text' }).click();
       }
-      await expect(page.getByTestId('workflow-text')).toHaveValue(
-        /workflow git\.commit_and_push/,
-      );
+      await expect(page.getByTestId('workflow-text')).toHaveValue(/workflow git\.commit_and_push/);
       await expect(page).toHaveURL(/unit=git\.commit_and_push/);
       await expect(page).toHaveURL(/level=machine/);
     }
@@ -350,13 +357,18 @@ test.describe('Process Designer Flow (UC-PLN-3)', () => {
     await expect(page.getByTestId('workflow-text')).toHaveValue(/workflow landing\.pull-request/);
     const longId = 'state.very.long.dotted.identifier.for.the.phone.width.example';
     const text = [
-      'workflow landing.pull-request version 3 format 1',
       '---',
       'name: Long id',
+      'description: A unit of the test.',
       'type: subworkflow',
-      'entry start',
-      'exit done',
+      'icon: workflow.default',
+      'entry: start',
+      'exit: done',
+      'modification_date: 2026-10-14',
+      'version: 1.0.0',
+      'author: Oliver Wolff',
       '---',
+      'workflow landing.pull-request version 3 format 1',
       `state ${longId}`,
       '  done -> done',
       '',
@@ -368,10 +380,7 @@ test.describe('Process Designer Flow (UC-PLN-3)', () => {
     await page.getByRole('tab', { name: 'Text' }).click();
     await page.getByTestId('validate-button').click();
     await page.getByRole('tab', { name: 'Flow' }).click();
-    await page
-      .getByTestId('designer-view-switch')
-      .getByRole('radio', { name: 'Flow' })
-      .click();
+    await page.getByTestId('designer-view-switch').getByRole('radio', { name: 'Flow' }).click();
 
     const rail = page.getByTestId('flow-rail');
     await expect(rail).toBeVisible();
@@ -435,9 +444,10 @@ test.describe('Process Designer: intake, draft, frontmatter, and phone width (UC
       name: 'uploaded.pmwf',
       mimeType: 'text/plain',
       buffer: Buffer.from(
-        'workflow uploaded-unit version 1 format 1\n' +
-          '---\nname: Uploaded\ntype: subworkflow\nentry start\nexit done\n---\n' +
-          'state start\n  done -> done\n',
+        '---\nname: Uploaded\ndescription: A unit of the test.\ntype: subworkflow\n' +
+          'icon: workflow.default\nentry: start\nexit: done\nmodification_date: 2026-10-14\n' +
+          'version: 1.0.0\nauthor: Oliver Wolff\n---\n' +
+          'workflow uploaded-unit version 1 format 1\nstate start\n  done -> done\n',
       ),
     });
 
@@ -449,7 +459,7 @@ test.describe('Process Designer: intake, draft, frontmatter, and phone width (UC
     await page
       .getByTestId('workflow-text')
       .fill(
-        'workflow landing.pull-request version 9 format 1\n---\nname: Drafted\n---\nstate start\n',
+        '---\nname: Drafted\ndescription: A unit of the test.\ntype: subworkflow\nicon: workflow.default\nmodification_date: 2026-10-14\nversion: 1.0.0\nauthor: Oliver Wolff\n---\nworkflow landing.pull-request version 9 format 1\nstate start\n\n\n',
       );
     page.on('dialog', (dialog) => dialog.accept());
     await page.reload();
@@ -463,20 +473,27 @@ test.describe('Process Designer: intake, draft, frontmatter, and phone width (UC
     await page.getByRole('tab', { name: 'About' }).click();
     await page.getByTestId('frontmatter-name').fill('Renamed');
     await expect(page.getByTestId('workflow-text')).toHaveValue(/name: Renamed/);
-    await expect(page.getByTestId('workflow-text')).toHaveValue(/modified: \d{4}-\d{2}-\d{2}/);
+    await expect(page.getByTestId('workflow-text')).toHaveValue(
+      /modification_date: \d{4}-\d{2}-\d{2}/,
+    );
   });
 
   test('jumps to the line of a validation finding', async ({ page }) => {
     // A `goto` line is refused by the static rules at the line it stands on, so the finding's line
     // is the one the jump must reach — not the end of the text the field was filled with.
     const text = [
-      'workflow landing.pull-request version 3 format 1',
       '---',
       'name: Jumped',
+      'description: A unit of the test.',
       'type: subworkflow',
-      'entry start',
-      'exit done',
+      'icon: workflow.default',
+      'entry: start',
+      'exit: done',
+      'modification_date: 2026-10-14',
+      'version: 1.0.0',
+      'author: Oliver Wolff',
       '---',
+      'workflow landing.pull-request version 3 format 1',
       'state start',
       'goto nowhere',
       '  done -> done',

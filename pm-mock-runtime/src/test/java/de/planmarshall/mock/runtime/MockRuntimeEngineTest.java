@@ -874,7 +874,6 @@ class MockRuntimeEngineTest {
                 "/api/v1/decisions",
                 "/api/v1/system",
                 "/api/v1/operator/runtime/stop",
-                "/api/v1/runtime/stop",
                 "/api/v1/recipes",
                 "/api/v1/intake/draft",
                 "/api/v1/onboarding/auto",
@@ -1949,8 +1948,8 @@ class MockRuntimeEngineTest {
     }
 
     @Test
-    @DisplayName("a repeated cleanup delete returns the adjusted freed_bytes")
-    void repeatedCleanupDeleteReturnsAdjustedFreedBytes() throws Exception {
+    @DisplayName("a repeated cleanup delete is refused, naming the decision already taken and who took it")
+    void repeatedCleanupDeleteIsRefusedWithTheDecisionTaken() throws Exception {
         engine.switchScenario(StandardScenarios.REPORTS_AND_SYSTEM);
         var firstDelete = send("POST", "/api/v1/system/cleanup/cln-0012/delete", auth,
                 "{\"unchecked_ids\":[\"token-usage\"]}".getBytes(StandardCharsets.UTF_8), false);
@@ -1960,9 +1959,12 @@ class MockRuntimeEngineTest {
 
         var secondDelete = send("POST", "/api/v1/system/cleanup/cln-0012/delete", auth,
                 new byte[0], false);
-        assertEquals(200, secondDelete.status());
-        assertEquals("deleted", secondDelete.json().get("status"));
-        assertEquals(1872127584L, JsonTree.number(secondDelete.json(), "freed_bytes").longValue());
+        assertEquals(409, secondDelete.status(), secondDelete.body());
+        assertEquals("act_not_available", secondDelete.json().get("error"));
+        assertEquals("delete", secondDelete.json().get("decision"));
+        assertEquals("the console", secondDelete.json().get("who"));
+        var job = send("GET", "/api/v1/system/cleanup", auth, new byte[0], false);
+        assertEquals("done", job.json().get("state"), "nothing was applied twice");
     }
 
     @Test

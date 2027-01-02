@@ -1833,7 +1833,7 @@ final class WorkChatDialogue {
                 parts.add(MessageCatalogue.format(prompt.locale(), "control.hold.kind." + hold.kind(),
                                     Map.of()));
                 if (!hold.cause().isBlank()) {
-                    parts.add(OutputSafety.stripControlSequences(hold.cause()));
+                    parts.add(HoldCauseText.text(prompt.locale(), hold.kind(), hold.cause()));
                 }
                 break;
             }

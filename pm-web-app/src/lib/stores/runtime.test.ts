@@ -441,6 +441,7 @@ describe('the runtime store', () => {
         askedBy: 'operator',
         count: 2,
         items: ['execute task of fix-relay', 'build of fix-relay'],
+        after: 'exit',
       }),
     );
   });
