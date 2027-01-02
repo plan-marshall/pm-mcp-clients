@@ -696,12 +696,13 @@ public final class OverviewFullScreenApp {
             if (response.status() == 200) {
                 var first = parsed(response, NeedsOperatorPage::fromJson);
                 var items = new ArrayList<>(first.items());
-                var older = readOlderPages(runtime, first, items);
-                if (older.refusal() != null) {
+                var failed = readOlderPages(runtime, first, items);
+                if (failed != null) {
                     keepUnreadNeeds(first, items);
                 }
-                cachedNeedsOperator.set(new NeedsOperatorPage(1, 1, false, !older.whole(), first.total(), items));
-                refuseNeeds(older.refusal());
+                // The list can change between two pages, so only one page that holds all of it is known to be whole.
+                cachedNeedsOperator.set(new NeedsOperatorPage(1, 1, false, first.hasOlder(), first.total(), items));
+                refuseNeeds(failed);
                 return;
             }
             keepNeeds(LoadRefusal.of(locale, response, NEEDS_LEVEL));
@@ -720,24 +721,15 @@ public final class OverviewFullScreenApp {
     }
 
     /**
-     * How the reading of the later pages of the needs list ended.
-     *
-     * @param refusal the refusal of a later page the runtime failed to serve, or {@code null}
-     * @param whole   whether the last page was read and the list did not change between the first page and it
-     */
-    private record OlderNeeds(@Nullable LoadRefusal refusal, boolean whole) {
-    }
-
-    /**
      * Reads the pages after the first: the heading of the band counts every need, so each of them has to be
      * reached. A later page that is gone ends the reading and leaves what was read.
      *
      * @param runtime the runtime client
      * @param first   the first page
      * @param items   the needs of the first page, to which those of the later pages are added
-     * @return how the reading ended
+     * @return the refusal of a later page the runtime failed to serve, or {@code null}
      */
-    private OlderNeeds readOlderPages(RuntimeClient runtime, NeedsOperatorPage first,
+    private @Nullable LoadRefusal readOlderPages(RuntimeClient runtime, NeedsOperatorPage first,
                         List<NeedsOperatorItem> items) {
         @Nullable NeedsOperatorPage page = first;
         int number = 1;
@@ -746,19 +738,19 @@ public final class OverviewFullScreenApp {
             try {
                 var response = read(runtime, HttpRequest.get(MachineApiPaths.NEEDS_OPERATOR + "?page=" + number));
                 if (response.status() >= SERVER_ERROR) {
-                    return new OlderNeeds(LoadRefusal.of(locale, response, NEEDS_LEVEL), false);
+                    return LoadRefusal.of(locale, response, NEEDS_LEVEL);
                 }
                 page = response.status() == 200 ? parsed(response, NeedsOperatorPage::fromJson) : null;
             } catch (UnreadableAnswerException | IllegalArgumentException _) {
-                return new OlderNeeds(LoadRefusal.unreadable(locale, NEEDS_LEVEL), false);
+                return LoadRefusal.unreadable(locale, NEEDS_LEVEL);
             } catch (IOException _) {
-                return new OlderNeeds(LoadRefusal.unreachable(locale, NEEDS_LEVEL), false);
+                return LoadRefusal.unreachable(locale, NEEDS_LEVEL);
             }
             if (page != null) {
                 items.addAll(page.items());
             }
         }
-        return new OlderNeeds(null, page != null && !page.hasOlder() && page.total() == first.total());
+        return null;
     }
 
     /**
@@ -1129,6 +1121,8 @@ public final class OverviewFullScreenApp {
                 return LoadRefusal.of(locale, response, PLAN_LEVEL);
             }
             var tree = parsed(response, ProcessTree::fromJson);
+            // Not every level reads the needs again, so what was read with the overview can be old.
+            fetchNeedsOperator(runtime);
             var view = new PlanViewLevel(tree, ended, planFacts(runtime::send, runtime, tree), clock, ascii);
             currentPlanView.set(view);
             planViews.put(planId, view);
@@ -1143,7 +1137,7 @@ public final class OverviewFullScreenApp {
         }
     }
 
-    /** What is known of a plan beside its process; what needs the operator was read with the overview. */
+    /** What is known of a plan beside its process; what needs the operator was read before it. */
     private PlanFacts planFacts(PlanFactsReader.Runtime asking, RuntimeClient runtime, ProcessTree tree) {
         return PlanFactsReader.read(asking, planId -> {
             try {

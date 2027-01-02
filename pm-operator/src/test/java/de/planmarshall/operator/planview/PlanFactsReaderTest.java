@@ -47,8 +47,8 @@ class PlanFactsReaderTest {
     private final String planId = "plan-" + Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
     private final Map<String, String> answers = new HashMap<>();
 
-    private ProcessTree tree(String state) throws IOException {
-        return ProcessTree.fromJson("{\"plan_id\":\"" + planId + "\",\"current_phase\":\"execute\",\"phase_state\":\"" + state
+    private static ProcessTree tree(String plan, String state) throws IOException {
+        return ProcessTree.fromJson("{\"plan_id\":\"" + plan + "\",\"current_phase\":\"execute\",\"phase_state\":\"" + state
                             + "\",\"nodes\":[]}");
     }
 
@@ -62,6 +62,10 @@ class PlanFactsReaderTest {
     }
 
     private PlanFacts read(String state, @Nullable HoldRecord hold, NeedsOperatorItem... needs) throws IOException {
+        return readPlan(planId, state, hold, needs);
+    }
+
+    private PlanFacts readPlan(String plan, String state, @Nullable HoldRecord hold, NeedsOperatorItem... needs) throws IOException {
         return PlanFactsReader.read(request -> {
             var body = answers.get(request.target());
             return new HttpResponse(body == null ? 404 : 200, "application/json",
@@ -71,7 +75,7 @@ class PlanFactsReaderTest {
                 throw new IOException("the hold could not be read");
             }
             return hold;
-        }, tree(state), new NeedsOperatorPage(1, 1, false, false, needs.length, List.of(needs)), "en", NOW);
+        }, tree(plan, state), new NeedsOperatorPage(1, 1, false, false, needs.length, List.of(needs)), "en", NOW);
     }
 
     private static String waiting(String reason, String subject) {
@@ -140,7 +144,8 @@ class PlanFactsReaderTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"INTEGRITY_HOLD, integrity hold", "CONDITION, needs a fix", "STALLED, stalled", "HELD, held"})
+    @CsvSource({"INTEGRITY_HOLD, integrity hold", "CONDITION, needs a fix", "STALLED, stalled", "HELD, held",
+                        "LANDING_FAILED, landing failed"})
     @DisplayName("a held plan whose hold cannot be read names its item of the needs list, also behind a decision")
     void heldByAnItemOfTheNeeds(NeedsOperatorKind kind, String text) throws Exception {
         var question = Generators.letterStrings(8, 16).next();
@@ -161,6 +166,26 @@ class PlanFactsReaderTest {
         var asked = read("held", null, need(planId, "Q-014", question)).asked();
 
         assertEquals(new PlanFacts.Asked(PlanFacts.Asked.What.DECISION, "Q-014 " + question, "answer Q-014", null), asked);
+    }
+
+    @ParameterizedTest(name = "plan {0}, hold {1}: {2}")
+    @CsvSource(delimiter = ';', value = {"-x; H-7; plan resolve --act retry | abort -- -x H-7",
+                        "x; -7; plan resolve --act retry | abort -- x -7", "x; H-7; plan resolve x H-7 --act retry | abort"})
+    @DisplayName("an id that begins with a dash stands behind the options of plan resolve")
+    void resolvingAnIdLikeAnOption(String plan, String holdId, String command) throws Exception {
+        var hold = HoldRecord.fromMap(Map.of("hold_id", holdId, "subject_id", plan, "subject_kind", "plan", "kind", "held",
+                            "acts", List.of("retry", "abort"), "since", "2026-10-20T11:27:00Z"));
+
+        assertEquals(command, readPlan(plan, "held", hold).asked().command());
+    }
+
+    @Test
+    @DisplayName("a hold that only the needs list names is resolved the same way for a plan that begins with a dash")
+    void resolvingWithoutTheHold() throws Exception {
+        var item = new NeedsOperatorItem(NeedsOperatorKind.HELD, "/api/v1/plans/-x", null, null, new WorkLocation("-x", "-x", null), NOW,
+                            "plan", null, null);
+
+        assertEquals("plan resolve -- -x", readPlan("-x", "held", null, item).asked().command());
     }
 
     @Test

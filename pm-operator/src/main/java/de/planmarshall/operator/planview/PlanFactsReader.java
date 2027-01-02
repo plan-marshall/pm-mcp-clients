@@ -12,13 +12,15 @@ package de.planmarshall.operator.planview;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.EnumSet;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.experimental.UtilityClass;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.control.HoldKind;
 import de.planmarshall.api.control.HoldRecord;
 import de.planmarshall.api.control.WorkActions;
 import de.planmarshall.api.decision.DecisionRoutes;
@@ -44,8 +46,8 @@ import de.planmarshall.operator.planview.PlanFacts.Asked;
 public class PlanFactsReader {
 
     /** What stops a plan; a wait that takes too long goes on (time.adoc#rules). */
-    private static final Set<NeedsOperatorKind> HOLDS = EnumSet.of(NeedsOperatorKind.INTEGRITY_HOLD,
-                        NeedsOperatorKind.CONDITION, NeedsOperatorKind.STALLED, NeedsOperatorKind.HELD);
+    private static final Set<NeedsOperatorKind> HOLDS = Arrays.stream(HoldKind.values()).filter(kind -> kind != HoldKind.OVERDUE)
+                        .map(kind -> NeedsOperatorKind.parse(kind.value())).collect(Collectors.toUnmodifiableSet());
 
     private static final String PLANS = "/api/v1/plans/";
     private static final String PAUSING = "pausing";
@@ -77,8 +79,8 @@ public class PlanFactsReader {
      * @param runtime the runtime
      * @param holds   the reader of a plan's hold
      * @param tree    the plan's process
-     * @param needs   what needs the operator, with the number the runtime counts and whether there are more
-     *                that were not read, or {@code null} where it is not known
+     * @param needs   what needs the operator; {@code hasOlder} says that it may not be the whole list, and it is
+     *                {@code null} where nothing is known
      * @param locale  the interface locale
      * @param now     the client's present
      * @return the facts
@@ -104,9 +106,8 @@ public class PlanFactsReader {
         var items = itemsOf(planId, needs);
         var held = items.stream().filter(item -> HOLDS.contains(item.kind())).findFirst().orElse(null);
         if (held != null) {
-            var command = OverviewFormatting.commandLine(List.of("plan", "resolve", planId));
             return new Asked(Asked.What.HOLD, OverviewFormatting.formatNeedsItemKind(held.kind(), locale),
-                                PlanViewFormatting.clean(command), held.since());
+                                resolving(List.of(planId), List.of()), held.since());
         }
         var other = asked(items, needs, resource, locale);
         return other == null ? null : new Asked(other.what(), other.text(), other.command(), null);
@@ -144,10 +145,17 @@ public class PlanFactsReader {
         var file = PlanViewFormatting.clean(hold.filePath());
         var kind = OverviewFormatting.holdText(locale, hold);
         var text = file.isEmpty() ? kind : MessageCatalogue.format(locale, "common.time.wait.hold", Map.of("file", file));
-        var acts = new ArrayList<String>(hold.acts());
-        var command = OverviewFormatting.commandLine(List.of("plan", "resolve", planId, hold.holdId()))
-                            + (acts.isEmpty() ? "" : " --act " + String.join(" | ", acts));
-        return new Asked(Asked.What.HOLD, text == null ? "" : text, PlanViewFormatting.clean(command), hold.since());
+        return new Asked(Asked.What.HOLD, text == null ? "" : text,
+                            resolving(List.of(planId, hold.holdId()), List.copyOf(hold.acts())), hold.since());
+    }
+
+    /** The acts stand behind the ids, unless an id begins with a dash: it then stands behind the end of the options. */
+    private static String resolving(List<String> ids, List<String> acts) {
+        var verb = "plan resolve";
+        var act = acts.isEmpty() ? "" : " --act " + String.join(" | ", acts);
+        var named = " " + OverviewFormatting.commandLine(ids);
+        return PlanViewFormatting.clean(ids.stream().anyMatch(id -> id.startsWith("-")) ? verb + act + " --" + named
+                            : verb + named + act);
     }
 
     private static @Nullable Asked asked(List<NeedsOperatorItem> own, @Nullable NeedsOperatorPage needs,
@@ -165,9 +173,9 @@ public class PlanFactsReader {
                             : PlanViewFormatting.clean(item.title());
         var printedId = OverviewFormatting.printedId(item);
         var id = PlanViewFormatting.clean(printedId);
-        // By the id alone where no other item has it, as in the list of needs (04-console.adoc#pushed); items that
-        // were not read may have it, also where the view keeps older ones in their place.
-        boolean unique = !needs.hasOlder() && needs.items().size() >= needs.total()
+        // By the id alone where no other item has it, as in the list of needs (04-console.adoc#pushed); an item that
+        // was not read may have it.
+        boolean unique = !needs.hasOlder()
                             && !OverviewFormatting.sharedDecisionIds(needs.items()).contains(printedId);
         var command = unique || id.isEmpty() ? OverviewFormatting.formatNeedsItemCommand(item)
                             : byAddress(OverviewFormatting.needsItemCommand(item));

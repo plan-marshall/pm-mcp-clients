@@ -454,38 +454,40 @@ class OverviewKeysTest {
                             .replace("\"total\":1", "\"total\":2"));
     }
 
-    @ParameterizedTest(name = "{0} fails")
-    @ValueSource(strings = {"/api/v1/machine/needs-operator", "/api/v1/machine/needs-operator?page=2"})
-    @DisplayName("needs kept in place of a page that cannot be read do not make a question's id unique")
-    void keptNeedsProveNoUniqueId(String path) throws Exception {
-        serveTwoPagesOfNeeds();
+    @Test
+    @DisplayName("a question is answered by its id alone only while one page of the needs holds them all")
+    void shortIdNeedsTheWholeList() throws Exception {
         bodyOf.put("/api/v1/plans/" + PLAN + "/process", process(PLAN).replace("\"phase_state\":\"running\"",
                             "\"phase_state\":\"waiting_for_you\""));
         open(120, 30, "en_US.UTF-8", OverviewFullScreenApp.InitialSelection.plan(PLAN));
         var whole = headCommands();
-        failingPath = path;
-
+        failingPath = "/api/v1/machine/needs-operator";
         app.refreshActiveLevels();
+        var refused = headCommands();
+        failingPath = null;
+        serveTwoPagesOfNeeds();
         app.refreshActiveLevels();
 
         assertAll(
                             () -> assertEquals(List.of("answer Q-1"), whole),
+                            () -> assertEquals(List.of("answer fix-relay/Q-1"), refused),
                             () -> assertEquals(List.of("answer fix-relay/Q-1"), headCommands()));
     }
 
-    @ParameterizedTest(name = "the last page read says that there are more: {0}")
-    @ValueSource(booleans = {true, false})
-    @DisplayName("a needs list that grew while it was read does not make a question's id unique")
-    void grownNeedsProveNoUniqueId(boolean more) throws Exception {
-        serveTwoPagesOfNeeds();
-        bodyOf.computeIfPresent("/api/v1/machine/needs-operator?page=2", (_, body) -> body.replace("\"total\":2", "\"total\":3")
-                            .replace("\"has_older\":false", "\"has_older\":" + more));
+    @Test
+    @DisplayName("a plan opened from its project names the question it asks now, not the one the overview read")
+    void openedPlanNamesItsPresentQuestion() throws Exception {
         bodyOf.put("/api/v1/plans/" + PLAN + "/process", process(PLAN).replace("\"phase_state\":\"running\"",
                             "\"phase_state\":\"waiting_for_you\""));
+        open(120, 30, "en_US.UTF-8", new OverviewFullScreenApp.InitialSelection(PROJECT, null, false, null, false, false, null, null, null));
+        bodyOf.put("/api/v1/machine/needs-operator", needs(decision("Q-2")));
+        app.stack().select(PLAN);
 
-        open(120, 30, "en_US.UTF-8", OverviewFullScreenApp.InitialSelection.plan(PLAN));
+        keys.handle(TuiKeyAction.OPEN);
 
-        assertEquals(List.of("answer fix-relay/Q-1"), headCommands());
+        assertAll(
+                            () -> assertEquals(TuiLevel.Kind.PLAN, app.stack().level().kind()),
+                            () -> assertEquals(List.of("answer Q-2"), headCommands()));
     }
 
     private List<String> headCommands() {

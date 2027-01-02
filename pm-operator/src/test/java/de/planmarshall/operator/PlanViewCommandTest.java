@@ -220,23 +220,6 @@ class PlanViewCommandTest {
                             () -> assertTrue(out.toString().contains("answer fix-relay/Q-014"), out.toString()));
     }
 
-    @ParameterizedTest(name = "a need was answered meanwhile: {0}")
-    @ValueSource(booleans = {true, false})
-    @DisplayName("a needs list that changed between two pages does not make a question's id unique")
-    void listThatChangedWhileItWasRead(boolean answered) throws Exception {
-        var own = need(planId, "Q-014", Generators.letterStrings(8, 16).next());
-        needs = List.of(new NeedsOperatorPage(1, 2, false, true, 2, List.of(own)).toJson(),
-                            new NeedsOperatorPage(2, 2, true, false, answered ? 1 : 3, answered ? List.of() : List.of(own, own)).toJson());
-        phaseState = "waiting_for_you";
-        serveFixRelay();
-
-        int code = execute("plan", "fix-relay");
-
-        assertAll(
-                            () -> assertEquals(0, code, err.toString()),
-                            () -> assertTrue(out.toString().contains("answer fix-relay/Q-014"), out.toString()));
-    }
-
     @Test
     @DisplayName("a further page of the needs that cannot be read leaves the need out, and the plan is printed")
     void unreadableLaterPage() throws Exception {
@@ -265,7 +248,7 @@ class PlanViewCommandTest {
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
                             () -> assertTrue(out.toString().contains("Q-014 " + question), out.toString()),
-                            () -> assertTrue(out.toString().contains("answer Q-014"), out.toString()));
+                            () -> assertTrue(out.toString().contains("answer fix-relay/Q-014"), out.toString()));
     }
 
     private static NeedsOperatorItem need(String plan, String id, String title) {
