@@ -44,7 +44,6 @@ A full-screen view redraws cleanly, stops once at Ctrl+Z, says when a key was re
      - CC-049 (major): Nine keys end in silence when the runtime refuses or cannot be reached
      - CC-050 (major): "Ended today" calls every plan that was not merged "failed"
      - CC-051 (major): "Ended today" is ordered by project, not by the time of the end
-     - CC-129 (minor): The dialogues count characters where the views count cells
      - CC-135 (minor): The suspend handler and the loop both write the terminal: a frame can be drawn on the normal screen while the process is about to stop
      - CC-136 (minor): `suspendFor` enters the alternate screen again when the dialogue threw
      - CC-137 (minor): Keys are bound in three places beside the registry, and the registry's arrow triggers are glyphs, not keys
@@ -80,11 +79,22 @@ A full-screen view redraws cleanly, stops once at Ctrl+Z, says when a key was re
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
    - Persona: plan-marshall:persona-implementer
    - Done when: `c` opens the choice and is absent with one commit; `plan <id> --changes --commit <sha>` prints that commit alone; a commit a rebase replaced returns to all changes and says so; a task at the usage limit names the harness and the time without `!`; `roles list` names the limit with its reset time (evidence order: `test-first`).
-4. **Three tests that can fail by chance**
-   - What: Met by the landing of PLAN-UI3-10, read at `0210c599f`, not run. `PmConsoleBehaviourTest.java:774` (`aLockedRefreshGivesUpWithinTheBound`) needs the first status read within 300 ms, and would stay green over a blocking `lock()`: a bound of its own, and an assertion tight enough to see it. `StartDialogueTest.java:327` types before the prompt stands: it types after it is shown. `AnswerLosesNothingTest.java:564`, `:573` demand that no thread of the whole JVM has a name other classes use at the same time: they look at their own threads only.
+4. **Six tests that can fail by chance**
+   - What: Met by the landing of PLAN-UI3-10, read at `0210c599f`, not run. `PmConsoleBehaviourTest.java:774` (`aLockedRefreshGivesUpWithinTheBound`) needs the first status read within 300 ms, and would stay green over a blocking `lock()`: a bound of its own, and an assertion tight enough to see it. `StartDialogueTest.java:327` types before the prompt stands: it types after it is shown. `AnswerLosesNothingTest.java:564`, `:573` demand that no thread of the whole JVM has a name other classes use at the same time: they look at their own threads only. Three more, read at `65bc43d16`: `UnixSocketHttpClientTest.waitsWithoutALimit` (`:240-275`) counts a request before the handler of `/silent` is sure to have counted it: it awaits a latch the handler counts down. `OperatorDialogueAndCommandRolesTest.needsCommandCarriesRoles` uses the real clock: a fixed one. `ChatStreamFollowerTest.ctrlCStillInterrupts` failed on Java 27: find the cause first.
    - Skills: pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
    - Persona: plan-marshall:persona-implementer
-   - Done when: the first test fails when `tryLock` is replaced by `lock`, shown once and put back; none of the three depends on the load of the machine or on another class (evidence order: `test-first`).
+   - Done when: the first test fails when `tryLock` is replaced by `lock`, shown once and put back; none of the six depends on the load of the machine or on another class (evidence order: `test-first`).
+5. **What PLAN-UI3-16 left** (`landings/PLAN-UI3-16.md`, read at `65bc43d16`, not run)
+   - What:
+     - (major) The head of a page gives way in the wrong place: `TuiLayout.headLine` (`:626`) fits sentence and time into what the command on the right leaves. `time.adoc:174` and `:306` say that a long name is cut and a time never is. At 80 columns a long plan id with `answer <scope>/<id>` (`PlanFactsReader.java:196`) cuts the time. The command gives way first.
+     - (major) A need whose act opens a view ends on "Press any key" although nothing was printed: `openNeedsItemAct` (`OverviewFullScreenApp.java:1870`) runs `plan <id>` and `system` as a printing dialogue, and `suspendFor` waits after `q`. A verb that opened a view returns at once (`15-overview.adoc:48`).
+     - (minor) The passes through the rounds of a plan are not shown (CR2-112). #1100 left them out because "nothing serves them"; `GET /plans/{id}/timeline` does (`02-local-api-resources.adoc#timeline-resource`), and `typical-run.json` has the entries. `pm-api` has no reader of it: this plan adds one, which reads page by page. What the route of a plan draws of it is in `plan-route.adoc#rounds`.
+     - (minor) A refused act shows the first line of the refusal only; cause and way out are covered by the view (`OverviewFullScreenApp.java:1451`). With no project the explorer's message can still be selected (`ProjectsExplorerLevel.java:133`, CR2-352): `TuiRow.message`. A plan that is held or waits, and that no need names, stands in no band (`ProjectsOverviewLevel.java:801`, CR2-215).
+     - (minor) The help of `plan --depth` says "(default 3)"; the default is the fold table (`operator.*.properties`, `PlanCommand.java:159`). A merged entry ranks failed above done (`RouteNode.java:108`): show by a test whether that can hide a phase that ended well. Two holds that block at once can mix the text of one with the time of the other. `pausing now` reads "after the phase" in a row of the overview. `geaendert` shifts a row by one cell in ASCII. Suggested commands for ids that need quoting are wrong (`ActionSupport.openOn`, `OverviewFormatting`, `status --project`). Two rules are held twice: `FindCommand.opening` and `PlanPrint.opening`, `askedIn` and `OverviewFormatting`.
+     - (minor) The links in a head have no test at `ProjectsOverviewLevel:916`, `ProjectWorkLevel:272`, `EpicViewLevel:478` and `:582`. The mock's loader refuses a malformed instant at `projects[].last_activity_at` only (`ScenarioLoader.java:1790`); the clients read the times of plans and epics tolerantly, so a broken scenario loads in silence. `TuiScreenDriver.java:807` reads the terminal without a time limit.
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
+   - Persona: plan-marshall:persona-implementer
+   - Done when: at 80 columns, in both languages, a head with a plan id of 40 characters and a command shows sentence and time whole; `q` in a view opened from a need is the only key until the overview stands again, and an act that printed still waits for one; a plan with three rounds shows each pass from the mock's timeline, also where it has a second page; each other point has a test that fails at `65bc43d16`, or a line in the landing that says why none can (evidence order: `test-first`).
 
 ### Settle first
 
@@ -97,7 +107,7 @@ A full-screen view redraws cleanly, stops once at Ctrl+Z, says when a key was re
 
 - **Runner (the operator, 2027-01-01):** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
   - **The browser suite.** Where `pm-web-app` or `pm-web-e2e` changed, `verify -Pe2e -pl pm-web-e2e -am` is a gate too, with the ports of this spec as goals (`-Dpm.mock.webPort=… -Dpm.web.port=…`): the build server drops environment variables.
-- **At most 90 changed files** in a pull request; the estimate is 65, one pull request. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 80, one pull request; above 90, deliverables 1 and 2 are the first part. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -113,8 +123,10 @@ A full-screen view redraws cleanly, stops once at Ctrl+Z, says when a key was re
 - OBSERVED: each finding was seen on a screen by the review of 2026-12-26 — read in `findings.md` of the review (deliverable 1)
 - HYPOTHESIS: the cause and the files of each finding — read by sub-agents at `a279b859f`, not run; confirm at the lines in `located/` (verify-at-outline)
 - HYPOTHESIS: the findings of the code audit — read at `fbf90c2ef`, not run; confirm at the lines each finding names (verify-at-outline)
-- HYPOTHESIS: the three tests of deliverable 4 can fail by chance — read at `0210c599f`, not run (verify-at-outline)
-- HYPOTHESIS: the pull request stays at about 65 files — confirm by counting at the setup (verify-at-outline)
+- HYPOTHESIS: the six tests of deliverable 4 can fail by chance — read at `0210c599f` and `65bc43d16`, not run (verify-at-outline)
+- OBSERVED: the two majors of deliverable 5, the route of the timeline and the help of `--depth` — read again by the orchestrator at `65bc43d16`, not run; the other points were read by sub-agents only
+  - verdict: corroborated | checked_at: 65bc43d16 | by: ui-improvements-3/cleanup | rescoped: n/a | evidence: TuiLayout.java:626; OverviewFullScreenApp.java:1870 with TuiScreenDriver.suspendFor; PlanCommand.java:159
+- HYPOTHESIS: the pull request stays at about 80 files — confirm by counting at the setup (verify-at-outline)
 
 ## Expected Surface
 
@@ -156,8 +168,6 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/OperatorContext.java`
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/PlanCommand.java`
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/PlansCommand.java`
-- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/dialogue/ChoicePrompt.java`
-- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/dialogue/StateDialogue.java`
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/epicview/EpicViewLevel.java`
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/overview/OverviewFormatting.java`
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/overview/ProjectsOverviewLevel.java`
@@ -176,6 +186,20 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/tui/RowLayout.java`
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/tui/TuiKeyRegistry.java`
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/tui/TuiLayout.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/planview/PlanFactsReader.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/planview/PlanHead.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/planview/PlanRoute.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/planview/RouteNode.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/planview/PlanPrint.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/FindCommand.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/ActionSupport.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/projects/ProjectsExplorerLevel.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/overview/ProjectWorkLevel.java`
+- HYPOTHESIS: `pm-operator/src/test/java/de/planmarshall/operator/projects/ProjectsExplorerLevelTest.java`
+- HYPOTHESIS: `pm-operator/src/test/java/de/planmarshall/operator/OperatorDialogueAndCommandRolesTest.java`
+- HYPOTHESIS: `pm-operator/src/test/java/de/planmarshall/operator/ChatStreamFollowerTest.java`
+- HYPOTHESIS: `pm-api/src/test/java/de/planmarshall/api/http/UnixSocketHttpClientTest.java`
+- HYPOTHESIS: `pm-mock-runtime/src/main/java/de/planmarshall/mock/scenario/ScenarioLoader.java`
 
 ## Dependencies and Sequencing
 

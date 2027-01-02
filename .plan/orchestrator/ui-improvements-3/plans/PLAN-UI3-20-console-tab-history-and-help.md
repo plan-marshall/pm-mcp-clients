@@ -102,6 +102,7 @@ The prompt a person lives in: Tab lists what fits here with its title, the histo
 
 ### Settle first
 
+- Left by PLAN-UI3-38 (read at `65bc43d16`): `ConsoleCompleter.java:525` and `FindCommand.java:562` read the rest of an escape sequence without a time limit, so a lone Esc waits for the next key. Both take the limit `EntryFlow.java:500` has. It goes with deliverable 4.
 - Since PLAN-UI3-14 every prompt goes through `ChoicePrompt` and `StartPrompt`, with one end for every dialogue: `q` or the end of the input 3, Ctrl+C 130. Build no second form.
 - Tab on a terminal without cursor control prints one line (CR2-316): a sentence in `04-console.adoc`.
 - In the help box only the keys that close it act (CR2-401); it lists the acts of the state (CR2-355).

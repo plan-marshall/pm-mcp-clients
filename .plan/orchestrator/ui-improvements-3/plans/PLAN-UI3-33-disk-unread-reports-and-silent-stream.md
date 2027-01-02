@@ -38,6 +38,11 @@ The terminal says when the disk runs short, takes _read_ back, remembers the con
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
    - Persona: plan-marshall:persona-implementer
    - Done when: each blocker, major and minor finding with a visible or reachable effect has a test that fails before its repair and passes after it; one of pure form is repaired where the plan changes the file; each one not repaired stands in the landing with its reason (evidence order: `test-first`).
+5. **The recording limit of the local speech model on the check line**
+   - What: Task 2 of `doc/plans/voice-local-limit.adoc`, the terminal's part: `onboarding-steps-4-7.adoc#speech`, with the text `onboard.roles.speech.limit`, which exists. The record and the mock's two models come from PLAN-UI3-29 (its deliverable 6).
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
+   - Persona: plan-marshall:persona-implementer
+   - Done when: against the slow model of the mock the check line names the longest recording in time, in both languages; the fast model shows none (evidence order: `test-first`).
 
 ### Settle first
 
@@ -48,7 +53,7 @@ The terminal says when the disk runs short, takes _read_ back, remembers the con
 
 - **Runner (the operator, 2027-01-01):** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
   - **The browser suite.** Where `pm-web-app` or `pm-web-e2e` changed, `verify -Pe2e -pl pm-web-e2e -am` is a gate too, with the ports of this spec as goals (`-Dpm.mock.webPort=… -Dpm.web.port=…`): the build server drops environment variables.
-- **At most 90 changed files** in a pull request; the estimate is 50, one pull request. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 55, one pull request. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -62,7 +67,7 @@ The terminal says when the disk runs short, takes _read_ back, remembers the con
 ## Claim Labels
 
 - HYPOTHESIS: the findings of the code audit — read at `fbf90c2ef`, not run; confirm at the lines each finding names (verify-at-outline) (deliverable 4)
-- HYPOTHESIS: the pull request stays at about 50 files — confirm by counting at the setup (verify-at-outline)
+- HYPOTHESIS: the pull request stays at about 55 files — confirm by counting at the setup (verify-at-outline)
 
 ## Expected Surface
 
@@ -109,12 +114,14 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/planview/PlanViewLevel.java`
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/reports/ReportsLevel.java`
 - HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/system/SystemView.java`
+- HYPOTHESIS: `pm-operator/src/main/java/de/planmarshall/operator/dialogue/SpeechDialogue.java`
+- HYPOTHESIS: `pm-operator/src/test/java/de/planmarshall/operator/dialogue/SpeechDialogueTest.java`
 
 ## Dependencies and Sequencing
 
 - Depends on: PLAN-UI3-12, PLAN-UI3-17, PLAN-UI3-20, PLAN-UI3-29
 - PLAN-UI3-12 brings the need `disk_short`, the route `reports/unread`, the event `report.unread` and their mock (its deliverables 8 and 9), and the consents to and reports of updates (its deliverable 10).
-- PLAN-UI3-29 brings the keep-alive of the mock and the scenario that falls silent (its deliverable 3).
+- PLAN-UI3-29 brings the keep-alive of the mock and the scenario that falls silent (its deliverable 3), and the record and the mock of the recording limit (its deliverable 6).
 - PLAN-UI3-17 and PLAN-UI3-20 change the lists and the console first.
 
 ## Hand-Off Command

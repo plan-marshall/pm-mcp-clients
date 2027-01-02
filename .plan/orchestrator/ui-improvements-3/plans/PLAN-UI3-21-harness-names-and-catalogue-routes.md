@@ -45,12 +45,14 @@ The command is registered as `client` and has to be `harness`; `doc/plans/harnes
 - **The probe of a harness's version belongs to the runtime** (`02-operator-channel.adoc:164`). Until it serves one, the deviation stands in the implementation watch and the landing lists the ask (CC-087).
 - CC-004 names verbs of the specification that no command has. `waive`, `decline`, `unwaive` and `waivers` are not built (the operator, 2026-12-27), `kit` and the export of the log of decisions wait for a plan of their own.
 - **The profiles map no tool call of a real line** (`claude.json:69-72`, `opencode.json:67-70`; L3-6 of PLAN-40), so in a run both clients would show no tool row. A call inside a message cannot be selected by the top-level kind: core has to build it first. It took our proposal on 2026-12-30 and staged it as PLAN-CL-126, deliverable 2 (`pm-mcp-core-closure`): the mapping of the events gets `blocks` with `pointer` (an array in the line) and `kind_pointer` (in one of its elements), and one value may stand in the `match` of more than one kind, so that the one `tool_use` line of OpenCode 2.x gives a call and its result. Core's schema has the member since #1377 (`8651bbdae`; ADR `core-profile/029`, `harness-profiles/01-profile-schema.adoc`), so the mapping and a test on a recorded line belong to this plan: `blocks` for `claude`, the one line with two kinds for OpenCode 2.x; the usage and the stop reason of a `turn` stay pointers into the line.
+- **No worker may write where a harness keeps its programs** (#1052; core #1393, `49f96b9bd`, `harness-profiles/01-profile-schema.adoc#headless-helpers`; it built `headless.helpers` and `headless.cache_home`). It belongs to deliverable 1, in the same two files. `claude.json` loses `~/.local/share/claude` from `writable_paths` and says `helpers: []`, `cache_home: null`. `opencode.json` loses `~/.cache/opencode`, declares the helper `rg` with the path `~/.cache/opencode/bin`, the variable `OPENCODE_RIPGREP_PATH` and the host tool `rg`, and `cache_home` with `XDG_CACHE_HOME`. `codex` says the same as `claude`. A test of `pm-api` reads the members and holds that no path of a helper lies in the write set. The listing of the harnesses shows `helper_tool_missing` in words in both clients (core, `owed-outside.adoc`). `size` and `is_error` of a tool result in `claude.json` point at the block's `content` and its failure flag (core #1394).
+- **The launcher names two more checks.** The engine reads a self-check line only when it names all seven (`SelfCheckResult`, core #1393); `pm-exec` writes five (`Launcher.java:210-216`, read at `65bc43d16`), so a daemon with that engine could not read one. It adds `git_metadata` and `withheld` as `not_applicable`, with its test and `package-info.java`. The mechanisms themselves stay with the work package `exec-hardening`. The daemon's own core must be #1393 or later when it takes this launcher: an older one refuses the two names. Say so in the landing.
 
 ## Standing Constraints
 
 - **Runner (the operator, 2027-01-01):** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
   - **The browser suite.** Where `pm-web-app` or `pm-web-e2e` changed, `verify -Pe2e -pl pm-web-e2e -am` is a gate too, with the ports of this spec as goals (`-Dpm.mock.webPort=… -Dpm.web.port=…`): the build server drops environment variables.
-- **At most 90 changed files** in a pull request; the estimate is 55, one pull request. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 65, one pull request. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -124,6 +126,12 @@ The unit test beside each named part belongs to it. New files are named in the d
 - OBSERVED: `pm-web-app/src/lib/views/OnboardingView.harness.test.ts`
 - OBSERVED: `pm-api/src/main/resources/messages/onboarding.en.properties`
 - OBSERVED: `pm-api/src/main/resources/messages/onboarding.de.properties`
+- HYPOTHESIS: `pm-api/src/main/resources/profiles/claude.json`
+- HYPOTHESIS: `pm-api/src/main/resources/profiles/opencode.json`
+- HYPOTHESIS: `pm-api/src/test/java/de/planmarshall/api/host/ProfileDocumentReaderTest.java`
+- HYPOTHESIS: `pm-exec/src/main/java/de/planmarshall/exec/Launcher.java`
+- HYPOTHESIS: `pm-exec/src/main/java/de/planmarshall/exec/package-info.java`
+- HYPOTHESIS: `pm-exec/src/test/java/de/planmarshall/exec/LauncherTest.java`
 
 ## Dependencies and Sequencing
 

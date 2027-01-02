@@ -49,6 +49,14 @@ Each catalogue file has its own revision and its records their own routes, a ref
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-frontend:javascript
    - Persona: plan-marshall:persona-implementer
    - Done when: against the mock, in both clients: each of the four values gives its words and its way back, also after a reload; one of the two consents is remembered and the other declined, and each request carries its own link; the time of a steward's task is right after a reload, and no act is offered on it but the client's own end (evidence order: `test-first`).
+6. **What PLAN-UI3-40 left** (`landings/PLAN-UI3-40.md`, read at `65bc43d16`, not run)
+   - What:
+     - (minor) A project's setup that is finished meanwhile drops an identity the person typed without a word (`ProjectOnboardingView.svelte:673`, `isComplete` gives an empty list): the words are shown, as while the run goes on.
+     - (minor) The card of an overtaken identity always shows the row of the mark, also where both are equal, and never the recorded one (`:697`, `recorded: null`): a row stands only where the two differ, and has both.
+     - (minor) A navigation of the router that replaces an entry can give it a wrong number (`navigation/history.ts:147`): show by a test whether it happens, and repair it then. `RoleAnswers.java:231` of the mock answers `changed` where nothing changed.
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-java:java-core, pm-dev-java:junit-core
+   - Persona: plan-marshall:persona-implementer
+   - Done when: each point has a test that fails at `65bc43d16`, or a line in the landing that says why it is not true (evidence order: `test-first`).
 
 ### Settle first
 
@@ -63,7 +71,7 @@ Each catalogue file has its own revision and its records their own routes, a ref
 
 - **Runner (the operator, 2027-01-01):** `/land-spec`; `.claude/skills/land-spec/SKILL.md` governs setup, builds, gates, reviews, merge and landing.
   - **The browser suite.** Where `pm-web-app` or `pm-web-e2e` changed, `verify -Pe2e -pl pm-web-e2e -am` is a gate too, with the ports of this spec as goals (`-Dpm.mock.webPort=… -Dpm.web.port=…`): the build server drops environment variables.
-- **At most 90 changed files** in a pull request; the estimate is 80, one pull request. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
+- **At most 90 changed files** in a pull request; the estimate is 84, one pull request. Count at the setup and again before the pull request; above 90, split by deliverable so that each part builds alone.
 - **The located lines are leads.** They were read at `a279b859f`, before other plans of this epic landed: read each place again, and look at the screen in both languages before repairing what was only read. A finding that is already repaired is named in the landing with the line that proves it.
 - **A decision wins over a finding's proposal:** _The collected questions, answered_ and _From the landing of PLAN-43_ in `epic.md`. What the design does not say is a question to the operator, not a choice of the run.
 - **The client writes the words,** the runtime serves a key with its values. Where only the mock was changed because a real runtime does not serve it yet, the landing lists the member as an ask to core or the daemon; nothing is filed there without the operator's word.
@@ -80,7 +88,7 @@ Each catalogue file has its own revision and its records their own routes, a ref
 
 - OBSERVED: each finding was seen on a screen by the review of 2026-12-26 — read in `findings.md` of the review (deliverables 1 and 2)
 - HYPOTHESIS: the cause and the files of each finding — read by sub-agents at `a279b859f`, not run; confirm at the lines in `located/` (verify-at-outline)
-- HYPOTHESIS: the pull request stays at about 80 files — confirm by counting at the setup (verify-at-outline)
+- HYPOTHESIS: the pull request stays at about 84 files — confirm by counting at the setup (verify-at-outline)
 
 ## Expected Surface
 
@@ -140,6 +148,9 @@ The unit test beside each named part belongs to it. New files are named in the d
 - HYPOTHESIS: `doc/design/web-app/onboarding.adoc`
 - HYPOTHESIS: `doc/design/web-app/onboarding-steps-4-7.adoc`
 - HYPOTHESIS: `doc/design/terminal-client/03-dialogues.adoc`
+- HYPOTHESIS: `pm-web-app/src/lib/navigation/history.ts`
+- HYPOTHESIS: `pm-web-app/src/lib/navigation/history.test.ts`
+- HYPOTHESIS: `pm-mock-runtime/src/main/java/de/planmarshall/mock/runtime/RoleAnswers.java`
 
 ## Dependencies and Sequencing
 
