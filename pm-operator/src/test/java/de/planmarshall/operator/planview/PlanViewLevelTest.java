@@ -770,7 +770,7 @@ class PlanViewLevelTest {
 
             assertAll(
                                 () -> assertTrue(head.getFirst().endsWith(" Waits for CI  30 min"), head.toString()),
-                                () -> assertTrue(head.stream().anyMatch(line -> line.strip().equals("! overdue")), head.toString()));
+                                () -> assertTrue(head.stream().anyMatch(line -> "! overdue".equals(line.strip())), head.toString()));
         }
 
         @Test

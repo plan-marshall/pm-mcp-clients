@@ -9,8 +9,8 @@
  */
 package de.planmarshall.operator.planview;
 
-import java.util.List;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
@@ -67,7 +67,7 @@ final class PlanWaits {
         var asked = facts.asked();
         if (asked != null && (asked.what() == PlanFacts.Asked.What.HOLD) == hold
                             && (address == null ? wait.equals(first(facts.waits(), open -> isHold(open) == hold))
-                                                : (asked.text() + " ").startsWith(lastSegment(address) + " "))) {
+                            : (asked.text() + " ").startsWith(lastSegment(address) + " "))) {
             return asked.text();
         }
         return address == null ? text(locale, hold ? HELD : "common.time.now.operator", Map.of()) : question(wait, address);
