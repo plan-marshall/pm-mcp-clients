@@ -690,7 +690,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     /** The row statuses and outcomes that name a plan that has ended, whatever word they carry. */
     static final Set<String> TERMINAL_ROW_STATUSES = Set.of(STATUS_SHIPPED, STATUS_FAILED, STATE_MERGED,
             STATUS_COMPLETED, STATUS_LANDED, STATUS_CANCELLED, STATUS_ABANDONED, STATUS_RETURNED,
-            STATUS_HANDED_BACK, OUTCOME_NO_CHANGE, WORD_RELEASED, "aborted");
+            STATUS_HANDED_BACK, OUTCOME_NO_CHANGE, WORD_RELEASED, STATUS_ABORTED);
     /** The member an epic's {@code next} answer names the plan it started with. */
     private static final String FIELD_STARTED_PLAN = "started_plan";
     /** The member an epic's {@code next} answer names the rows it could not start with. */
