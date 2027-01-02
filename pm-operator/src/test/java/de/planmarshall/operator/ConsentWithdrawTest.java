@@ -301,7 +301,7 @@ class ConsentWithdrawTest {
         var text = out.toString();
         assertAll(
                             () -> assertEquals(0, code, text + err),
-                            () -> assertTrue(text.contains("2) look at a project's checkout\n  pm-mcp-core") || text.replaceAll("\\s+", " ").contains("2) look at a project's checkout pm-mcp-core"), text),
+                            () -> assertTrue(text.replaceAll("\\s+", " ").contains("2) look at a project's checkout pm-mcp-core"), text),
                             () -> assertFalse(text.contains("?2 is not offered"), text),
                             () -> assertEquals(List.of(DELETE_CORE), acts));
     }
