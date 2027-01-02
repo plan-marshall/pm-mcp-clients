@@ -134,7 +134,9 @@ test.describe('Process Designer Flow (UC-PLN-3)', () => {
     await expect(page.getByTestId('validation-stage-parse')).toContainText('parses');
     await expect(page.getByTestId('validation-summary')).toContainText('1 finding');
     await page.getByTestId('validation-toggle').click();
-    await expect(page.getByTestId('validation-findings')).toContainText('workflow <name>');
+    await expect(page.getByTestId('validation-findings')).toContainText(
+      'the unit does not open with its frontmatter',
+    );
     await expect(page.getByTestId('place-button')).toBeDisabled();
   });
 
