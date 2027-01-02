@@ -1129,7 +1129,6 @@ public final class OverviewFullScreenApp {
 
     /** What is known of a plan beside its process; what needs the operator was read with the overview. */
     private PlanFacts planFacts(PlanFactsReader.Runtime asking, RuntimeClient runtime, ProcessTree tree) {
-        var page = cachedNeedsOperator.get();
         return PlanFactsReader.read(asking, planId -> {
             try {
                 return actionsClient().hold(runtime, PLAN_LEVEL, planId);
@@ -1137,7 +1136,7 @@ public final class OverviewFullScreenApp {
                 countUnanswered(failure);
                 throw failure;
             }
-        }, tree, page == null ? List.of() : page.items(), locale, clock.instant());
+        }, tree, cachedNeedsOperator.get(), locale, clock.instant());
     }
 
     void saveState() {

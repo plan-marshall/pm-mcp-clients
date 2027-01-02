@@ -390,24 +390,26 @@ public final class PlanCommand implements Callable<Integer> {
         new PlanPrint(context, tree, facts, all, depth, tokens, components).print(out);
     }
 
-    /** All that needs the operator, as far as the runtime says it: only the whole list tells which ids are unique. */
-    private static List<NeedsOperatorItem> needs(RuntimeClient runtime) {
-        var items = new ArrayList<NeedsOperatorItem>();
+    /** All that needs the operator, as far as the pages can be read, with the number the runtime counts. */
+    private static @Nullable NeedsOperatorPage needs(RuntimeClient runtime) {
+        NeedsOperatorPage read = null;
         try {
             for (int number = 1; ; number++) {
                 var path = number == 1 ? MachineApiPaths.NEEDS_OPERATOR : MachineApiPaths.NEEDS_OPERATOR + "?page=" + number;
                 var response = runtime.send(HttpRequest.get(path));
                 if (response.status() != 200) {
-                    return items;
+                    return read;
                 }
                 var page = NeedsOperatorPage.fromJson(response.bodyText());
+                var items = new ArrayList<NeedsOperatorItem>(read == null ? List.of() : read.items());
                 items.addAll(page.items());
+                read = new NeedsOperatorPage(1, page.totalPages(), false, page.hasOlder(), page.total(), items);
                 if (!page.hasOlder() || page.items().isEmpty() || number >= page.totalPages()) {
-                    return items;
+                    return read;
                 }
             }
         } catch (IOException | IllegalArgumentException _) {
-            return items;
+            return read;
         }
     }
 

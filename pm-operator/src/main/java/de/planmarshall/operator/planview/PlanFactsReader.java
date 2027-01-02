@@ -14,7 +14,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import lombok.experimental.UtilityClass;
 import org.jspecify.annotations.Nullable;
 
@@ -26,6 +25,7 @@ import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.overview.NeedsOperatorItem;
 import de.planmarshall.api.overview.NeedsOperatorKind;
+import de.planmarshall.api.overview.NeedsOperatorPage;
 import de.planmarshall.api.process.ProcessTree;
 import de.planmarshall.api.time.PlanResource;
 import de.planmarshall.api.time.WaitSubjectKind;
@@ -71,16 +71,16 @@ public class PlanFactsReader {
      * @param runtime the runtime
      * @param holds   the reader of a plan's hold
      * @param tree    the plan's process
-     * @param needs   what needs the operator, as far as it is known
+     * @param needs   what needs the operator, with the number the runtime counts, or {@code null} where it is not known
      * @param locale  the interface locale
      * @param now     the client's present
      * @return the facts
      */
-    public static PlanFacts read(Runtime runtime, Holds holds, ProcessTree tree, List<NeedsOperatorItem> needs, String locale,
+    public static PlanFacts read(Runtime runtime, Holds holds, ProcessTree tree, @Nullable NeedsOperatorPage needs, String locale,
                         Instant now) {
         var resource = resource(runtime, tree.planId());
         var hold = isHeld(tree, resource) ? hold(holds, tree.planId()) : null;
-        var asked = hold != null ? heldBy(hold, tree.planId(), locale) : asked(tree.planId(), needs, locale);
+        var asked = hold != null ? heldBy(hold, tree.planId(), locale) : needs == null ? null : asked(tree.planId(), needs, locale);
         if (asked == null && resource != null) {
             asked = askedBy(resource);
         }
@@ -120,25 +120,28 @@ public class PlanFactsReader {
         return new Asked(Asked.What.HOLD, text == null ? "" : text, PlanViewFormatting.clean(command), hold.since());
     }
 
-    private static @Nullable Asked asked(String planId, List<NeedsOperatorItem> needs, String locale) {
-        for (var item : needs) {
+    private static @Nullable Asked asked(String planId, NeedsOperatorPage needs, String locale) {
+        for (var item : needs.items()) {
             if (item.plan() != null && planId.equals(item.plan().id())) {
-                return askedIn(item, OverviewFormatting.sharedDecisionIds(needs), locale);
+                return askedIn(item, needs, locale);
             }
         }
         return null;
     }
 
-    private static Asked askedIn(NeedsOperatorItem item, Set<String> sharedIds, String locale) {
+    private static Asked askedIn(NeedsOperatorItem item, NeedsOperatorPage needs, String locale) {
         var kind = item.kind() == NeedsOperatorKind.DECISION ? Asked.What.DECISION : Asked.What.OTHER;
         var what = item.title() == null || item.title().isBlank()
                             ? OverviewFormatting.formatNeedsItemKind(item.kind(), locale)
                             : PlanViewFormatting.clean(item.title());
         var printedId = OverviewFormatting.printedId(item);
         var id = PlanViewFormatting.clean(printedId);
-        // By the id alone where no other item has it, as in the list of needs (04-console.adoc#pushed).
-        var command = sharedIds.contains(printedId) ? OverviewFormatting.commandLine(OverviewFormatting.needsItemCommand(item))
-                            : OverviewFormatting.formatNeedsItemCommand(item);
+        // By the id alone where no other item has it, as in the list of needs (04-console.adoc#pushed); items that
+        // were not read may have it.
+        boolean unique = needs.items().size() >= needs.total()
+                            && !OverviewFormatting.sharedDecisionIds(needs.items()).contains(printedId);
+        var command = unique || id.isEmpty() ? OverviewFormatting.formatNeedsItemCommand(item)
+                            : byAddress(OverviewFormatting.needsItemCommand(item));
         return id.isEmpty() ? new Asked(kind, what, "", item.since())
                             : new Asked(kind, id + " " + what,
                             PlanViewFormatting.clean(command), item.since());
@@ -165,8 +168,17 @@ public class PlanFactsReader {
     /** The list does not have the question, so nothing says whether its id is unique: the scope that asked stands before it. */
     private static String answering(String path, String id) {
         var address = DecisionRoutes.addressIn(path);
-        return PlanViewFormatting.clean(OverviewFormatting.commandLine(List.of("answer",
+        return PlanViewFormatting.clean(byAddress(List.of("answer",
                             address == null ? id : address.scopeId() + "/" + address.questionId())));
+    }
+
+    /** An address that begins with a dash is no option. */
+    private static String byAddress(List<String> command) {
+        var words = new ArrayList<>(command);
+        if (words.getLast().startsWith("-")) {
+            words.add(words.size() - 1, "--");
+        }
+        return OverviewFormatting.commandLine(words);
     }
 
     /** A plan is pausing as soon as one of the answers says so (CR2-108). */

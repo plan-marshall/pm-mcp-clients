@@ -29,6 +29,7 @@ import de.planmarshall.api.control.HoldRecord;
 import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.overview.NeedsOperatorItem;
 import de.planmarshall.api.overview.NeedsOperatorKind;
+import de.planmarshall.api.overview.NeedsOperatorPage;
 import de.planmarshall.api.overview.WorkLocation;
 import de.planmarshall.api.process.ProcessTree;
 
@@ -70,7 +71,7 @@ class PlanFactsReaderTest {
                 throw new IOException("the hold could not be read");
             }
             return hold;
-        }, tree(state), List.of(needs), "en", NOW);
+        }, tree(state), new NeedsOperatorPage(1, 1, false, false, needs.length, List.of(needs)), "en", NOW);
     }
 
     private static String waiting(String reason, String subject) {
@@ -138,8 +139,23 @@ class PlanFactsReaderTest {
                             () -> assertEquals("answer " + planId + "/Q-014", asked.command()));
     }
 
+    @Test
+    @DisplayName("an address that begins with a dash stands behind the end of the options")
+    void addressLikeAnOption() throws Exception {
+        var question = Generators.letterStrings(8, 16).next();
+
+        var asked = read("waiting_for_you", null, need(planId + "-2", "Q-014", question), need(planId, "-" + planId, "Q-014", question))
+                            .asked();
+
+        assertEquals("answer -- -" + planId + "/Q-014", asked.command());
+    }
+
     private static NeedsOperatorItem need(String plan, String id, String title) {
-        return new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/plans/" + plan + "/decisions/" + id, null, null,
+        return need(plan, plan, id, title);
+    }
+
+    private static NeedsOperatorItem need(String plan, String scope, String id, String title) {
+        return new NeedsOperatorItem(NeedsOperatorKind.DECISION, "/api/v1/plans/" + scope + "/decisions/" + id, null, null,
                             new WorkLocation(plan, plan, null), NOW, "plan", title, null);
     }
 

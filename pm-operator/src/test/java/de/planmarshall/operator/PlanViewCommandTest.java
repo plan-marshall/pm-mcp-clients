@@ -201,11 +201,14 @@ class PlanViewCommandTest {
                             () -> assertTrue(out.toString().startsWith("Fix Relay Transport"), out.toString()));
     }
 
-    @Test
-    @DisplayName("a question whose id a later page has too is answered by its address")
-    void sharedIdOnALaterPage() throws Exception {
-        needs = List.of(new NeedsOperatorPage(1, 2, false, true, 2, List.of(need(planId, "Q-014", "own"))).toJson(),
-                            new NeedsOperatorPage(2, 2, true, false, 2, List.of(need("other-plan", "Q-014", "other"))).toJson());
+    @ParameterizedTest(name = "the later page can be read: {0}")
+    @ValueSource(booleans = {true, false})
+    @DisplayName("a question whose id a later page has too, or may have, is answered by its address")
+    void sharedIdOnALaterPage(boolean readable) throws Exception {
+        var question = Generators.letterStrings(8, 16).next();
+        var own = new NeedsOperatorPage(1, 2, false, true, 2, List.of(need(planId, "Q-014", question))).toJson();
+        var later = new NeedsOperatorPage(2, 2, true, false, 2, List.of(need("other-plan", "Q-014", Generators.letterStrings(8, 16).next())));
+        needs = readable ? List.of(own, later.toJson()) : List.of(own);
         phaseState = "waiting_for_you";
         serveFixRelay();
 
@@ -213,6 +216,7 @@ class PlanViewCommandTest {
 
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(out.toString().contains("Q-014 " + question), out.toString()),
                             () -> assertTrue(out.toString().contains("answer fix-relay/Q-014"), out.toString()));
     }
 

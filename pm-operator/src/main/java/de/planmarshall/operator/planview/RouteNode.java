@@ -95,7 +95,8 @@ final class RouteNode {
     private void dropRepeated(Set<String> seen) {
         heldTasks = !leaves.isEmpty();
         // A step that failed is over where another one is at work, which is where the plan is.
-        steps.stream().filter(RouteNode::inPlan).sorted(Comparator.comparingInt(step -> Math.min(rank(step.state), rank(NodeState.DONE))))
+        steps.stream().filter(RouteNode::inPlan)
+                            .sorted(Comparator.comparingInt(step -> Math.clamp(rank(step.state), rank(NodeState.RUNNING), rank(NodeState.DONE))))
                             .forEach(step -> step.dropRepeated(seen));
         leaves.removeIf(task -> isTask(task) && !seen.add(task.taskId()));
     }
