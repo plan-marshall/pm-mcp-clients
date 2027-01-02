@@ -68,32 +68,6 @@ const SCALAR_FIELDS: Array<[keyof Omit<FrontmatterFields, 'entries' | 'exits'>, 
   ['signature', 'signature'],
 ];
 
-/** The keys of core's closed frontmatter vocabulary (workflow-dsl.adoc § Format, Closed keys). */
-const KNOWN_KEYS: ReadonlySet<string> = new Set([
-  'name',
-  'description',
-  'type',
-  'icon',
-  'entry',
-  'entry_description',
-  'exit',
-  'exit_description',
-  'reads_config',
-  'reads_fact',
-  'input',
-  'input_type',
-  'input_default',
-  'input_fallback',
-  'input_description',
-  'slot',
-  'slot_type',
-  'slot_description',
-  'modification_date',
-  'version',
-  'author',
-  'signature',
-]);
-
 /** The order of core's printer (WorkflowPrinter.printFrontmatter): a field added stands at its place. */
 const KEY_ORDER: string[] = [
   'name',
@@ -168,7 +142,7 @@ export function unitNameOf(text: string): string | null {
       continue;
     }
     // An unclosed frontmatter still holds field lines before its header; skip those too.
-    if (lines[0] === OPEN && lines.indexOf(OPEN, 1) < 0 && /^[A-Za-z][\w-]*:/.test(line)) {
+    if (lines[0] === OPEN && !lines.includes(OPEN, 1) && /^[A-Za-z][\w-]*:/.test(line)) {
       index++;
       continue;
     }
@@ -213,7 +187,7 @@ function oneLine(value: string): string {
 export function scalarText(value: string): string {
   const text = oneLine(value);
   if (isPlain(text)) return text;
-  return `"${text.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`;
+  return `"${text.replace(/["\\]/g, String.raw`\$&`)}"`;
 }
 
 /**
@@ -240,7 +214,7 @@ function fieldLine(line: string): { key: string; raw: string } | null {
   if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(key)) return null;
   const rest = line.slice(colon + 1);
   if (rest.length === 0) return { key, raw: '' };
-  if (rest.charAt(0) !== ' ') return null;
+  if (!rest.startsWith(' ')) return null;
   return { key, raw: rest.slice(1) };
 }
 
@@ -251,6 +225,51 @@ function fieldLine(line: string): { key: string; raw: string } | null {
  * @param lines the frontmatter body, without delimiters
  * @param fields the fields to fill
  */
+const FIELD_KEYS: Record<string, keyof Omit<FrontmatterFields, 'entries' | 'exits'>> = {
+  name: 'displayName',
+  description: 'description',
+  type: 'type',
+  icon: 'icon',
+  author: 'author',
+  modification_date: 'modified',
+  version: 'release',
+  signature: 'signature',
+};
+
+const LINE_FIELD_TARGETS: Record<string, string> = Object.fromEntries(
+  SCALAR_FIELDS.map(([field, key]) => [key, field]),
+);
+
+function isInterfaceKey(key: string): key is 'entry' | 'exit' {
+  return key === 'entry' || key === 'exit';
+}
+
+function isDescriptionKey(key: string): key is 'entry_description' | 'exit_description' {
+  return key === 'entry_description' || key === 'exit_description';
+}
+
+function addInterfaceRow(
+  fields: FrontmatterFields,
+  key: 'entry' | 'exit',
+  value: string,
+): InterfaceItem {
+  const item: InterfaceItem = { id: value };
+  (key === 'entry' ? fields.entries : fields.exits).push(item);
+  return item;
+}
+
+function applyDescription(
+  current: InterfaceItem | null,
+  key: 'entry_description' | 'exit_description',
+  value: string,
+  previousKey: string,
+): void {
+  const wanted = key === 'entry_description' ? 'entry' : 'exit';
+  if (current && previousKey === wanted && current.description === undefined) {
+    current.description = value;
+  }
+}
+
 function readFields(lines: string[], fields: FrontmatterFields): void {
   const seen = new Set<string>();
   let current: InterfaceItem | null = null;
@@ -260,32 +279,21 @@ function readFields(lines: string[], fields: FrontmatterFields): void {
     if (!parsed) continue;
     const { key, raw } = parsed;
     const value = scalarValue(raw);
-    if (key === 'entry' || key === 'exit') {
-      const item: InterfaceItem = { id: value };
-      (key === 'entry' ? fields.entries : fields.exits).push(item);
-      current = item;
+    if (isInterfaceKey(key)) {
+      current = addInterfaceRow(fields, key, value);
       previousKey = key;
       seen.add(key);
       continue;
     }
-    if (key === 'entry_description' || key === 'exit_description') {
-      const wanted = key === 'entry_description' ? 'entry' : 'exit';
-      if (current && previousKey === wanted && current.description === undefined) {
-        current.description = value;
-      }
+    if (isDescriptionKey(key)) {
+      applyDescription(current, key, value, previousKey);
       previousKey = key;
       continue;
     }
-    if (KNOWN_KEYS.has(key) && !seen.has(key)) {
+    const target = FIELD_KEYS[key];
+    if (target !== undefined && !seen.has(key)) {
       seen.add(key);
-      if (key === 'name') fields.displayName = value;
-      else if (key === 'description') fields.description = value;
-      else if (key === 'type') fields.type = value;
-      else if (key === 'icon') fields.icon = value;
-      else if (key === 'author') fields.author = value;
-      else if (key === 'modification_date') fields.modified = value;
-      else if (key === 'version') fields.release = value;
-      else if (key === 'signature') fields.signature = value;
+      fields[target] = value;
     }
     current = null;
     previousKey = key;
@@ -303,7 +311,7 @@ function workflowHeaderOf(lines: string[]): string {
  */
 export function isUnclosed(text: string): boolean {
   const lines = text.split('\n');
-  return lines[0] === OPEN && lines.indexOf(OPEN, 1) < 0;
+  return lines[0] === OPEN && !lines.includes(OPEN, 1);
 }
 
 /**
@@ -457,7 +465,7 @@ function interfaceRows(block: string[]): Row[] {
     const parsed = fieldLine(block[index])!;
     const row: Row = { kind, id: scalarValue(parsed.raw), start: index, count: 1 };
     const next = index + 1 < block.length ? fieldLine(block[index + 1]) : null;
-    if (next && next.key === `${kind}_description`) {
+    if (next?.key === `${kind}_description`) {
       row.description = scalarValue(next.raw);
       row.count = 2;
     }
@@ -513,16 +521,11 @@ export function withDescriptions(rows: InterfaceItem[], ids: string[]): Interfac
  * @param kind entries or exits
  * @param items the edited rows of that kind
  */
-function writeInterfaceKind(block: string[], kind: 'entry' | 'exit', items: InterfaceItem[]): void {
-  const rows = interfaceRows(block).filter((row) => row.kind === kind);
-  const oldItems = rows.map((row) =>
-    row.description !== undefined ? { id: row.id, description: row.description } : { id: row.id },
-  );
-  const matched = withDescriptions(
-    oldItems,
-    items.map((item) => item.id),
-  );
-  // Which old row each new item takes over, by id where unchanged and by position where renamed.
+function matchInterfaceRows(
+  rows: Row[],
+  items: InterfaceItem[],
+  matched: InterfaceItem[],
+): { oldOfNew: Array<number | null>; usedRows: Set<number> } {
   const oldOfNew: Array<number | null> = new Array(items.length).fill(null);
   const usedRows = new Set<number>();
   items.forEach((item, itemIndex) => {
@@ -538,21 +541,7 @@ function writeInterfaceKind(block: string[], kind: 'entry' | 'exit', items: Inte
     if (oldOfNew[itemIndex] !== null) return;
     const sameId = rows.some((row) => row.id === item.id);
     if (sameId) {
-      // A repeated id (typing a letter): take the next unused row at its position or by description.
-      const siblingIndex = items.findIndex(
-        (other, otherIndex) => otherIndex < itemIndex && other.id === item.id,
-      );
-      const wantedDescription = matched[itemIndex].description;
-      const candidate = rows.findIndex(
-        (row, rowIndex) =>
-          !usedRows.has(rowIndex) &&
-          row.id === rows[siblingIndex]?.id &&
-          (wantedDescription === undefined || row.description === wantedDescription),
-      );
-      if (candidate >= 0) {
-        oldOfNew[itemIndex] = candidate;
-        usedRows.add(candidate);
-      }
+      assignRowWithSameId(rows, items, matched, itemIndex, oldOfNew, usedRows);
       return;
     }
     const candidate = rows[itemIndex];
@@ -565,43 +554,81 @@ function writeInterfaceKind(block: string[], kind: 'entry' | 'exit', items: Inte
       usedRows.add(itemIndex);
     }
   });
+  return { oldOfNew, usedRows };
+}
 
-  // Rebuild the block, replacing, removing and inserting rows in place.
-  const output: string[] = [];
-  const rowStartToRow = new Map<number, number>();
-  rows.forEach((row, rowIndex) => rowStartToRow.set(row.start, rowIndex));
+function assignRowWithSameId(
+  rows: Row[],
+  items: InterfaceItem[],
+  matched: InterfaceItem[],
+  itemIndex: number,
+  oldOfNew: Array<number | null>,
+  usedRows: Set<number>,
+): void {
+  const item = items[itemIndex];
+  // A repeated id (typing a letter): take the next unused row at its position or by description.
+  const siblingIndex = items.findIndex(
+    (other, otherIndex) => otherIndex < itemIndex && other.id === item.id,
+  );
+  const wantedDescription = matched[itemIndex].description;
+  const candidate = rows.findIndex(
+    (row, rowIndex) =>
+      !usedRows.has(rowIndex) &&
+      row.id === rows[siblingIndex]?.id &&
+      (wantedDescription === undefined || row.description === wantedDescription),
+  );
+  if (candidate >= 0) {
+    oldOfNew[itemIndex] = candidate;
+    usedRows.add(candidate);
+  }
+}
+
+function replacementsOf(
+  rows: Row[],
+  items: InterfaceItem[],
+  oldOfNew: Array<number | null>,
+  usedRows: Set<number>,
+  kind: 'entry' | 'exit',
+): { removal: Set<number>; replacements: Map<number, string[]> } {
   const removal = new Set<number>();
   const replacements = new Map<number, string[]>();
   rows.forEach((row, rowIndex) => {
-    if (usedRows.has(rowIndex)) {
-      const itemIndex = oldOfNew.indexOf(rowIndex);
-      const item = items[itemIndex];
-      const description = oneLine(item.description ?? '');
-      if (item.id === row.id) {
-        if (description !== (row.description ?? '')) {
-          const lines = [fieldText(kind, item.id)];
-          if (description.length > 0) lines.push(fieldText(`${kind}_description`, description));
-          replacements.set(row.start, lines);
-        }
-      } else {
-        const lines = [fieldText(kind, item.id)];
-        if (description.length > 0) lines.push(fieldText(`${kind}_description`, description));
-        replacements.set(row.start, lines);
-      }
-    } else {
+    if (!usedRows.has(rowIndex)) {
       removal.add(row.start);
+      return;
     }
+    const item = items[oldOfNew.indexOf(rowIndex)];
+    const description = oneLine(item.description ?? '');
+    if (item.id === row.id && description === (row.description ?? '')) return;
+    const lines = [fieldText(kind, item.id)];
+    if (description.length > 0) lines.push(fieldText(`${kind}_description`, description));
+    replacements.set(row.start, lines);
   });
-  // New items: stand after the last row of their kind, or at the canonical place where there is none.
-  let lastRowOfKind = rows.length > 0 ? rows[rows.length - 1].start : -1;
-  let firstRowOfOther = -1;
-  const otherKind = kind === 'entry' ? 'exit' : 'entry';
-  const otherRows = interfaceRows(block).filter((row) => row.kind === otherKind);
-  if (kind === 'exit' && rows.length === 0 && otherRows.length > 0) {
-    lastRowOfKind = otherRows[otherRows.length - 1].start;
-  } else if (kind === 'entry' && rows.length === 0 && otherRows.length > 0) {
-    firstRowOfOther = otherRows[0].start;
+  return { removal, replacements };
+}
+
+function insertionPoint(
+  block: string[],
+  rows: Row[],
+  kind: 'entry' | 'exit',
+): { lastRowOfKind: number; firstRowOfOther: number } {
+  const otherRows = interfaceRows(block).filter(
+    (row) => row.kind === (kind === 'entry' ? 'exit' : 'entry'),
+  );
+  if (rows.length > 0) {
+    return { lastRowOfKind: rows.at(-1)?.start ?? -1, firstRowOfOther: -1 };
   }
+  if (kind === 'exit' && otherRows.length > 0) {
+    return { lastRowOfKind: otherRows.at(-1)?.start ?? -1, firstRowOfOther: -1 };
+  }
+  return { lastRowOfKind: -1, firstRowOfOther: otherRows[0]?.start ?? -1 };
+}
+
+function newRowsFor(
+  items: InterfaceItem[],
+  oldOfNew: Array<number | null>,
+  kind: 'entry' | 'exit',
+): string[] {
   const newLines: string[] = [];
   items.forEach((item, itemIndex) => {
     if (oldOfNew[itemIndex] !== null) return;
@@ -609,7 +636,22 @@ function writeInterfaceKind(block: string[], kind: 'entry' | 'exit', items: Inte
     newLines.push(fieldText(kind, item.id));
     if (description.length > 0) newLines.push(fieldText(`${kind}_description`, description));
   });
+  return newLines;
+}
 
+function rebuildBlock(
+  block: string[],
+  rows: Row[],
+  removal: Set<number>,
+  replacements: Map<number, string[]>,
+  newLines: string[],
+  lastRowOfKind: number,
+  firstRowOfOther: number,
+  kind: 'entry' | 'exit',
+): string[] {
+  const output: string[] = [];
+  const rowStartToRow = new Map<number, number>();
+  rows.forEach((row, rowIndex) => rowStartToRow.set(row.start, rowIndex));
   let index = 0;
   while (index < block.length) {
     const rowIndex = rowStartToRow.get(index);
@@ -643,6 +685,32 @@ function writeInterfaceKind(block: string[], kind: 'entry' | 'exit', items: Inte
     if (at < 0) at = output.length;
     output.splice(at, 0, ...newLines.splice(0));
   }
+  return output;
+}
+
+function writeInterfaceKind(block: string[], kind: 'entry' | 'exit', items: InterfaceItem[]): void {
+  const rows = interfaceRows(block).filter((row) => row.kind === kind);
+  const oldItems = rows.map((row) =>
+    row.description !== undefined ? { id: row.id, description: row.description } : { id: row.id },
+  );
+  const matched = withDescriptions(
+    oldItems,
+    items.map((item) => item.id),
+  );
+  const { oldOfNew, usedRows } = matchInterfaceRows(rows, items, matched);
+  const { removal, replacements } = replacementsOf(rows, items, oldOfNew, usedRows, kind);
+  const { lastRowOfKind, firstRowOfOther } = insertionPoint(block, rows, kind);
+  const newLines = newRowsFor(items, oldOfNew, kind);
+  const output = rebuildBlock(
+    block,
+    rows,
+    removal,
+    replacements,
+    newLines,
+    lastRowOfKind,
+    firstRowOfOther,
+    kind,
+  );
   block.splice(0, block.length, ...output);
 }
 
@@ -677,10 +745,12 @@ function writeFields(block: string[], fields: FrontmatterFields, before: Frontma
  */
 function serialiseFrontmatter(fields: FrontmatterFields): string[] {
   const block: string[] = [OPEN];
-  block.push(fieldText('name', fields.displayName));
-  block.push(fieldText('description', fields.description));
-  block.push(fieldText('type', fields.type));
-  block.push(fieldText('icon', fields.icon));
+  block.push(
+    fieldText('name', fields.displayName),
+    fieldText('description', fields.description),
+    fieldText('type', fields.type),
+    fieldText('icon', fields.icon),
+  );
   for (const entry of fields.entries) {
     block.push(fieldText('entry', entry.id));
     if (entry.description) block.push(fieldText('entry_description', entry.description));
@@ -689,9 +759,11 @@ function serialiseFrontmatter(fields: FrontmatterFields): string[] {
     block.push(fieldText('exit', exit.id));
     if (exit.description) block.push(fieldText('exit_description', exit.description));
   }
-  block.push(fieldText('modification_date', fields.modified));
-  block.push(fieldText('version', fields.release));
-  block.push(fieldText('author', fields.author));
+  block.push(
+    fieldText('modification_date', fields.modified),
+    fieldText('version', fields.release),
+    fieldText('author', fields.author),
+  );
   if (fields.signature) block.push(fieldText('signature', fields.signature));
   block.push(OPEN);
   return block;
@@ -821,49 +893,49 @@ export function caretAfterStamp(before: string, after: string, offset: number): 
  * @returns where the frontmatter stands and where each field and row has its line, or null where
  *   the text has no frontmatter
  */
+interface FrontmatterLineState {
+  row: string | null;
+  kind: string | null;
+}
+
+function recordFrontmatterLine(
+  line: string,
+  fields: Record<string, number>,
+  lineNumber: number,
+  state: FrontmatterLineState,
+): void {
+  const iface = /^(entry|exit):\s*(\S+)/.exec(line);
+  if (iface) {
+    const key = `${iface[1]}:${iface[2]}`;
+    fields[key] ??= lineNumber;
+    state.row = key;
+    state.kind = iface[1];
+    return;
+  }
+  const description = /^(entry|exit)_description:/.exec(line);
+  if (description) {
+    if (state.row !== null && description[1] === state.kind) {
+      fields[`${state.row}-description`] ??= lineNumber;
+    }
+    state.row = null;
+    state.kind = null;
+    return;
+  }
+  state.row = null;
+  state.kind = null;
+  const scalar = /^([A-Za-z][A-Za-z0-9_-]*):/.exec(line);
+  const target = scalar === null ? undefined : LINE_FIELD_TARGETS[scalar[1]];
+  if (target !== undefined) fields[target] ??= lineNumber;
+}
+
 export function frontmatterLines(text: string): FrontmatterLines | null {
   const parsed = parseUnit(text);
   if (!parsed.hasFrontmatter || parsed.rawBlock === null) return null;
   const close = parsed.rawBlock.length - 1;
   const fields: Record<string, number> = {};
-  const keys: Record<string, string> = {
-    name: 'displayName',
-    description: 'description',
-    type: 'type',
-    icon: 'icon',
-    author: 'author',
-    modification_date: 'modified',
-    version: 'release',
-    signature: 'signature',
-  };
-  let currentRow: string | null = null;
-  let currentRowKind: string | null = null;
+  const state: FrontmatterLineState = { row: null, kind: null };
   for (let index = 1; index < close; index++) {
-    const line = parsed.rawBlock[index];
-    const iface = /^(entry|exit):\s*(\S+)/.exec(line);
-    if (iface) {
-      const key = `${iface[1]}:${iface[2]}`;
-      if (fields[key] === undefined) fields[key] = index + 1;
-      currentRow = key;
-      currentRowKind = iface[1];
-      continue;
-    }
-    const description = /^(entry|exit)_description:/.exec(line);
-    if (description) {
-      if (currentRow !== null && description[1] === currentRowKind) {
-        const key = `${currentRow}-description`;
-        if (fields[key] === undefined) fields[key] = index + 1;
-      }
-      currentRow = null;
-      currentRowKind = null;
-      continue;
-    }
-    currentRow = null;
-    currentRowKind = null;
-    const scalar = /^([A-Za-z][A-Za-z0-9_-]*):/.exec(line);
-    if (scalar && keys[scalar[1]] && fields[keys[scalar[1]]] === undefined) {
-      fields[keys[scalar[1]]] = index + 1;
-    }
+    recordFrontmatterLine(parsed.rawBlock[index], fields, index + 1, state);
   }
   return { from: 1, to: close + 1, fields };
 }

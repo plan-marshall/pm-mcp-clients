@@ -1203,14 +1203,12 @@ describe('WorkControlPanel component', () => {
   });
 
   it('keeps Save out of a conflict, so a second Save cannot overwrite the foreign value', async () => {
-    const update = vi
-      .spyOn(apiClient, 'updatePlanSettings')
-      .mockResolvedValue({
-        applied: false,
-        conflict: true,
-        revision: 8,
-        current_value: 'landing.main',
-      });
+    const update = vi.spyOn(apiClient, 'updatePlanSettings').mockResolvedValue({
+      applied: false,
+      conflict: true,
+      revision: 8,
+      current_value: 'landing.main',
+    });
     render(WorkControlPanel, { props: { subjectId: 'fix-relay', subjectKind: 'plan' } });
 
     await openOverflow();
@@ -1867,7 +1865,7 @@ describe('WorkControlPanel component', () => {
       kind: 'held',
     });
     await tick();
-    expect(holds.mock.calls.length).toBe(beforeOther);
+    expect(holds.mock.calls).toHaveLength(beforeOther);
   });
 
   describe('the chat act', () => {

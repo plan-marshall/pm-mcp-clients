@@ -664,7 +664,7 @@ describe('the app shell', () => {
           askedBy: 'operator',
           count: 1,
           items: ['build of fix-relay'],
-          then: 'restart',
+          after: 'restart',
         },
       }),
     );

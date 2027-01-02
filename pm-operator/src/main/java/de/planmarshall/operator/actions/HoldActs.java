@@ -66,11 +66,13 @@ public final class HoldActs {
     public static final String CANCEL_RUN = "cancel_run";
 
     private static final String KEY_PREFIX = "operator.actions.key.";
+    private static final String RETRY = "retry";
+    private static final String RECYCLE = "recycle";
     private static final String LABEL_CANCEL_EPIC = "control.hold.act.cancel_epic";
     private static final String LABEL_ABORT_PLAN = "control.hold.act.abort_plan";
     private static final String LABEL_END_PLAN = "control.hold.act.end_plan";
 
-    private static final Set<String> WITHOUT_CONSENT = Set.of("retry", "recycle", RETRY_NOW, RECYCLE_WORKER,
+    private static final Set<String> WITHOUT_CONSENT = Set.of(RETRY, RECYCLE, RETRY_NOW, RECYCLE_WORKER,
                         OBSERVE_NOW, SHOW_PR, "refuse_paths", "stage_again");
 
     private HoldActs() {
@@ -137,8 +139,8 @@ public final class HoldActs {
             case OBSERVE_NOW -> "control.hold.act.observe_now";
             case CANCEL_RUN -> "control.hold.act.cancel_run";
             case REBASELINE -> "control.hold.act.rebaseline";
-            case "retry", RETRY_NOW -> "control.hold.act.retry";
-            case "recycle", RECYCLE_WORKER -> "control.hold.act.recycle";
+            case RETRY, RETRY_NOW -> "control.hold.act.retry";
+            case RECYCLE, RECYCLE_WORKER -> "control.hold.act.recycle";
             case "grant" -> "operator.actions.hold.act.grant";
             case "add_credential" -> "operator.actions.hold.act.add_credential";
             case "raise_budget" -> "operator.actions.hold.act.raise_budget";
@@ -175,9 +177,9 @@ public final class HoldActs {
         return switch (act) {
             case ACCEPT, ACCEPT_EDIT -> "accept_change";
             case ABORT -> "abort_plan";
-            case RETRY_NOW -> "retry";
-            case RECYCLE_WORKER -> "recycle";
-            case CANCEL -> "end_plan";
+            case RETRY_NOW -> RETRY;
+            case RECYCLE_WORKER -> RECYCLE;
+            case CANCEL -> END_PLAN;
             default -> act;
         };
     }

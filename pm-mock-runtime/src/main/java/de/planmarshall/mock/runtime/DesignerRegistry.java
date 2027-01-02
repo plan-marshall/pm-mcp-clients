@@ -74,6 +74,20 @@ final class DesignerRegistry {
     private static final String KEY_MACHINE_BLOCKS = "machine_blocks";
     private static final String KEY_PROJECT_UNITS = "project_units";
     private static final String KEY_PROJECT_BLOCKS = "project_blocks";
+    private static final String KEY_NAME = "name";
+    private static final String KEY_DESCRIPTION = "description";
+    private static final String KEY_TYPE = "type";
+    private static final String KEY_ICON = "icon";
+    private static final String KEY_WORKFLOW = "workflow";
+    private static final String KEY_INPUT = "input";
+    private static final String KEY_INPUT_TYPE = "input_type";
+    private static final String KEY_INPUT_DEFAULT = "input_default";
+    private static final String KEY_INPUT_FALLBACK = "input_fallback";
+    private static final String KEY_SLOT = "slot";
+    private static final String KEY_SLOT_TYPE = "slot_type";
+    private static final String KEY_SIGNATURE = "signature";
+    private static final String KEY_MODIFICATION_DATE = "modification_date";
+    private static final String KEY_AUTHOR = "author";
     /** The API's root path; the routes and segments below are spelled from it. */
     private static final String PATH_API_ROOT = "/api/v1";
     private static final String SEGMENT_CATALOGUE = "/catalogue";
@@ -109,29 +123,29 @@ final class DesignerRegistry {
             "the input_default '%s' is outside the type of the input '%s'";
     private static final String MESSAGE_DEFAULT_LIST = "the input_default '%s' is no list of enum values";
     private static final String MESSAGE_TYPE_RANGE = "the input_type range '%s' is no '[<low>..<high>]'";
-    private static final Set<String> RESERVED_KEYWORDS = Set.of("workflow", "version", "format", "derived_from",
+    private static final Set<String> RESERVED_KEYWORDS = Set.of(KEY_WORKFLOW, KEY_VERSION, "format", "derived_from",
             "scope", "param", "result", "declare", "start", "migrate", "state", "terminal",
             "skill", "facts", "auto", "job", "composite_job", "call", "question",
             "link", "guard", "depends_on_config", "do", "llm", "role", "each", "consult",
             "completes", "as", "and", "or", "not", "in_worktree", "has_open_findings", "all_tasks_completed",
             "predicate", "text", "int", "enum", "schema", "list",
-            "slot", "fills", "from");
-    private static final Set<String> CONFIG_KEY_STEMS = Set.of("project", "workflow", "local-config");
+            KEY_SLOT, "fills", "from");
+    private static final Set<String> CONFIG_KEY_STEMS = Set.of("project", KEY_WORKFLOW, "local-config");
     private static final Set<String> UNIT_TYPES =
-            Set.of("workflow", "recipe", "subworkflow", "system", "task", "instance");
+            Set.of(KEY_WORKFLOW, "recipe", "subworkflow", "system", "task", "instance");
     private static final Set<String> KEYS = Set.of(
-            "name", "description", "type", "icon", "entry", "entry_description", "exit",
-            "exit_description", "reads_config", "reads_fact", "input", "input_type", "input_default",
-            "input_fallback", "input_description", "slot", "slot_type", "slot_description",
-            "modification_date", "version", "author", "signature");
+            KEY_NAME, KEY_DESCRIPTION, KEY_TYPE, KEY_ICON, KEYWORD_ENTRY, "entry_description", KEYWORD_EXIT,
+            "exit_description", "reads_config", "reads_fact", KEY_INPUT, KEY_INPUT_TYPE, KEY_INPUT_DEFAULT,
+            KEY_INPUT_FALLBACK, "input_description", KEY_SLOT, KEY_SLOT_TYPE, "slot_description",
+            KEY_MODIFICATION_DATE, KEY_VERSION, KEY_AUTHOR, KEY_SIGNATURE);
     private static final Set<String> SINGLE_KEYS = Set.of(
-            "name", "description", "type", "icon", "modification_date", "version", "author",
-            "signature");
+            KEY_NAME, KEY_DESCRIPTION, KEY_TYPE, KEY_ICON, KEY_MODIFICATION_DATE, KEY_VERSION, KEY_AUTHOR,
+            KEY_SIGNATURE);
     private static final List<String> REQUIRED_KEYS = List.of(
-            "name", "description", "type", "icon", "modification_date", "version", "author");
+            KEY_NAME, KEY_DESCRIPTION, KEY_TYPE, KEY_ICON, KEY_MODIFICATION_DATE, KEY_VERSION, KEY_AUTHOR);
     private static final Set<String> INPUT_KEYS =
-            Set.of("input_type", "input_default", "input_fallback", "input_description");
-    private static final Set<String> SLOT_KEYS = Set.of("slot_type", "slot_description");
+            Set.of(KEY_INPUT_TYPE, KEY_INPUT_DEFAULT, KEY_INPUT_FALLBACK, "input_description");
+    private static final Set<String> SLOT_KEYS = Set.of(KEY_SLOT_TYPE, "slot_description");
     private static final int MAX_READS = 32;
     private static final int MAX_INPUTS = 16;
     private static final int MAX_FRONTMATTER_LINES = 200;
@@ -421,13 +435,14 @@ final class DesignerRegistry {
     synchronized WorkflowValidationResult validate(WorkflowValidationRequest request) {
         var lines = rawLines(request.text());
         var read = readFrontmatter(lines);
-        if (read instanceof FrontmatterRefused refused) {
+        if (read instanceof FrontmatterRefused(var line, var column, var message)) {
             return rejected(WorkflowFinding.STAGE_PARSE, List.of(new WorkflowFinding(
-                    WorkflowFinding.STAGE_PARSE, RULE_FRONTMATTER, refused.line, refused.column,
-                    WorkflowFinding.SEVERITY_ERROR, refused.message, request.project())), null);
+                    WorkflowFinding.STAGE_PARSE, RULE_FRONTMATTER, line, column,
+                    WorkflowFinding.SEVERITY_ERROR, message, request.project())), null);
         }
-        var frontmatter = ((FrontmatterRead) read).data;
-        var headerLine = ((FrontmatterRead) read).bodyLine;
+        var frontmatterRead = (FrontmatterRead) read;
+        var frontmatter = frontmatterRead.data();
+        var headerLine = frontmatterRead.bodyLine();
         var header = headerLine < lines.size() ? lines.get(headerLine) : "";
         if (!HEADER.matcher(header).matches()) {
             return rejected(WorkflowFinding.STAGE_PARSE, List.of(new WorkflowFinding(
@@ -749,8 +764,8 @@ final class DesignerRegistry {
         private String description = "";
         private String type = "";
         private String icon = "";
-        private List<String> entries = new ArrayList<>();
-        private List<String> exits = new ArrayList<>();
+        private final List<String> entries = new ArrayList<>();
+        private final List<String> exits = new ArrayList<>();
         private String author = "";
         private String version = "";
         private String signature = "";
@@ -876,7 +891,7 @@ final class DesignerRegistry {
             } else {
                 column = colon + 3;
                 var raw = rest.substring(1);
-                value = "input_default".equals(key) && raw.length() >= 2 && raw.startsWith("[")
+                value = KEY_INPUT_DEFAULT.equals(key) && raw.length() >= 2 && raw.startsWith("[")
                         && raw.endsWith("]") ? raw : value(raw, number, column);
             }
             field(key, value, number, column);
@@ -884,51 +899,60 @@ final class DesignerRegistry {
         }
 
         private void field(String key, String value, int number, int column) {
-            if ("input".equals(key)) {
-                closeInput(number);
-                openInput(value, number, column);
-                return;
-            }
-            if (INPUT_KEYS.contains(key)) {
-                inputField(key, value, number, column);
-                return;
-            }
-            if ("slot".equals(key)) {
-                closeSlot(number);
-                closeInput(number);
-                openSlot(value, number, column);
-                return;
-            }
-            if (SLOT_KEYS.contains(key)) {
-                slotField(key, value, number, column);
+            if (handleDeclarationKey(key, value, number, column)) {
                 return;
             }
             closeSlot(number);
             closeInput(number);
             if (SINGLE_KEYS.contains(key) && !seenSingles.add(key)) {
-                if (REQUIRED_KEYS.contains(key) || "signature".equals(key)) {
-                    throw new Refusal(number, 1, "the key '%s' is repeated in the frontmatter".formatted(key));
-                }
+                throw new Refusal(number, 1, "the key '%s' is repeated in the frontmatter".formatted(key));
             }
+            applyField(key, value, number, column);
+        }
+
+        private boolean handleDeclarationKey(String key, String value, int number, int column) {
+            if (KEY_INPUT.equals(key)) {
+                closeInput(number);
+                openInput(value, number, column);
+                return true;
+            }
+            if (INPUT_KEYS.contains(key)) {
+                inputField(key, value, number, column);
+                return true;
+            }
+            if (KEY_SLOT.equals(key)) {
+                closeSlot(number);
+                closeInput(number);
+                openSlot(value, number, column);
+                return true;
+            }
+            if (SLOT_KEYS.contains(key)) {
+                slotField(key, value, number, column);
+                return true;
+            }
+            return false;
+        }
+
+        private void applyField(String key, String value, int number, int column) {
             switch (key) {
-                case "name" -> {
+                case KEY_NAME -> {
                     checkLength(key, value, 3, 100, number, column);
                     data.name = value;
                 }
-                case "description" -> {
+                case KEY_DESCRIPTION -> {
                     checkLength(key, value, 1, 1000, number, column);
                     data.description = value;
                 }
-                case "type" -> {
+                case KEY_TYPE -> {
                     if (!UNIT_TYPES.contains(value)) {
                         throw new Refusal(number, column,
                                 "the type '%s' is none of %s".formatted(value, String.join(", ",
-                                        List.of("workflow", "recipe", "subworkflow", "system", "task",
+                                        List.of(KEY_WORKFLOW, "recipe", "subworkflow", "system", "task",
                                                 "instance"))));
                     }
                     data.type = value;
                 }
-                case "icon" -> {
+                case KEY_ICON -> {
                     if (!ICON_ID.matcher(value).matches() || value.contains("..")) {
                         throw new Refusal(number, column, "the icon '%s' is no icon id such as phase.init"
                                 .formatted(value));
@@ -936,7 +960,7 @@ final class DesignerRegistry {
                     data.icon = value;
                 }
                 case KEYWORD_ENTRY -> {
-                    checkElement("entry", value, entryNames, number, column);
+                    checkElement(KEYWORD_ENTRY, value, entryNames, number, column);
                     data.entries.add(value);
                     lastElement = KEYWORD_ENTRY;
                     lastDescribed = false;
@@ -946,50 +970,54 @@ final class DesignerRegistry {
                         throw new Refusal(number, column,
                                 "'stepped_out' is the implicit control exit and is never declared");
                     }
-                    checkElement("exit", value, exitNames, number, column);
+                    checkElement(KEYWORD_EXIT, value, exitNames, number, column);
                     data.exits.add(value);
                     lastElement = KEYWORD_EXIT;
                     lastDescribed = false;
                 }
                 case "entry_description" -> describe(KEYWORD_ENTRY, value, number, column);
                 case "exit_description" -> describe(KEYWORD_EXIT, value, number, column);
-                case "reads_config" -> {
-                    checkConfigKey(value, number, column);
-                    if (readsConfig.size() >= MAX_READS || !readsConfig.add(value)) {
-                        throw new Refusal(number, column,
-                                "the reads_config value '%s' is declared twice or past the bound".formatted(value));
-                    }
-                }
-                case "reads_fact" -> {
-                    if (!IDENTIFIER.matcher(value).matches()) {
-                        throw new Refusal(number, column,
-                                "the fact kind '%s' is no identifier of at most 32 characters".formatted(value));
-                    }
-                    if (readsFact.size() >= MAX_READS || !readsFact.add(value)) {
-                        throw new Refusal(number, column,
-                                "the reads_fact value '%s' is declared twice or past the bound".formatted(value));
-                    }
-                }
-                case "modification_date" -> {
-                    checkDate(value, number, column);
-                }
-                case "version" -> {
-                    if (value.length() > 64 || !RELEASE_VERSION.matcher(value).matches()) {
-                        throw new Refusal(number, column,
-                                "the version '%s' is no release version such as 1.0.0".formatted(value));
-                    }
-                    data.version = value;
-                }
-                case "author" -> {
+                case "reads_config" -> readConfig(value, number, column);
+                case "reads_fact" -> readFact(value, number, column);
+                case KEY_MODIFICATION_DATE -> checkDate(value, number, column);
+                case KEY_VERSION -> checkVersion(value, number, column);
+                case KEY_AUTHOR -> {
                     checkLength(key, value, 1, 100, number, column);
                     data.author = value;
                     data.authorLine = number;
                 }
-                case "signature" -> data.signature = value;
+                case KEY_SIGNATURE -> data.signature = value;
                 default -> {
                     // every admitted key is handled above
                 }
             }
+        }
+
+        private void readConfig(String value, int number, int column) {
+            checkConfigKey(value, number, column);
+            if (readsConfig.size() >= MAX_READS || !readsConfig.add(value)) {
+                throw new Refusal(number, column,
+                        "the reads_config value '%s' is declared twice or past the bound".formatted(value));
+            }
+        }
+
+        private void readFact(String value, int number, int column) {
+            if (!IDENTIFIER.matcher(value).matches()) {
+                throw new Refusal(number, column,
+                        "the fact kind '%s' is no identifier of at most 32 characters".formatted(value));
+            }
+            if (readsFact.size() >= MAX_READS || !readsFact.add(value)) {
+                throw new Refusal(number, column,
+                        "the reads_fact value '%s' is declared twice or past the bound".formatted(value));
+            }
+        }
+
+        private void checkVersion(String value, int number, int column) {
+            if (value.length() > 64 || !RELEASE_VERSION.matcher(value).matches()) {
+                throw new Refusal(number, column,
+                        "the version '%s' is no release version such as 1.0.0".formatted(value));
+            }
+            data.version = value;
         }
 
         private void checkElement(String kind, String value, Set<String> names, int number, int column) {
@@ -1097,8 +1125,8 @@ final class DesignerRegistry {
                 throw new Refusal(number, 1, "the %s does not stand below an 'input' line".formatted(key));
             }
             switch (key) {
-                case "input_type" -> {
-                    if (!"input".equals(previousKey)) {
+                case KEY_INPUT_TYPE -> {
+                    if (!KEY_INPUT.equals(previousKey)) {
                         throw new Refusal(number, 1,
                                 "the input_type stands out of the order of its input; it follows 'input'");
                     }
@@ -1106,8 +1134,8 @@ final class DesignerRegistry {
                     inputType = parseInputType(value, number, column);
                     inputTypeSeen = true;
                 }
-                case "input_default" -> {
-                    if (!"input_type".equals(previousKey)) {
+                case KEY_INPUT_DEFAULT -> {
+                    if (!KEY_INPUT_TYPE.equals(previousKey)) {
                         throw new Refusal(number, 1,
                                 "the input_default stands out of the order of its input; it follows 'input_type'");
                     }
@@ -1117,8 +1145,8 @@ final class DesignerRegistry {
                     }
                     validateInputDefault(value, number, column);
                 }
-                case "input_fallback" -> {
-                    if (!"input_type".equals(previousKey) && !"input_default".equals(previousKey)) {
+                case KEY_INPUT_FALLBACK -> {
+                    if (!KEY_INPUT_TYPE.equals(previousKey) && !KEY_INPUT_DEFAULT.equals(previousKey)) {
                         throw new Refusal(number, 1,
                                 "the input_fallback stands out of the order of its input; it follows 'input_type'");
                     }
@@ -1126,8 +1154,8 @@ final class DesignerRegistry {
                     checkConfigKey(value, number, column);
                 }
                 default -> {
-                    if (!"input_type".equals(previousKey) && !"input_default".equals(previousKey)
-                            && !"input_fallback".equals(previousKey)) {
+                    if (!KEY_INPUT_TYPE.equals(previousKey) && !KEY_INPUT_DEFAULT.equals(previousKey)
+                            && !KEY_INPUT_FALLBACK.equals(previousKey)) {
                         throw new Refusal(number, 1,
                                 "the input_description stands out of the order of its input; it follows 'input_type'");
                     }
@@ -1369,8 +1397,8 @@ final class DesignerRegistry {
             if (!slotOpen) {
                 throw new Refusal(number, 1, "the %s does not stand below a 'slot' line".formatted(key));
             }
-            if ("slot_type".equals(key)) {
-                if (!"slot".equals(previousKey)) {
+            if (KEY_SLOT_TYPE.equals(key)) {
+                if (!KEY_SLOT.equals(previousKey)) {
                     throw new Refusal(number, 1,
                             "the slot_type stands out of the order of its slot; it follows 'slot'");
                 }
@@ -1380,7 +1408,7 @@ final class DesignerRegistry {
                 }
                 slotTypeSeen = true;
             } else {
-                if (!"slot_type".equals(previousKey)) {
+                if (!KEY_SLOT_TYPE.equals(previousKey)) {
                     throw new Refusal(number, 1,
                             "the slot_description stands out of the order of its slot; it follows 'slot_type'");
                 }

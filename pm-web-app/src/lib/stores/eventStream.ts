@@ -20,11 +20,9 @@ let closeStream: (() => void) | null = null;
  */
 export function subscribeRuntimeEvents(listener: RuntimeEventListener): () => void {
   listeners.add(listener);
-  if (closeStream === null) {
-    closeStream = apiClient.subscribeEvents((event, data) => {
-      for (const current of [...listeners]) current(event, data);
-    });
-  }
+  closeStream ??= apiClient.subscribeEvents((event, data) => {
+    for (const current of listeners) current(event, data);
+  });
   return () => {
     listeners.delete(listener);
     if (listeners.size === 0 && closeStream !== null) {

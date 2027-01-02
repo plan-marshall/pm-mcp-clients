@@ -15382,7 +15382,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 // (cleanup.adoc#requests).
                 var resp = new LinkedHashMap<>(activeCleanupJob.toMap());
                 if (activeCleanupJob.state() != CleanupJobState.OPEN) {
-                    resp.put("links", Map.of());
+                    resp.put(KEY_LINKS, Map.of());
                     resp.put("next_check_at", SWEEP_TOMORROW);
                 }
                 resp.put(KEY_KEPT_COUNT, keptItems.size());
@@ -15406,9 +15406,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @return the refusal of a decision on a job already decided, naming the decision and who took it
      */
     private Map<String, Object> alreadyDecidedCleanup(CleanupJob job) {
-        var decision = cleanupDecision != null ? cleanupDecision
-                : job.state() == CleanupJobState.POSTPONED ? LINK_REMIND
-                : job.state() == CleanupJobState.DONE ? LINK_IGNORE : LINK_DELETE;
+        var decision = alreadyDecidedLink(job);
         var who = cleanupDecisionWho != null ? cleanupDecisionWho : ACTOR_CONSOLE;
         var body = new LinkedHashMap<String, Object>();
         body.put(KEY_ERROR, ApiErrorCode.ACT_NOT_AVAILABLE.wire());
@@ -15417,6 +15415,19 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         body.put("who", who);
         body.put(KEY_JOB_ID, job.jobId());
         return body;
+    }
+
+    private String alreadyDecidedLink(CleanupJob job) {
+        if (cleanupDecision != null) {
+            return cleanupDecision;
+        }
+        if (job.state() == CleanupJobState.POSTPONED) {
+            return LINK_REMIND;
+        }
+        if (job.state() == CleanupJobState.DONE) {
+            return LINK_IGNORE;
+        }
+        return LINK_DELETE;
     }
 
     private void handleDeleteCleanupJob(MockHttpRequest request, MockHttpResponse response, String jobId, boolean isWeb) throws IOException {
@@ -15695,7 +15706,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var from = (int) Math.min(list.size(), fromLong);
         var to = (int) Math.min(list.size(), fromLong + pageSize);
         var pageBody = new LinkedHashMap<String, Object>();
-        pageBody.put("items", list.subList(from, to));
+        pageBody.put(KEY_ITEMS, list.subList(from, to));
         pageBody.put("page", page);
         pageBody.put("page_size", pageSize);
         pageBody.put("has_more", to < list.size());
@@ -15703,7 +15714,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         response.json(200, pageBody);
     }
 
-    private static @Nullable String queryParam(String query, String name) {
+    private static @Nullable String queryParam(@Nullable String query, String name) {
+        if (query == null) {
+            return null;
+        }
         for (var part : query.split("&")) {
             if (part.startsWith(name + "=")) {
                 return part.substring(name.length() + 1);

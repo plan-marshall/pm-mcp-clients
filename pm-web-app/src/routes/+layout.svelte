@@ -218,7 +218,7 @@
     drainingFailure = '';
     try {
       const epoch = lifecycleEpochOf();
-      const then = $runtimeStore.drainInfo?.then ?? 'exit';
+      const then = $runtimeStore.drainInfo?.after ?? 'exit';
       const answer = await apiClient.stopRuntime('now', then);
       stopNowConfirm = false;
       // A lifecycle event that arrived while the request was pending is newer than this answer.
@@ -477,7 +477,7 @@
         <div class="draining-banner" data-testid="draining-banner">
           <span class="draining-line" role="status">
             <span class="draining-text" data-testid="draining-text">
-              {#if $runtimeStore.drainInfo?.then === 'restart'}
+              {#if $runtimeStore.drainInfo?.after === 'restart'}
                 {$t('system.restart.running')}
               {:else}
                 {drainCount === undefined

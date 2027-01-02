@@ -270,8 +270,11 @@ class DesignerRegistryTest {
         void readsABracketedListDefaultAndRefusesDefaultBesideOptional() {
             var name = lowerLetters();
             var withList = unit(name).replace("icon: workflow.default",
-                    "icon: workflow.default\ninput: modes\ninput_type: list<enum[a|b|stepped_out]>\n"
-                            + "input_default: [a, b]");
+                    String.join("\n",
+                            "icon: workflow.default",
+                            "input: modes",
+                            "input_type: list<enum[a|b|stepped_out]>",
+                            "input_default: [a, b]"));
             var accepted = validate(withList, null);
             assertTrue(accepted.valid(), () -> String.valueOf(accepted.findings()));
 

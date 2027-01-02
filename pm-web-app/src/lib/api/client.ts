@@ -4644,10 +4644,14 @@ export class ApiClient {
   ): Promise<{ lifecycle_state: string }> {
     // The contract's body: `when` is `drain` or `now`, `then` is `exit` or `restart`
     // (runtime-lifecycle/01-startup-recovery-drain.adoc#runtime-lifecycle-operations).
+    const body = Object.fromEntries([
+      ['when', when],
+      ['then', then],
+    ]);
     return this.request<{ lifecycle_state: string }>(
       'POST',
       '/api/v1/operator/runtime/stop',
-      { when, then },
+      body,
       signal,
     );
   }

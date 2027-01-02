@@ -183,7 +183,7 @@ export interface RuntimeState {
      */
     canWithdraw?: boolean;
     /** What follows the drain: `exit` or `restart`, from the event or the status. */
-    then?: 'exit' | 'restart';
+    after?: 'exit' | 'restart';
   } | null;
   /**
    * Whether the last drain ended because its stop was withdrawn: the frame says so where the line
@@ -1150,8 +1150,8 @@ export function lifecycleFieldsOf(
   const lifecycle = status.state ?? status.lifecycle_state;
   const draining = lifecycle === 'draining';
   const stopped = lifecycle === 'stopped';
-  const then =
-    status.then === 'restart' || status.then === 'exit' ? status.then : previousDrainInfo?.then;
+  const after =
+    status.then === 'restart' || status.then === 'exit' ? status.then : previousDrainInfo?.after;
   return {
     isDraining: draining,
     drainInfo: draining
@@ -1160,7 +1160,7 @@ export function lifecycleFieldsOf(
           ...((status.drain_withdrawable ?? status.can_withdraw) === false
             ? { canWithdraw: false }
             : {}),
-          ...(then ? { then } : {}),
+          ...(after ? { after } : {}),
         }
       : null,
     isStopped: stopped,
@@ -2116,7 +2116,7 @@ export function followOwnStop(
       isDraining: true,
       isStopped: false,
       stopWithdrawn: false,
-      drainInfo: { ...s.drainInfo, askedBy: 'operator', then },
+      drainInfo: { ...s.drainInfo, askedBy: 'operator', after: then },
     }));
   }
   if (get(runtimeStore).isDraining) void readWhatTheDrainWaitsFor(epoch);
@@ -2141,7 +2141,7 @@ function handleLifecycleEvent(event: string, data: unknown): void {
         ...s.drainInfo,
         askedBy,
         canWithdraw: withdrawable === false ? false : undefined,
-        ...(then === 'restart' || then === 'exit' ? { then } : {}),
+        ...(then === 'restart' || then === 'exit' ? { after: then } : {}),
       },
     }));
     void readWhatTheDrainWaitsFor(epoch);

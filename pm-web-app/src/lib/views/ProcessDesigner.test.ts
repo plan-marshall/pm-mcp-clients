@@ -3412,7 +3412,7 @@ describe('ProcessDesigner: the dialogs, the removal and the intake (PLAN-178 D2)
     expect(await screen.findByTestId('designer-place-done')).toHaveTextContent(
       'Placed on this machine:',
     );
-    expect(vi.mocked(apiClient.getWorkflows).mock.calls.length).toBe(readsAtConfirm);
+    expect(vi.mocked(apiClient.getWorkflows).mock.calls).toHaveLength(readsAtConfirm);
     expect(window.location.search).not.toBe('');
   });
 });
