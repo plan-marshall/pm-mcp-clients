@@ -31,8 +31,8 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import de.planmarshall.api.host.ProfileDocumentReader.Profile;
 import de.planmarshall.api.host.ProfileDocumentReader;
+import de.planmarshall.api.host.ProfileDocumentReader.Profile;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.dialogue.AspectRunSource;

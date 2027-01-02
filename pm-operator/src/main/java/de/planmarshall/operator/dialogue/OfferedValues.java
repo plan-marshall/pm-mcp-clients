@@ -24,8 +24,8 @@ import java.util.stream.Stream;
 import lombok.experimental.UtilityClass;
 import org.jspecify.annotations.Nullable;
 
-import de.planmarshall.api.host.ProfileDocumentReader.Profile;
 import de.planmarshall.api.host.ProfileDocumentReader;
+import de.planmarshall.api.host.ProfileDocumentReader.Profile;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.operator.tui.Glyphs;
 

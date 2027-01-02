@@ -24,7 +24,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
-
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -68,7 +67,7 @@ class SetupScreensTest {
 
         /** A name with an underscore, a placeholder of the catalogue, and the bare names the lists once printed. */
         private static final Pattern RAW = Pattern.compile(
-                            "[{}]|(?<![\\w/.-])[a-z]++_[a-z_]|(?:^|   )(?:source|kind|step|summary|harness|origin) \\S");
+                            "[{}]|(?<![\\w/.-])[a-z]{1,40}_[a-z_]|(?:^|   )(?:source|kind|step|summary|harness|origin) \\S");
 
         @ParameterizedTest
         @ValueSource(strings = {"en", "de"})
@@ -236,7 +235,7 @@ class SetupScreensTest {
             var role = new LinkedHashMap<String, Object>(departure);
             role.putAll(Map.of("role", "screener", "origin", "steward", "default", Map.of(), "departure", departure));
             var review = new StateDialogue.Frame(REVIEW, "operator_wait", 5, STEPS, null, Map.of("roles", List.of(role),
-                                "models", List.of(Map.of("harness_id", "claude", "model_id", model))),
+                                                    "models", List.of(Map.of("harness_id", "claude", "model_id", model))),
                                 List.of(new StateDialogue.Link("accept", "submit", true)));
             var source = new SetupScreens.Served(review, READY);
 

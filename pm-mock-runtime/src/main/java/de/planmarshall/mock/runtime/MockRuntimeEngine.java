@@ -3976,21 +3976,13 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var linkName = matched.getKey();
         var linkDef = matched.getValue();
 
-        if (linkDef.delayMs() > 0) {
-            try {
-                Thread.sleep(linkDef.delayMs());
-            } catch (InterruptedException _) {
-                Thread.currentThread().interrupt();
-            }
-        }
-
+        waitAsDeclared(linkDef);
         if (linkDef.status() >= 400) {
-            var errorPayload = Map.of(
+            response.json(linkDef.status(), Map.of(
                     KEY_ERROR, Objects.requireNonNullElse(linkDef.error(), "rejected"),
                     KEY_STATE, servedStateId(activeStateId),
                     "link", linkName
-            );
-            response.json(linkDef.status(), errorPayload);
+            ));
             return true;
         }
 
@@ -4034,6 +4026,17 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
         response.json(linkDef.status(), served);
         return true;
+    }
+
+    /** Waits as long as the scenario declares for the answer of a link. */
+    private static void waitAsDeclared(LinkDefinition link) {
+        if (link.delayMs() > 0) {
+            try {
+                Thread.sleep(link.delayMs());
+            } catch (InterruptedException _) {
+                Thread.currentThread().interrupt();
+            }
+        }
     }
 
     /**

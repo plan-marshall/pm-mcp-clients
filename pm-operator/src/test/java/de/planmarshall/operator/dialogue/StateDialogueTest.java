@@ -345,11 +345,11 @@ class StateDialogueTest {
 
     @ParameterizedTest(name = "{0} is {1}")
     @CsvSource({"project.run-consent, checkout", "project.enrol, enrolment", "project.identity, identity", "project.operator, own",
-            "setup.project-settings, team", "setup.detect-domains, architecture", "setup.probe-merge-queue, landing",
-            "setup.qualify-roles, roles", "setup.enrich-architecture, descriptions", "setup.commit-changes, commit",
-            "project.models, own", "project.kit, kit", "project.kit-intake, kit", "setup.seed-build-map, team",
-            "setup.discover-modules, architecture", "setup.configure-finalize, landing", "setup.qualify-consent, roles",
-            "setup.enrich-consent, descriptions", "setup.land-changes, commit", "project.completed, done"})
+                        "setup.project-settings, team", "setup.detect-domains, architecture", "setup.probe-merge-queue, landing",
+                        "setup.qualify-roles, roles", "setup.enrich-architecture, descriptions", "setup.commit-changes, commit",
+                        "project.models, own", "project.kit, kit", "project.kit-intake, kit", "setup.seed-build-map, team",
+                        "setup.discover-modules, architecture", "setup.configure-finalize, landing", "setup.qualify-consent, roles",
+                        "setup.enrich-consent, descriptions", "setup.land-changes, commit", "project.completed, done"})
     @DisplayName("a state of the project's setup belongs to its step")
     void projectStateBelongsToItsStep(String state, String step) {
         assertEquals(step, StateDialogue.projectStepOf(state));

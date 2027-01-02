@@ -177,7 +177,7 @@ class ConfigSettingsTest {
         assertAll(
                             () -> assertTrue(text.contains("Change: credentials rotate \"" + key + "\""), text),
                             () -> assertEquals(List.of(path + "?mode=rotate"), written.stream().map(request -> request.target()
-                                                + "?mode=" + (request.bodyText().contains("\"mode\":\"rotate\"") ? "rotate" : "")).toList(),
+                                                                    + "?mode=" + (request.bodyText().contains("\"mode\":\"rotate\"") ? "rotate" : "")).toList(),
                                                 text + err),
                             () -> assertTrue(written.stream().allMatch(request -> request.bodyText().contains(token)), text),
                             () -> assertFalse(text.contains(token), "the token is not shown"),
