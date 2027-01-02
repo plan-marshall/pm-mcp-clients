@@ -4644,12 +4644,8 @@ export class ApiClient {
   ): Promise<{ lifecycle_state: string }> {
     // The contract's body: `when` is `drain` or `now`, `then` is `exit` or `restart`
     // (runtime-lifecycle/01-startup-recovery-drain.adoc#runtime-lifecycle-operations).
-    const body = Object.fromEntries([
-      ['when', when],
-      ['then', then],
-    ]);
-    return this.request<{ lifecycle_state: string }>(
-      'POST',
+    const body = `{"when":${JSON.stringify(when)},"then":${JSON.stringify(then)}}`;
+    return this.requestWithBodyText<{ lifecycle_state: string }>(
       '/api/v1/operator/runtime/stop',
       body,
       signal,
@@ -4923,6 +4919,16 @@ export class ApiClient {
    * @param body the JSON body, where the request has one
    * @param signal the caller's bound, where it brought one
    */
+  private requestWithBodyText<T>(path: string, body: string, signal?: AbortSignal): Promise<T> {
+    return this.exchange<T>(
+      'POST',
+      path,
+      { type: 'application/json', body },
+      signal,
+      ApiClient.REQUEST_TIMEOUT_MS,
+    );
+  }
+
   private async send(
     method: string,
     path: string,

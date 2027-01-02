@@ -187,7 +187,8 @@ function oneLine(value: string): string {
 export function scalarText(value: string): string {
   const text = oneLine(value);
   if (isPlain(text)) return text;
-  return `"${text.replace(/["\\]/g, String.raw`\$&`)}"`;
+  const escaped = text.replace(/["\\]/g, String.raw`\$&`);
+  return `"${escaped}"`;
 }
 
 /**
@@ -639,52 +640,60 @@ function newRowsFor(
   return newLines;
 }
 
-function rebuildBlock(
-  block: string[],
-  rows: Row[],
-  removal: Set<number>,
-  replacements: Map<number, string[]>,
-  newLines: string[],
-  lastRowOfKind: number,
-  firstRowOfOther: number,
-  kind: 'entry' | 'exit',
-): string[] {
+interface RowRebuild {
+  rows: Row[];
+  removal: Set<number>;
+  replacements: Map<number, string[]>;
+  newLines: string[];
+  lastRowOfKind: number;
+  firstRowOfOther: number;
+  kind: 'entry' | 'exit';
+}
+
+function appendRow(output: string[], block: string[], rebuild: RowRebuild, rowIndex: number): void {
+  const row = rebuild.rows[rowIndex];
+  if (!rebuild.removal.has(row.start)) {
+    const replacement = rebuild.replacements.get(row.start);
+    output.push(...(replacement ?? block.slice(row.start, row.start + row.count)));
+  }
+  if (rebuild.newLines.length > 0 && row.start === rebuild.lastRowOfKind) {
+    output.push(...rebuild.newLines.splice(0));
+  }
+}
+
+function appendMissingRows(output: string[], rebuild: RowRebuild): void {
+  if (rebuild.newLines.length === 0) return;
+  // No row of the kind yet: insert at its canonical place (after the icon, before reads/inputs
+  // and the later fields), the entries before the exits.
+  const key = rebuild.kind === 'entry' ? 'entry' : 'exit';
+  const rank = rankOf(key);
+  let at = output.findIndex((line) => {
+    const existing = keyOf(line);
+    return existing !== null && rankOf(existing) > rank;
+  });
+  if (at < 0) at = output.length;
+  output.splice(at, 0, ...rebuild.newLines.splice(0));
+}
+
+function rebuildBlock(block: string[], rebuild: RowRebuild): string[] {
   const output: string[] = [];
   const rowStartToRow = new Map<number, number>();
-  rows.forEach((row, rowIndex) => rowStartToRow.set(row.start, rowIndex));
+  rebuild.rows.forEach((row, rowIndex) => rowStartToRow.set(row.start, rowIndex));
   let index = 0;
   while (index < block.length) {
     const rowIndex = rowStartToRow.get(index);
     if (rowIndex !== undefined) {
-      const row = rows[rowIndex];
-      if (!removal.has(row.start)) {
-        const replacement = replacements.get(row.start);
-        output.push(...(replacement ?? block.slice(row.start, row.start + row.count)));
-      }
-      index += row.count;
-      if (newLines.length > 0 && row.start === lastRowOfKind) {
-        output.push(...newLines.splice(0));
-      }
+      appendRow(output, block, rebuild, rowIndex);
+      index += rebuild.rows[rowIndex].count;
       continue;
     }
-    if (newLines.length > 0 && index === firstRowOfOther) {
-      output.push(...newLines.splice(0));
+    if (rebuild.newLines.length > 0 && index === rebuild.firstRowOfOther) {
+      output.push(...rebuild.newLines.splice(0));
     }
     output.push(block[index]);
     index += 1;
   }
-  if (newLines.length > 0) {
-    // No row of the kind yet: insert at its canonical place (after the icon, before reads/inputs
-    // and the later fields), the entries before the exits.
-    const key = kind === 'entry' ? 'entry' : 'exit';
-    const rank = rankOf(key);
-    let at = output.findIndex((line) => {
-      const existing = keyOf(line);
-      return existing !== null && rankOf(existing) > rank;
-    });
-    if (at < 0) at = output.length;
-    output.splice(at, 0, ...newLines.splice(0));
-  }
+  appendMissingRows(output, rebuild);
   return output;
 }
 
@@ -701,8 +710,7 @@ function writeInterfaceKind(block: string[], kind: 'entry' | 'exit', items: Inte
   const { removal, replacements } = replacementsOf(rows, items, oldOfNew, usedRows, kind);
   const { lastRowOfKind, firstRowOfOther } = insertionPoint(block, rows, kind);
   const newLines = newRowsFor(items, oldOfNew, kind);
-  const output = rebuildBlock(
-    block,
+  const output = rebuildBlock(block, {
     rows,
     removal,
     replacements,
@@ -710,7 +718,7 @@ function writeInterfaceKind(block: string[], kind: 'entry' | 'exit', items: Inte
     lastRowOfKind,
     firstRowOfOther,
     kind,
-  );
+  });
   block.splice(0, block.length, ...output);
 }
 
