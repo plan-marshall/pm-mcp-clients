@@ -675,6 +675,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String STATUS_CANCELLED = "cancelled";
     private static final String STATUS_ABORTED = "aborted";
     private static final String HOLD_KIND_CONDITION = "condition";
+    private static final String HOLD_KIND_INTEGRITY = "integrity_hold";
     /** When the mock reminds of a postponed cleanup again. */
     private static final String CLEANUP_REMIND_AT = "2026-10-19T03:00:00Z";
     /** The steps of the machine's onboarding, the {@code of} of its {@code progress.changed}. */
@@ -7858,21 +7859,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     published.add(Map.entry(ActivityChangedEvent.EVENT_NAME,
                             planActivityEvent(planId, ACTIVITY_RUNNING, null)));
                 }
-                case ACTION_CANCEL, ACTION_ABANDON -> {
-                    var integrity = controlHolds.values().stream()
-                            .anyMatch(hold -> planId.equals(hold.subjectId())
-                                    && "integrity_hold".equals(hold.kind()));
-                    controlPlanStates.put(planId, STATE_ENDED);
-                    controlPlanPausePoints.remove(planId);
-                    controlPlanOverrides.put(planId, STATE_ENDED);
-                    var given = actionRequest.reason();
-                    var reason = given != null ? given
-                            : integrity ? "Integrity hold aborted" : "Cancelled by operator";
-                    published.add(Map.entry(EventName.SCOPE_ENDED.wire(),
-                            planEnded(planId, reason, integrity ? STATUS_ABORTED : STATUS_CANCELLED)));
-                    clearHoldsOf(planId).forEach(cleared ->
-                            published.add(Map.entry(HoldChangedEvent.EVENT_CLEARED, cleared)));
-                }
+                case ACTION_CANCEL, ACTION_ABANDON -> endPlanByAction(
+                        planId, actionRequest.reason(), published);
                 default -> {
                     // chat and settings open a dialogue; the state is unchanged
                 }
@@ -8346,7 +8334,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 || "add_credential".equals(act) || "raise_budget".equals(act)
                 || "give_up_removal".equals(act) || "give_up_landing".equals(act) || "give_up".equals(act)
                 || "recycle".equals(act) || ACTION_CANCEL_RUN.equals(act);
-        return released && !("integrity_hold".equals(hold.kind()) && ACTION_RETRY.equals(act));
+        return released && !(HOLD_KIND_INTEGRITY.equals(hold.kind()) && ACTION_RETRY.equals(act));
     }
 
     /** True when the act observes an overdue wait whose awaited object the state scripts as changed. */
@@ -8361,7 +8349,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 () -> broadcastEvent(HoldChangedEvent.EVENT_CLEARED, cleared)));
         controlPlanStates.put(planId, STATE_ENDED);
         controlPlanPausePoints.remove(planId);
-        var integrity = "integrity_hold".equals(hold.kind()) || ACTION_ABORT.equals(act);
+        var integrity = HOLD_KIND_INTEGRITY.equals(hold.kind()) || ACTION_ABORT.equals(act);
         var endReason = reason;
         if (endReason == null) {
             endReason = integrity ? "Integrity hold aborted" : "Ended by operator";
@@ -8420,6 +8408,24 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @param reason the operator's reason
      * @return its {@code scope.ended} as it travels through the mock
      */
+    private void endPlanByAction(String planId, @Nullable String given,
+            List<Map.Entry<String, Object>> published) {
+        var integrity = controlHolds.values().stream()
+                .anyMatch(hold -> planId.equals(hold.subjectId())
+                        && HOLD_KIND_INTEGRITY.equals(hold.kind()));
+        controlPlanStates.put(planId, STATE_ENDED);
+        controlPlanPausePoints.remove(planId);
+        controlPlanOverrides.put(planId, STATE_ENDED);
+        var reason = given;
+        if (reason == null) {
+            reason = integrity ? "Integrity hold aborted" : "Cancelled by operator";
+        }
+        published.add(Map.entry(EventName.SCOPE_ENDED.wire(),
+                planEnded(planId, reason, integrity ? STATUS_ABORTED : STATUS_CANCELLED)));
+        clearHoldsOf(planId).forEach(cleared ->
+                published.add(Map.entry(HoldChangedEvent.EVENT_CLEARED, cleared)));
+    }
+
     private static Map<String, Object> planCancelled(String planId, String reason) {
         return planEnded(planId, reason, STATUS_CANCELLED);
     }
