@@ -28,12 +28,13 @@ import de.planmarshall.api.time.PlanTime;
  * @param asked        what waits for the operator, or {@code null}
  * @param pausingPoint the point a pausing plan holds at ({@code task}, {@code phase}, or empty where the
  *                     runtime names none), or {@code null} while the plan is not pausing
+ * @param overdue      whether a wait takes longer than it may, which stops nothing
  */
 public record PlanFacts(@Nullable PlanResource resource, Instant readAt, @Nullable Asked asked,
-@Nullable String pausingPoint) {
+@Nullable String pausingPoint, boolean overdue) {
 
     /** Nothing is known beside the process. */
-    public static final PlanFacts NONE = new PlanFacts(null, Instant.EPOCH, null, null);
+    public static final PlanFacts NONE = new PlanFacts(null, Instant.EPOCH, null, null, false);
 
     /**
      * What a plan asks the operator, or what holds it.
@@ -73,6 +74,7 @@ public record PlanFacts(@Nullable PlanResource resource, Instant readAt, @Nullab
      * @param readAt       the moment the resource was read
      * @param asked        what waits for the operator, or {@code null}
      * @param pausingPoint the point a pausing plan holds at, or {@code null}
+     * @param overdue      whether a wait takes longer than it may
      */
     public PlanFacts {
         Objects.requireNonNull(readAt, "readAt");

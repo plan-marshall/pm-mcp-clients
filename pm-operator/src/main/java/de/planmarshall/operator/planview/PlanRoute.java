@@ -201,6 +201,19 @@ final class PlanRoute {
         return phaseTasks().stream().filter(task -> stateOf(task) == NodeState.RUNNING).findFirst().orElse(null);
     }
 
+    /** @return whether the plan has builds to run and none of them has a slot yet */
+    boolean buildWaitsForASlot() {
+        var builds = new ArrayList<RouteNode.Job>();
+        nodes.forEach(node -> addBuilds(builds, node));
+        return !builds.isEmpty() && builds.stream().allMatch(entry -> entry.job().waitsSlot());
+    }
+
+    private void addBuilds(List<RouteNode.Job> builds, RouteNode node) {
+        node.jobs().stream().filter(entry -> entry.job().waitsSlot() || stateOf(entry.job().status()) == NodeState.RUNNING)
+                            .forEach(builds::add);
+        node.steps().forEach(step -> addBuilds(builds, step));
+    }
+
     /** @return the name of the step the plan stands in, or {@code null} where it stands in none */
     @Nullable
     String stepName() {

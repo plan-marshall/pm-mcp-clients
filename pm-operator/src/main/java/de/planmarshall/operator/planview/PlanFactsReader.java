@@ -31,8 +31,8 @@ import de.planmarshall.api.overview.NeedsOperatorItem;
 import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.api.overview.NeedsOperatorPage;
 import de.planmarshall.api.process.ProcessTree;
+import de.planmarshall.api.time.OpenWait;
 import de.planmarshall.api.time.PlanResource;
-import de.planmarshall.api.time.WaitSubjectKind;
 import de.planmarshall.operator.OperatorUrlUtil;
 import de.planmarshall.operator.overview.OverviewFormatting;
 import de.planmarshall.operator.planview.PlanFacts.Asked;
@@ -88,22 +88,24 @@ public class PlanFactsReader {
     public static PlanFacts read(Runtime runtime, Holds holds, ProcessTree tree, @Nullable NeedsOperatorPage needs, String locale,
                         Instant now) {
         var resource = resource(runtime, tree.planId());
-        var asked = isHeld(tree, resource) ? askedOfAHeldPlan(holds, tree.planId(), needs, resource, locale)
-                            : asked(itemsOf(tree.planId(), needs), needs, resource, locale);
-        return new PlanFacts(resource, now, asked, pausingPoint(runtime, tree, resource));
+        var items = itemsOf(tree.planId(), needs);
+        // A wait that takes too long stops nothing, so it is not what the plan asks.
+        var own = items.stream().filter(item -> item.kind() != NeedsOperatorKind.OVERDUE).toList();
+        var asked = isHeld(tree, resource) ? askedOfAHeldPlan(holds, tree.planId(), own, needs, resource, locale)
+                            : asked(own, needs, resource, locale);
+        return new PlanFacts(resource, now, asked, pausingPoint(runtime, tree, resource), own.size() < items.size());
     }
 
     /**
      * A hold lasts since its own record or its own item of the needs list says (time.adoc#sentence): what else the
      * plan asks is named where neither is known, without its time.
      */
-    private static @Nullable Asked askedOfAHeldPlan(Holds holds, String planId, @Nullable NeedsOperatorPage needs,
-                        @Nullable PlanResource resource, String locale) {
+    private static @Nullable Asked askedOfAHeldPlan(Holds holds, String planId, List<NeedsOperatorItem> items,
+                        @Nullable NeedsOperatorPage needs, @Nullable PlanResource resource, String locale) {
         var hold = hold(holds, planId);
-        if (hold != null) {
+        if (hold != null && HoldKind.fromValue(hold.kind()) != HoldKind.OVERDUE) {
             return heldBy(hold, planId, locale);
         }
-        var items = itemsOf(planId, needs);
         var held = items.stream().filter(item -> HOLDS.contains(item.kind())).findFirst().orElse(null);
         if (held != null) {
             return new Asked(Asked.What.HOLD, OverviewFormatting.formatNeedsItemKind(held.kind(), locale),
@@ -127,10 +129,15 @@ public class PlanFactsReader {
         }
     }
 
+    /** The first wait for the operator speaks for the plan, as in the sentence of its state. */
     private static boolean isHeld(ProcessTree tree, @Nullable PlanResource resource) {
-        return "held".equalsIgnoreCase(tree.phaseState()) || resource != null && resource.time() != null
-                            && resource.time().now() != null && resource.time().now().waits().stream()
-                            .anyMatch(PlanWaits::isHold);
+        var first = PlanWaits.first(waitsOf(resource), wait -> true);
+        return "held".equalsIgnoreCase(tree.phaseState()) || first != null && PlanWaits.isHold(first);
+    }
+
+    private static List<OpenWait> waitsOf(@Nullable PlanResource resource) {
+        return resource == null || resource.time() == null || resource.time().now() == null ? List.of()
+                            : resource.time().now().waits();
     }
 
     private static @Nullable HoldRecord hold(Holds holds, String planId) {
@@ -158,12 +165,23 @@ public class PlanFactsReader {
                             : verb + named + act);
     }
 
+    /** The question the plan's own wait names, from the list of needs where it stands there; else the first of the list. */
     private static @Nullable Asked asked(List<NeedsOperatorItem> own, @Nullable NeedsOperatorPage needs,
                         @Nullable PlanResource resource, String locale) {
-        if (needs != null && !own.isEmpty()) {
-            return askedIn(own.getFirst(), needs, locale);
+        var wait = PlanWaits.first(waitsOf(resource), open -> !PlanWaits.isHold(open));
+        var address = wait == null ? null : PlanWaits.questionOf(wait);
+        var item = own.stream().filter(need -> address == null || isAbout(need, address)).findFirst().orElse(null);
+        if (needs != null && item != null) {
+            return askedIn(item, needs, locale);
         }
-        return resource == null ? null : askedBy(resource);
+        return wait == null || address == null ? null
+                            : new Asked(Asked.What.DECISION, PlanWaits.question(wait, address), answering(address), wait.since());
+    }
+
+    private static boolean isAbout(NeedsOperatorItem item, String address) {
+        var link = item.link();
+        var named = link == null ? null : DecisionRoutes.addressIn(link);
+        return address.equals(link) || named != null && named.equals(DecisionRoutes.addressIn(address));
     }
 
     private static Asked askedIn(NeedsOperatorItem item, NeedsOperatorPage needs, String locale) {
@@ -184,29 +202,11 @@ public class PlanFactsReader {
                             PlanViewFormatting.clean(command), item.since());
     }
 
-    /** The question the plan's own wait names, where the list of what needs the operator does not have it. */
-    private static @Nullable Asked askedBy(PlanResource resource) {
-        if (resource.time() == null || resource.time().now() == null) {
-            return null;
-        }
-        for (var wait : resource.time().now().waits()) {
-            var subject = wait.subject();
-            var address = subject == null ? null : subject.address();
-            if (address != null && subject.knownKind() == WaitSubjectKind.DECISION) {
-                var id = PlanViewFormatting.clean(address.substring(address.lastIndexOf('/') + 1));
-                var label = PlanViewFormatting.clean(subject.label());
-                return new Asked(Asked.What.DECISION, label.startsWith(id) ? label : (id + " " + label).strip(),
-                                    answering(address, id), wait.since());
-            }
-        }
-        return null;
-    }
-
     /** The list does not have the question, so nothing says whether its id is unique: the scope that asked stands before it. */
-    private static String answering(String path, String id) {
+    private static String answering(String path) {
         var address = DecisionRoutes.addressIn(path);
-        return PlanViewFormatting.clean(byAddress(List.of("answer",
-                            address == null ? id : address.scopeId() + "/" + address.questionId())));
+        return PlanViewFormatting.clean(byAddress(List.of("answer", address == null ? path.substring(path.lastIndexOf('/') + 1)
+                            : address.scopeId() + "/" + address.questionId())));
     }
 
     /** An address that begins with a dash is no option. */

@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -79,9 +80,13 @@ class PlanFactsReaderTest {
     }
 
     private static String waiting(String reason, String subject) {
+        return waiting(reason, subject, "");
+    }
+
+    private static String waiting(String reason, String subject, String further) {
         return ",\"time\":{\"started_at\":\"2026-10-20T08:00:00Z\",\"as_of\":\"2026-10-20T12:00:00Z\",\"total_seconds\":14400,"
                             + "\"now\":{\"node_id\":\"execute\",\"entered_at\":\"2026-10-20T11:00:00Z\",\"waits\":[{\"group\":\"operator\","
-                            + "\"reason\":\"" + reason + "\",\"since\":\"2026-10-20T11:30:00Z\"" + subject + "}]},"
+                            + "\"reason\":\"" + reason + "\",\"since\":\"2026-10-20T11:30:00Z\"" + subject + "}" + further + "]},"
                             + "\"split\":[],\"reasons\":[],\"phases\":[]}";
     }
 
@@ -217,6 +222,53 @@ class PlanFactsReaderTest {
 
         assertEquals(new PlanFacts.Asked(PlanFacts.Asked.What.DECISION, "Q-014 " + question, "answer " + planId + "/Q-014",
                             Instant.parse("2026-10-20T11:30:00Z")), read("waiting_for_you", null).asked());
+    }
+
+    private String question(String id) {
+        return ",\"subject\":{\"kind\":\"decision\",\"address\":\"/api/v1/plans/" + planId + "/decisions/" + id + "\"}";
+    }
+
+    private HoldRecord hold(String kind) throws IOException {
+        return HoldRecord.fromMap(Map.of("hold_id", "H-0007", "subject_id", planId, "subject_kind", "plan", "kind", kind,
+                            "acts", List.of("retry"), "since", "2026-10-20T11:27:00Z"));
+    }
+
+    @Test
+    @DisplayName("a question that waits before a hold is what the plan asks")
+    void questionBeforeAHold() throws Exception {
+        servePlan(waiting("decision", question("Q-014"),
+                            ",{\"group\":\"operator\",\"reason\":\"integrity_hold\",\"since\":\"2026-10-20T11:40:00Z\"}"));
+
+        assertEquals(new PlanFacts.Asked(PlanFacts.Asked.What.DECISION, "Q-014", "answer " + planId + "/Q-014",
+                            Instant.parse("2026-10-20T11:30:00Z")), read("paused", hold("integrity_hold")).asked());
+    }
+
+    @Test
+    @DisplayName("the question the plan waits with speaks before an older one that still stands in the needs list")
+    void presentQuestionBeforeAnAnsweredOne() throws Exception {
+        servePlan(waiting("decision", question("Q-2")));
+        var old = need(planId, "Q-1", Generators.letterStrings(8, 16).next());
+
+        assertAll(
+                            () -> assertEquals("answer " + planId + "/Q-2", read("waiting_for_you", null, old).asked().command()),
+                            () -> assertEquals("answer Q-2", read("waiting_for_you", null, old, need(planId, "Q-2", "x")).asked().command()));
+    }
+
+    @Test
+    @DisplayName("a wait that takes too long is never the hold of a plan, and is told for itself")
+    void overdueHoldsNothing() throws Exception {
+        var place = new WorkLocation(planId, planId, null);
+        var overdue = new NeedsOperatorItem(NeedsOperatorKind.OVERDUE, "/api/v1/plans/" + planId, null, null, place, NOW, "plan", null, null);
+        var held = new NeedsOperatorItem(NeedsOperatorKind.HELD, "/api/v1/plans/" + planId, null, null, place, NOW, "plan", null, null);
+
+        var atWork = read("running", null, overdue);
+        var stopped = read("held", hold("overdue"), overdue, held);
+
+        assertAll(
+                            () -> assertNull(atWork.asked()),
+                            () -> assertTrue(atWork.overdue()),
+                            () -> assertEquals("plan resolve " + planId, stopped.asked().command()),
+                            () -> assertFalse(read("held", hold("held"), held).overdue()));
     }
 
     @Test

@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
@@ -30,6 +31,7 @@ import de.planmarshall.api.process.ProcessTree;
 import de.planmarshall.api.time.OpenWait;
 import de.planmarshall.api.time.StateSentence;
 import de.planmarshall.api.time.TimeGroup;
+import de.planmarshall.api.time.WaitReason;
 import de.planmarshall.operator.planview.PlanFacts.Asked;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
@@ -53,6 +55,12 @@ record PlanHead(RouteSign sign, String state, String time, String command, List<
     private static final Map<TimeGroup, Style.Role> ROLES = Map.of(TimeGroup.OPERATOR, Style.Role.ATTENTION,
                         TimeGroup.PAUSED, Style.Role.ATTENTION, TimeGroup.MODELS, Style.Role.RUNNING,
                         TimeGroup.BUILD, Style.Role.RUNNING, TimeGroup.RUNTIME, Style.Role.RUNNING);
+
+    /** The sign of the part nobody recorded, which never counts as plan-marshall itself. */
+    private static final RouteSign UNRECORDED = new RouteSign("?", null, null);
+
+    /** The points a pause is said with; any other is only a pause. */
+    private static final Set<String> POINTS = Set.of("task", "phase");
 
     /**
      * @param tree   the plan's process
@@ -92,15 +100,15 @@ record PlanHead(RouteSign sign, String state, String time, String command, List<
             if (sentence.pausing()) {
                 words = capital(pausing() + Glyphs.SEP + lower(words));
             }
-            var sign = signOf(group);
+            var sign = "common.time.state.unrecorded".equals(sentence.key()) ? UNRECORDED : signOf(group);
             return new PlanHead(sign, words, time(sentence, wait, group),
                                 group != TimeGroup.OPERATOR || facts.asked() == null ? "" : facts.asked().command(),
                                 told(sentence, wait, group), progress());
         }
 
-        /** The point the plan pauses at stands there only where the runtime names one. */
+        /** The point the plan pauses at stands there only where the runtime names one that has words. */
         private String pausing() {
-            return facts.pausingPoint() == null || facts.pausingPoint().isEmpty()
+            return facts.pausingPoint() == null || !POINTS.contains(facts.pausingPoint())
                                 ? text("overview.state.short.pausing", Map.of())
                                 : text("overview.state.pausing", Map.of("point", facts.pausingPoint()));
         }
@@ -137,6 +145,12 @@ record PlanHead(RouteSign sign, String state, String time, String command, List<
                 return text("common.time.state.usage_limit", Map.of("harness",
                                     PlanViewFormatting.clean(wait.usageLimit().harness()),
                                     "time", clockTime(wait.usageLimit().resetsAt())));
+            }
+            if (wait != null && wait.knownReason() == WaitReason.SERVER_RETRY && sentence.timeFrom() == StateSentence.TimeFrom.WAIT) {
+                return text("common.time.state.retry", Map.of());
+            }
+            if (group == TimeGroup.BUILD && route.buildWaitsForASlot()) {
+                return text("common.time.state.build_slot", Map.of());
             }
             var waits = waitsOf(group);
             if (waits.size() == 1 && (group == TimeGroup.EXTERNAL || group == TimeGroup.OTHER_WORK)) {
@@ -218,8 +232,12 @@ record PlanHead(RouteSign sign, String state, String time, String command, List<
                     lines.add(what);
                 }
             }
+            if (facts.overdue()) {
+                lines.add(signed(TimeGroup.OPERATOR, text("overview.needs.overdue", Map.of())));
+            }
             if (first != null && group != TimeGroup.BUILD) {
-                waitsOf(TimeGroup.BUILD).stream().findFirst().ifPresent(build -> lines.add(signed(TimeGroup.BUILD, beside(build))));
+                waitsOf(TimeGroup.BUILD).stream().findFirst().ifPresent(build -> lines.add(signed(TimeGroup.BUILD,
+                                    route.buildWaitsForASlot() ? text("common.time.state.build_slot", Map.of()) : beside(build))));
             }
             if (sentence.alsoPaused()) {
                 var paused = waitsOf(TimeGroup.PAUSED);

@@ -126,13 +126,17 @@ class PlanViewLevelTest {
 
     /** What the runtime says of the plan's time: where the plan is now, and what it waits for. */
     private static PlanFacts facts(String nodeId, String waits, PlanFacts.@Nullable Asked asked) throws Exception {
+        return factsNow("\"waits\": [" + waits + "]", nodeId, asked, false);
+    }
+
+    private static PlanFacts factsNow(String now, String nodeId, PlanFacts.@Nullable Asked asked, boolean overdue) throws Exception {
         return new PlanFacts(PlanResource.fromJson("""
                             {"plan_id": "fix-relay", "phase_entered_at": "2026-10-20T11:00:00Z",
                              "time": {"started_at": "2026-10-20T08:05:00Z", "as_of": "2026-10-20T12:00:00Z",
                                "total_seconds": 14100,
-                               "now": {"node_id": "%s", "entered_at": "2026-10-20T11:30:00Z", "waits": [%s]},
+                               "now": {"node_id": "%s", "entered_at": "2026-10-20T11:30:00Z", %s},
                                "split": [], "reasons": [], "phases": []}}
-                            """.formatted(nodeId, waits)), CLOCK.instant(), asked, null);
+                            """.formatted(nodeId, now)), CLOCK.instant(), asked, null, overdue);
     }
 
     private static List<String> drawn(PlanViewLevel view, String locale) {
@@ -188,7 +192,7 @@ class PlanViewLevelTest {
                                 {"plan_id": "fix-relay", "phase_entered_at": "%s",
                                  "time": {"started_at": "2026-10-20T08:05:00Z", "as_of": "2026-10-20T12:00:00Z",
                                    "total_seconds": 14100, "split": [], "reasons": [], "phases": []}}
-                                """.formatted(entered)), CLOCK.instant(), null, null);
+                                """.formatted(entered)), CLOCK.instant(), null, null, false);
 
             assertEquals(at("\u25b6 execute  2 of 4 tasks", time), drawn(view(TREE, null, facts), "en").get(1));
         }
@@ -701,21 +705,79 @@ class PlanViewLevelTest {
         }
 
         @ParameterizedTest
-        @CsvSource({"task, en, \u25b6 Pausing after the task \u00b7 a model works  6 min", "phase, en, \u25b6 Pausing after the phase \u00b7 a model works  6 min",
+        @CsvSource({"now, en, \u25b6 Pausing \u00b7 a model works  6 min", "task, en, \u25b6 Pausing after the task \u00b7 a model works  6 min", "phase, en, \u25b6 Pausing after the phase \u00b7 a model works  6 min",
                             "'', en, \u25b6 Pausing \u00b7 a model works  6 min",
                             "task, de, \u25b6 H\u00e4lt nach der Aufgabe an \u00b7 ein Modell arbeitet  6 min"})
         @DisplayName("says that the plan is pausing, and where when the runtime names it, before what still runs (CR2-108)")
         void pausing(String point, String locale, String sentence) throws Exception {
-            var facts = new PlanFacts(null, CLOCK.instant(), null, point);
+            var facts = new PlanFacts(null, CLOCK.instant(), null, point, false);
 
             assertEquals(sentence, head(view(TREE, null, facts), locale, 80).getFirst());
+        }
+
+        @Test
+        @DisplayName("each thing that waits for the operator says what it is, never what another one asks")
+        void severalWaitsForTheOperator() throws Exception {
+            var waits = """
+                                {"group": "operator", "reason": "decision", "since": "2026-10-20T11:30:00Z",
+                                 "subject": {"kind": "decision", "address": "/api/v1/plans/fix-relay/decisions/Q-1", "label": "Which port"}},
+                                {"group": "operator", "reason": "decision", "since": "2026-10-20T11:40:00Z",
+                                 "subject": {"kind": "decision", "address": "/api/v1/plans/fix-relay/decisions/Q-10", "label": "Which host"}},
+                                {"group": "operator", "reason": "integrity_hold", "since": "2026-10-20T11:50:00Z"}""";
+            var asked = new PlanFacts.Asked(PlanFacts.Asked.What.DECISION, "Q-10 The asked one", "", null);
+
+            var lines = drawn(view(TREE, null, facts("execute", waits, asked)), "en");
+
+            assertTrue(lines.containsAll(List.of(at("  ! Q-1 Which port", "30 min"), at("  ! Q-10 The asked one", "20 min"),
+                                at("  ! held, waits for you", "10 min"))), lines.toString());
+        }
+
+        @Test
+        @DisplayName("a wait nobody recorded has the sign of its own part, not that of plan-marshall")
+        void unrecordedWait() throws Exception {
+            var view = view(TREE, null, factsNow("\"waits\": [], \"unmeasured\": true", "execute", null, false));
+
+            assertEquals("? Waits, not recorded for what  30 min", head(view, "en", 80).getFirst());
+        }
+
+        @Test
+        @DisplayName("a step that is tried again and a build without a slot say so, whatever an earlier build came to")
+        void retryAndBuildSlot() throws Exception {
+            var wait = "{\"group\": \"%s\", \"reason\": \"%s\", \"since\": \"2026-10-20T11:30:00Z\"}";
+            var build = facts("execute", wait.formatted("build", "build"), null);
+            var job = "\"run_count\": 3, \"leaf_job\": {\"kind\": \"compile\", \"status\": \"running\", \"waits_slot\": %s},";
+            var besideAQuestion = facts("execute", wait.formatted("operator", "decision") + "," + wait.formatted("build", "build"), null);
+            var failedBefore = TREE.replace("\"duration_seconds\": 600}", "\"duration_seconds\": 600,"
+                                + " \"leaf_job\": {\"kind\": \"compile\", \"status\": \"failed\"}}").replace("\"run_count\": 3,", job.formatted(true));
+            var beside = head(view(failedBefore, null, besideAQuestion), "en", 80);
+            var retry = head(view(TREE, null, facts("execute", wait.formatted("runtime", "server_retry"), null)), "en", 80).getFirst();
+            var waiting = head(view(TREE.replace("\"run_count\": 3,", job.formatted(true)), null, build), "en", 80).getFirst();
+            var running = head(view(TREE.replace("\"run_count\": 3,", job.formatted(false)), null, build), "en", 80).getFirst();
+
+            assertAll(
+                                () -> assertTrue(retry.endsWith(" Tries a step again  30 min"), retry),
+                                () -> assertTrue(waiting.endsWith(" Waits for a build slot  30 min"), waiting),
+                                () -> assertTrue(beside.stream().anyMatch(line -> line.endsWith(" waits for a build slot")), beside.toString()),
+                                () -> assertTrue(running.endsWith(" A build runs  30 min"), running));
+        }
+
+        @Test
+        @DisplayName("a wait that takes too long keeps its sentence, with what is overdue beside it")
+        void overdue() throws Exception {
+            var wait = "\"waits\": [{\"group\": \"external\", \"reason\": \"ci\", \"since\": \"2026-10-20T11:30:00Z\"}]";
+
+            var head = head(view(TREE, null, factsNow(wait, "execute", null, true)), "en", 80);
+
+            assertAll(
+                                () -> assertTrue(head.getFirst().endsWith(" Waits for CI  30 min"), head.toString()),
+                                () -> assertTrue(head.stream().anyMatch(line -> line.strip().equals("! overdue")), head.toString()));
         }
 
         @Test
         @DisplayName("an item that needs the operator gives a plan at work no time of its own")
         void timeOfAnotherItem() {
             var asked = new PlanFacts.Asked(PlanFacts.Asked.What.OTHER, "a build", "", Instant.parse("2026-10-20T11:13:00Z"));
-            var facts = new PlanFacts(null, CLOCK.instant(), asked, null);
+            var facts = new PlanFacts(null, CLOCK.instant(), asked, null, false);
             var held = TREE.replace("\"phase_state\": \"running\"", "\"phase_state\": \"held\"");
 
             assertAll(
@@ -743,7 +805,7 @@ class PlanViewLevelTest {
             var known = facts("execute", build, null);
             var asked = new PlanFacts.Asked(PlanFacts.Asked.What.HOLD, "a file changed", "", Instant.parse("2026-10-20T11:13:00Z"));
 
-            var line = head(view(held, null, new PlanFacts(known.resource(), known.readAt(), asked, null)), "en", 80).getFirst();
+            var line = head(view(held, null, new PlanFacts(known.resource(), known.readAt(), asked, null, false)), "en", 80).getFirst();
 
             assertTrue(line.endsWith("  47 min"), line);
         }
@@ -756,7 +818,7 @@ class PlanViewLevelTest {
                                 + " \"usage_limit\": {\"harness\": \"" + harness + "\", \"resets_at\": \"2026-10-20T18:00:00Z\", \"text\": \"limit\"}}";
             var known = facts("execute", limit, null);
             var asked = new PlanFacts.Asked(PlanFacts.Asked.What.HOLD, "a file changed", "", Instant.parse("2026-10-20T11:13:00Z"));
-            var facts = new PlanFacts(known.resource(), known.readAt(), asked, null);
+            var facts = new PlanFacts(known.resource(), known.readAt(), asked, null, false);
 
             var held = head(view(TREE.replace("\"phase_state\": \"running\"", "\"phase_state\": \"held\""), null, facts), "en", 80).getFirst();
             var running = head(view(TREE, null, facts), "en", 80).getFirst();
@@ -772,7 +834,7 @@ class PlanViewLevelTest {
         void pausingInAnUnknownGroup() throws Exception {
             var wait = "{\"group\": \"" + Generators.letterStrings(10, 12).next() + "\", \"reason\": \"x\", \"since\": \"2026-10-20T11:30:00Z\"}";
             var known = facts("execute", wait, null);
-            var facts = new PlanFacts(known.resource(), known.readAt(), null, "");
+            var facts = new PlanFacts(known.resource(), known.readAt(), null, "", false);
             var view = view(TREE.replace("\"phase_state\": \"running\"", "\"phase_state\": \"pausing\""), null, facts);
 
             assertTrue(head(view, "en", 80).getFirst().endsWith("Pausing \u00b7 running  30 min"), head(view, "en", 80).getFirst());

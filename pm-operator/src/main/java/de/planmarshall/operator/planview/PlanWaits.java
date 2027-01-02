@@ -9,8 +9,10 @@
  */
 package de.planmarshall.operator.planview;
 
+import java.util.List;
 import java.time.Duration;
 import java.util.Map;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import lombok.experimental.UtilityClass;
 import org.jspecify.annotations.Nullable;
@@ -20,6 +22,7 @@ import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.time.OpenWait;
 import de.planmarshall.api.time.StateSentence;
 import de.planmarshall.api.time.TimeGroup;
+import de.planmarshall.api.time.WaitSubjectKind;
 
 /**
  * The words for what a plan waits for. The runtime names the reason and the thing, the client writes the
@@ -57,11 +60,48 @@ final class PlanWaits {
         };
     }
 
+    /** What the plan asks belongs to one of its waits; another one says only what it says itself. */
     private static String asked(String locale, OpenWait wait, PlanFacts facts) {
-        if (facts.asked() != null) {
-            return facts.asked().text();
+        var hold = isHold(wait);
+        var address = hold ? null : questionOf(wait);
+        var asked = facts.asked();
+        if (asked != null && (asked.what() == PlanFacts.Asked.What.HOLD) == hold
+                            && (address == null ? wait.equals(first(facts.waits(), open -> isHold(open) == hold))
+                                                : (asked.text() + " ").startsWith(lastSegment(address) + " "))) {
+            return asked.text();
         }
-        return text(locale, isHold(wait) ? HELD : "common.time.now.operator", Map.of());
+        return address == null ? text(locale, hold ? HELD : "common.time.now.operator", Map.of()) : question(wait, address);
+    }
+
+    /**
+     * @param waits  what a plan waits for
+     * @param wanted which of the waits for the operator are meant
+     * @return the first of them, or {@code null}
+     */
+    @Nullable
+    OpenWait first(List<OpenWait> waits, Predicate<OpenWait> wanted) {
+        return waits.stream().filter(wait -> wait.knownGroup() == TimeGroup.OPERATOR).filter(wanted).findFirst().orElse(null);
+    }
+
+    /**
+     * @param wait a wait
+     * @return the address of the decision it waits for, or {@code null} where it names none
+     */
+    @Nullable
+    String questionOf(OpenWait wait) {
+        var subject = wait.subject();
+        return subject == null || subject.knownKind() != WaitSubjectKind.DECISION ? null : subject.address();
+    }
+
+    /**
+     * @param wait    a wait for a decision
+     * @param address the address of the decision
+     * @return the decision's id and what the runtime says of it
+     */
+    String question(OpenWait wait, String address) {
+        var id = lastSegment(address);
+        var label = wait.subject() == null ? "" : PlanViewFormatting.clean(wait.subject().label());
+        return label.startsWith(id) ? label : (id + " " + label).strip();
     }
 
     /**
