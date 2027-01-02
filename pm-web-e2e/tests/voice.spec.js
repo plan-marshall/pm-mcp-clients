@@ -106,10 +106,15 @@ async function allowMethods(
  */
 async function leaveTheWalk(page, request) {
   const secret = await page.evaluate(() => localStorage.getItem('pm_device_secret'));
-  for (const path of ['settings', 'settings/done']) {
+  // The way back to the settings is the later run's step_out, which needs its reason.
+  const acts = [
+    { path: 'settings', data: { reason: 'Went back to the settings' } },
+    { path: 'settings/done', data: {} },
+  ];
+  for (const { path, data } of acts) {
     const left = await request.post(`${MOCK_RUNTIME_URL}/api/v1/onboarding/${path}`, {
       headers: { Authorization: `Bearer ${secret}` },
-      data: {},
+      data,
     });
     expect(left.ok(), `leaving by ${path}`).toBeTruthy();
   }
