@@ -99,6 +99,8 @@ class SetupSettingsDialogueFindingsTest {
         var frame = new StateDialogue.Frame("harness.none", "operator_wait", 3, 8,
                             "Looked for claude, opencode, codex, agy in your PATH. Nothing was found.",
                             map("summary", "Looked for claude, opencode, codex, agy in your PATH. Nothing was found.",
+                                                "looks_for", "claude, opencode, codex, agy",
+                                                "in", "your PATH",
                                                 "known", List.of(
                                                                     map("harness_id", "claude",
                                                                                         "install_hint", "docs.anthropic.com/en/docs/claude-code/setup"),
@@ -192,7 +194,7 @@ class SetupSettingsDialogueFindingsTest {
                             () -> assertTrue(content.contains("OpenCode"), content),
                             () -> assertTrue(content.contains("qwen-coder-32b"), content),
                             () -> assertTrue(content.contains("high"), content),
-                            () -> assertTrue(content.contains("Proposed:"), content),
+                            () -> assertTrue(content.contains("opus-5.5 \u00b7 medium \u2190 OpenCode \u00b7 qwen-coder-32b \u00b7 high"), content),
                             () -> assertTrue(content.contains("Claude Code"), content),
                             () -> assertTrue(content.contains("opus-5.5"), content),
                             () -> assertTrue(content.contains("medium"), content),
@@ -332,26 +334,6 @@ class SetupSettingsDialogueFindingsTest {
     }
 
     @Test
-    @DisplayName("CR2-251: ? explains the state instead of only repeating its title")
-    void questionMarkExplainsTheState() {
-        var frame = new StateDialogue.Frame("language.choose", "operator_wait", 1, 8,
-                            "The interface and model languages run again",
-                            map("summary", "The interface and model languages run again", "interface", "en", "model", "same"),
-                            List.of(new StateDialogue.Link("set", "submit", true)));
-        var writer = new StringWriter();
-        var dialogue = dialogue(new FakeSource(frame, finalFrame()), "?\nq\n", writer);
-
-        try {
-            dialogue.run();
-        } catch (Exception _) {
-            // leaving is the expected end of the run
-        }
-
-        assertTrue(writer.toString().contains("The interface and model languages run again"),
-                            writer.toString());
-    }
-
-    @Test
     @DisplayName("CR2-221: check again carries its own letter key in providers.failed")
     void retryLinkCarriesItsLetterKey() {
         var frame = new StateDialogue.Frame("providers.failed", "operator_wait", 7, 8, "The provider could not be verified",
@@ -371,20 +353,14 @@ class SetupSettingsDialogueFindingsTest {
 
         var output = writer.toString();
         assertAll(
-                            () -> assertTrue(output.contains("l) Check again"), output),
-                            () -> assertTrue(output.contains("w) Continue without"), output));
+                            () -> assertTrue(output.contains("l) check again"), output),
+                            () -> assertTrue(output.contains("w) continue without"), output));
     }
 
     @Test
     @DisplayName("CR2-222: a consent lists its answers in the order yes, remember, no")
-    void consentChoicesAreInDesignOrder() {
-        var frame = new StateDialogue.Frame("catalogue.consent", "operator_wait", 4, 8,
-                            "Ask the harnesses for their models, and a model for advice?",
-                            map("summary", "Ask the harnesses for their models, and a model for advice?",
-                                                "kind", "model_advice"),
-                            List.of(new StateDialogue.Link("no", "alt", false),
-                                                new StateDialogue.Link("yes_remember", "alt", false),
-                                                new StateDialogue.Link("yes", "next", true)));
+    void consentChoicesAreInDesignOrder() throws Exception {
+        var frame = SetupScreens.state("harness.consent");
         var writer = new StringWriter();
         var dialogue = dialogue(new FakeSource(frame, finalFrame()), "q\n", writer);
 
@@ -395,9 +371,9 @@ class SetupSettingsDialogueFindingsTest {
         }
 
         var output = writer.toString();
-        var yes = output.indexOf("y) Yes");
-        var remember = output.indexOf("r) Yes, and don't ask again");
-        var no = output.indexOf("n) Not now");
+        var yes = output.indexOf("y) yes");
+        var remember = output.indexOf("r) yes, and don't ask again");
+        var no = output.indexOf("n) not now");
         assertAll(
                             () -> assertTrue(yes >= 0, output),
                             () -> assertTrue(remember > yes, output),

@@ -134,7 +134,7 @@ class ConfigSettingsTest {
                             () -> assertEquals(StartPrompt.EXIT_NOT_FINISHED, code, text + err),
                             () -> assertTrue(text.contains("Change: config language"), text),
                             () -> assertTrue(text.contains("1)"), text),
-                            () -> assertFalse(err.toString().contains("?1 is not offered"), err.toString()));
+                            () -> assertFalse(text.contains("?1 is not offered"), text));
     }
 
     @Test
@@ -151,6 +151,37 @@ class ConfigSettingsTest {
                             () -> assertEquals(StartPrompt.EXIT_NOT_FINISHED, code, out + err.toString()),
                             () -> assertTrue(consents > 0, out.toString()),
                             () -> assertEquals("", lines.get(consents - 1), "a blank line ends the Tokens group: " + lines));
+    }
+
+    @Test
+    @DisplayName("a key with a slash is shown quoted and its token is rotated under the key as it is")
+    void keyWithASlashIsRotatedFromTheMenu() throws Exception {
+        var key = Generators.letterStrings(3, 8).next() + "/" + Generators.letterStrings(3, 8).next();
+        var token = Generators.letterStrings(12, 20).next();
+        var path = "/api/v1/credentials/" + key.replace("/", "%2F");
+        var server = fixture.start((request, response) -> {
+            if ("/api/v1/machine/settings".equals(request.target())) {
+                response.json(200, settings.replace("\"key\":\"github\"", "\"key\":\"" + key + "\""));
+            } else if (path.equals(request.target())) {
+                response.json(200, "PUT".equals(request.method()) ? "{\"derived_tokens_dropped\":0}"
+                                    : "{\"status\":\"present\",\"store\":\"keychain\"}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        run(context("?3\n3\n" + token + "\ny\nq\n"), "config");
+
+        var text = TestText.plain(out.toString());
+        var written = server.requests().stream().filter(request -> "PUT".equals(request.method())).toList();
+        assertAll(
+                            () -> assertTrue(text.contains("Change: credentials rotate \"" + key + "\""), text),
+                            () -> assertEquals(List.of(path + "?mode=rotate"), written.stream().map(request -> request.target()
+                                                                    + "?mode=" + (request.bodyText().contains("\"mode\":\"rotate\"") ? "rotate" : "")).toList(),
+                                                text + err),
+                            () -> assertTrue(written.stream().allMatch(request -> request.bodyText().contains(token)), text),
+                            () -> assertFalse(text.contains(token), "the token is not shown"),
+                            () -> assertTrue(text.contains("Token " + key + " stored"), text));
     }
 
     private OperatorContext context(String typed) {
@@ -192,7 +223,7 @@ class ConfigSettingsTest {
 
         assertAll(
                             () -> assertEquals(0, outcome.code(), outcome.rendered()),
-                            () -> assertTrue(outcome.rendered().contains("language run again"),
+                            () -> assertTrue(outcome.rendered().contains("Languages recorded"),
                                                 outcome.rendered()));
     }
 

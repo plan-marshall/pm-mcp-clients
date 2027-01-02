@@ -163,6 +163,8 @@ class CredentialsCommandTest {
 
     /** The cause a failed check reports, or {@code null} for a check that names none. */
     private @Nullable String failureCause = "401 Invalid token";
+    /** The provider rows of a finished check, as a member of its facts; none as a rule. */
+    private String checkedProviders = "";
 
     private String state(String stateId, boolean failed) {
         return switch (stateId) {
@@ -180,7 +182,7 @@ class CredentialsCommandTest {
                                 + "\"links\":[{\"id\":\"done\",\"preselected\":true}]}"
                                 : "{\"state\":{\"state_id\":\"providers.verified\",\"kind\":\"operator_wait\"},"
                                 + "\"facts\":{\"summary\":\"The provider check is done\","
-                                + "\"plans\":\"fix-relay\"},"
+                                + checkedProviders + "\"plans\":\"fix-relay\"},"
                                 + "\"links\":[{\"id\":\"done\",\"preselected\":true}]}";
             default -> "{\"state\":{\"state_id\":\"settings.choose\",\"kind\":\"operator_wait\"},"
                                 + "\"facts\":{\"summary\":\"Machine settings\"},"
@@ -254,6 +256,26 @@ class CredentialsCommandTest {
                                                 refusal),
                             () -> assertFalse(text.contains("The check failed"), text),
                             () -> assertTrue(text.contains("Token github stored"), text));
+    }
+
+    @Test
+    @DisplayName("CR2-225: a provider that is not ready refuses the key with its cause, and no line of it has the mark of a success")
+    void providerThatIsNotReadyIsNoSuccess() throws Exception {
+        var cause = "refused " + Generators.letterStrings(4, 9).next();
+        var fix = "enter " + Generators.letterStrings(4, 9).next();
+        checkedProviders = "\"providers\":[{\"provider\":\"github\",\"name\":\"GitHub\",\"ready\":false,\"checks\":["
+                            + "{\"check\":\"token\",\"result\":\"failed\",\"cause\":\"" + cause + "\",\"fix\":\"" + fix + "\"}]}],";
+        verification(false);
+
+        var code = run(context("s3cret\n"), "credentials", "rotate", "github", "--yes");
+
+        var text = TestText.plain(out.toString());
+        assertAll(
+                            () -> assertEquals(1, code, text + " | " + err),
+                            () -> assertTrue(text.lines().anyMatch(("    \u2717  " + cause)::equals), text),
+                            () -> assertTrue(text.lines().anyMatch(("       \u2192 " + fix)::equals), text),
+                            () -> assertFalse(text.contains("github verified"), text),
+                            () -> assertTrue(err.toString().contains("The check failed: " + cause), err.toString()));
     }
 
     @Test

@@ -180,7 +180,7 @@ class DialogueDefaultsTest {
                                                 "{\"toggles\":\"list<enum[alpha|beta]>\"}"),
                             completed());
 
-        dialogue(source, "\n1\n\n", new StringWriter()).run();
+        dialogue(source, "1\n\n", new StringWriter()).run();
 
         assertEquals(List.of("beta"), source.bodies.getFirst().get("toggles"));
     }

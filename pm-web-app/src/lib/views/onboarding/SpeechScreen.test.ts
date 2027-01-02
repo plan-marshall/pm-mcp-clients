@@ -594,7 +594,7 @@ describe.each(WALKS)('the walk of the method $method', (walk) => {
     cleanup();
 
     render(SpeechLine, { props: { methods: OFF } });
-    expect(screen.getByTestId('speech-line-status')).toHaveTextContent('Off');
+    expect(screen.getByTestId('speech-line-status')).toHaveTextContent('no method allowed');
   });
 });
 
@@ -682,14 +682,14 @@ describe('the consents of the speech role', () => {
 });
 
 describe('the line of the speech role', () => {
-  it('reads Off, says what the role does and offers the choice of methods', async () => {
+  it('reads that no method is allowed, says what the role does and offers the choice of methods', async () => {
     const onChoose = vi.fn();
     render(SpeechLine, { props: { methods: OFF, onChoose } });
 
     expect(
       screen.getByRole('heading', { name: 'Dictation · the speech role' }),
     ).toBeInTheDocument();
-    expect(screen.getByTestId('speech-line-status')).toHaveTextContent('Off');
+    expect(screen.getByTestId('speech-line-status')).toHaveTextContent('no method allowed');
     await fireEvent.click(screen.getByRole('button', { name: 'Allow methods…' }));
     expect(onChoose).toHaveBeenCalledTimes(1);
   });

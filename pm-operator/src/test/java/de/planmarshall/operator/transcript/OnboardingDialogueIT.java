@@ -52,19 +52,21 @@ class OnboardingDialogueIT {
     private static List<GuidedStep> guidedPath(String token) {
         return List.of(
                             new GuidedStep("Choose your languages", "\n"),
-                            new GuidedStep("Look for harnesses on this machine?", "\n2\n1\n"),
+                            // The choices stand there at once: 2 marks English, and Enter records it.
+                            new GuidedStep("Look for harnesses on this machine?", "2\n\n"),
                             new GuidedStep("Choose the harnesses to enrol", "y\n"),
                             new GuidedStep("Check whether the 2 chosen harnesses are logged in?", "\n"),
                             new GuidedStep("Enrol 2 harnesses", "y\n"),
                             new GuidedStep("Ask the harnesses for their models, and a model for advice?", "\n"),
-                            new GuidedStep("Choose the models plans may use", "y\n"),
-                            new GuidedStep("Give every role a harness and a model", "\n1 2\n"),
-                            new GuidedStep("Where this machine keeps its tokens", "\n"),
+                            new GuidedStep("Choose the models plans may use", "y\ny\n"),
+                            new GuidedStep("Give every role a harness and a model", "\n"),
+                            // One role is open: it gets a harness, a model and an effort before Enter accepts the rest.
+                            new GuidedStep("Where this machine keeps its tokens", "e\n\n1\n1\n2\n\n"),
                             new GuidedStep("Check the macOS Keychain with a test entry?", "\n"),
                             new GuidedStep("Look for CLI tools and stored tokens?", "y\n"),
                             new GuidedStep("Choose what this machine works with", "y\n"),
-                            // Enter takes the act, and Enter again the providers it marks: both available ones.
-                            new GuidedStep("SonarCloud needs a token", "\n\n"),
+                            // Enter records the providers that stand marked: both available ones.
+                            new GuidedStep("SonarCloud needs a token", "\n"),
                             // The state asks for the token at once, with the echo off, and then what to do with it.
                             new GuidedStep("Token (not shown while you type)", ""),
                             new GuidedStep("Store and check it?", token + "\n"),

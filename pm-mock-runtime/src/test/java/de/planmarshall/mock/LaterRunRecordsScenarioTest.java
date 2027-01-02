@@ -324,6 +324,9 @@ class LaterRunRecordsScenarioTest {
             var verified = client.send(HttpRequest.get("/api/v1/config").withHeader(AUTHORIZATION, auth))
                     .bodyText();
 
+            // The check ends in its result, which is left for the settings.
+            client.send(HttpRequest.json("POST", STEP, "{\"link\":\"done\"}")
+                    .withHeader(AUTHORIZATION, auth));
             client.send(HttpRequest.json("POST", STEP, "{\"link\":\"reconfigure:providers\"}")
                     .withHeader(AUTHORIZATION, auth));
             var saved = client.send(HttpRequest.json("POST", STEP,

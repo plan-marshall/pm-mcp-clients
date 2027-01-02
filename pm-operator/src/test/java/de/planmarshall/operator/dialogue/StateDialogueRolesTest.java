@@ -59,9 +59,8 @@ class StateDialogueRolesTest {
                             () -> assertFalse(COLOUR_SGR.matcher(withoutDoneGlyph).find(),
                                                 "colour roles on text without a leading glyph stay default: " + coloured),
                             () -> assertFalse(coloured.contains("\u001b[2m"), "no text is faint: " + coloured),
-                            () -> assertTrue(coloured.contains("\u001b[1m[3/10] Identity · project cui-parent · \u001b[0m"
-                                                                    + "The project's name"),
-                                                "step header keeps PLACE weight and the title stays default: " + coloured),
+                            () -> assertTrue(coloured.contains("\u001b[1m[3/10] Identity · project cui-parent · The project's name\u001b[0m"),
+                                                "the step line has one weight, its title included: " + coloured),
                             () -> assertTrue(TestText.plain(coloured).contains("Probe failed"),
                                                 "visible text stays: " + coloured),
                             () -> assertFalse(COLOUR_SGR.matcher(noColor).find(),

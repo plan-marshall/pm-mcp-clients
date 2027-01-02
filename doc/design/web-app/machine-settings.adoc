@@ -117,7 +117,7 @@ The page is one view with a tab per part (`/settings?tab=…`): *Setup* carries 
 [#speech]
 === Speech Transcription
 
-* *Its line* under ⑤ names the transcription methods the machine allows, or `Off` (`onboard.roles.speech.allowed`); _Change_ of ⑤ opens the roles step, where its methods are allowed again through their consents (link:onboarding-steps-4-7.adoc#speech[Onboarding, Speech Transcription]).
+* *Its line* under ⑤ names the transcription methods the machine allows, or `no method allowed` (`onboard.roles.speech.allowed`); _Change_ of ⑤ opens the roles step, where its methods are allowed again through their consents (link:onboarding-steps-4-7.adoc#speech[Onboarding, Speech Transcription]).
 * *Withdrawing a speech consent* in _Remembered consents_ takes its method out of use at once where the consent lets the method send what is dictated (`transcribe_browser`, `transcribe_provider`); no browser offers it until it is allowed again. The line follows at once, also when the configuration cannot be read again. Withdrawing `scan_speech_model` only asks again before a local model is next looked for: a model checked already stays in use (link:../shared/consents.adoc#speech[Consents, The Speech Consents]).
 * *This browser's choice* among the allowed methods is not a machine setting: it is kept in the browser's own settings (_Dictation in this browser_, `web.voice.browser_choice`, with the language dictated in, `web.voice.language`), beside its theme and language, and offers the browser's recognition only where the machine allows it and the browser has it (link:chat.adoc#methods[Chat and Voice, Speech Transcription]).
 

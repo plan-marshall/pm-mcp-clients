@@ -307,7 +307,7 @@ public final class StartPrompt {
         requireAsk(state, need, entryId);
         var lineReader = reader();
         while (true) {
-            var answer = read(lineReader, ascii(keys.line(lineReader.getTerminal().getColumns())), null);
+            var answer = read(lineReader, ascii(PromptWrap.weighted(keys.line(lineReader.getTerminal().getColumns()), style)), null);
             var matched = keys.match(answer);
             if (matched != null) {
                 return matched;
@@ -570,7 +570,10 @@ public final class StartPrompt {
     }
 
     private String asked(String question) {
-        return ascii((question.isEmpty() ? "" : style.paint(Style.Role.PLACE, question)) + SUFFIX);
+        // What Enter does carries the weight, and a question without such an act is the act itself.
+        var weighted = question.contains("[Enter]") || question.contains(PromptWrap.SEPARATOR)
+                            ? PromptWrap.weighted(question, style) : style.paint(Style.Role.PLACE, question);
+        return ascii((question.isEmpty() ? "" : weighted) + SUFFIX);
     }
 
     /**

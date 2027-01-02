@@ -72,7 +72,7 @@ test.describe('The speech role (PM-WF-24)', () => {
   }) => {
     await page.goto('/onboarding');
     await expect(page.getByTestId('roles-screen')).toBeVisible();
-    await expect(page.getByTestId('speech-line-status')).toHaveText('Off');
+    await expect(page.getByTestId('speech-line-status')).toHaveText('no method allowed');
     await expectNoA11yFindings(page, 'the line of the speech role', '[data-testid="speech-line"]');
 
     // The choice of methods: the browser's recognition and a local model with its model file.
@@ -138,6 +138,6 @@ test.describe('The speech role (PM-WF-24)', () => {
     await expect(page.getByTestId('speech-method-local-check')).toBeChecked();
     await expectNoA11yFindings(page, 'a failed check', '[data-testid="speech-screen"]');
     await page.getByTestId('speech-back').click();
-    await expect(page.getByTestId('speech-line-status')).toHaveText('Off');
+    await expect(page.getByTestId('speech-line-status')).toHaveText('no method allowed');
   });
 });

@@ -157,8 +157,8 @@ class OnboardingCatalogueTest {
                         "Turns what you dictate in the web app into text. Your system's dictation works without it.",
                         "Wandelt in Text um, was du in der Web-App diktierst. Das Diktieren deines Systems geht auch ohne."),
                 Arguments.of("onboard.roles.speech.allowed",
-                        "{count, plural, =0 {Off} other {{methods}}}",
-                        "{count, plural, =0 {Aus} other {{methods}}}"),
+                        "{count, plural, =0 {no method allowed} other {{methods}}}",
+                        "{count, plural, =0 {keine Methode erlaubt} other {{methods}}}"),
                 Arguments.of("onboard.roles.speech.choose",
                         "Allow methods\u2026",
                         "Erlaube Methoden\u2026"),
@@ -278,7 +278,7 @@ class OnboardingCatalogueTest {
         var provider = "speech-" + Generators.letterStrings(3, 12).next();
         var model = Generators.letterStrings(3, 12).next();
         assertAll(
-                () -> assertEquals("Off", MessageCatalogue.format("en", "onboard.roles.speech.allowed",
+                () -> assertEquals("no method allowed", MessageCatalogue.format("en", "onboard.roles.speech.allowed",
                         Map.of("count", 0, "methods", ""))),
                 () -> assertEquals("browser, local model", MessageCatalogue.format("en",
                         "onboard.roles.speech.allowed", Map.of("count", 2, "methods", "browser, local model"))),

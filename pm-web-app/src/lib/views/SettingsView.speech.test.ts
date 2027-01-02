@@ -79,7 +79,7 @@ describe('the speech role in the machine settings', () => {
     );
   });
 
-  it('reads Off when the machine allows no method', async () => {
+  it('says that no method is allowed when the machine allows no method', async () => {
     vi.spyOn(apiClient, 'getMachineSettings').mockResolvedValue(settings);
     vi.spyOn(apiClient, 'getMachineSpeech').mockResolvedValue({ methods: [] });
 
@@ -87,7 +87,7 @@ describe('the speech role in the machine settings', () => {
 
     await waitFor(() =>
       expect(screen.getByTestId('settings-speech-line')).toHaveTextContent(
-        'Dictation · the speech role: Off',
+        'Dictation · the speech role: no method allowed',
       ),
     );
   });
