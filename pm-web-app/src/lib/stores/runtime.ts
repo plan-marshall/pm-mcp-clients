@@ -32,12 +32,11 @@ import {
   type RouteParams,
 } from '../routes';
 import {
-  APP_POSITION,
   currentAddress,
   intentFor,
+  markCurrentEntry,
   openedFromOutside,
   parentOf,
-  positionOfState,
   switchTab,
   writeAddress,
   type WriteIntent,
@@ -66,6 +65,7 @@ import {
   reconfigureNamesOf,
   servesLaterRun,
   stepOfState,
+  stepsOfRunLines,
 } from '../machineSteps';
 import { focusOpenedHeading } from '../navigation/openedHeading';
 import {
@@ -692,21 +692,7 @@ function dropCodeFragment(): void {
   } else {
     // The start point has no route of its own yet (PLAN-49 registers `/`): the fragment is dropped
     // and the entry the app leaves carries its mark.
-    const current =
-      typeof window.history.state === 'object' && window.history.state !== null
-        ? (window.history.state as Record<string, unknown>)
-        : {};
-    const position = positionOfState(window.history.state);
-    window.history.replaceState(
-      {
-        ...current,
-        path: window.location.pathname,
-        pmApp: true,
-        ...(position !== null ? { [APP_POSITION]: position } : {}),
-      },
-      '',
-      window.location.pathname,
-    );
+    markCurrentEntry(window.location.pathname);
   }
   runtimeStore.update((s) => ({ ...s, ...NO_PAIRING_FAILURE }));
 }
@@ -3016,16 +3002,24 @@ function applyOnboardingState(
 }
 
 /**
- * The steps the runtime reports as done, 1-based, for the step bar.
+ * The steps the runtime reports as done, 1-based, for the step bar. The automatic run can leave an
+ * aspect open and decide a later one, so what its lines say of a step counts before the number.
  *
  * @param completedSteps the number of the last step the runtime reports as done (`completed_steps`)
+ * @param state the state the runtime reports, whose lines are read where it is one of the run
  * @returns the step numbers, in order
  */
-export function completedStepNumbers(completedSteps: number): number[] {
+export function completedStepNumbers(
+  completedSteps: number,
+  state?: { state?: string | null; results?: unknown } | null,
+): number[] {
+  const lines = stepsOfRunLines(state);
   const numbers: number[] = [];
-  for (let step = 1; step <= Math.min(completedSteps, MACHINE_STEP_COUNT); step++) {
+  for (let step = 1; step <= MACHINE_STEP_COUNT; step++) {
     // A step nothing serves was passed, never recorded: it has no summary to list or to open.
-    if (!UNSERVED_STEPS.has(step)) numbers.push(step);
+    if (!UNSERVED_STEPS.has(step) && (lines.get(step) ?? step <= completedSteps)) {
+      numbers.push(step);
+    }
   }
   return numbers;
 }

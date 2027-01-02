@@ -57,7 +57,9 @@ describe('LanListenerModal', () => {
   });
 
   it('turns the network listener off and notifies the parent', async () => {
-    vi.spyOn(apiClient, 'getConnectionStatus').mockResolvedValue(openStatus);
+    vi.spyOn(apiClient, 'getConnectionStatus')
+      .mockResolvedValueOnce(openStatus)
+      .mockResolvedValue({ ...openStatus, lan_enabled: false });
     const turnOff = vi.spyOn(apiClient, 'turnOffLanListener').mockResolvedValue(undefined);
     const onChanged = vi.fn();
 
@@ -221,6 +223,138 @@ describe('LanListenerModal', () => {
     });
   });
 
+  it('drops the word that the listener is off once it is on again elsewhere (PLAN-UI3-40)', async () => {
+    const off = {
+      ...openStatus,
+      lan_enabled: false,
+      lan_url: undefined,
+      lan_fingerprint: undefined,
+    };
+    vi.spyOn(apiClient, 'getConnectionStatus')
+      .mockResolvedValueOnce(openStatus)
+      .mockResolvedValueOnce(off)
+      .mockResolvedValue(openStatus);
+    vi.spyOn(apiClient, 'turnOffLanListener').mockResolvedValue(undefined);
+    render(LanListenerModal, { props: { onClose: () => {}, onChanged: () => {} } });
+    await fireEvent.click(await screen.findByTestId('lan-turn-off-button'));
+    const notice = screen.getByTestId('lan-listener-notice');
+    await waitFor(() => expect(notice).toHaveTextContent('The network listener is off'));
+    await waitFor(() =>
+      expect(screen.getByTestId('lan-listener-state')).toHaveTextContent('Network listener: off'),
+    );
+
+    deliver('listener.changed', { listener: 'lan', state: 'open', port: 7421 });
+
+    await waitFor(() =>
+      expect(screen.getByTestId('lan-listener-state')).toHaveTextContent('Network listener: on'),
+    );
+    expect(notice).not.toHaveTextContent('The network listener is off');
+  });
+
+  it('drops the word that the listener is off also where a read failed before it was on again (PLAN-UI3-40)', async () => {
+    vi.spyOn(apiClient, 'getConnectionStatus')
+      .mockResolvedValueOnce(openStatus)
+      .mockResolvedValueOnce({ ...openStatus, lan_enabled: false })
+      .mockRejectedValueOnce(new ClientError('timeout'))
+      .mockResolvedValue(openStatus);
+    vi.spyOn(apiClient, 'turnOffLanListener').mockResolvedValue(undefined);
+    render(LanListenerModal, { props: { onClose: () => {}, onChanged: () => {} } });
+    await fireEvent.click(await screen.findByTestId('lan-turn-off-button'));
+    const notice = screen.getByTestId('lan-listener-notice');
+    await waitFor(() => expect(notice).toHaveTextContent('The network listener is off'));
+    await waitFor(() =>
+      expect(screen.getByTestId('lan-listener-state')).toHaveTextContent('Network listener: off'),
+    );
+    deliver('listener.changed', { listener: 'lan', state: 'open', port: 7421 });
+    await screen.findByTestId('lan-read-failed');
+
+    deliver('listener.changed', { listener: 'lan', state: 'open', port: 7421 });
+
+    await waitFor(() =>
+      expect(screen.getByTestId('lan-listener-state')).toHaveTextContent('Network listener: on'),
+    );
+    expect(notice).not.toHaveTextContent('The network listener is off');
+  });
+
+  it('drops the word that the listener is off also where the read right after the act failed (PLAN-UI3-40)', async () => {
+    vi.spyOn(apiClient, 'getConnectionStatus')
+      .mockResolvedValueOnce(openStatus)
+      .mockRejectedValueOnce(new ClientError('timeout'))
+      .mockResolvedValue(openStatus);
+    vi.spyOn(apiClient, 'turnOffLanListener').mockResolvedValue(undefined);
+    render(LanListenerModal, { props: { onClose: () => {}, onChanged: () => {} } });
+    await fireEvent.click(await screen.findByTestId('lan-turn-off-button'));
+    await screen.findByTestId('lan-read-failed');
+    const notice = screen.getByTestId('lan-listener-notice');
+    expect(notice).toHaveTextContent('The network listener is off');
+
+    deliver('listener.changed', { listener: 'lan', state: 'open', port: 7421 });
+
+    await waitFor(() =>
+      expect(screen.getByTestId('lan-listener-state')).toHaveTextContent('Network listener: on'),
+    );
+    expect(notice).not.toHaveTextContent('The network listener is off');
+  });
+
+  it('drops the word that the listener is off also where the read right after the act finds it on again (PLAN-UI3-40)', async () => {
+    vi.spyOn(apiClient, 'getConnectionStatus').mockResolvedValue(openStatus);
+    vi.spyOn(apiClient, 'turnOffLanListener').mockResolvedValue(undefined);
+    const onChanged = vi.fn();
+    render(LanListenerModal, { props: { onClose: () => {}, onChanged } });
+
+    await fireEvent.click(await screen.findByTestId('lan-turn-off-button'));
+
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    expect(screen.getByTestId('lan-listener-state')).toHaveTextContent('Network listener: on');
+    expect(screen.getByTestId('lan-listener-notice')).not.toHaveTextContent(
+      'The network listener is off',
+    );
+  });
+
+  it('drops the word that turning off failed once the listener is off elsewhere (PLAN-UI3-40)', async () => {
+    vi.spyOn(apiClient, 'getConnectionStatus')
+      .mockResolvedValueOnce(openStatus)
+      .mockResolvedValue({ ...openStatus, lan_enabled: false });
+    vi.spyOn(apiClient, 'turnOffLanListener').mockRejectedValue(new ClientError('timeout'));
+    render(LanListenerModal, { props: { onClose: () => {}, onChanged: () => {} } });
+    await fireEvent.click(await screen.findByTestId('lan-turn-off-button'));
+    await screen.findByRole('alert');
+
+    deliver('listener.changed', { listener: 'lan', state: 'closed', port: 7421 });
+
+    await waitFor(() =>
+      expect(screen.getByTestId('lan-listener-state')).toHaveTextContent('Network listener: off'),
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('says no failure where the answer of the act was lost and a read found the listener off already', async () => {
+    vi.spyOn(apiClient, 'getConnectionStatus')
+      .mockResolvedValueOnce(openStatus)
+      .mockResolvedValue({ ...openStatus, lan_enabled: false });
+    let lose: (reason: unknown) => void = () => {};
+    vi.spyOn(apiClient, 'turnOffLanListener').mockReturnValue(
+      new Promise((_resolve, reject) => {
+        lose = reject;
+      }),
+    );
+    render(LanListenerModal, { props: { onClose: () => {}, onChanged: () => {} } });
+    await fireEvent.click(await screen.findByTestId('lan-turn-off-button'));
+    deliver('listener.changed', { listener: 'lan', state: 'closed', port: 7421 });
+    await waitFor(() =>
+      expect(screen.getByTestId('lan-listener-state')).toHaveTextContent('Network listener: off'),
+    );
+
+    lose(new ClientError('timeout'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('lan-listener-notice')).toHaveTextContent(
+        'The network listener is off',
+      ),
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('reads its state again and follows its addresses and act when the listener changes elsewhere', async () => {
     const read = vi
       .spyOn(apiClient, 'getConnectionStatus')
@@ -276,7 +410,9 @@ describe('LanListenerModal', () => {
   });
 
   it('announces that the listener is off through a region that already stands (WC-157)', async () => {
-    vi.spyOn(apiClient, 'getConnectionStatus').mockResolvedValue(openStatus);
+    vi.spyOn(apiClient, 'getConnectionStatus')
+      .mockResolvedValueOnce(openStatus)
+      .mockResolvedValue({ ...openStatus, lan_enabled: false });
     vi.spyOn(apiClient, 'turnOffLanListener').mockResolvedValue(undefined);
 
     render(LanListenerModal, { props: { onClose: () => {}, onChanged: () => {} } });

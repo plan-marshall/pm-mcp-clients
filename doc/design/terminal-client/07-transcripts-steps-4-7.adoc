@@ -146,10 +146,12 @@ Roles · Dictation · the speech role
   there.
   3) [ ] A speech provider
   To the provider you choose, with its token.
-Allow? [Enter]   toggle: 1-3   b) back   q) leave   ?  › 1 2
+Allow? [Enter]   toggle: 1-3   b) back   s) back to the settings   q) leave
+?   › 1 2
   1) [x] The browser's recognition ✎
   2) [x] A local model on this machine ✎
-Allow? [Enter]   toggle: 1-3   b) back   q) leave   ?  › ⏎
+Allow? [Enter]   toggle: 1-3   b) back   s) back to the settings   q) leave
+?   › ⏎
 Model file   q) leave   ?   › ~/models/ggml-small.bin
 Roles · Allow these methods for dictation?
   1/2 let the browser turn dictation into text
@@ -158,14 +160,16 @@ Roles · Allow these methods for dictation?
   Never: keeps a recording on this machine or in this browser, or uses the
   models that work your plans; what the chosen service keeps is that service's
   decision
-r) yes, and don't ask again   n) not now   q) leave   ?  › r
+r) yes, and don't ask again   n) not now   b) back to the settings   q) leave
+?   › r
 Roles · Allow these methods for dictation?
   2/2 look for a local speech model
   Looks for: the program whisper-cli of a local speech model
   In: the directories of the login PATH
   Runs: its check with the model file ~/models/ggml-small.bin
   Never: uses the network or sends a recording off this machine
-y) yes   r) yes, and don't ask again   n) not now   q) leave   ?  › y
+y) yes   r) yes, and don't ask again   n) not now   b) back to the settings
+q) leave   ?   › y
   ✓  whisper.cpp small found
 ✓ Dictation: browser, local model
 Roles · Change the roles again
@@ -175,8 +179,9 @@ v) dictation   q) leave   ?   ›
 ----
 
 * `v) dictation` (the link `speech`, `operator.key.speech`, German `d`) stands in every prompt of the overview, also while roles are still open, and in the roles step of a later run, which stands in `roles.review` too. The overview says the role in one line, the methods in use or `no method allowed` (`onboard.roles.speech.title`, `onboard.roles.speech.allowed`). The speech role is the web app's microphone; the terminal chooses its methods and asks their consents like the web app's roles step (link:../web-app/onboarding-steps-4-7.adoc#speech[Web App, Onboarding, The Speech Role]) and records no audio, which the first line of the choice says (`onboard.roles.speech.terminal_note`).
+* In a later run the choice and each consent also lead back to the settings (the implicit `step_out`), which records nothing of the choice: by `b`, and by the key of the settings, `s` (German `e`), where `b` is the state's own way back to the overview. The first run offers neither there.
 * The choice uses the dialogue's own forms and no second one: the methods stand numbered with their marks, a number toggles one (the methods the machine allows already are marked `[x]`), Enter takes the marked ones, and then each chosen method is asked what it needs. A local model asks its model file by its path (`onboard.roles.speech.model_file`) before the consents; an empty answer keeps the recorded file, and is asked again (`web.form.required`) where none is recorded. A speech provider asks its id, base URL, model and credential key, one line each (`onboard.roles.speech.provider_id`, `.base_url`, `.model_id`, `.credential_key`), after the line that the token itself is stored with the credentials (`onboard.roles.speech.credential_hint`); an empty answer keeps the recorded value, and a value the engine does not record is asked again under the line that says what it must be (`onboard.roles.speech.provider_invalid`).
-* Each kind not remembered yet is answered in turn, in a frame of its own that counts it (`1/2`); a kind remembered already is not asked again, so a walk whose kinds are all remembered asks none and goes on to the check and the record. An answer names the kind it answers, so it is never taken for another frame. `transcribe_browser` and `transcribe_provider` are only remembered, so their prompt offers no `y` and answers it with `y is not offered here: r, n, q`; their frame says from the kind alone what is sent and where (`common.consent.field.sends`, `common.transcribe.where`), for a provider with its address (`Sends: To openai (https://api.openai.com).`), and what never happens (`common.transcribe.never`). `scan_speech_model` offers all three answers and shows the lines of every scan consent. A method whose consent is not given is not allowed, and the next consent follows without the line `Nothing was done.` of a consent that stays.
+* Each kind not remembered yet is answered in turn, in a frame of its own that counts it (`1/2`); a kind remembered already is not asked again, so a walk whose kinds are all remembered asks none and goes on to the check and the record. An answer names the kind it answers, so it is never taken for another frame. `transcribe_browser` and `transcribe_provider` are only remembered, so their prompt offers no `y` and answers it with `y is not offered here: r, n, b, q`; their frame says from the kind alone what is sent and where (`common.consent.field.sends`, `common.transcribe.where`), for a provider with its address (`Sends: To openai (https://api.openai.com).`), and what never happens (`common.transcribe.never`). `scan_speech_model` offers all three answers and shows the lines of every scan consent. A method whose consent is not given is not allowed, and the next consent follows without the line `Nothing was done.` of a consent that stays.
 * After the last consent the working states draw their progress line, and the return to the overview prints the check of each method in use that has one, then the methods now allowed: `✓  {model} found` (`onboard.roles.speech.model_found`), with `· English only` (`onboard.roles.speech.english_only`) where the model knows no other language; `✗  not available yet: …` (`onboard.roles.speech.local_unavailable`) for a model the engine does not run yet; `✗  provider: token missing` for a provider without its token, which is asked in step 7 in the first run and in the credentials of a later run. With no method allowed the line is `Dictation: no method allowed`, without the check mark. Leaving the choice with `b` prints no such line.
 * A check that did not pass returns to the choice, not to the overview: under the local model stands `✗  No local speech model found. Install one and look again.`, `✗  the model did not understand the sample` or `✗  the check was cancelled` (`onboard.roles.speech.model_missing`, `.sample_failed`, `.check_cancelled`), nothing is recorded, and the model file prompt offers the file just named.
 * The texts are those of link:../web-app/onboarding-texts.adoc#texts-speech[Onboarding, Texts, The Speech Role] and link:../shared/consents.adoc#texts[Consents, Texts]; the consents are link:../shared/consents.adoc#speech[The Speech Consents]. `pm-operator config consents` lists the three kinds once remembered and withdraws each by its kind; the withdrawal names the roles step (`[5/8] Roles`) as the place it is asked again.

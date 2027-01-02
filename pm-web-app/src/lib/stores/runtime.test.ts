@@ -69,7 +69,11 @@ import {
 import { makeRuntimeState } from '../test/runtimeState';
 import { readRememberedPlace, writeRememberedPlace } from '../navigation/rememberedPlace';
 import { formatAddress } from '../routes';
-import { resetOpenedFromOutside } from '../navigation/history';
+import {
+  positionOfState,
+  resetHistoryPosition,
+  resetOpenedFromOutside,
+} from '../navigation/history';
 import { passesLeaveGuards, registerLeaveGuard } from '../forms';
 import { IDENTITY_MARK_EVENTS, PROJECT_REFRESH_EVENTS } from './refreshEvents';
 import { attentionStore, resetAttention } from './attention';
@@ -154,6 +158,19 @@ describe('the runtime store', () => {
     expect(redeemed).toBe(false);
     expect(pair).not.toHaveBeenCalled();
     expect(window.location.hash).toBe('');
+  });
+
+  it('gives the entry its position with the mark when the code leaves an address that is no page', async () => {
+    localStorage.setItem('pm_device_secret', 'pmw_still_valid');
+    window.history.replaceState(null, '', '/no/such/page#code=KXQB-MRTN');
+    resetHistoryPosition();
+    vi.spyOn(apiClient, 'getStatus').mockResolvedValue(PAIRED_STATUS);
+
+    await checkUrlHashForCode();
+
+    expect(`${window.location.pathname}${window.location.hash}`).toBe('/no/such/page');
+    expect(window.history.state).toMatchObject({ path: '/no/such/page', pmApp: true });
+    expect(positionOfState()).toBe(0);
   });
 
   it('redeems a code once that the start and the change of the address both see', async () => {
@@ -822,7 +839,10 @@ describe('the remembered place at the start', () => {
 
       await initRuntime();
 
-      expect(get(runtimeStore)).toMatchObject({ currentRoute: 'plan', selectedPlanId: 'add-login' });
+      expect(get(runtimeStore)).toMatchObject({
+        currentRoute: 'plan',
+        selectedPlanId: 'add-login',
+      });
       expect(window.location.pathname).toBe('/plans/add-login');
     },
   );
@@ -2147,7 +2167,9 @@ describe('the pairing state the store keeps', () => {
       .spyOn(apiClient, 'pair')
       .mockReturnValue(new Promise((_resolve, reject) => (refuse = reject)));
     runtimeStore.set(makeRuntimeState({ isInitialized: true, isOffline: true }));
-    apiClient.setOnRevoked((info) => endPairing(typeof info === 'object' ? info : { reason: info }));
+    apiClient.setOnRevoked((info) =>
+      endPairing(typeof info === 'object' ? info : { reason: info }),
+    );
 
     const changed = checkUrlHashForCode();
     await vi.waitFor(() => expect(pair).toHaveBeenCalled());
@@ -2743,6 +2765,25 @@ describe('the onboarding step of a state', () => {
   it('numbers the done steps to the eighth and leaves out the ecosystems, which nothing serves', () => {
     expect(completedStepNumbers(2)).toEqual([1]);
     expect(completedStepNumbers(12)).toEqual([1, 3, 4, 5, 6, 7, 8]);
+  });
+
+  it('follows the lines of the automatic run over the count: a line with its reason is done, an open one is not (PLAN-UI3-40)', () => {
+    const results = [
+      { aspect: 'language', value: 'English', reason: 'detected' },
+      { aspect: 'harness' },
+      { aspect: 'models', value: '8 models', reason: 'default' },
+      { aspect: 'roles', value: 'deciding' },
+    ];
+
+    // The count stands at the fifth step; the run left the harnesses open and works on the roles.
+    expect(completedStepNumbers(5, { state: 'auto.scan', results })).toEqual([1, 4]);
+    // A run that counts nothing keeps what its lines recorded.
+    expect(completedStepNumbers(0, { state: 'auto.scan', results })).toEqual([1, 4]);
+    // A step no line names follows the count, and so does a state without lines.
+    expect(completedStepNumbers(6, { state: 'auto.scan', results })).toEqual([1, 4, 6]);
+    expect(completedStepNumbers(4, { state: 'auto.scan' })).toEqual([1, 3, 4]);
+    // A step of the first run serves no lines of its own, whatever a member is called.
+    expect(completedStepNumbers(4, { state: 'roles.review', results })).toEqual([1, 3, 4]);
   });
 
   it('applies the state the automatic run reports, and keeps it when the run is refused', async () => {
@@ -3439,31 +3480,34 @@ describe('the decision announcer', () => {
       },
       ['one asks a decision'],
     ],
-  ])('waits with what a returned stream replays for the list, which %s', async (_case, list, titles) => {
-    const read = Promise.withResolvers<void>();
-    const view = createDecisionAnnouncer({
-      permission: () => 'granted',
-      visible: () => false,
-      openDecisions: async () => {
-        await read.promise;
-        return await list();
-      },
-      notify: (notification) => shown.push(notification),
-      openList,
-      openDecision: (id) => opened.push(id),
-      setTimer: (callback, ms) => setTimeout(callback, ms),
-      clearTimer: (timer) => clearTimeout(timer),
-    });
-    const primed = view.prime();
+  ])(
+    'waits with what a returned stream replays for the list, which %s',
+    async (_case, list, titles) => {
+      const read = Promise.withResolvers<void>();
+      const view = createDecisionAnnouncer({
+        permission: () => 'granted',
+        visible: () => false,
+        openDecisions: async () => {
+          await read.promise;
+          return await list();
+        },
+        notify: (notification) => shown.push(notification),
+        openList,
+        openDecision: (id) => opened.push(id),
+        setTimer: (callback, ms) => setTimeout(callback, ms),
+        clearTimer: (timer) => clearTimeout(timer),
+      });
+      const primed = view.prime();
 
-    view.decisionOpened({ id: 'dec-1', subject: 'plan one' });
-    vi.advanceTimersByTime(DECISION_BURST_MS);
-    expect(shown).toEqual([]);
-    read.resolve();
-    await primed;
+      view.decisionOpened({ id: 'dec-1', subject: 'plan one' });
+      vi.advanceTimersByTime(DECISION_BURST_MS);
+      expect(shown).toEqual([]);
+      read.resolve();
+      await primed;
 
-    expect(shown.map((notification) => notification.title)).toEqual(titles);
-  });
+      expect(shown.map((notification) => notification.title)).toEqual(titles);
+    },
+  );
 
   it('keeps an arrival of before the prime, whatever its list holds', async () => {
     const view = announcer('granted', [{ id: 'dec-1' }]);
@@ -4880,7 +4924,10 @@ describe('the shared stream and the counts', () => {
       handleRuntimeEvent('decision.opened', decisionEvent('Q-after'));
       await endTheBurst();
 
-      expect(get(runtimeStore)).toMatchObject({ quietReportNotice: null, quietDecisionNotice: null });
+      expect(get(runtimeStore)).toMatchObject({
+        quietReportNotice: null,
+        quietDecisionNotice: null,
+      });
       expect(shown).toEqual([]);
     });
 
@@ -4909,7 +4956,10 @@ describe('the shared stream and the counts', () => {
       endPairing({ reason: 'device_revoked' });
       await endTheBurst();
 
-      expect(get(runtimeStore)).toMatchObject({ quietReportNotice: null, quietDecisionNotice: null });
+      expect(get(runtimeStore)).toMatchObject({
+        quietReportNotice: null,
+        quietDecisionNotice: null,
+      });
       expect(shown).toEqual([]);
     });
   });
@@ -5316,7 +5366,7 @@ describe('one aspect of the machine’s setup run again', () => {
       expect(await openMachineAspect('roles')).toBe(true);
 
       expect(step.mock.calls.map(([link]) => link)).toEqual(['step_out', 'reconfigure:roles']);
-      expect(step.mock.calls[0][1]).toEqual(expect.objectContaining({ reason: expect.any(String) }));
+      expect(step.mock.calls[0][1]).toEqual({ reason: 'Went back to the settings' });
       expect(get(runtimeStore).onboarding?.state).toBe('roles.review');
     });
 

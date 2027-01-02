@@ -224,7 +224,7 @@ class AspectRunSourceTest {
                             () -> assertEquals(2, bodies.size(), bodies.toString()),
                             () -> assertTrue(bodies.get(1).contains("\"link\":\"step_out\""), bodies.get(1)),
                             () -> assertTrue(bodies.get(1).contains(
-                                                "\"reason\":\"Left the settings without a change\""), bodies.get(1)));
+                                                "\"reason\":\"Went back to the settings\""), bodies.get(1)));
     }
 
     @Test
@@ -260,7 +260,7 @@ class AspectRunSourceTest {
                             () -> assertEquals(2, bodies.size(), bodies.toString()),
                             () -> assertTrue(bodies.getFirst().contains("\"link\":\"step_out\""),
                                                 bodies.getFirst()),
-                            () -> assertTrue(bodies.getFirst().contains("\"reason\":\"Left the settings without a change\""),
+                            () -> assertTrue(bodies.getFirst().contains("\"reason\":\"Went back to the settings\""),
                                                 bodies.getFirst()),
                             () -> assertTrue(bodies.get(1).contains("\"link\":\"reconfigure:language\""),
                                                 bodies.get(1)));

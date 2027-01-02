@@ -138,6 +138,30 @@ class SetupChoicesTest {
         }
 
         @Test
+        @DisplayName("a model the state says is not the proposal is on offer and not marked")
+        void onlyTheProposedModelsAreMarked() throws Exception {
+            var proposed = "a" + Generators.letterStrings(4, 10).next();
+            var offered = "b" + Generators.letterStrings(4, 10).next();
+            var choice = state("catalogue.select");
+            var facts = new LinkedHashMap<>(choice.facts());
+            facts.put("models", List.of(
+                                Map.of("harness_id", "claude", "model_id", proposed, "recommended", true),
+                                Map.of("harness_id", "claude", "model_id", offered, "recommended", false)));
+            var frame = new StateDialogue.Frame(choice.stateId(), choice.kind(), choice.step(), choice.totalSteps(),
+                                choice.summary(), facts, choice.links());
+            var kept = new SetupScreens.Served(frame, READY);
+            var changed = new SetupScreens.Served(frame, READY);
+
+            var screen = run(kept, "en", "\n");
+            run(changed, "en", "2\n\n");
+
+            assertAll(
+                                () -> assertEquals(List.of(Map.of("models", List.of(proposed))), kept.bodies, screen),
+                                () -> assertTrue(screen.contains("2) [ ] " + offered), screen),
+                                () -> assertEquals(List.of(Map.of("models", List.of(proposed, offered))), changed.bodies));
+        }
+
+        @Test
         @DisplayName("a harness that cannot run workers has no number, and the default follows the chosen ones")
         void theDefaultIsOneOfTheChosen() throws Exception {
             var source = new SetupScreens.Served(state("harness.choose"), READY);
@@ -287,9 +311,8 @@ class SetupChoicesTest {
     @DisplayName("beside the numbers of the choices the way back and the way out to the settings have a key each")
     void wayBackAndWayOutHaveAKeyEach(String locale, String typed, String link, String back, String out) throws Exception {
         var speech = state("roles.speech");
-        var links = new ArrayList<>(speech.links());
-        links.add(new StateDialogue.Link("step_out", "abort", false, Map.of("reason", "text[1..2000]")));
-        var later = new StateDialogue.Frame(speech.stateId(), speech.kind(), 1, 1, speech.summary(), speech.facts(), links);
+        var later = new StateDialogue.Frame(speech.stateId(), speech.kind(), 1, 1, speech.summary(), speech.facts(),
+                            speech.links());
         var source = new SetupScreens.Served(later, READY);
 
         var screen = run(source, locale, typed + "\n");
@@ -347,7 +370,7 @@ class SetupChoicesTest {
 
             assertAll(
                                 () -> assertEquals(List.of("step_out"), source.sent, screen),
-                                () -> assertEquals(List.of(Map.of("reason", "Left the settings without a change")), source.bodies),
+                                () -> assertEquals(List.of(Map.of("reason", "Went back to the settings")), source.bodies),
                                 () -> assertTrue(screen.contains("b) back to the settings"), screen));
         }
 

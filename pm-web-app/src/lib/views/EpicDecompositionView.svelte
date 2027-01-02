@@ -11,6 +11,7 @@
   import EmptyState from '../components/EmptyState.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import Chat from '../components/Chat.svelte';
+  import WordsGone from '../components/WordsGone.svelte';
   import WizardPage from '../templates/WizardPage.svelte';
   import UnsavedChangesGuard from '../forms/UnsavedChangesGuard.svelte';
   import { watchApplied } from '../chat/appliedWatch';
@@ -45,6 +46,8 @@
   } from '../stores/runtime';
   import {
     changedPlan,
+    cutChanged,
+    cutLine,
     planOf,
     workstreamOfPlan,
     type ChangedPlan,
@@ -115,6 +118,12 @@
    * refusal adds its own words; a later refusal never replaces the words waiting before.
    */
   let pendingWords = $state<InstructedWords[]>([]);
+  /** The waiting words whose plan a later draft no longer has: no dialog gives them back. */
+  let goneWords = $derived(
+    pendingWords.filter(
+      (one) => one.planId !== null && cut !== null && planOf(cut, one.planId) === null,
+    ),
+  );
   /** The text a dictation heard while the open dialog sends holds for its field. */
   let lateWords = $state('');
   /** The instruction whose request is on its way, which owns the text dictated meanwhile. */
@@ -542,6 +551,13 @@
     planId: string | null;
     action: 'edit' | 'add' | 'rewrite';
     words: string;
+    /** The name the plan had when the words were sent, which outlives the plan. */
+    planName?: string;
+  }
+
+  /** @param dropped the waiting words to give up */
+  function dropGone(dropped: object): void {
+    pendingWords = pendingWords.filter((one) => one !== dropped);
   }
 
   /**
@@ -679,6 +695,7 @@
       planId: instructPlanId,
       action: instructAction,
       words: instruction,
+      planName: (instructPlanId && planOf(before, instructPlanId)?.title) || undefined,
     };
     const pendingAtSend = pendingWords;
     busy = true;
@@ -717,7 +734,7 @@
       if (heard) {
         pendingWords = [
           ...pendingWords,
-          { planId: instructed.planId, action: instructed.action, words: heard },
+          { ...instructed, words: heard },
         ];
       }
     } catch (err: unknown) {
@@ -796,6 +813,9 @@
     const generation = actionGeneration;
     // The draft the person agrees to: the one on the page at the click.
     const agreedTo = cut;
+    // Words that wait have no dialog any more once the draft is committed: they are asked about.
+    if (pendingWords.length > 0 && !((await instructGuard?.canLeave('step')) ?? true)) return;
+    if (generation !== actionGeneration || busy) return;
     busy = true;
     errorMessage = null;
     try {
@@ -814,6 +834,8 @@
         const committedCut = await apiClient.commitDecomposition(projectId, targetId);
         if (generation !== actionGeneration) return;
         committed = committedCut;
+        // The person went on without them.
+        pendingWords = [];
         void readWhatFollows(targetId, generation, checked);
         // A committed draft has no chat: the address stops naming one.
         if (!destroyed && $runtimeStore.chatOpen) setChatOpen(false);
@@ -844,7 +866,21 @@
     return changedPlan(readBack.before, readBack.after);
   });
 
+  /** Whether the read-back is of a change no plan carries: the draft stands then, old against new. */
+  let readBackOfCut = $derived(
+    readBack !== null && readBackPlan === null && cutChanged(readBack.before, readBack.after),
+  );
+
   let readBackRows = $derived.by<DiffRow[]>(() => {
+    if (readBack && readBackOfCut) {
+      return [
+        {
+          label: $t('decomposition.workstream_label'),
+          before: cutLine(readBack.before),
+          after: cutLine(readBack.after),
+        },
+      ];
+    }
     if (!readBackPlan) return [];
     const before = readBackPlan.before;
     const after = readBackPlan.after;
@@ -932,11 +968,20 @@
         <ErrorState code={errorMessage} titleLevel={2} />
       </div>
     {/if}
-    {#if pendingWords.length > 0}
+    {#if pendingWords.length > goneWords.length}
       <p class="decomposition__notice" role="status" data-testid="decomposition-words-waiting">
         {$t('decomposition.words_waiting')}
       </p>
     {/if}
+    <WordsGone
+      words={goneWords.map((one) => ({
+        kept: one,
+        plan: one.planName ?? one.planId ?? '',
+        words: one.words,
+      }))}
+      disabled={busy}
+      ondrop={dropGone}
+    />
     {#if agreeChanged}
       <p class="decomposition__notice" role="status" data-testid="decomposition-agree-changed">
         {$t('decomposition.agree_changed')}
@@ -1054,7 +1099,11 @@
 
     {#if readBack}
       <div class="read-back" data-testid="read-back">
-        <h3>{$t('decomposition.read_back.title', { plan: readBackPlan?.planId ?? '—' })}</h3>
+        <h3>
+          {readBackOfCut
+            ? $t('start.decomposition.read_back.cut')
+            : $t('decomposition.read_back.title', { plan: readBackPlan?.planId ?? '—' })}
+        </h3>
         {#if readBackRows.length === 0}
           <p class="text-muted">{$t('decomposition.none')}</p>
         {:else}
@@ -1063,7 +1112,7 @@
               <li class="read-back__row list-row" data-testid="read-back-row">
                 <span class="read-back__label">{row.label}</span>
                 <span class="read-back__before">− {row.before || $t('decomposition.none')}</span>
-                {#if readBackPlan?.after}
+                {#if readBackOfCut || readBackPlan?.after}
                   <span class="read-back__after">+ {row.after || $t('decomposition.none')}</span>
                 {/if}
               </li>

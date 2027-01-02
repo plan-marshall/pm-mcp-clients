@@ -135,13 +135,17 @@ describe('StepBar', () => {
   });
 
   it('leaves an aspect the automatic run left open unticked before the active one (PLAN-UI3-31)', () => {
-    const { container } = render(StepBar, { props: { activeStep: 3, completedSteps: [] } });
+    // The run recorded the harnesses and the roles, left the language and the models open and works
+    // on the credentials. The ecosystems are passed with the later step, as nothing opens them.
+    const { container } = render(StepBar, { props: { activeStep: 6, completedSteps: [3, 5] } });
 
     const items = [...container.querySelectorAll('.step-bar__item')];
-    expect(items[0].classList.contains('step-bar__item--done')).toBe(false);
+    expect(
+      items.slice(0, 6).map((item) => item.classList.contains('step-bar__item--done')),
+    ).toEqual([false, true, true, false, true, false]);
     expect(screen.queryByTestId('step-button-1')).toBeNull();
-    // The ecosystems stay passed once a later step is active, as nothing opens them.
-    expect(items[1].classList.contains('step-bar__item--done')).toBe(true);
+    expect(screen.queryByTestId('step-button-4')).toBeNull();
+    expect(screen.getByTestId('step-button-3')).toBeInTheDocument();
   });
 
   it('leaves the ecosystems unticked while only the language is done (review F8)', () => {

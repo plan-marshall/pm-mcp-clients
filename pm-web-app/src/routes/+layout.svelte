@@ -16,7 +16,7 @@
     retryEventStream,
     stopRuntimeRecovery,
   } from '../lib/stores/runtime';
-  import { browserStepInFlight, passesBrowserStep, passesLeaveGuards } from '../lib/forms';
+  import { passesBrowserStep, passesLeaveGuards } from '../lib/forms';
   import { apiClient } from '../lib/api/client';
   import { attentionStore } from '../lib/stores/attention';
   import { ROUTE_TITLES, parseAddress, replaceLegacyAddress, type AppRoute } from '../lib/routes';
@@ -339,11 +339,14 @@
       if (address) writeAddress(address, 'replace');
       adoptRouteFromLocation();
     }
+    // The app hears of a step of the browser before the router does (`capture`): a step that is
+    // held back or taken back never reaches the router, which would otherwise swap the page, and
+    // the form with it, before the way back has arrived.
     const onPop = (event: PopStateEvent) => {
-      passesBrowserStep(event, adoptRouteFromLocation);
+      if (!passesBrowserStep(event, adoptRouteFromLocation)) event.stopImmediatePropagation();
     };
-    window.addEventListener('popstate', onPop);
-    onDestroy(() => window.removeEventListener('popstate', onPop));
+    window.addEventListener('popstate', onPop, { capture: true });
+    onDestroy(() => window.removeEventListener('popstate', onPop, { capture: true }));
     onDestroy(
       watchSystemTheme(() => {
         if (currentThemeChoice() === 'system') applyTheme('system');
@@ -380,12 +383,10 @@
     // Never rewrite a URL that still carries a pairing code in its fragment: the code is redeemed
     // first, and only then does the app move on.
     if (window.location.hash.includes('code=')) return;
-    // While a guarded browser step stands, the browser may show the entry the question is about:
-    // the page's address stays as it was, and the step is adopted or taken back by its difference.
-    if (browserStepInFlight()) return;
     const address = addressOfState($runtimeStore);
     // The URL the popstate handler just adopted is already in the address bar; the writer leaves
-    // it, and a write always replaces the entry the view stands on.
+    // it, and a write always replaces the entry the view stands on. While a guarded browser step
+    // stands, the writer holds the address and writes it once the page's own entry is shown again.
     writeAddress(address, 'replace');
   }
 

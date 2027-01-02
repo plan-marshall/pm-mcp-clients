@@ -165,7 +165,8 @@
   /**
    * Sends the token as the body of the storing link, and forgets it: the field is drawn anew,
    * empty and masked. The next field takes the focus once the runtime answered, so between two
-   * missing tokens the focus stands in the field of the second token, never on the page.
+   * missing tokens the focus stands in the field of the second token, never on the page. Where the
+   * person moved the focus meanwhile, it stays there.
    */
   function send(): void {
     const secret = token.trim();
@@ -174,10 +175,14 @@
     typedFor = null;
     sends += 1;
     typedSinceSend = false;
+    // The act that was pressed gets its focus back when it ends, and is no place the person chose.
+    const sentFrom = document.activeElement;
     const sent = view.onLink(store.id, { [fieldOf(store)]: secret });
     void Promise.resolve(sent).then(async () => {
       await tick();
-      if (!mounted) return;
+      const active = document.activeElement;
+      const moved = active !== null && active !== document.body && active !== sentFrom;
+      if (!mounted || moved) return;
       const field = document.getElementById(fieldId);
       if (field instanceof HTMLElement) field.focus();
     });

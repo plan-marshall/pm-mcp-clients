@@ -26,6 +26,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
@@ -86,7 +87,10 @@ class SpeechRoleWalkTest {
                                                 "  there.",
                                                 "  3) [ ] A speech provider",
                                                 "  To the provider you choose, with its token.",
-                                                "Allow? [Enter]   toggle: 1-3   b) back   q) leave   ?   ›",
+                                                "Allow? [Enter]   toggle: 1-3   b) back   s) back to the settings   q) leave",
+                                                "?   › 1 2",
+                                                "Allow? [Enter]   toggle: 1-3   b) back   s) back to the settings   q) leave",
+                                                "?   ›",
                                                 "Model file   q) leave   ?   › " + MODEL_FILE,
                                                 "Roles · Allow these methods for dictation?",
                                                 "  1/2 let the browser turn dictation into text",
@@ -95,14 +99,16 @@ class SpeechRoleWalkTest {
                                                 "  Never: keeps a recording on this machine or in this browser, or uses the",
                                                 "  models that work your plans; what the chosen service keeps is that service's",
                                                 "  decision",
-                                                "r) yes, and don't ask again   n) not now   q) leave   ?   › r",
+                                                "r) yes, and don't ask again   n) not now   b) back to the settings   q) leave",
+                                                "?   › r",
                                                 "Roles · Allow these methods for dictation?",
                                                 "  2/2 look for a local speech model",
                                                 "  Looks for: the program whisper-cli of a local speech model",
                                                 "  In: the directories of the login PATH",
                                                 "  Runs: its check with the model file " + MODEL_FILE,
                                                 "  Never: uses the network or sends a recording off this machine",
-                                                "y) yes   r) yes, and don't ask again   n) not now   q) leave   ?   › y",
+                                                "y) yes   r) yes, and don't ask again   n) not now   b) back to the settings",
+                                                "q) leave   ?   › y",
                                                 "  ✓  whisper.cpp small found",
                                                 "✓ Dictation: browser, local model",
                                                 "Roles · Change the roles again",
@@ -138,7 +144,7 @@ class SpeechRoleWalkTest {
                                                 "  sie bleibt dort.",
                                                 "  3) [ ] Ein Sprach-Provider",
                                                 "  An den Provider, den du wählst, mit seinem Token.",
-                                                "Erlauben? [Enter]   umschalten: 1-3   z) zurück   v) verlassen   ?   ›",
+                                                "Erlauben? [Enter]   umschalten: 1-3   z) zurück   e) zurück zu den Einstellungen v) verlassen   ?   ›",
                                                 "Modelldatei   v) verlassen   ?   › " + MODEL_FILE,
                                                 "Rollen · Diese Methoden zum Diktieren erlauben?",
                                                 "  1/2 den Browser Diktiertes in Text umwandeln lassen",
@@ -148,21 +154,36 @@ class SpeechRoleWalkTest {
                                                 "  Niemals: eine Aufnahme auf dieser Maschine oder in diesem Browser behalten",
                                                 "  oder die Modelle nutzen, die deine Pläne bearbeiten; was der gewählte Dienst",
                                                 "  behält, ist Sache dieses Dienstes",
-                                                "m) ja, und nicht wieder fragen   n) nicht jetzt   v) verlassen   ?   › m",
+                                                "m) ja, und nicht wieder fragen   n) nicht jetzt   z) zurück zu den Einstellungen v) verlassen   ?   › m",
                                                 "Rollen · Diese Methoden zum Diktieren erlauben?",
                                                 "  2/2 nach einem lokalen Sprachmodell suchen",
                                                 "  Sucht nach: the program whisper-cli of a local speech model",
                                                 "  In: the directories of the login PATH",
                                                 "  Führt aus: its check with the model file " + MODEL_FILE,
                                                 "  Niemals: uses the network or sends a recording off this machine",
-                                                "j) ja   m) ja, und nicht wieder fragen   n) nicht jetzt   v) verlassen",
-                                                "?   › j",
+                                                "j) ja   m) ja, und nicht wieder fragen   n) nicht jetzt",
+                                                "z) zurück zu den Einstellungen   v) verlassen   ?   › j",
                                                 "  ✓  whisper.cpp small gefunden",
                                                 "✓ Diktieren: Browser, lokales Modell",
                                                 "Rollen · Die Rollen erneut ändern",
                                                 "  Diktieren · die Sprach-Rolle: Browser, lokales Modell",
                                                 "Diese Auswahl aufnehmen? [Enter]   i) passe Rollen an",
                                                 "z) zurück zu den Einstellungen   d) diktieren   v) verlassen   ?   › z"));
+    }
+
+    @ParameterizedTest(name = "typed {0}")
+    @CsvSource(delimiter = '|', value = {
+                        "v,s,q|?   › s",
+                        "v,1,,b,q|?   › b"})
+    @DisplayName("leaves the walk for the settings from the methods and from a consent, and allows nothing")
+    void leavesTheWalkForTheSettings(String typed, String left) throws Exception {
+        var outcome = StartTestSupport.runIn("en_US.UTF-8", StandardScenarios.FULLY_ONBOARDED,
+                            typed.replace(',', '\n') + "\n", "config", "roles");
+
+        assertAll(
+                            () -> assertEquals(0, outcome.code(), outcome.rendered()),
+                            () -> assertWalk(outcome.rendered(), "Roles · Dictation · the speech role", left, "Machine settings"),
+                            () -> assertFalse(outcome.rendered().contains("✓ Dictation"), outcome.rendered()));
     }
 
     @Test
@@ -175,9 +196,11 @@ class SpeechRoleWalkTest {
                             () -> assertEquals(0, outcome.code(), outcome.rendered()),
                             () -> assertWalk(outcome.rendered(),
                                                 "  1/1 let the browser turn dictation into text",
-                                                "r) yes, and don't ask again   n) not now   q) leave   ?   › y",
-                                                "y is not offered here: r, n, q, ?",
-                                                "r) yes, and don't ask again   n) not now   q) leave   ?   › r",
+                                                "r) yes, and don't ask again   n) not now   b) back to the settings   q) leave",
+                                                "?   › y",
+                                                "y is not offered here: r, n, b, q, ?",
+                                                "r) yes, and don't ask again   n) not now   b) back to the settings   q) leave",
+                                                "?   › r",
                                                 "✓ Dictation: browser"));
     }
 
@@ -190,7 +213,8 @@ class SpeechRoleWalkTest {
         assertAll(
                             () -> assertEquals(0, outcome.code(), outcome.rendered()),
                             () -> assertWalk(outcome.rendered(),
-                                                "r) yes, and don't ask again   n) not now   q) leave   ?   › n",
+                                                "r) yes, and don't ask again   n) not now   b) back to the settings   q) leave",
+                                                "?   › n",
                                                 "Dictation: no method allowed",
                                                 "  Dictation · the speech role: no method allowed"));
     }
@@ -205,7 +229,8 @@ class SpeechRoleWalkTest {
                             () -> assertEquals(0, outcome.code(), outcome.rendered()),
                             () -> assertWalk(outcome.rendered(),
                                                 "  1/2 let the browser turn dictation into text",
-                                                "r) yes, and don't ask again   n) not now   q) leave   ?   › n",
+                                                "r) yes, and don't ask again   n) not now   b) back to the settings   q) leave",
+                                                "?   › n",
                                                 "Roles · Allow these methods for dictation?",
                                                 "  2/2 look for a local speech model",
                                                 "  ✓  whisper.cpp small found",

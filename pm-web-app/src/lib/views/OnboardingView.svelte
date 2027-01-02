@@ -88,7 +88,7 @@
   $: activeStep = stepOfState(stateId);
   // The bar alone follows the automatic run's lines; what a later run reads stays the state's id.
   $: barStep = stepOfRunState(currentState);
-  $: doneSteps = completedStepNumbers($runtimeStore.completedSteps);
+  $: doneSteps = completedStepNumbers($runtimeStore.completedSteps, currentState);
 
   // The one screen of the current state; `null` draws the fallback.
   $: screen = screenFor(stateId);
@@ -209,9 +209,12 @@
   // no screen of its own (`machine-settings.adoc:65`). Only a state that arrives after the mount read
   // counts, and only on the onboarding's own route: the entry is replaced, so Back never replays the
   // navigation into a loop.
+  // While a Change is under way it may pass the settings on its way out of another aspect's run: the
+  // page then waits for the state the Change ends in.
   $: if (
     stateSettled &&
     isSettingsState &&
+    !$runtimeStore.onboardingOpening &&
     $runtimeStore.currentRoute === 'onboarding' &&
     returnedFromOnboarding !== stateId
   ) {

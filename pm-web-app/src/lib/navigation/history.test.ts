@@ -317,22 +317,64 @@ describe('the position of an entry', () => {
     expect(currentHistoryPosition()).toBe(2);
   });
 
-  it('reads no position from an entry the app did not write', () => {
-    window.history.replaceState({ from: 'outside' }, '', '/');
+  it('reads no position from an entry the app never showed, and keeps the one of the entry it shows', () => {
+    writeAddress(OVERVIEW, 'replace');
+    writeAddress(PLAN, 'push');
+    window.history.pushState({ from: 'outside' }, '', '/');
     expect(positionOfState()).toBeNull();
-    expect(currentHistoryPosition()).toBeNull();
+    expect(currentHistoryPosition()).toBe(1);
   });
 
-  it('follows a framework entry without a position and keeps the distance to the entries behind it', () => {
+  it('gives the entry a load opened on its position, also where the bar already shows its address', () => {
+    window.history.replaceState({ __sveltekit: { historyIndex: 9 } }, '', '/reports');
+    resetHistoryPosition();
+
+    expect(writeAddress({ route: 'reports' }, 'replace')).toBe(false);
+
+    expect(positionOfState()).toBe(0);
+    expect(currentHistoryPosition()).toBe(0);
+    // What the framework keeps in the entry stays, and so does the answer of a later load.
+    expect(window.history.state).toMatchObject({ __sveltekit: { historyIndex: 9 } });
+    expect(carriesAppMark()).toBe(false);
+    writeAddress({ route: 'decisions' }, 'push');
+    expect(positionOfState()).toBe(1);
+  });
+
+  it('gives the entry a load opened on its position before the first push leaves it', () => {
+    window.history.replaceState(null, '', '/reports');
+    resetHistoryPosition();
+    const replaced = vi.spyOn(window.history, 'replaceState');
+
+    writeAddress({ route: 'decisions' }, 'push');
+
+    expect(replaced).toHaveBeenCalledOnce();
+    expect(positionOfState(replaced.mock.calls[0]?.[0])).toBe(0);
+    expect(positionOfState()).toBe(1);
+    replaced.mockRestore();
+  });
+
+  it('keeps the position of an entry a reload opened when the framework dropped its state', async () => {
+    vi.resetModules();
+    window.history.replaceState({ [APP_POSITION]: 3 }, '', '/reports');
+    const loaded = await import('./history');
+    window.history.replaceState({ from: 'sveltekit' }, '', '/reports');
+
+    expect(loaded.writeAddress({ route: 'reports' }, 'replace')).toBe(false);
+
+    expect(loaded.positionOfState()).toBe(3);
+    expect(loaded.currentHistoryPosition()).toBe(3);
+  });
+
+  it('follows a framework entry and keeps the distance to the entries behind it', () => {
     writeAddress(OVERVIEW, 'replace');
     writeAddress(PLAN, 'push');
     expect(positionOfState()).toBe(1);
-    // A plain link of the framework pushes its own state without a position: no write follows,
-    // and the entry the app shows is that unnumbered one at index 2.
+    // A plain link of the framework pushes its own state without a position: the app shows it, so
+    // it takes the next one.
     window.history.pushState({ __sveltekit: { historyIndex: 9 } }, '', '/reports');
     expect(writeAddress({ route: 'reports' }, 'replace')).toBe(false);
-    expect(currentHistoryPosition()).toBeNull();
-    expect(positionOfState()).toBeNull();
+    expect(currentHistoryPosition()).toBe(2);
+    expect(positionOfState()).toBe(2);
 
     // A push after it lies two indices after the plan of position 1, so it gets position 3.
     writeAddress({ route: 'decisions' }, 'push');
@@ -352,6 +394,17 @@ describe('the position of an entry', () => {
     expect(currentHistoryPosition()).toBe(2);
   });
 
+  it('numbers an entry a step of the browser adopts that carries no position', () => {
+    writeAddress(OVERVIEW, 'replace');
+    // A fragment the browser followed by itself makes an entry of its own and fires `popstate`.
+    window.history.pushState(null, '', `${window.location.pathname}#place`);
+
+    adoptHistoryPosition(null);
+
+    expect(positionOfState()).toBe(1);
+    expect(currentHistoryPosition()).toBe(1);
+  });
+
   it('keeps the true distance after a Back to a framework entry and a new push', () => {
     writeAddress(OVERVIEW, 'replace');
     window.history.pushState({ __sveltekit: { historyIndex: 9 } }, '', '/reports');
@@ -359,13 +412,13 @@ describe('the position of an entry', () => {
     writeAddress({ route: 'decisions' }, 'push');
     expect(positionOfState()).toBe(2);
 
-    // Back adopts the framework entry (position null) that holds index 1, then a push lies at index 2.
+    // Back adopts the framework entry, which took position 1, then a push lies at 2.
     window.history.replaceState(
-      { __sveltekit: { historyIndex: 9 }, pmIndex: 1 },
+      { __sveltekit: { historyIndex: 9 }, [APP_POSITION]: 1 },
       '',
       '/reports',
     );
-    adoptHistoryPosition(null);
+    adoptHistoryPosition(1);
     writeAddress({ route: 'start' }, 'push');
 
     expect(positionOfState()).toBe(2);
@@ -436,6 +489,12 @@ describe('the position of an entry', () => {
     writeEndedPage(2);
     expect(positionOfState()).toBe(position);
     expect(window.history.state).toMatchObject({ endedPage: 2, [APP_MARK]: true });
+  });
+
+  it('gives a position with the mark when the ended-work page is the first write of the load', () => {
+    writeEndedPage(2);
+    expect(positionOfState()).toBe(0);
+    expect(currentHistoryPosition()).toBe(0);
   });
 
   it('keeps the position when the framework drops the state on a reload and it is marked again', async () => {

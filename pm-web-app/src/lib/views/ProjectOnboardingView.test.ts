@@ -110,15 +110,15 @@ describe('ProjectOnboardingView component', () => {
       expect(statements[0]).toHaveClass('sr-only');
       expect(item.querySelectorAll('.step-line__indicator[aria-hidden="true"]')).toHaveLength(1);
     }
-    expect(screen.getByTestId('project-step-1').querySelector('.step-line__status')).toHaveTextContent(
-      'done',
-    );
-    expect(screen.getByTestId('project-step-3').querySelector('.step-line__status')).toHaveTextContent(
-      'current step',
-    );
-    expect(screen.getByTestId('project-step-4').querySelector('.step-line__status')).toHaveTextContent(
-      'waiting',
-    );
+    expect(
+      screen.getByTestId('project-step-1').querySelector('.step-line__status'),
+    ).toHaveTextContent('done');
+    expect(
+      screen.getByTestId('project-step-3').querySelector('.step-line__status'),
+    ).toHaveTextContent('current step');
+    expect(
+      screen.getByTestId('project-step-4').querySelector('.step-line__status'),
+    ).toHaveTextContent('waiting');
   });
 
   it('wraps the step line from 1024 px and wider and scrolls it with a visible cue at the phone width only', () => {
@@ -426,14 +426,14 @@ describe('ProjectOnboardingView component', () => {
     } as never);
     onEvent?.('state.entered');
 
-    await waitFor(() => expect(screen.getByTestId('project-step-5')).toHaveAttribute('aria-current', 'step'));
+    await waitFor(() =>
+      expect(screen.getByTestId('project-step-5')).toHaveAttribute('aria-current', 'step'),
+    );
 
     // A stream that ends permanently rereads the run once and is not restarted for its new answer.
     vi.mocked(apiClient.getProjectExplorer).mockResolvedValue({
       ...EMPTY_EXPLORER,
-      being_added: [
-        { ...BEING_ADDED.being_added[0]!, current_step: 'Workflow', step_number: 6 },
-      ],
+      being_added: [{ ...BEING_ADDED.being_added[0]!, current_step: 'Workflow', step_number: 6 }],
     });
     vi.mocked(apiClient.getEntry).mockResolvedValue({
       state: 'setup.workflow',
@@ -442,7 +442,9 @@ describe('ProjectOnboardingView component', () => {
       links: {},
     } as never);
     onEnd?.();
-    await waitFor(() => expect(screen.getByTestId('project-step-6')).toHaveAttribute('aria-current', 'step'));
+    await waitFor(() =>
+      expect(screen.getByTestId('project-step-6')).toHaveAttribute('aria-current', 'step'),
+    );
     expect(apiClient.subscribeEntryEvents).toHaveBeenCalledTimes(1);
   });
 
@@ -798,14 +800,12 @@ describe('ProjectOnboardingView component', () => {
   });
 
   it('reads the run a changed project names, and shows nothing of the one before (WC-176)', async () => {
-    const read = vi
-      .spyOn(apiClient, 'getProjectOnboarding')
-      .mockImplementation(async (id) => ({
-        ...RUN,
-        project_id: id,
-        checkout_path: `/Users/oliver/git/${id}`,
-        step: id === 'pm-mcp-clients' ? 3 : 5,
-      }));
+    const read = vi.spyOn(apiClient, 'getProjectOnboarding').mockImplementation(async (id) => ({
+      ...RUN,
+      project_id: id,
+      checkout_path: `/Users/oliver/git/${id}`,
+      step: id === 'pm-mcp-clients' ? 3 : 5,
+    }));
 
     const { rerender } = render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
     await waitFor(() =>
@@ -920,37 +920,335 @@ describe('ProjectOnboardingView component', () => {
       await waitFor(() => expect(leavingAsks()).toBe(true));
     });
 
-    it('keeps a changed identity and its guard when another client advances the run', async () => {
-      let onEvent: ((event: string) => void) | undefined;
-      vi.mocked(apiClient.subscribeEntryEvents).mockImplementation((_id, callback) => {
-        onEvent = callback as (event: string) => void;
-        return () => {};
-      });
-      vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue(BEING_ADDED);
-      render(ProjectOnboardingView, { onboardingId: 'ent-cui' });
-      const name = await screen.findByTestId('project-identity-name');
-      await fireEvent.input(name, { target: { value: 'CUI Parent' } });
-      await waitFor(() => expect(leavingAsks()).toBe(true));
+    describe('the identity while another client moves the run (PLAN-UI3-40)', () => {
+      /**
+       * Serves the run being added at a step.
+       *
+       * @param step the step the run waits at
+       * @param facts what its entry publishes
+       */
+      function serveRunAt(step: number, facts: Record<string, unknown> = {}): void {
+        vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue({
+          ...EMPTY_EXPLORER,
+          being_added: [{ ...BEING_ADDED.being_added[0]!, step_number: step }],
+        });
+        const states = ['project.checkout', 'project.identity', 'project.enrolment'];
+        vi.mocked(apiClient.getEntry).mockResolvedValue({
+          state: states[step - 1],
+          step,
+          total_steps: 10,
+          links: {},
+          ...facts,
+        } as never);
+      }
 
-      vi.mocked(apiClient.getProjectExplorer).mockResolvedValue({
-        ...EMPTY_EXPLORER,
-        being_added: [
-          { ...BEING_ADDED.being_added[0]!, current_step: 'Enrolment', step_number: 3 },
-        ],
-      });
-      vi.mocked(apiClient.getEntry).mockResolvedValue({
-        state: 'project.enrolment',
-        step: 3,
-        total_steps: 10,
-        links: {},
-      } as never);
-      onEvent?.('state.entered');
+      /** @returns an act that announces that the run moved, as the runtime does */
+      function followedRun(): () => void {
+        let onEvent: ((event: string) => void) | undefined;
+        vi.mocked(apiClient.subscribeEntryEvents).mockImplementation((_id, callback) => {
+          onEvent = callback as (event: string) => void;
+          return () => {};
+        });
+        return () => onEvent?.('state.entered');
+      }
 
-      await waitFor(() =>
-        expect(screen.getByTestId('project-step-3')).toHaveAttribute('aria-current', 'step'),
-      );
-      // The typed identity belongs to the still-mounted guard and is not discarded silently.
-      expect(leavingAsks()).toBe(true);
+      const SET_LINK = { set: { href: '/api/v1/entries/ent-cui/links/set', method: 'POST' } };
+      const BACK_LINK = { back: { href: '/api/v1/entries/ent-cui/links/back', method: 'POST' } };
+
+      /** Waits until the page shows the run at a step. */
+      async function atStep(step: number): Promise<void> {
+        await waitFor(() =>
+          expect(screen.getByTestId(`project-step-${step}`)).toHaveAttribute(
+            'aria-current',
+            'step',
+          ),
+        );
+      }
+
+      beforeEach(() => {
+        vi.spyOn(apiClient, 'getIdentityMarkProposal').mockResolvedValue({
+          letters: 'CP',
+          colour: 'lagoon',
+        });
+      });
+
+      it('shows the run’s own name and the mark’s fields once the run reaches ② under the open page', async () => {
+        const moved = followedRun();
+        serveRunAt(1);
+        render(ProjectOnboardingView, { onboardingId: 'ent-cui' });
+        await atStep(1);
+
+        serveRunAt(2, { id: 'parent-pom', name: 'The parent POM', links: SET_LINK });
+        moved();
+
+        expect(await screen.findByTestId('project-identity-name')).toHaveValue('The parent POM');
+        expect(screen.getByTestId('project-identity-id')).toHaveValue('parent-pom');
+        expect(await screen.findByTestId('project-identity-mark')).toBeInTheDocument();
+        expect(leavingAsks()).toBe(false);
+      });
+
+      it('keeps one typed field and takes the run’s new value for the other', async () => {
+        const moved = followedRun();
+        serveRunAt(2, { id: 'cui-parent', name: 'cui-parent', links: SET_LINK });
+        render(ProjectOnboardingView, { onboardingId: 'ent-cui' });
+        await fireEvent.input(await screen.findByTestId('project-identity-name'), {
+          target: { value: 'CUI Parent' },
+        });
+
+        serveRunAt(2, { id: 'parent-pom', name: 'The parent POM', links: SET_LINK });
+        moved();
+
+        await waitFor(() =>
+          expect(screen.getByTestId('project-identity-id')).toHaveValue('parent-pom'),
+        );
+        expect(screen.getByTestId('project-identity-name')).toHaveValue('CUI Parent');
+      });
+
+      it('asks nothing where another client recorded another name and nothing was typed', async () => {
+        const moved = followedRun();
+        serveRunAt(2, { id: 'cui-parent', name: 'cui-parent', links: SET_LINK });
+        render(ProjectOnboardingView, { onboardingId: 'ent-cui' });
+        await screen.findByTestId('project-identity-name');
+
+        serveRunAt(3, { id: 'cui-parent', name: 'The parent POM', links: BACK_LINK });
+        moved();
+        await atStep(3);
+
+        expect(leavingAsks()).toBe(false);
+        expect(screen.queryByTestId('project-identity-unsent')).toBeNull();
+      });
+
+      it('shows a typed identity beside the recorded one at the later step, and drops it', async () => {
+        const moved = followedRun();
+        serveRunAt(2, { id: 'cui-parent', name: 'cui-parent', links: SET_LINK });
+        render(ProjectOnboardingView, { onboardingId: 'ent-cui' });
+        await fireEvent.input(await screen.findByTestId('project-identity-name'), {
+          target: { value: 'CUI Parent' },
+        });
+        await waitFor(() => expect(leavingAsks()).toBe(true));
+
+        serveRunAt(3, { id: 'cui-parent', name: 'The parent POM', links: BACK_LINK });
+        moved();
+        await atStep(3);
+
+        const unsent = screen.getByTestId('project-identity-unsent');
+        expect(unsent).toHaveTextContent('Recorded: The parent POM');
+        expect(unsent).toHaveTextContent('Yours: CUI Parent');
+        expect(within(unsent).getAllByTestId('project-identity-unsent-row')).toHaveLength(1);
+        expect(leavingAsks()).toBe(true);
+
+        await fireEvent.click(screen.getByTestId('project-identity-unsent-drop'));
+
+        await waitFor(() => expect(leavingAsks()).toBe(false));
+        expect(screen.queryByTestId('project-identity-unsent')).toBeNull();
+      });
+
+      /** Types another name at ② of the followed run. */
+      async function typeName(): Promise<void> {
+        serveRunAt(2, { id: 'cui-parent', name: 'cui-parent', links: SET_LINK });
+        render(ProjectOnboardingView, { onboardingId: 'ent-cui' });
+        await fireEvent.input(await screen.findByTestId('project-identity-name'), {
+          target: { value: 'CUI Parent' },
+        });
+        await waitFor(() => expect(leavingAsks()).toBe(true));
+      }
+
+      it('keeps a typed identity when the run ended under the page: it is shown there, and dropped', async () => {
+        const moved = followedRun();
+        await typeName();
+
+        vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue(EMPTY_EXPLORER);
+        moved();
+
+        const gone = await screen.findByTestId('project-onboarding-gone');
+        const unsent = within(gone).getByTestId('project-identity-unsent');
+        expect(unsent).toHaveTextContent('Yours: CUI Parent');
+        expect(unsent).not.toHaveTextContent('Recorded');
+        expect(unsent).not.toHaveTextContent('Another client');
+        expect(within(unsent).queryByTestId('project-identity-unsent-take')).toBeNull();
+        expect(leavingAsks()).toBe(true);
+
+        await fireEvent.click(within(unsent).getByTestId('project-identity-unsent-drop'));
+
+        await waitFor(() => expect(leavingAsks()).toBe(false));
+        expect(screen.queryByTestId('project-identity-unsent')).toBeNull();
+      });
+
+      it('keeps a typed identity when the run was enrolled under the page, beside the recorded one', async () => {
+        const moved = followedRun();
+        await typeName();
+
+        vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue({
+          ...EMPTY_EXPLORER,
+          all_projects: [{ project_id: 'ent-cui' }],
+        } as never);
+        vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue({
+          ...RUN,
+          project_id: 'ent-cui',
+          // The enrolled run carries an id of its own; the checkout says that it is the same one.
+          onboarding_id: 'onb-ent-cui',
+          checkout_path: BEING_ADDED.being_added[0]!.checkout_path,
+          name: 'The parent POM',
+          step: 4,
+          state: 'project.team',
+          links: {},
+        });
+        moved();
+        await atStep(4);
+
+        const unsent = screen.getByTestId('project-identity-unsent');
+        expect(unsent).toHaveTextContent('Recorded: The parent POM');
+        expect(unsent).toHaveTextContent('Yours: CUI Parent');
+        expect(within(unsent).queryByTestId('project-identity-unsent-take')).toBeNull();
+        expect(leavingAsks()).toBe(true);
+      });
+
+      it('does not call an identity overtaken while this page itself records it', async () => {
+        const moved = followedRun();
+        await typeName();
+        const answer = Promise.withResolvers<unknown>();
+        vi.spyOn(apiClient, 'actByHref').mockReturnValue(answer.promise as never);
+        await fireEvent.click(screen.getByTestId('project-identity-save'));
+        await waitFor(() => expect(apiClient.actByHref).toHaveBeenCalled());
+
+        serveRunAt(3, { id: 'cui-parent', name: 'The parent POM', links: BACK_LINK });
+        moved();
+        await atStep(3);
+        expect(screen.queryByTestId('project-identity-unsent')).toBeNull();
+
+        answer.reject(new ClientError('timeout'));
+
+        expect(await screen.findByTestId('project-identity-unsent')).toHaveTextContent(
+          'Yours: CUI Parent',
+        );
+      });
+
+      it('shows the ready card although the explorer lost the run before the act answered', async () => {
+        const moved = followedRun();
+        await typeName();
+        const answer = Promise.withResolvers<unknown>();
+        vi.spyOn(apiClient, 'actByHref').mockReturnValue(answer.promise as never);
+        await fireEvent.click(screen.getByTestId('project-identity-save'));
+        await waitFor(() => expect(apiClient.actByHref).toHaveBeenCalled());
+        vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue(EMPTY_EXPLORER);
+        moved();
+        await screen.findByTestId('project-onboarding-gone');
+
+        answer.resolve({
+          state: 'project.completed',
+          step: 10,
+          project_id: 'cui-parent',
+          links: {},
+        });
+
+        expect(await screen.findByTestId('project-onboarding-complete')).toBeInTheDocument();
+        expect(screen.queryByTestId('project-onboarding-gone')).toBeNull();
+        expect(leavingAsks()).toBe(false);
+      });
+
+      it('goes back to ② with the typed name and mark, which are sent from there', async () => {
+        const moved = followedRun();
+        serveRunAt(2, { id: 'cui-parent', name: 'cui-parent', links: SET_LINK });
+        const act = vi.spyOn(apiClient, 'actByHref').mockImplementation(async () => {
+          serveRunAt(2, { id: 'cui-parent', name: 'The parent POM', links: SET_LINK });
+          return {} as never;
+        });
+        render(ProjectOnboardingView, { onboardingId: 'ent-cui' });
+        await fireEvent.input(await screen.findByTestId('project-identity-name'), {
+          target: { value: 'CUI Parent' },
+        });
+        await fireEvent.click(await screen.findByRole('radio', { name: 'Plum' }));
+        serveRunAt(3, { id: 'cui-parent', name: 'The parent POM', links: BACK_LINK });
+        moved();
+        await atStep(3);
+        expect(screen.getByTestId('project-identity-unsent')).toHaveTextContent('Yours: CP · Plum');
+
+        await fireEvent.click(screen.getByTestId('project-identity-unsent-take'));
+
+        expect(await screen.findByTestId('project-identity-name')).toHaveValue('CUI Parent');
+        expect(act).toHaveBeenCalledWith('/api/v1/entries/ent-cui/links/back');
+        expect(await screen.findByRole('radio', { name: 'Plum' })).toBeChecked();
+        await fireEvent.click(screen.getByTestId('project-identity-save'));
+        await waitFor(() =>
+          expect(act).toHaveBeenLastCalledWith('/api/v1/entries/ent-cui/links/set', {
+            id: 'cui-parent',
+            name: 'CUI Parent',
+            pilot: false,
+            mark: { letters: 'CP', colour: 'plum' },
+          }),
+        );
+      });
+    });
+
+    describe('a read of an enrolled run that failed', () => {
+      const AT_IDENTITY = {
+        ...RUN,
+        step: 2,
+        state: 'project.identity',
+        name: 'first',
+        links: { set: { href: '/api/v1/projects/pm-mcp-clients/onboarding/step' } },
+      } as ProjectOnboardingState;
+
+      it('keeps the typed identity: leaving asks over the error, and the next read shows it', async () => {
+        const waiting = { ...RUN, build_environment: null, name: 'recorded' };
+        vi.spyOn(apiClient, 'getProjectOnboarding')
+          .mockResolvedValueOnce(AT_IDENTITY)
+          .mockRejectedValueOnce(new ClientError('timeout'))
+          .mockResolvedValue(waiting);
+        vi.spyOn(apiClient, 'stepProjectOnboarding').mockResolvedValue(waiting);
+        render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
+        await fireEvent.input(await screen.findByTestId('project-identity-name'), {
+          target: { value: 'Mine' },
+        });
+        // The answer to a question brings the run where another client has moved it.
+        await fireEvent.click(screen.getByTestId('project-chat-open'));
+        const question = screen.getByRole('textbox', { name: 'Your question' });
+        await fireEvent.input(question, { target: { value: 'Why?' } });
+        await fireEvent.submit(question.closest('form')!);
+        await screen.findByTestId('project-identity-unsent');
+
+        await fireEvent.click(screen.getByTestId('project-needs-terminal-check'));
+        const failed = await screen.findByTestId('project-onboarding-error');
+        expect(leavingAsks()).toBe(true);
+        await fireEvent.click(within(failed).getByRole('button'));
+
+        expect(await screen.findByTestId('project-identity-unsent')).toHaveTextContent(
+          'Yours: Mine',
+        );
+      });
+
+      it('reads the mark again with the run, where its answer came while there was none', async () => {
+        const held = { mark: { letters: 'CL', colour: 'indigo' } } as never;
+        const late = Promise.withResolvers<never>();
+        vi.spyOn(apiClient, 'getIdentityMarkProposal').mockResolvedValue({
+          letters: 'CL',
+          colour: 'lagoon',
+        });
+        vi.spyOn(apiClient, 'getProjectDetail')
+          .mockResolvedValueOnce(held)
+          .mockReturnValueOnce(late.promise)
+          .mockResolvedValue(held);
+        vi.spyOn(apiClient, 'getProjectOnboarding')
+          .mockResolvedValueOnce(AT_IDENTITY)
+          .mockRejectedValueOnce(new ClientError('timeout'))
+          .mockResolvedValue(AT_IDENTITY);
+        vi.spyOn(apiClient, 'stepProjectOnboarding').mockResolvedValue({
+          conflict: true,
+          current_value: 'theirs',
+          wanted_value: 'mine',
+        });
+        render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
+        await screen.findByTestId('project-identity-mark');
+        await fireEvent.click(screen.getByTestId('project-identity-save'));
+        await fireEvent.click(await screen.findByTestId('project-conflict-keep'));
+        const failed = await screen.findByTestId('project-onboarding-error');
+        late.resolve(held);
+        await tick();
+
+        await fireEvent.click(within(failed).getByRole('button'));
+
+        expect(await screen.findByTestId('project-identity-mark')).toBeInTheDocument();
+      });
     });
 
     it('asks before a typed question is lost', async () => {
@@ -1088,6 +1386,27 @@ describe('ProjectOnboardingView component', () => {
       expect(await secondRunOnScreen()).toBeInTheDocument();
       // The act of the run before does not hold the acts of this one.
       expect(screen.getByTestId('project-identity-save')).not.toHaveAttribute('aria-busy');
+    });
+
+    it('records the identity of this run while the one before is still being recorded', async () => {
+      serveTwoRuns();
+      const act = vi
+        .spyOn(apiClient, 'actByHref')
+        .mockReturnValue(Promise.withResolvers<never>().promise);
+      const { rerender } = render(ProjectOnboardingView, { onboardingId: 'ent-cui' });
+      await fireEvent.click(await screen.findByTestId('project-identity-save'));
+      await waitFor(() => expect(act).toHaveBeenCalledOnce());
+      await rerender({ onboardingId: 'ent-two' });
+      await secondRunOnScreen();
+
+      await fireEvent.click(screen.getByTestId('project-identity-save'));
+
+      await waitFor(() =>
+        expect(act).toHaveBeenLastCalledWith(
+          '/api/v1/entries/ent-two/links/set',
+          expect.objectContaining({ pilot: false }),
+        ),
+      );
     });
 
     it('does not say the failure of the run before on the run it shows now', async () => {
@@ -1257,14 +1576,18 @@ describe('ProjectOnboardingView component', () => {
       links: { back: { href } },
     });
     let answerStep: ((run: ProjectOnboardingState) => void) | undefined;
-    const stepSpy = vi.spyOn(apiClient, 'stepProjectOnboarding').mockImplementation(
-      (_id, step) =>
-        step === 'back'
-          ? new Promise<ProjectOnboardingState>((resolve) => {
-              answerStep = resolve;
-            })
-          : // The question is answered at once, with the run as it was before the step.
-            Promise.resolve({ ...RUN, step: 4, state: 'project.operator', links: { back: { href } } }),
+    const stepSpy = vi.spyOn(apiClient, 'stepProjectOnboarding').mockImplementation((_id, step) =>
+      step === 'back'
+        ? new Promise<ProjectOnboardingState>((resolve) => {
+            answerStep = resolve;
+          })
+        : // The question is answered at once, with the run as it was before the step.
+          Promise.resolve({
+            ...RUN,
+            step: 4,
+            state: 'project.operator',
+            links: { back: { href } },
+          }),
     );
     render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
     await fireEvent.click(await screen.findByTestId('project-step-link-back'));
@@ -1285,7 +1608,9 @@ describe('ProjectOnboardingView component', () => {
     expect(field).toHaveValue('Why?');
     // Once the step has answered, the question can be sent.
     await fireEvent.submit(field.closest('form')!);
-    await waitFor(() => expect(stepSpy).toHaveBeenCalledWith('pm-mcp-clients', 'chat', { text: 'Why?' }));
+    await waitFor(() =>
+      expect(stepSpy).toHaveBeenCalledWith('pm-mcp-clients', 'chat', { text: 'Why?' }),
+    );
   });
 
   describe('a leave the setup makes itself asks nothing (components-fields.adoc, Submitting)', () => {
@@ -1316,14 +1641,17 @@ describe('ProjectOnboardingView component', () => {
       ['open_running_work', 'project'],
       ['add_plan', 'start'],
       ['add_epic', 'start'],
-    ])('leaves the ready card by %s without a question about unsaved changes', async (act, route) => {
-      const card = await readyWithAnUnsentQuestion();
+    ])(
+      'leaves the ready card by %s without a question about unsaved changes',
+      async (act, route) => {
+        const card = await readyWithAnUnsentQuestion();
 
-      await fireEvent.click(within(card).getByTestId(`action-${act}`));
+        await fireEvent.click(within(card).getByTestId(`action-${act}`));
 
-      await waitFor(() => expect(get(runtimeStore).currentRoute).toBe(route));
-      expect(screen.queryByTestId('unsaved-changes-dialog')).not.toBeInTheDocument();
-    });
+        await waitFor(() => expect(get(runtimeStore).currentRoute).toBe(route));
+        expect(screen.queryByTestId('unsaved-changes-dialog')).not.toBeInTheDocument();
+      },
+    );
 
     it('holds nothing unsent on the ready card, so the project’s name leads away without that question', async () => {
       const card = await readyWithAnUnsentQuestion();
@@ -1892,7 +2220,9 @@ describe('ProjectOnboardingView component', () => {
   it('offers no Continue at a step of a run being added: it would only read the run again', async () => {
     vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue({
       ...EMPTY_EXPLORER,
-      being_added: [{ ...BEING_ADDED.being_added[0], current_step: 'Own settings', step_number: 4 }],
+      being_added: [
+        { ...BEING_ADDED.being_added[0], current_step: 'Own settings', step_number: 4 },
+      ],
     });
     vi.spyOn(apiClient, 'getEntry').mockResolvedValue({
       state: 'project.operator',
@@ -2195,7 +2525,10 @@ describe('ProjectOnboardingView component', () => {
   it('calls the enrolment of a project "eintragen" in German, never "registrieren"', () => {
     // The pack of the projects and their setup; the terminal's own packs are not read here.
     const german = loadPropertiesFile(
-      path.resolve(__dirname, '../../../../pm-api/src/main/resources/messages/projects.de.properties'),
+      path.resolve(
+        __dirname,
+        '../../../../pm-api/src/main/resources/messages/projects.de.properties',
+      ),
     );
 
     for (const [key, text] of Object.entries(german)) {
@@ -2995,6 +3328,53 @@ describe('ProjectOnboardingView component', () => {
           pilot: false,
         }),
       );
+    });
+
+    it('lets a late answer of an earlier read replace neither the newer mark nor what was typed over it', async () => {
+      vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue({
+        ...RUN,
+        step: 2,
+        state: 'project.identity',
+        summary: 'Identity',
+        links: { set: { href: '/api/v1/projects/pm-mcp-clients/onboarding/step' } },
+      });
+      const detailWith = (letters: string) =>
+        ({
+          project_id: 'pm-mcp-clients',
+          display_name: 'pm-mcp-clients',
+          epics: [],
+          mark: { letters, colour: 'indigo' },
+        }) as never;
+      const answers: ((detail: never) => void)[] = [];
+      const detail = vi.spyOn(apiClient, 'getProjectDetail').mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            answers.push(resolve as (detail: never) => void);
+          }),
+      );
+      vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue(EXPLORER_WITH_MARKS);
+      vi.spyOn(apiClient, 'getIdentityMarkProposal').mockResolvedValue({
+        letters: 'CL',
+        colour: 'lagoon',
+      });
+      // The page leaves the project and comes back, so the mark is read again.
+      const view = render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
+      await waitFor(() => expect(detail).toHaveBeenCalledWith('pm-mcp-clients'));
+      const early = [...answers];
+      await view.rerender({ projectId: 'pm-mcp-core' });
+      await waitFor(() => expect(detail).toHaveBeenCalledWith('pm-mcp-core'));
+      detail.mockClear();
+      await view.rerender({ projectId: 'pm-mcp-clients' });
+      await waitFor(() => expect(detail).toHaveBeenCalledWith('pm-mcp-clients'));
+      answers.at(-1)?.(detailWith('NE'));
+      await waitFor(() => expect(lettersField()).toHaveValue('NE'));
+      await fireEvent.input(lettersField(), { target: { value: 'my' } });
+
+      for (const answer of early) answer(detailWith('OL'));
+      await new Promise<void>((resolve) => queueMicrotask(resolve));
+      await tick();
+
+      expect(lettersField()).toHaveValue('MY');
     });
 
     it('sends no identity to another project the view was given while its save waited for the proposal', async () => {

@@ -31,6 +31,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.mock.runtime.MockRuntimeEngine;
 import de.planmarshall.mock.scenario.ScenarioLoader;
+import de.planmarshall.mock.scenario.StateDefinition;
 
 /**
  * The states of the machine's setup the mock serves, held against the engine's state catalogue: a
@@ -144,7 +145,8 @@ class SetupStatesCatalogueTest {
         var states = ScenarioLoader.load(name).states();
         var laterWrong = new TreeSet<String>();
         for (var entry : states.entrySet()) {
-            if (!entry.getKey().contains("@later")) {
+            var speechWalk = isWaitOfTheSpeechRole(entry);
+            if (!entry.getKey().contains("@later") && !speechWalk) {
                 continue;
             }
             var representation = JsonTree.asObject(entry.getValue().representation());
@@ -184,7 +186,8 @@ class SetupStatesCatalogueTest {
             if (params == null || !"text[1..2000]".equals(JsonTree.string(params, "reason"))) {
                 laterWrong.add(entry.getKey() + ": step_out reason grammar");
             }
-            var declaresBack = "store.confirm-move".equals(MockRuntimeEngine.servedStateId(entry.getKey()));
+            var declaresBack = "store.confirm-move".equals(MockRuntimeEngine.servedStateId(entry.getKey()))
+                    || "roles.speech".equals(entry.getKey());
             if (ids.contains("back") != declaresBack || ids.contains("settings")) {
                 laterWrong.add(entry.getKey() + ": serves an invented way out beside step_out");
             }
@@ -198,6 +201,9 @@ class SetupStatesCatalogueTest {
     void shouldOfferNoStepOutOnAFirstRunState(String name) {
         var firstRunWithStepOut = ScenarioLoader.load(name).states().entrySet().stream()
                 .filter(entry -> !entry.getKey().contains("@later"))
+                // One definition for both runs: that the first run is not served the link is held
+                // against the running mock in LaterRunRecordsScenarioTest.
+                .filter(entry -> !isWaitOfTheSpeechRole(entry))
                 .filter(entry -> {
                     var representation = JsonTree.asObject(entry.getValue().representation());
                     var links = JsonTree.asArray(representation == null ? null : representation.get("links"));
@@ -246,5 +252,18 @@ class SetupStatesCatalogueTest {
     private static boolean isOfTheSetup(String key) {
         var dot = key.indexOf('.');
         return !OTHER_FRAMES.contains(dot < 0 ? key : key.substring(0, dot));
+    }
+
+    /**
+     * @param entry a state of a scenario
+     * @return whether it is a wait of the speech role, which one definition serves in the first run and
+     *         in a later one: read from the scenario, so that a wait added there is held too
+     *         ({@code SpeechWalkStatesTest} holds that these are the states of the registry's walk)
+     */
+    private static boolean isWaitOfTheSpeechRole(Map.Entry<String, StateDefinition> entry) {
+        var representation = JsonTree.asObject(entry.getValue().representation());
+        var state = representation == null ? null : JsonTree.object(representation, "state");
+        return entry.getKey().startsWith("roles.speech") && state != null
+                && "operator_wait".equals(JsonTree.string(state, "kind"));
     }
 }

@@ -38,7 +38,10 @@ final class RoleAnswers {
     private static final String DECISION = "decision";
     private static final String ACCEPT = "accept";
     private static final String ORIGIN = "origin";
-    private static final List<String> ASSIGNMENT = List.of("harness_id", "model_id", "effort");
+    private static final String HARNESS = "harness_id";
+    private static final String MODEL = "model_id";
+    private static final String EFFORT = "effort";
+    private static final List<String> ASSIGNMENT = List.of(HARNESS, MODEL, EFFORT);
 
     private static final Set<String> EFFORTS = Set.of("low", "medium", "high");
 
@@ -48,13 +51,13 @@ final class RoleAnswers {
     /** Every role an answered overview listed: a later one may list fewer. */
     private final Map<String, Map<String, Object>> known = new LinkedHashMap<>();
     /** The roles that were answered in the run, also those put back since. */
-    private final Set<String> answeredRoles = new HashSet<>();
+    private final Set<String> everAnswered = new HashSet<>();
 
     /** Forgets every answer. */
     synchronized void reset() {
         forget();
         known.clear();
-        answeredRoles.clear();
+        everAnswered.clear();
     }
 
     /** An assignment as an option of the verb names it: {@code role=harness:model[:effort]}; a model may hold a colon. */
@@ -67,7 +70,25 @@ final class RoleAnswers {
         var colon = parts[1].lastIndexOf(':');
         var effort = EFFORTS.contains(parts[1].substring(colon + 1)) ? parts[1].substring(colon + 1) : "";
         var model = effort.isEmpty() ? parts[1] : parts[1].substring(0, colon);
-        assignments.put(named[0], Map.of("harness_id", parts[0], "model_id", model, "effort", effort));
+        assign(named[0], effort.isEmpty() ? Map.of(HARNESS, parts[0], MODEL, model)
+                : Map.of(HARNESS, parts[0], MODEL, model, EFFORT, effort));
+    }
+
+    /**
+     * Keeps an assignment. One that says nothing of the effort keeps the effort the role has on the same
+     * model; an empty effort is an answer, the model without an effort setting.
+     */
+    private void assign(String role, Map<String, Object> row) {
+        var assigned = new LinkedHashMap<>(row);
+        var listed = known.get(role);
+        if (listed != null && row.get(EFFORT) == null) {
+            var before = answered(listed);
+            if (Objects.equals(before.get(HARNESS), row.get(HARNESS))
+                    && Objects.equals(before.get(MODEL), row.get(MODEL))) {
+                assigned.put(EFFORT, Objects.requireNonNullElse(before.get(EFFORT), ""));
+            }
+        }
+        assignments.put(role, assigned);
     }
 
     private void forget() {
@@ -143,14 +164,14 @@ final class RoleAnswers {
         for (var row : rows(body, ROLES)) {
             var role = JsonTree.string(row, ROLE);
             if (role != null) {
-                assignments.put(role, row);
+                assign(role, row);
             }
         }
         for (var part : String.valueOf(body.getOrDefault("set", "")).split(",")) {
             keepTyped(part.strip());
         }
-        answeredRoles.addAll(decisions.keySet());
-        answeredRoles.addAll(assignments.keySet());
+        everAnswered.addAll(decisions.keySet());
+        everAnswered.addAll(assignments.keySet());
     }
 
     /**
@@ -162,22 +183,30 @@ final class RoleAnswers {
     synchronized void represent(@Nullable String stateId, Map<Object, Object> representation) {
         var facts = JsonTree.asObject(representation.get(OperatorStateResource.FIELD_FACTS));
         if (stateId == null || !stateId.startsWith(STATE) || facts == null
-                || answeredRoles.isEmpty()) {
+                || everAnswered.isEmpty()) {
             return;
         }
+        var served = new LinkedHashMap<String, Object>(facts);
+        served.put(ROLES, answeredRoles(facts));
+        representation.put(OperatorStateResource.FIELD_FACTS, served);
+    }
+
+    /**
+     * @param facts the facts of the overview, or {@code null}
+     * @return its roles as they were answered, and those answered before that it leaves out
+     */
+    synchronized List<Map<String, Object>> answeredRoles(@Nullable Map<String, Object> facts) {
         var answered = new ArrayList<Map<String, Object>>();
         for (var row : rows(facts, ROLES)) {
             answered.add(answered(row));
         }
         var listed = rows(facts, ROLES).stream().map(row -> JsonTree.string(row, ROLE)).toList();
         known.forEach((role, row) -> {
-            if (!listed.contains(role) && answeredRoles.contains(role)) {
+            if (!listed.contains(role) && everAnswered.contains(role)) {
                 answered.add(answered(row));
             }
         });
-        var served = new LinkedHashMap<String, Object>(facts);
-        served.put(ROLES, answered);
-        representation.put(OperatorStateResource.FIELD_FACTS, served);
+        return answered;
     }
 
     private static Map<String, Object> decided(Map<String, Object> served, boolean accepted) {
