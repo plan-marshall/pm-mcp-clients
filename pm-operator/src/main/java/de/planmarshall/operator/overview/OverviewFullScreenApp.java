@@ -100,6 +100,8 @@ import de.planmarshall.operator.planview.ActivityPages;
 import de.planmarshall.operator.planview.ChangesLevel;
 import de.planmarshall.operator.planview.PlanChangeSizes;
 import de.planmarshall.operator.planview.PlanCompletionLevel;
+import de.planmarshall.operator.planview.PlanFacts;
+import de.planmarshall.operator.planview.PlanFactsReader;
 import de.planmarshall.operator.planview.PlanViewLevel;
 import de.planmarshall.operator.planview.PlanViewLevel.EndedInfo;
 import de.planmarshall.operator.planview.WorkerActivityLevel;
@@ -112,6 +114,7 @@ import de.planmarshall.operator.system.SystemView;
 import de.planmarshall.operator.tui.FullScreenAvailability;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
+import de.planmarshall.operator.tui.TuiHead;
 import de.planmarshall.operator.tui.TuiKeyAction;
 import de.planmarshall.operator.tui.TuiKeyRegistry;
 import de.planmarshall.operator.tui.TuiLayout;
@@ -537,7 +540,8 @@ public final class OverviewFullScreenApp {
         var selected = stack.selected();
         var omitted = EnumSet.noneOf(TuiKeyAction.class);
         omitted.addAll(withoutRow(TuiLevel.Kind.PLAN_ACTIVITY));
-        if (selected == null || !WorkerActivityLevel.isEntryRowId(selected.id())) {
+        var activity = currentActivity.get();
+        if (selected == null || activity == null || !activity.opens(selected.id(), locale, viewColumns())) {
             omitted.add(TuiKeyAction.OPEN);
         }
         return TuiKeyRegistry.footer(TuiLevel.Kind.PLAN_ACTIVITY, locale, 0, omitted);
@@ -645,6 +649,13 @@ public final class OverviewFullScreenApp {
         }
         if (targetProject != null && !targetProject.isBlank()) {
             openEnded(runtime, targetProject);
+        } else if (cachedProjects.get() != null) {
+            // The operator asked for ended work: the answer is about that, not about what runs (CR2-051).
+            // Where the projects could not be read, the root says so.
+            var none = EndedWorkLevel.ofNoProject();
+            endedLevels.put(none.projectId(), none);
+            currentEndedLevel.set(none);
+            stack.push(none.level(locale), none.rows(locale, clock, false, ascii), null);
         }
     }
 
@@ -689,16 +700,24 @@ public final class OverviewFullScreenApp {
                 if (failed != null) {
                     keepUnreadNeeds(first, items);
                 }
-                cachedNeedsOperator.set(new NeedsOperatorPage(1, 1, false, false, first.total(), items));
+                // The list can change between two pages, so only one page that holds all of it is known to be whole.
+                cachedNeedsOperator.set(new NeedsOperatorPage(1, 1, false, first.hasOlder(), first.total(), items));
                 refuseNeeds(failed);
                 return;
             }
-            refuseNeeds(LoadRefusal.of(locale, response, NEEDS_LEVEL));
+            keepNeeds(LoadRefusal.of(locale, response, NEEDS_LEVEL));
         } catch (UnreadableAnswerException | IllegalArgumentException _) {
-            refuseNeeds(LoadRefusal.unreadable(locale, NEEDS_LEVEL));
+            keepNeeds(LoadRefusal.unreadable(locale, NEEDS_LEVEL));
         } catch (IOException _) {
-            refuseNeeds(LoadRefusal.unreachable(locale, NEEDS_LEVEL));
+            keepNeeds(LoadRefusal.unreachable(locale, NEEDS_LEVEL));
         }
+    }
+
+    /** The list the view showed stays, and no longer says that it is the whole one. */
+    private void keepNeeds(LoadRefusal refusal) {
+        cachedNeedsOperator.updateAndGet(shown -> shown == null ? null
+                            : new NeedsOperatorPage(1, 1, false, true, shown.total(), shown.items()));
+        refuseNeeds(refusal);
     }
 
     /**
@@ -1102,8 +1121,9 @@ public final class OverviewFullScreenApp {
                 return LoadRefusal.of(locale, response, PLAN_LEVEL);
             }
             var tree = parsed(response, ProcessTree::fromJson);
-            var view = new PlanViewLevel(tree, ended, ascii, waitsForOf(planId),
-                                holdTextOf(runtime, planId, tree));
+            // Not every level reads the needs again, so what was read with the overview can be old.
+            fetchNeedsOperator(runtime);
+            var view = new PlanViewLevel(tree, ended, planFacts(runtime::send, runtime, tree), clock, ascii);
             currentPlanView.set(view);
             planViews.put(planId, view);
             var level = TuiLevel.of(TuiLevel.Kind.PLAN, planId,
@@ -1117,31 +1137,16 @@ public final class OverviewFullScreenApp {
         }
     }
 
-    private @Nullable String waitsForOf(String planId) {
-        var page = cachedNeedsOperator.get();
-        if (page == null) {
-            return null;
-        }
-        for (var item : page.items()) {
-            if (item.plan() != null && planId.equals(item.plan().id())) {
-                var kind = OverviewFormatting.formatNeedsItemKind(item.kind(), locale);
-                var subject = OverviewFormatting.formatNeedsItemSubject(item, locale);
-                return subject.isBlank() ? kind : kind + Glyphs.SEP + subject;
+    /** What is known of a plan beside its process; what needs the operator was read before it. */
+    private PlanFacts planFacts(PlanFactsReader.Runtime asking, RuntimeClient runtime, ProcessTree tree) {
+        return PlanFactsReader.read(asking, planId -> {
+            try {
+                return actionsClient().hold(runtime, PLAN_LEVEL, planId);
+            } catch (IOException failure) {
+                countUnanswered(failure);
+                throw failure;
             }
-        }
-        return null;
-    }
-
-    private @Nullable String holdTextOf(RuntimeClient runtime, String planId, ProcessTree tree) {
-        if (!"held".equalsIgnoreCase(tree.phaseState())) {
-            return null;
-        }
-        try {
-            return OverviewFormatting.holdText(locale, actionsClient().hold(runtime, PLAN_LEVEL, planId));
-        } catch (IOException failure) {
-            countUnanswered(failure);
-            return null;
-        }
+        }, tree, cachedNeedsOperator.get(), locale, clock.instant());
     }
 
     void saveState() {
@@ -1281,6 +1286,8 @@ public final class OverviewFullScreenApp {
             stack.refresh(overviewModel.bandRows(lvl.id(), locale, clock));
         } else if (kind == TuiLevel.Kind.PLAN_ACTIVITY) {
             refreshActivityRows();
+        } else if (kind == TuiLevel.Kind.PLAN_CHANGES && currentChanges.get() != null) {
+            stack.refresh(currentChanges.get().rows(locale, viewColumns()));
         }
         var countsModel = overviewModel;
         if (countsModel == null) {
@@ -1306,8 +1313,19 @@ public final class OverviewFullScreenApp {
                             counts[1],
                             counts[2],
                             statusMessage,
-                            false
-        );
+                            false,
+                            levelHead(kind));
+    }
+
+    /** The lines that stand above the rows of a level: a plan's head above its route, a change's figures. */
+    private @Nullable TuiHead levelHead(TuiLevel.Kind kind) {
+        var plan = currentPlanView.get();
+        if (kind == TuiLevel.Kind.PLAN && plan != null) {
+            return plan.head(locale, viewColumns());
+        }
+        var changes = currentChanges.get();
+        var line = kind == TuiLevel.Kind.PLAN_CHANGES && changes != null ? changes.headLine(locale) : null;
+        return line == null ? null : new TuiHead(List.of(new TuiHead.Line(line)));
     }
 
     private void refreshActivityRows() {
@@ -1610,29 +1628,35 @@ public final class OverviewFullScreenApp {
 
     private void openPlanLevelActions(String selectedId) throws IOException {
         var view = currentPlanView.get();
-        if (view == null) {
-            return;
+        if (view != null) {
+            openActionsOfPlan(view.planId(), selectedId);
         }
-        if (view.isEnded()) {
+    }
+
+    /** An ended plan offers the acts of an ended one on every level of its view (CR2-109). */
+    private void openActionsOfPlan(String planId, String selectedId) throws IOException {
+        // The plan below this level, not the one opened last: that can be another one by now.
+        var view = planViews.get(planId);
+        if (view != null && view.isEnded()) {
             menuKind = "plan";
             menuDecision = null;
-            actionsMenu = ActionMenus.ended(locale, view.planId(), view.planId(), selectedId);
+            actionsMenu = ActionMenus.ended(locale, planId, view.planTitle(), selectedId);
             return;
         }
-        openPlanActions(view.planId(), selectedId);
+        openPlanActions(planId, selectedId);
     }
 
     private void openActivityRowActions(String selectedId) throws IOException {
         var activity = currentActivity.get();
         if (activity != null) {
-            openPlanActions(activity.planId(), selectedId);
+            openActionsOfPlan(activity.planId(), selectedId);
         }
     }
 
     private void openChangesRowActions(String selectedId) throws IOException {
         var changes = currentChanges.get();
         if (changes != null) {
-            openPlanActions(changes.planId(), selectedId);
+            openActionsOfPlan(changes.planId(), selectedId);
         }
     }
 
@@ -1643,7 +1667,8 @@ public final class OverviewFullScreenApp {
         }
         menuKind = "plan";
         menuDecision = null;
-        actionsMenu = ActionMenus.ended(locale, completion.planId(), completion.planId(),
+        var plan = planViews.get(completion.planId());
+        actionsMenu = ActionMenus.ended(locale, completion.planId(), plan != null ? plan.planTitle() : completion.planId(),
                             selectedId);
     }
 
@@ -1657,7 +1682,7 @@ public final class OverviewFullScreenApp {
             menuHold = null;
             menuDecision = null;
             menuEpic = null;
-            actionsMenu = ActionMenus.ended(locale, view.epicId(), view.epicId(), selectedId);
+            actionsMenu = ActionMenus.ended(locale, view.epicId(), view.displayName(), selectedId);
             return;
         }
         var planId = view.planIdOf(selectedId);
@@ -1798,7 +1823,8 @@ public final class OverviewFullScreenApp {
                                 .map(completion -> completion.report().from().projectId()).orElse(null);
             case PROJECT_BY_PLAN, PROJECT_BY_EPIC -> Optional.ofNullable(projectDetails.get(id))
                                 .map(ProjectDetailResponse::projectId).orElse(null);
-            case ENDED -> Optional.ofNullable(endedLevels.get(id)).map(EndedWorkLevel::projectId).orElse(null);
+            case ENDED -> Optional.ofNullable(endedLevels.get(id)).map(EndedWorkLevel::projectId)
+                                .filter(project -> !project.isEmpty()).orElse(null);
             default -> null;
         };
     }
@@ -2304,7 +2330,7 @@ public final class OverviewFullScreenApp {
 
     @Nullable
     EndedWorkPage fetchTargetEnded(RuntimeClient runtime, TuiLevel.Kind kind, @Nullable String projectId) throws IOException {
-        if (kind == TuiLevel.Kind.ENDED && projectId != null) {
+        if (kind == TuiLevel.Kind.ENDED && projectId != null && !projectId.isEmpty()) {
             var response = read(runtime, HttpRequest.get(PROJECTS_API_PREFIX + OperatorUrlUtil.encodePathSegment(projectId) + ENDED_FIRST_PAGE));
             if (response.status() == 200) {
                 return EndedWorkPage.fromJson(response.bodyText());
@@ -2446,10 +2472,9 @@ public final class OverviewFullScreenApp {
             }
             var fresh = ProcessTree.fromJson(response.bodyText());
             fetchNeedsOperator(runtime);
-            var waitsFor = waitsForOf(planId);
-            var holdText = holdTextOf(runtime, planId, fresh);
+            var facts = planFacts(request -> read(runtime, request), runtime, fresh);
             synchronized (this) {
-                view.update(fresh, waitsFor, holdText);
+                view.update(fresh, facts);
                 // A level the operator opened meanwhile keeps its own rows: only the plan's frame is
                 // published to (plan-view.adoc § Live).
                 var top = stack.level();
@@ -2513,7 +2538,7 @@ public final class OverviewFullScreenApp {
             }
             var planView = planViews.get(view.planId());
             if (planView != null) {
-                refreshPlanForActivity(runtime, planView, view.planId());
+                refreshPlanBelow(runtime, planView, view.planId());
             }
             var fresh = ActivityPages.readFurther(TaskActivity.fromJson(response.bodyText()), activityPath(view),
                                 request -> read(runtime, request));
@@ -2650,7 +2675,7 @@ public final class OverviewFullScreenApp {
         }
     }
 
-    private void refreshPlanForActivity(RuntimeClient runtime, PlanViewLevel planView, String planId) {
+    private void refreshPlanBelow(RuntimeClient runtime, PlanViewLevel planView, String planId) {
         try {
             var planResponse = read(runtime, HttpRequest.get(PLANS_API_PREFIX
                                 + OperatorUrlUtil.encodePathSegment(planId) + PROCESS_PATH));
@@ -2659,10 +2684,9 @@ public final class OverviewFullScreenApp {
             }
             var freshPlan = ProcessTree.fromJson(planResponse.bodyText());
             fetchNeedsOperator(runtime);
-            var waitsFor = waitsForOf(planId);
-            var holdText = holdTextOf(runtime, planId, freshPlan);
+            var facts = planFacts(request -> read(runtime, request), runtime, freshPlan);
             synchronized (this) {
-                planView.update(freshPlan, waitsFor, holdText);
+                planView.update(freshPlan, facts);
             }
         } catch (IOException | IllegalArgumentException _) {
             // Keep the activity and the last known task state when the process read fails.
@@ -2689,6 +2713,11 @@ public final class OverviewFullScreenApp {
             return;
         }
         try {
+            // The plan can end while its changes are open, and its actions then follow (CR2-109).
+            var planView = planViews.get(changes.planId());
+            if (planView != null) {
+                refreshPlanBelow(runtime, planView, changes.planId());
+            }
             var list = read(runtime, HttpRequest.get(PlanChangesRoutes.plan(changes.planId()).list()));
             if (list.status() != 200) {
                 return;
@@ -2709,7 +2738,7 @@ public final class OverviewFullScreenApp {
                 if (top != null && top.kind() == TuiLevel.Kind.PLAN_CHANGES
                                     && changes.planId().equals(top.id()) && currentChanges.get() == changes) {
                     var selectedBefore = stack.selected() != null ? stack.selected().id() : null;
-                    var rows = changes.rows(locale);
+                    var rows = changes.rows(locale, viewColumns());
                     stack.refresh(rows);
                     var selectionVanished = selectedBefore != null
                                         && rows.stream().noneMatch(row -> row.id().equals(selectedBefore));
@@ -3241,15 +3270,13 @@ public final class OverviewFullScreenApp {
                     checkEndedPagination();
                 }
                 case PAGE_UP -> {
-                    stack.page(-1, TuiLayout.pageRows(viewRows(),
-                                        stack.level().kind() == TuiLevel.Kind.SYSTEM ? systemBanner : null));
+                    stack.page(-1, pageRows());
                     skipExplorerHeaders(-1);
                     skipReportHeadings(-1);
                     checkEndedPagination();
                 }
                 case PAGE_DOWN -> {
-                    stack.page(1, TuiLayout.pageRows(viewRows(),
-                                        stack.level().kind() == TuiLevel.Kind.SYSTEM ? systemBanner : null));
+                    stack.page(1, pageRows());
                     skipExplorerHeaders(1);
                     skipReportHeadings(1);
                     checkEndedPagination();
@@ -3304,7 +3331,6 @@ public final class OverviewFullScreenApp {
                 case PER_PROJECT -> refreshOrRecover(this::systemToggleProject);
                 case EXPAND_ALL -> expandSelected();
                 case WHERE -> planJumpToWhere();
-                case NON_LANE -> planToggleNonLane();
                 case TOKENS -> planToggleTokens();
                 case CHANGES -> planOpenChanges();
                 case PROJECT -> jumpToProject();
@@ -3641,7 +3667,7 @@ public final class OverviewFullScreenApp {
             }
             if (kind == TuiLevel.Kind.PLAN_ACTIVITY) {
                 var activity = currentActivity.get();
-                if (activity != null && activity.openRow(selectedId)) {
+                if (activity != null && activity.openRow(selectedId, locale, viewColumns())) {
                     stack.refresh(activity.rows(locale, viewColumns()));
                     stack.select(selectedId);
                 }
@@ -4021,8 +4047,7 @@ public final class OverviewFullScreenApp {
                     if (outcome == null) {
                         outcome = STATUS_COMPLETED;
                     }
-                    var info = new EndedInfo(outcome, item.reason(),
-                                        OverviewFormatting.formatEndedTime(locale, item.endedAt(), clock));
+                    var info = new EndedInfo(outcome, item.reason(), item.endedAt());
                     try {
                         var refusal = readPlan(context.runtime(true), planId, info);
                         if (refusal != null) {
@@ -4039,6 +4064,14 @@ public final class OverviewFullScreenApp {
         private void planOpenSelected(String selectedId) {
             var view = currentPlanView.get();
             if (view == null) {
+                return;
+            }
+            if (PlanViewLevel.ALL_STEPS_ROW_ID.equals(selectedId)) {
+                var row = view.openAllSteps();
+                // A filter of the route finds nothing meant here: all steps start without one, as a level does.
+                stack.filter("");
+                refreshPlanRows();
+                stack.select(row);
                 return;
             }
             var taskId = view.taskIdOf(selectedId);
@@ -4061,9 +4094,25 @@ public final class OverviewFullScreenApp {
             }
         }
 
+        /** Goes back from all steps to the route, one level of the view as the plan itself is one. */
+        private boolean planCloseAllSteps() {
+            var view = currentPlanView.get();
+            if (view == null || !view.showsAllSteps()) {
+                return false;
+            }
+            var row = view.closeAllSteps();
+            refreshPlanRows();
+            stack.select(row);
+            return true;
+        }
+
         private void openEndedSelected(String selectedId) {
             var ended = currentEndedLevel.get();
             if (ended == null) {
+                return;
+            }
+            if (EndedWorkLevel.OLDER_ROW_ID.equals(selectedId)) {
+                checkEndedPagination();
                 return;
             }
             var item = ended.items().stream().filter(candidate -> candidate.id().equals(selectedId))
@@ -4081,10 +4130,7 @@ public final class OverviewFullScreenApp {
             if (outcome == null) {
                 outcome = STATUS_COMPLETED;
             }
-            var endedInfo = new EndedInfo(
-                                outcome,
-                                item.reason(),
-                                OverviewFormatting.formatEndedTime(locale, item.endedAt(), clock));
+            var endedInfo = new EndedInfo(outcome, item.reason(), item.endedAt());
             // an ended plan the runtime refuses opens nothing: the level stays and says so
             openKnownPlan(item.id(), endedInfo);
         }
@@ -4193,10 +4239,10 @@ public final class OverviewFullScreenApp {
                 if (response.status() != 200) {
                     return false;
                 }
-                var activity = new WorkerActivityLevel(planId, view.planTitle(), view.nodeIdOfTask(taskId),
+                var activity = new WorkerActivityLevel(planId, view.pathOfTask(locale, taskId),
                                     ActivityPages.readFurther(TaskActivity.fromJson(response.bodyText()), path,
                                                         runtime::send),
-                                    view.taskStatusOf(taskId), clock);
+                                    view.taskStatusOf(taskId), clock, ascii);
                 var levelId = planId + "/" + taskId;
                 currentActivity.set(activity);
                 activities.put(levelId, activity);
@@ -4236,11 +4282,12 @@ public final class OverviewFullScreenApp {
             var answer = parsed(response, PlanChangesAnswer::fromJson);
             // The figures are the plan's, read now: a capture may have moved them since the plan
             // view was read (plan-view.adoc § Live).
-            var changes = new ChangesLevel(planId, answer, PlanChangeSizes.sizeOf(runtime, planId));
+            var changes = new ChangesLevel(planId, planPath(planId), answer,
+                                PlanChangeSizes.sizeOf(runtime, planId), ascii);
             currentChanges.set(changes);
             changesLevels.put(planId, changes);
             var level = TuiLevel.of(TuiLevel.Kind.PLAN_CHANGES, planId, changes.breadcrumb(locale));
-            var rows = changes.rows(locale);
+            var rows = changes.rows(locale, viewColumns());
             stack.push(level, rows, rows.isEmpty() ? null : rows.getFirst().id());
             return true;
         }
@@ -4284,7 +4331,7 @@ public final class OverviewFullScreenApp {
                         applied = changes.showFile(file, answerReadAgainst);
                         moved = changes.answer() != answerReadAgainst;
                         if (applied) {
-                            stack.refresh(changes.rows(locale));
+                            stack.refresh(changes.rows(locale, viewColumns()));
                         }
                     }
                     if (applied || !moved) {
@@ -4339,11 +4386,18 @@ public final class OverviewFullScreenApp {
                 if (!changes.closeFile()) {
                     return;
                 }
-                stack.refresh(changes.rows(locale));
+                stack.refresh(changes.rows(locale, viewColumns()));
                 if (row != null) {
                     stack.select(row);
                 }
             }
+        }
+
+        /** The path of a plan; its id where the level was opened without its plan. */
+        private String planPath(String planId) {
+            var view = planViews.get(planId);
+            return view != null ? view.breadcrumb(locale, null)
+                                : OutputSafety.stripControlSequences(planId);
         }
 
         private boolean openCompletion(RuntimeClient runtime, String planId) {
@@ -4354,7 +4408,7 @@ public final class OverviewFullScreenApp {
                     return false;
                 }
                 var report = PlanCompletionReport.fromJson(response.bodyText());
-                var levelModel = new PlanCompletionLevel(report);
+                var levelModel = new PlanCompletionLevel(report, planPath(planId));
                 currentCompletion.set(levelModel);
                 completions.put(planId, levelModel);
                 stack.push(TuiLevel.of(TuiLevel.Kind.PLAN_COMPLETION, planId, levelModel.breadcrumb(locale)),
@@ -4427,7 +4481,7 @@ public final class OverviewFullScreenApp {
         }
 
         /**
-         * The model of the plan level the plan's own keys act on: {@code .}, {@code n}, {@code t}
+         * The model of the plan level the plan's own keys act on: {@code .}, {@code t}
          * and {@code c} are bound on the plan level alone, and a plan level is pushed and restored
          * with its model.
          *
@@ -4443,14 +4497,16 @@ public final class OverviewFullScreenApp {
             stack.select(active);
         }
 
-        private void planToggleNonLane() {
-            planView().toggleNonLane();
+        private void planToggleTokens() {
+            var selected = stack.selected();
+            var row = planView().toggleTokens(selected == null ? null : selected.id());
             refreshPlanRows();
+            stack.select(row);
         }
 
-        private void planToggleTokens() {
-            planView().toggleTokens();
-            refreshPlanRows();
+        private int pageRows() {
+            var kind = level().kind();
+            return TuiLayout.pageRows(viewRows(), kind == TuiLevel.Kind.SYSTEM ? systemBanner : null, levelHead(kind));
         }
 
         private void planJumpToProject() {
@@ -4987,7 +5043,7 @@ public final class OverviewFullScreenApp {
             if (level == null) {
                 return;
             }
-            stack.refresh(level.rows(locale));
+            stack.refresh(level.rows(locale, viewColumns()));
             recovery.readAgain();
         }
 
@@ -5411,11 +5467,18 @@ public final class OverviewFullScreenApp {
                     var response = readingRuntime().send(HttpRequest.get(path));
                     if (response.status() == 200) {
                         var olderPage = EndedWorkPage.fromJson(response.bodyText());
+                        var shown = ended.items().size();
                         ended.appendOlderPage(olderPage);
                         stack.refresh(ended.rows(locale, clock, stack.helpVisible(), ascii));
+                        // The selection goes on with the first of the older entries.
+                        if (ended.items().size() > shown) {
+                            stack.select(ended.items().get(shown).id());
+                        }
+                    } else {
+                        statusMessage = LoadRefusal.of(locale, response, PROJECTS_LEVEL).line();
                     }
                 } catch (IOException _) {
-                    // ignore pagination fetch failures
+                    statusMessage = LoadRefusal.unreachable(locale, PROJECTS_LEVEL).line();
                 }
             }
         }
@@ -5444,6 +5507,9 @@ public final class OverviewFullScreenApp {
                     changesCloseFile();
                     return;
                 }
+            }
+            if (current != null && current.kind() == TuiLevel.Kind.PLAN && planCloseAllSteps()) {
+                return;
             }
             if (stack.depth() > 1) {
                 stack.back();

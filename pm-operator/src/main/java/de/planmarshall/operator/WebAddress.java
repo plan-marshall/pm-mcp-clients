@@ -23,13 +23,13 @@ import org.jspecify.annotations.Nullable;
  * are no web address.
  */
 @UtilityClass
-class WebAddress {
+public class WebAddress {
 
     /**
      * @param address the served address, or {@code null}
      * @return the address where it is a web address, otherwise empty
      */
-    static Optional<URI> of(@Nullable String address) {
+    public static Optional<URI> of(@Nullable String address) {
         if (address == null || address.isEmpty() || address.chars().anyMatch(WebAddress::blankOrControl)) {
             return Optional.empty();
         }

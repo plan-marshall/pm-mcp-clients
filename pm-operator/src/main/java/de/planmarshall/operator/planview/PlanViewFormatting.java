@@ -15,8 +15,6 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.message.MessageCatalogue;
-import de.planmarshall.api.process.LeafTask;
-import de.planmarshall.api.process.NodeState;
 import de.planmarshall.api.process.OffTrackAction;
 import de.planmarshall.api.process.ProcessTokens;
 import de.planmarshall.api.process.PruneReason;
@@ -90,15 +88,6 @@ public final class PlanViewFormatting {
 
     /**
      * @param locale the interface locale
-     * @param state  the node state
-     * @return the short closed word the state column carries ({@code running}, {@code done}, ...)
-     */
-    public static String shortState(String locale, NodeState state) {
-        return MessageCatalogue.format(locale, shortKey(state), Map.of());
-    }
-
-    /**
-     * @param locale the interface locale
      * @param status the task's status value, or {@code null}
      * @return the short closed word the state column carries for that task status
      */
@@ -114,22 +103,6 @@ public final class PlanViewFormatting {
             case "planned" -> MessageCatalogue.format(locale, SHORT_PLANNED, Map.of());
             case "waits_slot" -> MessageCatalogue.format(locale, SHORT_WAITS_SLOT, Map.of());
             default -> MessageCatalogue.format(locale, SHORT_UNKNOWN, Map.of());
-        };
-    }
-
-    /**
-     * @param state the node state
-     * @return the catalogue key of the short state word
-     */
-    private static String shortKey(NodeState state) {
-        return switch (state) {
-            case DONE -> SHORT_DONE;
-            case RUNNING -> SHORT_RUNNING;
-            case WAITING_FOR_OPERATOR -> SHORT_WAITING;
-            case FAILED -> SHORT_FAILED;
-            case NOT_TAKEN -> "plan.node.state.short.not_taken";
-            case NOT_IN_PLAN -> "plan.node.state.short.not_in_plan";
-            case PLANNED -> SHORT_PLANNED;
         };
     }
 
@@ -150,20 +123,66 @@ public final class PlanViewFormatting {
             case "paused" -> MessageCatalogue.format(locale, "overview.state.paused", Map.of());
             case "held" -> MessageCatalogue.format(locale, "overview.state.held", Map.of());
             case "pausing" -> MessageCatalogue.format(locale, "overview.state.pausing", Map.of());
-            default -> clean;
+            default -> clean(state);
         };
     }
 
     /**
      * @param locale the interface locale
      * @param tokens the plan's tokens so far
-     * @return the total with its split, a floor with {@code ≥}, or {@code none yet}
+     * @return the total with its split, a floor with {@code ≥}, and how many tasks were not measured;
+     *         {@code not measured} or {@code none yet} where there is no figure
      */
     static String tokens(String locale, ProcessTokens tokens) {
+        return withCoverage(locale, tokens, split(locale, tokens));
+    }
+
+    /**
+     * @param locale the interface locale
+     * @param tokens the plan's tokens so far
+     * @param figure the figure of these tokens
+     * @return the figure and behind it how many tasks were not measured
+     */
+    static String withCoverage(String locale, ProcessTokens tokens, String figure) {
+        var coverage = coverage(locale, tokens);
+        return coverage.isEmpty() ? figure : figure + DOT_SEPARATOR + coverage;
+    }
+
+    /**
+     * @param locale the interface locale
+     * @param tokens the plan's tokens so far
+     * @return the total alone, a floor with {@code ≥}; {@code not measured} or {@code none yet} where there is
+     *         no figure
+     */
+    static String total(String locale, ProcessTokens tokens) {
         if (tokens.noneYet()) {
             return MessageCatalogue.format(locale, "plan.view.tokens_none", Map.of());
         }
-        return MessageCatalogue.format(locale, "operator.plan.tokens.split", Map.of(
+        return tokens.notMeasured() ? MessageCatalogue.format(locale, "common.tokens.not_measured", Map.of())
+                            : TokenFormat.formatTokens(tokens.total(), tokens.floor(), locale);
+    }
+
+    /**
+     * @param locale the interface locale
+     * @param tokens the plan's tokens so far
+     * @return how many tasks were not measured, or an empty text where all are or none has used a token
+     */
+    static String coverage(String locale, ProcessTokens tokens) {
+        int unmeasured = tokens.noneYet() ? 0 : Math.max(0, tokens.tasksTotal() - tokens.tasksMeasured());
+        return unmeasured == 0 ? "" : MessageCatalogue.format(locale, "common.tokens.coverage",
+                            Map.of("unmeasured", unmeasured, "total", tokens.tasksTotal(), "reason", "none"));
+    }
+
+    /**
+     * @param locale the interface locale
+     * @param tokens the plan's tokens so far
+     * @return the total with its split, a floor with {@code ≥}; {@code not measured} or {@code none yet}
+     *         where there is no figure
+     */
+    static String split(String locale, ProcessTokens tokens) {
+        // What nobody measured is no zero: the plan has cost something, only how much is not known (CR2-002).
+        return tokens.noneYet() || tokens.notMeasured() ? total(locale, tokens)
+                            : MessageCatalogue.format(locale, "operator.plan.tokens.split", Map.of(
                             "total", TokenFormat.formatTokens(tokens.total(), tokens.floor(), locale),
                             "input", TokenFormat.formatTokens(tokens.input(), tokens.floor(), locale),
                             "output", TokenFormat.formatTokens(tokens.output(), tokens.floor(), locale)));
@@ -171,16 +190,11 @@ public final class PlanViewFormatting {
 
     /**
      * @param locale the interface locale
-     * @param task   the leaf task
-     * @return the task's one-line detail
+     * @param figure a figure of a task
+     * @return the figure in the unit its size has
      */
-    static String taskLine(String locale, LeafTask task) {
-        return clean(task.taskId()) + DOT_SEPARATOR
-                            + MessageCatalogue.format(locale, "plan.leaf.task", Map.of(
-                            "role", clean(task.role()),
-                            "harness", clean(task.harness()),
-                            "model", clean(task.model()),
-                            "attempt", task.attempt()));
+    static String figure(String locale, long figure) {
+        return TokenFormat.formatTokens(figure, false, locale);
     }
 
     /**

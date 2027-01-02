@@ -36,6 +36,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.changes.PlanChangesAnswer;
@@ -50,6 +51,7 @@ import de.planmarshall.operator.tui.TuiKeyAction;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
 import de.planmarshall.operator.tui.TuiScreenDriver;
+import de.planmarshall.operator.tui.TuiSegment;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -179,7 +181,10 @@ class OverviewChangesKeysTest {
     }
 
     private String header() {
-        return app.buildScreen().breadcrumb();
+        var screen = app.buildScreen();
+        var head = screen.head() == null ? "" : screen.head().lines().stream().flatMap(line -> line.segments().stream())
+                            .map(TuiSegment::text).collect(Collectors.joining());
+        return screen.breadcrumb() + "\n" + head;
     }
 
     private String statusText() {

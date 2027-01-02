@@ -29,6 +29,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
@@ -164,6 +166,7 @@ class PlanViewFullScreenTest {
     /** What the runtime serves for the plan and its worker; a test changes it before it sends an event. */
     private final AtomicReference<String> fixRelayTree = new AtomicReference<>(FIX_RELAY_TREE);
     private final AtomicReference<String> activity = new AtomicReference<>(ACTIVITY_JSON);
+    private final AtomicReference<String> ended = new AtomicReference<>(ENDED_JSON);
 
     @BeforeEach
     void setUp() throws IOException {
@@ -183,7 +186,7 @@ class PlanViewFullScreenTest {
             } else if ("/api/v1/projects/pm-mcp-clients".equals(path)) {
                 response.json(200, DETAIL_JSON);
             } else if (path.startsWith("/api/v1/projects/pm-mcp-clients/ended")) {
-                response.json(200, ENDED_JSON);
+                response.json(200, ended.get());
             } else if ("/api/v1/plans/fix-relay/process".equals(path)) {
                 response.json(200, fixRelayTree.get());
             } else if ("/api/v1/plans/docs-typo/process".equals(path)) {
@@ -250,6 +253,10 @@ class PlanViewFullScreenTest {
         assertFalse(thread.isAlive(), "the driver did not leave the view");
     }
 
+    private static boolean selects(VirtualScreenTerminal virtual, String text) {
+        return virtual.screen().lines().stream().anyMatch(line -> line.startsWith("\u203a") && line.contains(text));
+    }
+
     private static boolean shows(VirtualScreenTerminal virtual, String text) {
         return virtual.screen().lines().stream().anyMatch(line -> line.contains(text));
     }
@@ -263,12 +270,11 @@ class PlanViewFullScreenTest {
             var thread = start(app(context, virtual, OverviewFullScreenApp.InitialSelection.plan("fix-relay")), out);
 
             await(() -> virtual.alternateScreenActive() && shows(virtual, "relay-hardening")
-                                && shows(virtual, "execute.envelope"));
+                                && shows(virtual, "1 step not reached"));
 
             var screen = String.join("\n", virtual.screen().lines());
             assertTrue(screen.contains("pm-mcp-clients \u203a relay-hardening \u203a Fix Relay Transport"), screen);
-            assertTrue(screen.contains("phase execute"), screen);
-            assertTrue(screen.contains("run 3"), screen);
+            assertTrue(screen.contains("\u25b6 execute  1 of 2 tasks"), screen);
             assertTrue(screen.contains("TASK-003"), screen);
             assertTrue(screen.contains("tokens so far"), screen);
             assertTrue(screen.contains("412 k"), screen);
@@ -287,21 +293,19 @@ class PlanViewFullScreenTest {
 
     @ParameterizedTest(name = "at {0} columns")
     @ValueSource(ints = {160, 120, 100, 80})
-    @DisplayName("a phase's and a task's state start in the same column (D1)")
+    @DisplayName("a phase's state starts at the edge and a task's one level below it")
     void statesStartInOneColumn(int columns) throws Exception {
         try (var virtual = VirtualScreenTerminal.create(columns, 40)) {
             var context = createContext(virtual);
             var thread = start(app(context, virtual, OverviewFullScreenApp.InitialSelection.plan("fix-relay")), new StringWriter());
 
-            await(() -> virtual.alternateScreenActive() && shows(virtual, "TASK-001") && shows(virtual, "phase init"));
+            await(() -> virtual.alternateScreenActive() && shows(virtual, "TASK-001") && shows(virtual, "init"));
 
             var lines = virtual.screen().lines();
-            var phase = lines.stream().filter(line -> line.contains("phase init")).findFirst().orElseThrow();
+            var phase = lines.stream().filter(line -> line.contains("\u2713 init")).findFirst().orElseThrow();
             var task = lines.stream().filter(line -> line.contains("TASK-001")).findFirst().orElseThrow();
-            assertEquals(phase.indexOf("\u2713"), task.indexOf("\u2713"),
-                                "the phase and the task state start in one column:\n" + phase + "\n" + task);
             assertEquals(2, phase.indexOf("\u2713"), phase);
-            assertEquals(2, task.indexOf("\u2713"), task);
+            assertEquals(4, task.indexOf("\u2713"), task);
 
             virtual.type("q");
             join(thread);
@@ -317,11 +321,11 @@ class PlanViewFullScreenTest {
             var out = new StringWriter();
             var err = new StringWriter();
             var code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err),
-                                "plan", "fix-relay", "--all");
+                                "plan", "fix-relay", "--print");
             assertEquals(0, code);
             var printed = out.toString() + err + virtual.rawOutput();
             var doneLine = printed.lines().filter(line -> line.contains("TASK-001")).findFirst().orElseThrow();
-            var runningLine = printed.lines().filter(line -> line.contains("TASK-003")).findFirst().orElseThrow();
+            var runningLine = printed.lines().filter(line -> line.contains("TASK-003") && line.contains("\u25b6")).findFirst().orElseThrow();
             var donePlain = TestText.plain(doneLine);
             var runningPlain = TestText.plain(runningLine);
             assertAll(
@@ -340,36 +344,27 @@ class PlanViewFullScreenTest {
     }
 
     @Test
-    @DisplayName("open, close, open all, where it is and the lane toggle change the tree")
+    @DisplayName("fold, open all, all steps and where it is change the route")
     void shouldUseTreeKeys() throws Exception {
         try (var virtual = VirtualScreenTerminal.create(160, 40)) {
             var context = createContext(virtual);
             var thread = start(app(context, virtual, OverviewFullScreenApp.InitialSelection.plan("fix-relay")), new StringWriter());
             await(() -> virtual.alternateScreenActive() && shows(virtual, "TASK-003"));
 
-            for (int step = 0; step < 5; step++) {
-                var selected = virtual.screen().lines().stream()
-                                    .filter(line -> line.startsWith("\u203a")).findFirst().orElse("");
-                if (selected.contains("execute.envelope")) {
-                    break;
-                }
-                virtual.typeUntil("k", () -> virtual.screen().lines().stream()
-                                    .filter(line -> line.startsWith("\u203a")).findFirst()
-                                    .map(line -> !line.equals(selected)).orElse(false));
-            }
-            await(() -> virtual.screen().lines().stream().filter(line -> line.startsWith("\u203a"))
-                                .anyMatch(line -> line.contains("execute.envelope")));
-            // Space folds the selected node and unfolds it again; * opens every level below it.
+            // Space folds the selected phase and unfolds it again; * opens every level below it.
+            virtual.typeUntil("g", () -> selects(virtual, "init"));
+            virtual.typeUntil("j", () -> selects(virtual, "execute"));
             virtual.typeUntil(" ", () -> !shows(virtual, "TASK-001"));
             virtual.typeUntil(" ", () -> shows(virtual, "TASK-001"));
             virtual.typeUntil(" ", () -> !shows(virtual, "TASK-001"));
             virtual.typeUntil("*", () -> shows(virtual, "TASK-001"));
 
+            // The last line opens all steps, and Esc goes back to it, not out of the plan.
+            virtual.typeUntil("G", () -> selects(virtual, "All steps"));
+            virtual.typeUntil("\r", () -> shows(virtual, "envelope  \u00d73"));
+            virtual.typeUntil("\u001b", () -> selects(virtual, "All steps"));
             // Jump back to where the plan is.
-            virtual.typeUntil("G", () -> virtual.screen().lines().stream()
-                                .anyMatch(line -> line.startsWith("\u203a") && line.contains("phase finalize")));
-            virtual.typeUntil(".", () -> virtual.screen().lines().stream()
-                                .anyMatch(line -> line.startsWith("\u203a") && line.contains("TASK-003")));
+            virtual.typeUntil(".", () -> selects(virtual, "TASK-003"));
 
             virtual.type("q");
             join(thread);
@@ -377,16 +372,66 @@ class PlanViewFullScreenTest {
     }
 
     @Test
-    @DisplayName("n hides and shows the phases the land lane does not call")
-    void shouldToggleLaneNodes() throws Exception {
+    @DisplayName("the number of the pull request in the head is a hyperlink, and it stands where the line shows it (CR2-043)")
+    void headLinksThePullRequest() throws Exception {
+        var url = "https://github.com/plan-marshall/pm-mcp-clients/pull/214";
+        fixRelayTree.set(FIX_RELAY_TREE.replace("\"pull_request_number\":214", "\"pull_request_number\":214,\"pull_request_url\":\"" + url + "\""));
         try (var virtual = VirtualScreenTerminal.create(160, 40)) {
             var context = createContext(virtual);
-            var thread = start(app(context, virtual, OverviewFullScreenApp.InitialSelection.plan("docs-typo")), new StringWriter());
-            await(() -> virtual.alternateScreenActive() && shows(virtual, "not in this plan:"));
+            var thread = start(app(context, virtual, OverviewFullScreenApp.InitialSelection.plan("fix-relay")), new StringWriter());
 
-            virtual.typeUntil("n", () -> !shows(virtual, "not in this plan:"));
-            virtual.typeUntil("n", () -> shows(virtual, "not in this plan:"));
+            assertTrue(virtual.awaitOutput("\u001b]8;;" + url + "\u001b\\", 1, 8_000L), virtual.rawOutput());
+            await(() -> shows(virtual, "2 h 10 min in all"));
 
+            assertTrue(shows(virtual, "execute 1/2 \u00b7 2 h 10 min in all \u00b7 #214"), String.join("\n", virtual.screen().lines()));
+            virtual.type("q");
+            join(thread);
+        }
+    }
+
+    @Test
+    @DisplayName("the selection moves off a row with a link without the whole screen being drawn again")
+    void linksDoNotRedrawTheScreen() throws Exception {
+        var url = "https://github.com/plan-marshall/pm-mcp-clients/pull/214";
+        ended.set(ENDED_JSON.replace("\"pull_request_number\":214}", "\"pull_request_number\":214,\"pull_request_url\":\"" + url
+                            + "\"},{\"item_id\":\"fix-docs\",\"kind\":\"plan\",\"title\":\"Fix The Docs\",\"outcome\":\"merged\","
+                            + "\"ended_at\":\"2026-10-18T11:00:00Z\"}"));
+        try (var virtual = VirtualScreenTerminal.create(120, 30)) {
+            var context = createContext(virtual);
+            var thread = start(app(context, virtual, new OverviewFullScreenApp.InitialSelection("pm-mcp-clients", null, true)), new StringWriter());
+            await(() -> selects(virtual, "merged") && shows(virtual, "Fix The Docs"));
+            assertTrue(virtual.awaitOutput("\u001b]8;;" + url + "\u001b\\", 1, 8_000L), virtual.rawOutput());
+            virtual.mark();
+
+            virtual.typeUntil("j", () -> selects(virtual, "Fix The Docs"));
+
+            assertFalse(String.join("\n", virtual.screenSinceMark().lines()).contains("Ended work"), "the header was drawn again");
+            virtual.type("q");
+            join(thread);
+        }
+    }
+
+    @Test
+    @DisplayName("the head stays while the route scrolls, and the first and the last line say what is hidden (CR2-055)")
+    void headStaysWhileTheRouteScrolls() throws Exception {
+        var later = IntStream.range(0, 12).mapToObj(index -> "{\"node_id\":\"later-" + index + "\",\"title\":\"phase later-" + index
+                            + "\",\"kind\":\"phase\",\"state\":\"planned\"},").collect(Collectors.joining());
+        fixRelayTree.set(FIX_RELAY_TREE.replace("{\"node_id\":\"finalize\"", later + "{\"node_id\":\"finalize\""));
+        try (var virtual = VirtualScreenTerminal.create(80, 20)) {
+            var context = createContext(virtual);
+            var thread = start(app(context, virtual, OverviewFullScreenApp.InitialSelection.plan("fix-relay")), new StringWriter());
+            await(() -> virtual.alternateScreenActive() && shows(virtual, "TASK-003"));
+            virtual.typeUntil("g", () -> selects(virtual, "init"));
+            assertTrue(shows(virtual, "more below"), String.join("\n", virtual.screen().lines()));
+            assertEquals(1, virtual.screen().invertedRows().size(), "nothing of the row selected before stays inverted (CR2-351): " + virtual.screen().invertedRows() + virtual.screen().lines());
+
+            virtual.typeUntil("G", () -> selects(virtual, "All steps"));
+
+            var lines = virtual.screen().lines();
+            assertAll(
+                                () -> assertTrue(shows(virtual, "more above"), String.join("\n", lines)),
+                                () -> assertEquals("  \u25b6 A model works  6 min", lines.get(2)),
+                                () -> assertEquals("    execute 1/2 \u00b7 2 h 10 min in all \u00b7 #214", lines.get(4)));
             virtual.type("q");
             join(thread);
         }
@@ -421,7 +466,7 @@ class PlanViewFullScreenTest {
             virtual.typeUntil("\r", () -> shows(virtual, "attempt 1") && shows(virtual, "wrote"));
 
             var screen = String.join("\n", virtual.screen().lines());
-            assertTrue(screen.contains("Fix Relay Transport \u203a execute.envelope \u203a TASK-003"), screen);
+            assertTrue(screen.contains("Fix Relay Transport \u203a execute \u203a TASK-003"), screen);
             assertTrue(screen.contains("Injected Reading the relay's transport"), screen);
             assertTrue(screen.contains("14:02:20  tool      bash ./mvnw -pl pm-relay test  failed \u00b7 4 KB"), screen);
             assertTrue(screen.contains("off track"), screen);
@@ -439,7 +484,7 @@ class PlanViewFullScreenTest {
             await(() -> shows(virtual, added));
             assertTrue(shows(virtual, "Injected Reading the relay's transport"));
 
-            virtual.typeUntil("\u001b", () -> shows(virtual, "execute.envelope") && shows(virtual, "p project"));
+            virtual.typeUntil("\u001b", () -> shows(virtual, "TASK-003 implement") && shows(virtual, "p project"));
             virtual.type("q");
             join(thread);
         }
@@ -485,7 +530,7 @@ class PlanViewFullScreenTest {
             }
             await(() -> virtual.screen().lines().stream()
                                 .anyMatch(line -> line.startsWith("\u203a") && line.contains("Fix Relay Transport")));
-            virtual.typeUntil("\r", () -> shows(virtual, "execute.envelope") && shows(virtual, "p project"));
+            virtual.typeUntil("\r", () -> shows(virtual, "TASK-003 implement") && shows(virtual, "p project"));
             // p from a plan opened in the overview opens its project
             virtual.typeUntil("p", () -> shows(virtual, "by plan"));
             virtual.typeUntil("\u001b", () -> shows(virtual, "p project"));
@@ -544,8 +589,8 @@ class PlanViewFullScreenTest {
             await(() -> activeStream.get() != null);
 
             // A phase above the selected task moves the task's row, so a selection kept by its place would leave it.
-            var added = "phase " + Generators.letterStrings(8, 16).next();
-            fixRelayTree.set(FIX_RELAY_TREE.replaceFirst("\"nodes\":\\[", "\"nodes\":[{\"node_id\":\"added\",\"title\":\""
+            var added = Generators.letterStrings(8, 16).next();
+            fixRelayTree.set(FIX_RELAY_TREE.replaceFirst("\"nodes\":\\[", "\"nodes\":[{\"node_id\":\"added\",\"title\":\"phase "
                                 + added + "\",\"kind\":\"phase\",\"state\":\"done\"},"));
             activeStream.get().send("phase.changed", "{\"plan_id\":\"fix-relay\",\"phase\":\"execute\"}");
             await(() -> shows(virtual, added));
@@ -570,7 +615,7 @@ class PlanViewFullScreenTest {
                                 "plan", "fix-relay");
             assertEquals(0, code);
             var raw = virtual.rawOutput();
-            assertTrue(raw.contains("phase execute"), raw);
+            assertTrue(raw.contains("All steps, in the order of the process"), raw);
             assertTrue(raw.contains("p project"), raw);
             assertEquals(1, virtual.alternation().entries());
             assertEquals(1, virtual.alternation().exits());
@@ -586,8 +631,8 @@ class PlanViewFullScreenTest {
             var code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(new StringWriter()),
                                 "plan", "fix-relay");
             assertEquals(0, code);
-            assertTrue(out.toString().contains("phase execute") || virtual.rawOutput().contains("phase execute"),
-                                "expected the scrollback tree, out=" + out + ", raw=" + virtual.rawOutput());
+            assertTrue(out.toString().contains("execute  1 of 2 tasks"),
+                                "expected the printed route, out=" + out + ", raw=" + virtual.rawOutput());
         }
     }
 }

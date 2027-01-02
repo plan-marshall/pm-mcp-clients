@@ -10,6 +10,7 @@
 package de.planmarshall.operator;
 
 import java.io.PrintWriter;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.IntSupplier;
@@ -272,6 +273,16 @@ public class AsciiOutput {
     public static int room(PrintWriter out) {
         int columns = wrapColumns(out);
         return columns > 0 ? columns : Integer.MAX_VALUE;
+    }
+
+    /**
+     * @param out     the writer a verb prints on
+     * @param text    the text of a column
+     * @param columns the cells of the column
+     * @return the text as this writer writes it, broken between its words into lines the column holds
+     */
+    public static List<String> broken(PrintWriter out, String text, int columns) {
+        return PrintedLines.wrap(written(out, text), columns, 0);
     }
 
     /**

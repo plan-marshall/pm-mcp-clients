@@ -47,6 +47,7 @@ import de.planmarshall.api.overview.ChangeSize;
  *                            ({@code queued_revision}), or {@code null} when none is queued
  * @param origin              the origin of the current version where a chat's revision made it
  *                            ({@code origin}, {@link ChatOrigin}), or {@code null}
+ * @param ended               how the plan ended ({@code ended}), or {@code null} while it runs
  */
 public record ProcessTree(
         String planId,
@@ -66,15 +67,17 @@ public record ProcessTree(
         long durationSeconds,
         @Nullable ChangeSize change,
         @Nullable QueuedRevision queuedRevision,
-        @Nullable ChatOrigin origin
+        @Nullable ChatOrigin origin,
+        @Nullable ProcessEnded ended
 ) {
     private static final String QUEUED_REVISION = "queued_revision";
+    private static final String OWNER = "ProcessTree";
     private static final String ORIGIN_KEY = "origin";
     private static final String PROJECT_KEY = "project";
     private static final String DEFAULT_PROJECT_ID = "project";
 
     /**
-     * The tree without a version origin, as every caller that predates {@code origin} builds it.
+     * The tree of a running plan whose version no chat made.
      *
      * @param planId              unique plan identifier
      * @param title               plan title
@@ -115,7 +118,7 @@ public record ProcessTree(
     ) {
         this(planId, title, project, epic, currentPhase, phaseState, activity, needsOperator,
                 instanceVersion, tokensOrDefault(tokensSoFar), nodes, currentPositionPath, pullRequestNumber,
-                pullRequestUrl, durationSeconds, change, queuedRevision, null);
+                pullRequestUrl, durationSeconds, change, queuedRevision, null, null);
     }
 
     public ProcessTree {
@@ -178,6 +181,9 @@ public record ProcessTree(
         if (origin != null) {
             map.put(ORIGIN_KEY, origin.toMap());
         }
+        if (ended != null) {
+            map.put(ProcessEnded.MEMBER, ended.toMap());
+        }
         return map;
     }
 
@@ -236,10 +242,12 @@ public record ProcessTree(
         long durationSeconds = durNum != null ? durNum.longValue() : 0L;
 
         var change = ChangeSize.fromMap(JsonTree.asObject(map.get("change")));
-        var queuedRevisionMap = JsonTree.optionalObject(map, QUEUED_REVISION, "ProcessTree");
+        var queuedRevisionMap = JsonTree.optionalObject(map, QUEUED_REVISION, OWNER);
         var queuedRevision = queuedRevisionMap.isPresent() ? QueuedRevision.fromMap(queuedRevisionMap.get()) : null;
-        var originMap = JsonTree.optionalObject(map, ORIGIN_KEY, "ProcessTree");
+        var originMap = JsonTree.optionalObject(map, ORIGIN_KEY, OWNER);
         var origin = originMap.isPresent() ? ChatOrigin.fromMap(originMap.get()) : null;
+        var endedMap = JsonTree.optionalObject(map, ProcessEnded.MEMBER, OWNER);
+        var ended = endedMap.isPresent() ? ProcessEnded.fromMap(endedMap.get()) : null;
 
         return new ProcessTree(
                 planId,
@@ -259,7 +267,8 @@ public record ProcessTree(
                 durationSeconds,
                 change,
                 queuedRevision,
-                origin
+                origin,
+                ended
         );
     }
 

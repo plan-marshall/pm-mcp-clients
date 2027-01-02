@@ -38,7 +38,6 @@ class PlanViewCatalogueTest {
                         "operator.plan.keys.details",
                         "operator.plan.keys.where",
                         "operator.plan.keys.all",
-                        "operator.plan.keys.not_in_plan",
                         "operator.plan.keys.actions",
                         "operator.plan.keys.project",
                         "operator.plan.keys.epic",
@@ -46,12 +45,8 @@ class PlanViewCatalogueTest {
                         "operator.plan.keys.tokens",
                         "operator.plan.header.node",
                         "operator.plan.header.node_epic",
-                        "operator.plan.header.ended",
-                        "operator.plan.header.holds",
                         "operator.plan.tree.context",
                         "operator.plan.tree.context_epic",
-                        "operator.plan.tree.ended",
-                        "operator.plan.tree.sub_workflow",
                         "operator.plan.tokens.split",
                         "operator.plan.tokens.coverage",
                         "operator.plan.tokens.components",
@@ -59,7 +54,7 @@ class PlanViewCatalogueTest {
                         "operator.plan.tokens.by_role",
                         "operator.plan.activity.subheader",
                         "operator.plan.activity.off_track_banner",
-                        "operator.plan.completion.title");
+                        "operator.plan.changes.head");
 
     @Test
     @DisplayName("every text of the terminal plan view exists in English and German")

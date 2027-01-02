@@ -26,7 +26,9 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
@@ -39,6 +41,7 @@ import de.planmarshall.operator.tui.TuiKeyAction;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
 import de.planmarshall.operator.tui.TuiScreenDriver;
+import de.planmarshall.operator.tui.TuiSegment;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -145,6 +148,12 @@ class OverviewReloadKeysTest {
                             + "\"attempt\":1,\"entries\":[" + entries + "]}";
     }
 
+    private String head() {
+        return Objects.requireNonNull(app.buildScreen().head()).lines().stream()
+                            .map(line -> line.segments().stream().map(TuiSegment::text).collect(Collectors.joining()))
+                            .collect(Collectors.joining("\n"));
+    }
+
     private String text() {
         return String.join("\n", app.stack().rows().stream().map(TuiRow::line).toList());
     }
@@ -156,13 +165,13 @@ class OverviewReloadKeysTest {
         @Test
         @DisplayName("r reads the plan's process again and shows what changed")
         void reloadShowsChange() throws Exception {
-            var before = "phase " + Generators.letterStrings(5, 10).next();
-            var after = "phase " + Generators.letterStrings(5, 10).next();
-            bodyOf.put(processPath, process(before));
+            var before = Generators.letterStrings(5, 10).next();
+            var after = Generators.letterStrings(5, 10).next();
+            bodyOf.put(processPath, process("phase " + before));
             openPlan();
             assertTrue(text().contains(before), text());
 
-            bodyOf.put(processPath, process(after));
+            bodyOf.put(processPath, process("phase " + after));
             assertTrue(keys.handle(TuiKeyAction.RELOAD));
 
             assertTrue(text().contains(after), text());
@@ -178,7 +187,7 @@ class OverviewReloadKeysTest {
                                 + plan + "\",\"subject_kind\":\"plan\",\"kind\":\"condition\",\"cause\":\"why\","
                                 + "\"attempts\":2,\"last_tried_at\":\"2026-10-20T11:55:00Z\",\"acts\":[\"retry\"]}]");
             openPlan();
-            var held = text();
+            var held = head();
             assertAll(
                                 () -> assertTrue(held.contains("holds: a condition"), held),
                                 () -> assertFalse(held.contains("11:55"), held),
@@ -189,14 +198,14 @@ class OverviewReloadKeysTest {
             bodyOf.put("/api/v1/plans/" + plan + "/holds", "[]");
             assertTrue(keys.handle(TuiKeyAction.RELOAD));
 
-            assertFalse(text().contains("holds:"), text());
+            assertFalse(head().contains("holds:"), head());
         }
 
         @Test
         @DisplayName("r the runtime refuses keeps the plan as the level shows it")
         void refusedReloadKeepsRows() throws Exception {
-            var before = "phase " + Generators.letterStrings(5, 10).next();
-            bodyOf.put(processPath, process(before));
+            var before = Generators.letterStrings(5, 10).next();
+            bodyOf.put(processPath, process("phase " + before));
             openPlan();
             var shown = text();
 

@@ -229,7 +229,7 @@ class PlanCommandTest {
         }
 
         @Test
-        @DisplayName("the tree says 'waiting' and 'not taken', never a wire name (CR2-090)")
+        @DisplayName("the steps say 'here' and 'not needed', never a wire name (CR2-090)")
         void treeSaysWords() throws Exception {
             serve("/api/v1/plans/" + planId + "/process", tree());
 
@@ -238,9 +238,9 @@ class PlanCommandTest {
 
             assertAll(
                                 () -> assertEquals(0, code, err.toString()),
-                                () -> assertTrue(output.contains("waiting   beta"), output),
-                                () -> assertTrue(output.contains("not taken gamma"), output),
-                                () -> assertTrue(output.contains(planId + " \u00b7 execute \u00b7 waiting for you"), output),
+                                () -> assertTrue(output.contains("! here        beta"), output),
+                                () -> assertTrue(output.contains("not needed  gamma"), output),
+                                () -> assertTrue(output.contains("TASK-1 tester\n    beta 0/1"), output),
                                 () -> assertFalse(output.contains("_"), output));
         }
 
@@ -284,15 +284,15 @@ class PlanCommandTest {
                                 """.formatted(planId, first, runs, second, waitingTask, runningTask, third));
 
             int code = executeWithLocale(locale, "plan", planId, "--print", "--all");
-            var lines = plain(out.toString()).lines().toList();
+            var lines = plain(out.toString()).lines().dropWhile(line -> !line.isEmpty()).toList();
             var nodeStarts = new ArrayList<Integer>();
             for (var title : List.of(first, second, third)) {
-                nodeStarts.add(lines.stream().mapToInt(line -> line.indexOf(" " + title)).filter(start -> start > 0)
+                nodeStarts.add(lines.stream().mapToInt(line -> line.indexOf("  " + title)).filter(start -> start > 0)
                                     .findFirst().orElse(-1));
             }
             var taskStarts = new ArrayList<Integer>();
             for (var task : List.of(waitingTask, runningTask)) {
-                taskStarts.add(lines.stream().mapToInt(line -> line.indexOf(" " + task + " (")).filter(start -> start > 0)
+                taskStarts.add(lines.stream().mapToInt(line -> line.indexOf("  " + task + " tester")).filter(start -> start > 0)
                                     .findFirst().orElse(-1));
             }
 
@@ -583,7 +583,7 @@ class PlanCommandTest {
         }
 
         @Test
-        @DisplayName("a done and a failed task print the line the pre-PLAN-50 capture holds, with no implied outcome")
+        @DisplayName("a done and a failed task print their number and role, with no implied outcome")
         void printedTaskRowsDropTheImpliedOutcome() throws Exception {
             var doneTask = "TASK-" + Generators.integers(1, 99).next();
             var failedTask = "TASK-" + Generators.integers(100, 199).next();
@@ -605,40 +605,12 @@ class PlanCommandTest {
 
             assertAll(
                                 () -> assertEquals(0, code, err.toString()),
-                                () -> assertEquals("    " + Glyphs.CHECK + " done      " + doneTask
-                                                    + " (implement)", plain(doneLine).stripTrailing()),
-                                () -> assertEquals("    " + Glyphs.CROSS + " failed    " + failedTask
-                                                    + " (module-tester)", plain(failedLine).stripTrailing()),
+                                () -> assertEquals("    " + Glyphs.CHECK + " done     " + doneTask
+                                                    + " implement", plain(doneLine).stripTrailing()),
+                                () -> assertEquals("    " + Glyphs.CROSS + " failed   " + failedTask
+                                                    + " module-tester", plain(failedLine).stripTrailing()),
                                 () -> assertFalse(plain(doneLine).contains("success"), doneLine),
                                 () -> assertFalse(plain(failedLine).contains("failure"), failedLine));
-        }
-
-        @Test
-        @DisplayName("names a phase and a sub-workflow before their titles and no other kind")
-        void namesTheKindBeforeTheTitle() throws Exception {
-            // the prefixes keep the three titles apart from each other
-            var phaseTitle = "alpha" + Generators.letterStrings(4, 8).next().toLowerCase();
-            var subTitle = "beta" + Generators.letterStrings(4, 8).next().toLowerCase();
-            var stateTitle = "gamma" + Generators.letterStrings(4, 8).next().toLowerCase();
-            var body = """
-                                {"plan_id":"%s","current_phase":"execute","phase_state":"running",
-                                 "nodes":[
-                                   {"node_id":"n1","title":"%s","kind":"phase","state":"running","sub_nodes":[],"leaf_tasks":[]},
-                                   {"node_id":"n2","title":"%s","kind":"sub_workflow","state":"pending","sub_nodes":[],"leaf_tasks":[]},
-                                   {"node_id":"n3","title":"%s","kind":"state","state":"pending","sub_nodes":[],"leaf_tasks":[]}]}
-                                """.formatted(planId, phaseTitle, subTitle, stateTitle);
-            serve(path, body);
-
-            int code = execute("plan", planId, "--print");
-            var output = out.toString();
-            assertAll(
-                                () -> assertEquals(0, code, err.toString()),
-                                () -> assertTrue(output.contains(" phase " + phaseTitle), output),
-                                () -> assertTrue(output.contains(" sub-workflow " + subTitle), output),
-                                () -> assertTrue(output.contains(" " + stateTitle), output),
-                                () -> assertFalse(output.contains("phase " + stateTitle), output),
-                                () -> assertFalse(output.contains("sub-workflow " + stateTitle), output)
-            );
         }
     }
 
@@ -714,7 +686,7 @@ class PlanCommandTest {
     void planDetail() throws Exception {
         var planId = Generators.letterStrings(6, 12).next();
         var taskId = "TASK-" + Generators.integers(1, 99).next();
-        var server = fixture.start((request, response) -> {
+        fixture.start((request, response) -> {
             if (("/api/v1/plans/" + planId + "/process").equals(request.target())
                                 && "GET".equals(request.method())) {
                 response.json(200, """
@@ -730,20 +702,17 @@ class PlanCommandTest {
         });
 
         int code = execute("plan", planId, "--print");
-        var output = out.toString();
+        var output = plain(out.toString());
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
-                            () -> assertTrue(output.contains(planId + " · execute · running"), output),
+                            () -> assertTrue(output.startsWith(planId + "\n"), output),
                             // a task at work draws the running glyph and says the plan view's word, not the wire's
-                            () -> assertTrue(output.contains("▶ running   " + taskId + " (implement)"), output),
-                            () -> assertTrue(server.requests().stream()
-                                                                    .noneMatch(request -> ("/api/v1/plans/" + planId).equals(request.target())),
-                                                server.requests().toString())
+                            () -> assertTrue(output.contains("▶ running  " + taskId + " implement"), output)
         );
     }
 
     @Test
-    @DisplayName("plan <id> draws the flat project-and-plan line when the process names no epic")
+    @DisplayName("plan <id> names the project alone when the process names no epic")
     void planWithoutEpicDrawsTheFlatLine() throws Exception {
         var planId = Generators.letterStrings(6, 12).next();
         var projectId = Generators.letterStrings(6, 12).next();
@@ -763,8 +732,8 @@ class PlanCommandTest {
         var output = out.toString();
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
-                            () -> assertTrue(output.contains(projectId + " " + Glyphs.CHEVRON
-                                                + " " + planId), output));
+                            () -> assertTrue(output.contains("\n    in " + projectId + "\n"), output),
+                            () -> assertFalse(output.contains("epic"), output));
     }
 
     @Test
@@ -1391,12 +1360,14 @@ class PlanCommandTest {
 
                 assertAll(
                                     () -> assertEquals(0, code, err.toString()),
-                                    () -> assertTrue(text.contains("fix-relay \u203a changes \u00b7 at 9f3c2ab"
-                                                        + " \u00b7 16 files \u00b7 +340 \u221227 \u00b7 2 unplanned"), text),
-                                    () -> assertTrue(text.contains("A  pm-api/src/main/java/de/planmarshall/api/changes"
+                                    () -> assertTrue(text.startsWith("""
+                                                        pm-mcp-clients \u203a Relay Hardening \u203a Fix Relay Transport \u203a changes
+                                                          at 9f3c2ab \u00b7 16 files \u00b7 +340 \u221227 \u00b7 2 unplanned
+                                                        """), text),
+                                    () -> assertTrue(text.contains("A  +54      pm-api/src/main/java/de/planmarshall/api/changes"
                                                         + "/PlanChangeFile.java"), text),
                                     () -> assertTrue(text.contains("+54"), text),
-                                    () -> assertTrue(text.contains("R  pm-api/src/test/java/de/planmarshall/api/changes"
+                                    () -> assertTrue(text.contains("R  +59  \u22127  pm-api/src/test/java/de/planmarshall/api/changes"
                                                         + "/PlanChangesContractTest.java"), text),
                                     () -> assertTrue(text.contains("\u2190 pm-api/src/test/java/de/planmarshall/api"
                                                         + "/overview/PlanChangesContractTest.java"), text),
@@ -1559,7 +1530,7 @@ class PlanCommandTest {
 
             assertAll(
                                 () -> assertEquals(0, code, err.toString()),
-                                () -> assertTrue(out.toString().contains("B  doc/relay.png"), out.toString()),
+                                () -> assertTrue(out.toString().contains("B  binary  doc/relay.png"), out.toString()),
                                 () -> assertTrue(out.toString().contains("binary"), out.toString()),
                                 () -> assertFalse(out.toString().contains("No such file"), out.toString()));
         }
@@ -1604,17 +1575,15 @@ class PlanCommandTest {
 
         /**
          * @param text the list the one-shot printed
-         * @return the path field of its only row, as the operator would copy it: the field between the
-         *         row's mark and its counts, never stripped of what the path carries
+         * @return the path field of its only row, as the operator would copy it: the field behind
+         *         the row's mark and its counts, never stripped of what the path carries
          */
         private static String printedFieldOf(String text) {
             var line = text.lines().filter(candidate -> candidate.contains("  "))
                                 .filter(candidate -> candidate.contains(".txt"))
                                 .findFirst()
                                 .orElseThrow(() -> new AssertionError("no file row: " + text));
-            var start = line.indexOf("  ") + 2;
-            var end = line.indexOf("  +", start);
-            return line.substring(start, end);
+            return line.substring(line.indexOf("  +1  ") + 6);
         }
 
         @Test
@@ -1649,9 +1618,9 @@ class PlanCommandTest {
                                 .filter(line -> line.contains(name))
                                 .findFirst()
                                 .map(line -> {
-                                    var rest = line.strip().substring(1).strip();
-                                    var counts = rest.indexOf("  +");
-                                    return counts > 0 ? rest.substring(0, counts).strip() : rest;
+                                    var path = line.replaceFirst("^\\S++ ++(?:\\+\\d++ ++)?(?:\u2212\\d++ ++)?", "");
+                                    var mark = path.indexOf("  ");
+                                    return mark > 0 ? path.substring(0, mark) : path;
                                 })
                                 .orElseThrow(() -> new AssertionError("no row names " + name + ": " + text));
         }
@@ -1688,7 +1657,7 @@ class PlanCommandTest {
                                 () -> assertEquals(0, code, err.toString()),
                                 () -> assertTrue(lines.contains("-\t" + removedText), out.toString()),
                                 () -> assertTrue(lines.contains("+\t" + addedText), out.toString()),
-                                () -> assertFalse(lines.stream().anyMatch(line -> line.startsWith("  ")),
+                                () -> assertFalse(lines.stream().dropWhile(line -> !line.startsWith("@@")).anyMatch(line -> line.startsWith(" ")),
                                                     "no indent before a hunk line: " + out));
         }
 
@@ -1807,7 +1776,7 @@ class PlanCommandTest {
     class KindWords {
 
         @Test
-        @DisplayName("a sub-workflow prefixes its title, and a title that already names its kind keeps it once")
+        @DisplayName("a phase and a step stand by their own name, without the word of their kind (DR-25)")
         void inEnglish() throws Exception {
             var planId = Generators.letterStrings(6, 12).next();
             var word = Generators.letterStrings(4, 8).next();
@@ -1819,15 +1788,14 @@ class PlanCommandTest {
 
             assertAll(
                                 () -> assertEquals(0, code, err.toString()),
-                                () -> assertTrue(output.contains("sub-workflow Widget " + word), output),
-                                () -> assertTrue(output.contains("phase " + word), output),
-                                () -> assertFalse(output.contains("phase phase " + word), output),
-                                () -> assertTrue(output.contains("phase phase" + word), output),
-                                () -> assertFalse(output.contains("sub-workflow sub-workflow"), output));
+                                () -> assertTrue(output.contains("running  Widget " + word), output),
+                                () -> assertTrue(output.contains("running  " + word), output),
+                                () -> assertTrue(output.contains("running  phase" + word), output),
+                                () -> assertFalse(output.contains("sub-workflow"), output));
         }
 
         @Test
-        @DisplayName("a title that only starts like the kind word keeps its prefix in German")
+        @DisplayName("in German a title that only starts like the word of the kind stays whole")
         void inGerman() throws Exception {
             var planId = Generators.letterStrings(6, 12).next();
             var word = Generators.letterStrings(4, 8).next();
@@ -1839,11 +1807,10 @@ class PlanCommandTest {
 
             assertAll(
                                 () -> assertEquals(0, code, err.toString()),
-                                () -> assertTrue(output.contains("Sub-Workflow Bauteil " + word), output),
-                                () -> assertTrue(output.contains("Phase " + word), output),
-                                () -> assertFalse(output.contains("Phase Phase " + word), output),
-                                () -> assertTrue(output.contains("Phase Phasenplan" + word),
-                                                    "a title that does not name the kind keeps its prefix: " + output));
+                                () -> assertTrue(output.contains("l\u00e4uft  Bauteil " + word), output),
+                                () -> assertTrue(output.contains("l\u00e4uft  " + word), output),
+                                () -> assertTrue(output.contains("l\u00e4uft  Phasenplan" + word), output),
+                                () -> assertFalse(output.contains("Sub-Workflow"), output));
         }
 
         /**
@@ -1881,7 +1848,7 @@ class PlanCommandTest {
                                 {"plan_id":"%s","current_phase":"execute","phase_state":"running",
                                  "pull_request_number":214,
                                  "nodes":[{"node_id":"execute","title":"%s","kind":"phase","state":"running",
-                                   "current_run":2,"waits_for":"drain","sub_nodes":[],
+                                   "run_count":2,"current_run":2,"waits_for":"drain","sub_nodes":[],
                                    "leaf_tasks":[
                                      {"task_id":"%s","role":"implement","harness":"claude","model":"sonnet",
                                       "attempt":1,"status":"done"},
@@ -1892,17 +1859,17 @@ class PlanCommandTest {
                                 """.formatted(generatedPlanId, phase, task, task));
 
             int code = executeWithLocale("de", "plan", generatedPlanId, "--print");
-            var output = out.toString();
+            var output = plain(out.toString()).replaceAll("(?<=\\S) {2,}", "  ");
 
             assertAll(
                                 () -> assertEquals(0, code, err.toString()),
-                                () -> assertTrue(output.contains("Phase " + phase), output),
+                                () -> assertTrue(output.contains("l\u00e4uft  " + phase), output),
                                 () -> assertTrue(output.contains("Lauf 2"), output),
-                                () -> assertTrue(output.contains("Aufgaben: 1 von 2 fertig"), output),
-                                () -> assertTrue(output.contains("wartet: drain"), output),
+                                () -> assertTrue(output.contains("1 von 2 Aufgaben"), output),
+                                () -> assertTrue(output.contains("wartet auf drain"), output),
                                 () -> assertTrue(output.contains("vom Weg ab: wiederholend"), output),
-                                () -> assertTrue(output.contains("wartet auf einen Slot"), output),
-                                () -> assertTrue(output.contains("Pull Request #214"), output),
+                                () -> assertTrue(output.contains("Job (build)  wartet auf einen Build-Slot"), output),
+                                () -> assertTrue(output.contains("\n    #214\n"), output),
                                 () -> assertFalse(output.contains("tasks:"), output),
                                 () -> assertFalse(output.contains("waits slot"), output));
         }

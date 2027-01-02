@@ -108,7 +108,7 @@ export function getNodeStateIcon(state: string): UiIconId {
  * A node the plan ran more than once names the count and, while it runs, the run it is in. The
  * tree and the node narrative both call this function.
  *
- * The state is the runtime's `NodeState` (`waiting_for_operator` is the value "waiting for you"
+ * The state is the runtime's `NodeState` (`waiting_for_operator` is the value "waits for you"
  * reads as). A value no word names reads as the catalogue's unknown word, never as the raw wire
  * value: a raw value is a transport value and has no place on screen.
  *

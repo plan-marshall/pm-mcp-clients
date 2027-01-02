@@ -660,7 +660,7 @@ class OverviewFullScreenAppTest {
         if (path.endsWith("/process")) {
             // The keys of a level apply once it is drawn.
             virtual.terminal().raise(Terminal.Signal.WINCH);
-            await("the plan on the screen", () -> String.join("\n", virtual.lines()).contains("held"));
+            await("the plan on the screen", () -> String.join("\n", virtual.lines()).contains("Held, waits for you"));
             virtual.type("d");
             await("the changes", () -> app.buildScreen().kind() == TuiLevel.Kind.PLAN_CHANGES);
         }
@@ -1126,7 +1126,7 @@ class OverviewFullScreenAppTest {
                             () -> streamServed ? app.buildScreen().connected() : requestsOf("/api/v1/events") >= 2);
         assertTrue(app.openPlan(createContext(virtual).runtime(false), "pln-live", null));
         virtual.terminal().raise(Terminal.Signal.WINCH);
-        await("the plan on the screen", () -> String.join("\n", virtual.lines()).contains("held"));
+        await("the plan on the screen", () -> String.join("\n", virtual.lines()).contains("Held, waits for you"));
         virtual.type("d");
         await("the changes on the screen", () -> String.join("\n", virtual.lines()).contains(file));
         virtual.type("R");
@@ -1462,6 +1462,27 @@ class OverviewFullScreenAppTest {
         var savedApp = new OverviewFullScreenApp(context, virtual.terminal(), OverviewFullScreenApp.InitialSelection.DEFAULT, clock, store, context.noticeBuffer());
         savedApp.loadInitialData(runtime);
         assertEquals(TuiLevel.Kind.PROJECT_BY_PLAN, savedApp.stack().level().kind());
+    }
+
+    @Test
+    @DisplayName("ended work opened without any project keeps its own rows after another project's was open above it")
+    void endedWithoutProjectKeepsItsRows() throws Exception {
+        projectsJson = "{\"projects\":[]}";
+        var virtual = VirtualScreenTerminal.create(120, 30);
+        var runtime = createContext(virtual).runtime(false);
+        var app = createApp(virtual, new OverviewFullScreenApp.InitialSelection(null, null, true));
+        app.loadInitialData(runtime);
+        assertEquals(TuiLevel.Kind.ENDED, app.stack().level().kind());
+        var before = lines(app);
+        app.openEnded(runtime, "pm-mcp-clients");
+        assertNotEquals(before, lines(app));
+        var keys = app.keyHandler();
+        keys.handle(TuiKeyAction.BACK);
+
+        keys.handle(TuiKeyAction.HELP);
+
+        assertEquals(before, lines(app));
+        assertNull(app.currentProjectId());
     }
 
     @Test

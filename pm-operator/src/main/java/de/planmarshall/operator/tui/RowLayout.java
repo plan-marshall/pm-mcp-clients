@@ -84,6 +84,8 @@ public final class RowLayout {
 
     private static final String ASCII_SUFFIX = "...";
     private static final String SEPARATOR = " ";
+    /** The blanks between the name of a row of the route and its facts, and before its time. */
+    private static final int TIME_GAP = 2;
 
     /** The cell a row holds; its declared width is fixed for the first four kinds only. */
     public enum Kind {
@@ -110,7 +112,9 @@ public final class RowLayout {
         /** The facts, cut first. */
         FACTS,
         /** The command that runs the row's act: never cut. */
-        COMMAND;
+        COMMAND,
+        /** The time of a row of a plan's route, at the right end: never cut. */
+        TIME;
 
         private final int width;
 
@@ -347,6 +351,8 @@ public final class RowLayout {
         List<Piece> pieces;
         if (!select(Kind.COMMAND).isEmpty()) {
             pieces = commandLine(contentColumns, suffix, ascii);
+        } else if (!select(Kind.TIME).isEmpty()) {
+            pieces = timedLine(contentColumns, suffix, ascii);
         } else {
             var id = fixedGroup(select(Kind.ID), ascii, idColumns, suffix);
             var title = fixedGroup(select(Kind.TITLE), ascii, titleColumns, suffix);
@@ -363,6 +369,36 @@ public final class RowLayout {
         indented.add(plainPiece(" ".repeat(indent)));
         indented.addAll(pieces);
         return List.copyOf(indented);
+    }
+
+    /**
+     * A row of a plan's route: its sign, its name and its facts, and at the right end its time. The
+     * time is never cut, the text gives way ({@code shared/plan-route.adoc#route}).
+     */
+    private List<Piece> timedLine(int columns, String suffix, boolean ascii) {
+        var time = new StringBuilder();
+        for (var cell : select(Kind.TIME)) {
+            time.append(cellText(cell, ascii));
+        }
+        int timeWidth = TuiLayout.displayWidth(time.toString());
+        int room = timeWidth == 0 ? columns : Math.max(0, columns - timeWidth - TIME_GAP);
+        var text = new ArrayList<Piece>();
+        for (var cell : select(Kind.STATE)) {
+            text.add(cellPiece(cell, ascii));
+            text.add(plainPiece(SEPARATOR));
+        }
+        text.addAll(group(select(Kind.TITLE), ascii));
+        var facts = group(select(Kind.FACTS), ascii);
+        if (!facts.isEmpty()) {
+            text.add(plainPiece(SEPARATOR.repeat(TIME_GAP)));
+            text.addAll(facts);
+        }
+        var line = new ArrayList<>(cut(text, room, suffix));
+        if (timeWidth > 0) {
+            line.add(plainPiece(SEPARATOR.repeat(Math.max(0, columns - timeWidth - width(line)))));
+            line.add(plainPiece(time.toString()));
+        }
+        return List.copyOf(line);
     }
 
     private static List<Piece> fixedGroup(List<Cell> cells, boolean ascii, int width, String suffix) {
@@ -1208,6 +1244,17 @@ public final class RowLayout {
          */
         public Builder command(@Nullable String text) {
             return cell(Kind.COMMAND, text, Style.Role.PLACE);
+        }
+
+        /**
+         * Makes the row one of a plan's route, whose time stands at the right end and is never cut.
+         *
+         * @param text the time, or an empty text for a row that has none
+         * @return this builder
+         */
+        public Builder time(String text) {
+            cells.add(new Cell(Kind.TIME, List.of(segment(TuiLayout.sanitizeCell(text), null))));
+            return this;
         }
 
         /**

@@ -114,6 +114,17 @@ public final class TuiLayout {
         return Math.max(1, height - HEADER_LINES - FOOTER_LINES - bannerLine);
     }
 
+    /**
+     * @param rows   the terminal's height in lines
+     * @param banner the banner line drawn below the header, or {@code null}
+     * @param head   the lines that stand above the rows, or {@code null}
+     * @return the number of lines the rows have, which is what a screen page moves by
+     */
+    public static int pageRows(int rows, @Nullable String banner, @Nullable TuiHead head) {
+        int headLines = head == null ? 0 : head.lines().size() + 1;
+        return Math.max(1, pageRows(rows, banner) - headLines);
+    }
+
     private static final int HEADER_LINES = 2;
     private static final int FOOTER_LINES = 2;
     private static final int MIN_HEIGHT = HEADER_LINES + FOOTER_LINES;
@@ -173,6 +184,14 @@ public final class TuiLayout {
     }
 
     /**
+     * @return whether the screen may carry hyperlinks: one rule decides the attributes and the OSC
+     *         sequences ({@link TerminalCapability}), and a locale without UTF-8 gets the plain word
+     */
+    boolean linksEnabled() {
+        return !ascii && style.attributesEnabled();
+    }
+
+    /**
      * @return the colour roles and weights the screen uses
      */
     Style style() {
@@ -186,17 +205,47 @@ public final class TuiLayout {
      * @return exactly {@code rows} lines (never fewer than four)
      */
     public List<AttributedString> render(TuiScreen screen, int columns, int rows) {
+        return frame(screen, columns, rows).lines();
+    }
+
+    /**
+     * A drawn screen and the words of it that are links.
+     *
+     * @param lines the lines
+     * @param links where the links stand
+     */
+    record Frame(List<AttributedString> lines, List<PlacedLink> links) {
+    }
+
+    /**
+     * A link where it stands on the screen.
+     *
+     * @param line   the line, counted from 0
+     * @param column the column, counted from 0
+     * @param text   the word in the attributes it is drawn with
+     * @param url    the web address
+     */
+    record PlacedLink(int line, int column, AttributedString text, String url) {
+    }
+
+    /**
+     * @param screen  what to draw
+     * @param columns the terminal's width in columns
+     * @param rows    the terminal's height in lines
+     * @return exactly {@code rows} lines (never fewer than four) and the links in them
+     */
+    Frame frame(TuiScreen screen, int columns, int rows) {
         // The last cell of a line stays empty: a terminal that wraps at the last column would
         // otherwise move the cursor to the next line and tear the layout.
         int width = Math.max(1, columns - 1);
         int height = Math.max(MIN_HEIGHT, rows);
-        var lines = new ArrayList<AttributedString>(height);
-        lines.add(header(screen, width));
-        lines.add(rule(width));
+        var drawn = new ArrayList<BodyLine>(height);
+        drawn.add(new BodyLine(header(screen, width), -1));
+        drawn.add(new BodyLine(rule(width), -1));
         int bodyHeight = height - HEADER_LINES - FOOTER_LINES;
         var banner = screen.banner();
         if (banner != null && !banner.isBlank() && height > MIN_HEIGHT) {
-            lines.add(new AttributedString(padLine(INDENT + text(banner), width)));
+            drawn.add(new BodyLine(new AttributedString(padLine(INDENT + text(banner), width)), -1));
             bodyHeight--;
         }
         var status = screen.status();
@@ -204,13 +253,44 @@ public final class TuiLayout {
         if (drawStatus) {
             bodyHeight--;
         }
-        lines.addAll(body(screen, width, columns, bodyHeight));
+        drawn.addAll(body(screen, width, columns, bodyHeight));
         if (drawStatus) {
-            lines.add(new AttributedString(padLine(INDENT + text(status), width)));
+            drawn.add(new BodyLine(new AttributedString(padLine(INDENT + text(status), width)), -1));
         }
-        lines.add(rule(width));
-        lines.add(footer(screen, width));
-        return List.copyOf(lines);
+        drawn.add(new BodyLine(rule(width), -1));
+        drawn.add(new BodyLine(footer(screen, width), -1));
+        return new Frame(drawn.stream().map(line -> line.text).toList(), links(drawn));
+    }
+
+    private static List<PlacedLink> links(List<BodyLine> drawn) {
+        var links = new ArrayList<PlacedLink>();
+        for (int index = 0; index < drawn.size(); index++) {
+            var link = drawn.get(index).link;
+            if (link != null) {
+                var line = drawn.get(index).text;
+                int start = wordStart(line.toString(), link.label());
+                if (start >= 0) {
+                    links.add(new PlacedLink(index, displayWidth(line.toString().substring(0, start)),
+                                        line.subSequence(start, start + link.label().length()), link.url()));
+                }
+            }
+        }
+        return links;
+    }
+
+    /** The last place the whole word stands: {@code #41} is not found in {@code #412}, nor in a cut line. */
+    private static int wordStart(String line, String word) {
+        int start = line.lastIndexOf(word);
+        while (start >= 0) {
+            int end = start + word.length();
+            // Behind the sign of a cut text the word may have gone on.
+            boolean whole = !line.startsWith(Glyphs.ELLIPSIS, end) && !line.startsWith("...", end);
+            if (whole && (end >= line.length() || !Character.isLetterOrDigit(line.charAt(end)))) {
+                return start;
+            }
+            start = start == 0 ? -1 : line.lastIndexOf(word, start - 1);
+        }
+        return -1;
     }
 
     /**
@@ -501,22 +581,28 @@ public final class TuiLayout {
         return TuiKeyRegistry.footer(screen.kind(), locale, screen.reportsCount(), width, ascii);
     }
 
-    private List<AttributedString> body(TuiScreen screen, int width, int columns, int height) {
+    private List<BodyLine> body(TuiScreen screen, int width, int columns, int height) {
         if (screen.help()) {
-            return helpBox(screen, width, height);
+            return helpBox(screen, width, height).stream().map(line -> new BodyLine(line, -1)).toList();
         }
         var pinned = pinnedLines(screen, width);
         if (pinned.size() >= height) {
-            return pinned.subList(0, height).stream().map(line -> line.text).toList();
+            return pinned.subList(0, height);
         }
-        var lines = new ArrayList<AttributedString>(height);
-        lines.addAll(pinned.stream().map(line -> line.text).toList());
+        var lines = new ArrayList<BodyLine>(height);
+        lines.addAll(pinned);
         lines.addAll(viewport(rowLines(screen, width, columns), screen, width, height - pinned.size()));
         return lines;
     }
 
     private List<BodyLine> pinnedLines(TuiScreen screen, int width) {
         var lines = new ArrayList<BodyLine>();
+        if (screen.head() != null) {
+            for (var line : screen.head().lines()) {
+                lines.add(new BodyLine(headLine(line, width), -1, line.link()));
+            }
+            lines.add(new BodyLine(rule(width), -1));
+        }
         if (screen.filterEditing() || !screen.filter().isEmpty()) {
             var field = "/ " + sanitizeCell(screen.filter()) + (screen.filterEditing() ? Glyphs.TEXT_CURSOR : "");
             lines.add(new BodyLine(new AttributedString(padLine(text(field), width)), -1));
@@ -537,13 +623,41 @@ public final class TuiLayout {
         return lines;
     }
 
+    private AttributedString headLine(TuiHead.Line line, int width) {
+        var right = text(sanitizeCell(line.right()));
+        int rightColumns = right.isEmpty() ? 0 : displayWidth(right) + 2;
+        int room = Math.max(0, width - rightColumns);
+        var runs = new ArrayList<Run>();
+        runs.add(new Run(INDENT, null, 0));
+        for (var segment : line.segments()) {
+            var piece = RowLayout.textPiece(segment.text(), segment.role());
+            if (ascii) {
+                piece = RowLayout.asciiPiece(piece);
+            }
+            runs.add(new Run(piece.text(), piece.role(), piece.glyphEnd()));
+        }
+        var fitted = new ArrayList<>(fitRuns(runs, room));
+        if (!right.isEmpty()) {
+            int used = fitted.stream().mapToInt(run -> displayWidth(run.text())).sum();
+            fitted.add(new Run(" ".repeat(Math.max(0, width - displayWidth(right) - used)), null, 0));
+            fitted.add(new Run(right, Style.Role.PLACE, 0));
+        }
+        return styledLine(fitted, width, false);
+    }
+
     private static final class BodyLine {
         private final AttributedString text;
         private final int rowIndex;
+        private final @Nullable TuiLink link;
 
         private BodyLine(AttributedString text, int rowIndex) {
+            this(text, rowIndex, null);
+        }
+
+        private BodyLine(AttributedString text, int rowIndex, @Nullable TuiLink link) {
             this.text = text;
             this.rowIndex = rowIndex;
+            this.link = link;
         }
     }
 
@@ -724,11 +838,11 @@ public final class TuiLayout {
             var grid = columns >= DETAIL_COLUMNS
                                 || (screen.kind() == TuiLevel.Kind.SYSTEM && columns >= COMPACT_COLUMNS);
             for (var line : messageLines(row, width)) {
-                lines.add(new BodyLine(rowLine(selected, line, width, grid), index));
+                lines.add(new BodyLine(rowLine(selected, line, width, grid), index, row.link()));
             }
             if (columns >= detailsFromColumns(screen.kind()) && row.details() != null && !row.details().isBlank()) {
                 for (var detail : row.details().split("\n", -1)) {
-                    lines.add(new BodyLine(roleLine(text(DETAIL_INDENT + detail), width, Style.Role.MUTED), index));
+                    lines.add(new BodyLine(roleLine(text(DETAIL_INDENT + detail), width, Style.Role.MUTED), index, row.link()));
                 }
             }
             if (!menuAtHeader && menu != null && index == menuAfter) {
@@ -797,7 +911,8 @@ public final class TuiLayout {
         if (kind == TuiLevel.Kind.SYSTEM) {
             return COMPACT_COLUMNS;
         }
-        return kind == TuiLevel.Kind.PLAN_ACTIVITY ? MIN_COLUMNS : DETAIL_COLUMNS;
+        // Why a plan was stopped has no other place in the list of ended work (CR2-054).
+        return kind == TuiLevel.Kind.PLAN_ACTIVITY || kind == TuiLevel.Kind.ENDED ? MIN_COLUMNS : DETAIL_COLUMNS;
     }
 
     private static int menuAfter(@Nullable TuiMenu menu, List<TuiRow> rows, int selectedIndex) {
@@ -1059,7 +1174,7 @@ public final class TuiLayout {
         };
     }
 
-    private List<AttributedString> viewport(List<BodyLine> lines, TuiScreen screen, int width, int height) {
+    private List<BodyLine> viewport(List<BodyLine> lines, TuiScreen screen, int width, int height) {
         if (height <= 0) {
             return List.of();
         }
@@ -1070,21 +1185,21 @@ public final class TuiLayout {
         int selected = Math.max(0, screen.selectedIndex());
         int offset = windowOffset(lines, selected, lastShownWith(screen.rows(), selected), height, total);
 
-        var view = new ArrayList<AttributedString>(height);
+        var view = new ArrayList<BodyLine>(height);
         boolean indicators = height >= 3;
         int inner = indicators ? height - 2 : height;
         if (indicators) {
             int above = rowsAbove(lines, offset);
-            view.add(new AttributedString(padLine(text(above > 0
-                                ? indicator("operator.overview.more_above", above, width) : ""), width)));
+            view.add(new BodyLine(new AttributedString(padLine(text(above > 0
+                                ? indicator("operator.overview.more_above", above, width) : ""), width)), -1));
         }
         for (int i = 0; i < inner; i++) {
-            view.add(lines.get(offset + i).text);
+            view.add(lines.get(offset + i));
         }
         if (indicators) {
             int below = rowsBelow(lines, offset + inner, total);
-            view.add(new AttributedString(padLine(text(below > 0
-                                ? indicator("operator.overview.more_below", below, width) : ""), width)));
+            view.add(new BodyLine(new AttributedString(padLine(text(below > 0
+                                ? indicator("operator.overview.more_below", below, width) : ""), width)), -1));
         }
         return view;
     }
@@ -1095,12 +1210,9 @@ public final class TuiLayout {
      * @param height the lines the body holds
      * @return the body filled with blank lines to exactly {@code height} lines
      */
-    private static List<AttributedString> filledToHeight(List<BodyLine> lines, int width, int height) {
-        var filled = new ArrayList<AttributedString>(height);
-        for (var line : lines) {
-            filled.add(line.text);
-        }
-        var blank = new AttributedString(" ".repeat(Math.max(0, width)));
+    private static List<BodyLine> filledToHeight(List<BodyLine> lines, int width, int height) {
+        var filled = new ArrayList<>(lines);
+        var blank = new BodyLine(new AttributedString(" ".repeat(Math.max(0, width))), -1);
         while (filled.size() < height) {
             filled.add(blank);
         }

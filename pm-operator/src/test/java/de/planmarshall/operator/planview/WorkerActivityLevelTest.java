@@ -31,6 +31,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.http.HttpRequest;
@@ -41,6 +42,7 @@ import de.planmarshall.api.process.ActivityEntryKind;
 import de.planmarshall.api.process.TaskActivity;
 import de.planmarshall.mock.MockRuntime;
 import de.planmarshall.mock.StandardScenarios;
+import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiLevel;
@@ -64,6 +66,8 @@ class WorkerActivityLevelTest {
     /** The zone the expected times are written in. */
     private static final Clock UTC = Clock.fixed(Instant.parse("2026-12-23T15:00:00Z"), ZoneOffset.UTC);
 
+    private static final String PATH = "pm-mcp-clients \u203a Fix Relay Transport \u203a execute";
+
     private static final String OFF_TRACK =
                         "\"off_track\":{\"signal\":\"repeating\",\"action\":\"show\",\"value\":5,\"threshold\":5}";
 
@@ -79,7 +83,7 @@ class WorkerActivityLevelTest {
                         entry(6, "14:03:41", "server", "question", "\"question_id\":\"Q-014\""));
 
     private static WorkerActivityLevel level(String json) throws IOException {
-        return new WorkerActivityLevel("fix-relay", null, "execute.envelope", TaskActivity.fromJson(json), null, UTC);
+        return new WorkerActivityLevel("fix-relay", PATH, TaskActivity.fromJson(json), null, UTC, false);
     }
 
     private static WorkerActivityLevel level() throws IOException {
@@ -275,10 +279,9 @@ class WorkerActivityLevelTest {
         level.update(fresh);
         assertAll(
                             () -> assertTrue(text(level).contains("14:09:00")),
-                            () -> assertTrue(level.breadcrumb().startsWith("fix-relay")),
+                            () -> assertTrue(level.breadcrumb().startsWith(PATH)),
                             () -> assertTrue(level.breadcrumb().endsWith("TASK-003")),
                             () -> assertEquals("fix-relay", level.planId()),
-                            () -> assertEquals("execute.envelope", level.nodeId()),
                             () -> assertEquals("TASK-003", level.taskId())
         );
     }
@@ -302,8 +305,8 @@ class WorkerActivityLevelTest {
     @Test
     @DisplayName("the head shows the selected task's state and refreshes it with the task")
     void headUsesTaskState() throws Exception {
-        var done = new WorkerActivityLevel("fix-relay", "Fix Relay Transport", "execute.envelope",
-                            TaskActivity.fromJson(ACTIVITY), "done");
+        var done = new WorkerActivityLevel("fix-relay", PATH,
+                            TaskActivity.fromJson(ACTIVITY), "done", UTC, false);
         var initial = text(done);
         done.update(TaskActivity.fromJson(ACTIVITY), "failed");
         var failed = text(done);
@@ -325,7 +328,7 @@ class WorkerActivityLevelTest {
                             + "\"attempt\":2,\"duration_seconds\":120,\"tokens_so_far\":100,\"entries\":["
                             + entry(4, "12:00:00", "server", "link", "\"link\":{\"rel\":\"submit\",\"target\":\"TASK-9\"}")
                             + "],\"server_only\":true}";
-        var text = text(new WorkerActivityLevel("fix-relay", "execute", TaskActivity.fromJson(json)));
+        var text = text(new WorkerActivityLevel("fix-relay", PATH, TaskActivity.fromJson(json)));
         assertAll(
                             () -> assertTrue(text.contains("3 older entries gave way"), text),
                             () -> assertTrue(text.contains("This harness reports no steps"), text),
@@ -336,7 +339,7 @@ class WorkerActivityLevelTest {
     @Test
     @DisplayName("the PLAN-162 fixture names both models, and the head keeps the launch model")
     void fixtureModels() throws Exception {
-        var level = new WorkerActivityLevel("fix-relay", "execute",
+        var level = new WorkerActivityLevel("fix-relay", PATH,
                             TaskActivity.fromJson(fixtureActivity()));
         var text = text(level);
 
@@ -371,13 +374,13 @@ class WorkerActivityLevelTest {
         var level = level(activity("", first, second, tail));
 
         assertAll(
-                            () -> assertFalse(level.openRow(null)),
-                            () -> assertFalse(level.openRow("activity:subheader")),
-                            () -> assertFalse(level.openRow("activity:entry:bad")),
-                            () -> assertFalse(level.openRow("activity:entry:9")),
-                            () -> assertTrue(level.openRow("activity:entry:1")),
-                            () -> assertFalse(level.openRow("activity:entry:1")),
-                            () -> assertTrue(level.openRow("activity:entry:0"))
+                            () -> assertFalse(level.openRow(null, "en", 120)),
+                            () -> assertFalse(level.openRow("activity:subheader", "en", 120)),
+                            () -> assertFalse(level.openRow("activity:entry:bad", "en", 120)),
+                            () -> assertFalse(level.openRow("activity:entry:9", "en", 120)),
+                            () -> assertTrue(level.openRow("activity:entry:1", "en", 120)),
+                            () -> assertFalse(level.openRow("activity:entry:1", "en", 120)),
+                            () -> assertTrue(level.openRow("activity:entry:0", "en", 120))
         );
         var wide = row(level.rows("en", 120), "activity:entry:1");
         var narrow = row(level.rows("en", 40), "activity:entry:1");
@@ -507,7 +510,7 @@ class WorkerActivityLevelTest {
             var longText = (word() + " ").repeat(30).strip();
             var level = level(activity(""));
             level.offer(read(written(1, longText)));
-            assertTrue(level.openRow("activity:entry:0"));
+            assertTrue(level.openRow("activity:entry:0", "en", 120));
 
             level.update(TaskActivity.fromJson(activity("")));
 
@@ -566,7 +569,7 @@ class WorkerActivityLevelTest {
         void keepsTheOpenedEntry() throws Exception {
             var longText = (word() + " ").repeat(30).strip();
             var level = level(activity("", written(0, longText), written(2, word())));
-            assertTrue(level.openRow("activity:entry:0"));
+            assertTrue(level.openRow("activity:entry:0", "en", 120));
 
             level.offer(read(written(0, longText)));
             level.offer(read(written(3, word())));
@@ -614,8 +617,8 @@ class WorkerActivityLevelTest {
             var selected = Objects.requireNonNull(stack.selected());
             assertAll(
                                 () -> assertTrue(selected.line().contains(chosenWords), selected.line()),
-                                () -> assertTrue(level.openRow(selected.id()), "the selected entry opens"),
-                                () -> assertNotNull(row(level.rows("en", WIDTH), selected.id()).details()));
+                                () -> assertTrue(level.openRow(selected.id(), "en", 30), "the selected entry opens"),
+                                () -> assertNotNull(row(level.rows("en", 30), selected.id()).details()));
         }
     }
 
@@ -626,10 +629,10 @@ class WorkerActivityLevelTest {
     @Test
     @DisplayName("an activity that draws no entry says so, and the last row is the newest entry")
     void emptyAndLastRow() throws Exception {
-        var empty = new WorkerActivityLevel("fix-relay", "execute",
+        var empty = new WorkerActivityLevel("fix-relay", PATH,
                             TaskActivity.fromJson("{\"task_id\":\"T-1\",\"entries\":[]}"));
-        var endedEmpty = new WorkerActivityLevel("fix-relay", null, "execute",
-                            TaskActivity.fromJson("{\"task_id\":\"T-1\",\"entries\":[]}"), "done");
+        var endedEmpty = new WorkerActivityLevel("fix-relay", PATH,
+                            TaskActivity.fromJson("{\"task_id\":\"T-1\",\"entries\":[]}"), "done", UTC, false);
         var onlyTurn = level(activity("", entry(1, "14:03:05", "harness", "turn", "\"stop_reason\":\"end_turn\"")));
         var level = level();
 
@@ -684,7 +687,7 @@ class WorkerActivityLevelTest {
                             entry(2, "14:02:14", "harness", "tool_call", "\"tool\":{\"name\":\"read\",\"target\":\"A.java\"}"),
                             entry(3, "14:02:20", "runtime", "file_changed", "\"path\":\"A.java\""),
                             entry(4, "14:02:21", "server", "question", "\"question_id\":\"Q-001\""));
-        var level = new WorkerActivityLevel("fix-relay", "Fix Relay Transport", "execute", TaskActivity.fromJson(json));
+        var level = new WorkerActivityLevel("fix-relay", PATH, TaskActivity.fromJson(json));
         var en = level.rows("en").stream().map(TuiRow::line).toList();
         var de = level.rows("de").stream().map(TuiRow::line).collect(Collectors.joining("\n"));
         var bodyColumn = en.stream().skip(1).map(WorkerActivityLevelTest::bodyColumnOf).distinct().toList();
@@ -697,12 +700,74 @@ class WorkerActivityLevelTest {
     }
 
     @Test
-    @DisplayName("the activity breadcrumb names the plan by its title")
-    void breadcrumbUsesPlanTitle() throws Exception {
-        var level = new WorkerActivityLevel("fix-relay", "Fix Relay Transport", "execute", level().activity());
+    @DisplayName("the path goes on from the plan's own to the task (CR2-110)")
+    void breadcrumbGoesOnFromThePlan() throws Exception {
+        assertEquals(PATH + " \u203a TASK-003", level().breadcrumb());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"en", "de"})
+    @DisplayName("an opened entry says its text under where the row says it, without time and kind (CR2-113)")
+    void openedEntryIsNoSecondRow(String locale) throws Exception {
+        var words = Stream.generate(Generators.letterStrings(6, 9)::next).limit(30).toList();
+        var level = level(activity("", entry(1, "14:02:11", "harness", "text",
+                            "\"text\":\"" + String.join(" ", words) + "\"")));
+
+        assertTrue(level.openRow("activity:entry:0", locale, 80));
+
+        var details = Objects.requireNonNull(row(level.rows(locale, 80), "activity:entry:0").details());
+        var column = entryLines(level, locale).getFirst().indexOf(words.getFirst());
         assertAll(
-                            () -> assertTrue(level.breadcrumb().startsWith("Fix Relay Transport"), level.breadcrumb()),
-                            () -> assertFalse(level.breadcrumb().contains("fix-relay"), level.breadcrumb()));
+                            () -> assertEquals(words, List.of(details.strip().split("\\s+")), "the whole text and nothing else"),
+                            // The view draws a detail two cells further in than its row.
+                            () -> assertTrue(details.lines().allMatch(line -> line.startsWith(" ".repeat(column - 2))
+                                                && line.charAt(column - 2) != ' '), details),
+                            () -> assertTrue(details.lines().allMatch(line -> TuiLayout.displayWidth(line) <= 74), details),
+                            () -> assertFalse(level.opens("activity:entry:0", locale, 80), "an open entry opens nothing more"));
+    }
+
+    @Test
+    @DisplayName("an entry its row shows whole opens nothing, and the same entry opens where the row cuts it (CR2-113)")
+    void entryThatFitsOpensNothing() throws Exception {
+        var text = "say " + Generators.letterStrings(20, 24).next();
+        var level = level(activity("", entry(1, "14:02:11", "harness", "text", "\"text\":\"" + text + "\"")));
+        // The row takes 22 cells before the text, the cursor two and the end of the line one.
+        int fits = 22 + text.length() + 3;
+
+        assertAll(
+                            () -> assertFalse(level.opens("activity:entry:0", "en", fits)),
+                            () -> assertFalse(level.openRow("activity:entry:0", "en", fits)),
+                            () -> assertNull(row(level.rows("en", fits), "activity:entry:0").details()),
+                            () -> assertTrue(level.opens("activity:entry:0", "en", fits - 1)),
+                            () -> assertTrue(level.openRow("activity:entry:0", "en", fits - 1)));
+    }
+
+    @Test
+    @DisplayName("in the ASCII table an entry is measured as it is written: one cell becomes three (CR2-113)")
+    void entryIsMeasuredAsWritten() throws Exception {
+        var text = Generators.letterStrings(20, 24).next() + "\u2026";
+        var activity = TaskActivity.fromJson(activity("", entry(1, "14:02:11", "harness", "text", "\"text\":\"" + text + "\"")));
+        int fits = 22 + text.length() + 3;
+
+        assertAll(
+                            () -> assertFalse(new WorkerActivityLevel("p", PATH, activity, null, UTC, false).opens("activity:entry:0", "en", fits)),
+                            () -> assertTrue(new WorkerActivityLevel("p", PATH, activity, null, UTC, true).opens("activity:entry:0", "en", fits + 1)),
+                            () -> assertFalse(new WorkerActivityLevel("p", PATH, activity, null, UTC, true).opens("activity:entry:0", "en", fits + 2)));
+    }
+
+    @Test
+    @DisplayName("in the ASCII table the opened text stands under where the written row says it (CR2-113)")
+    void openedTextStandsUnderTheWrittenRow() throws Exception {
+        var path = Generators.letterStrings(60, 70).next();
+        var level = new WorkerActivityLevel("p", PATH, TaskActivity.fromJson(activity("",
+                            entry(1, "14:02:11", "harness", "file_changed", "\"path\":\"" + path + "\""))), null, UTC, true);
+        assertTrue(level.openRow("activity:entry:0", "de", 60));
+
+        var opened = row(level.rows("de", 60), "activity:entry:0");
+
+        // The view draws a detail two cells further in than its row.
+        assertEquals(Glyphs.ascii(opened.line()).indexOf(path) - 2,
+                            Objects.requireNonNull(opened.details()).lines().findFirst().orElseThrow().indexOf(path.substring(0, 9)));
     }
 
     @Test
@@ -716,7 +781,7 @@ class WorkerActivityLevelTest {
             assertEquals(200, response.status(), response.bodyText());
 
             var activity = TaskActivity.fromJson(response.bodyText());
-            var level = new WorkerActivityLevel("storage-v2", "execute.storage", activity);
+            var level = new WorkerActivityLevel("storage-v2", PATH, activity);
             var enText = level.rows("en").stream().map(TuiRow::line).collect(Collectors.joining("\n"));
             var deText = level.rows("de").stream().map(TuiRow::line).collect(Collectors.joining("\n"));
 

@@ -32,6 +32,7 @@ import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.RowLayout;
 import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLevel;
+import de.planmarshall.operator.tui.TuiLink;
 import de.planmarshall.operator.tui.TuiRow;
 import de.planmarshall.operator.tui.TuiSegment;
 
@@ -268,7 +269,7 @@ public final class ProjectWorkLevel {
                                                 .title(planKind + "  " + title)
                                                 .facts(facts)
                                                 .build(),
-                            details, needs, true);
+                            details, needs, true).linked(TuiLink.of("#" + plan.pullRequestNumber(), plan.pullRequestUrl()));
     }
 
     private static Style.@Nullable Role labelRole(String markerText) {

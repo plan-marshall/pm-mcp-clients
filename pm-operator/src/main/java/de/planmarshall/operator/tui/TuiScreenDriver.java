@@ -11,6 +11,7 @@ package de.planmarshall.operator.tui;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -20,6 +21,8 @@ import org.jline.keymap.BindingReader;
 import org.jline.keymap.KeyMap;
 import org.jline.terminal.Attributes;
 import org.jline.terminal.Terminal;
+import org.jline.utils.AttributedString;
+import org.jline.utils.AttributedStyle;
 import org.jline.utils.Display;
 import org.jline.utils.InfoCmp;
 import org.jline.utils.NonBlockingReader;
@@ -139,6 +142,7 @@ public final class TuiScreenDriver {
     private final AtomicBoolean redrawRequested = new AtomicBoolean();
     private final AtomicBoolean interruptRequested = new AtomicBoolean();
     private final AtomicBoolean stoppingForSignal = new AtomicBoolean();
+    private List<TuiLayout.PlacedLink> drawnLinks = List.of();
     private boolean filterMode;
     private final StringBuilder filterBuffer = new StringBuilder();
     private Runnable suspender = TuiScreenDriver::suspendProcess;
@@ -567,7 +571,7 @@ public final class TuiScreenDriver {
         if (screen.equals(previous) && columns == previousColumns && rows == previousRows) {
             return previous;
         }
-        var rendered = layout.render(screen, columns, rows);
+        var frame = layout.frame(screen, columns, rows);
         // A level that loses or gains rows (a closed node, a hidden token panel) must redraw every
         // line: Display's diff only moves the tail and would leave the old, longer body in place.
         // The same holds for a level change: the new level's rows, footer and header have nothing
@@ -576,11 +580,62 @@ public final class TuiScreenDriver {
         if (previous == null || previous.kind() != screen.kind()
                             || previous.rows().size() != screen.rows().size()
                             || previous.help() != screen.help()
-                            || !Objects.equals(previous.menu(), screen.menu())) {
+                            || !Objects.equals(previous.menu(), screen.menu())
+                            // The diff leaves a cell that reads the same as it is, its link included.
+                            || !samePlaces(frame.links(), drawnLinks)) {
             display.reset();
         }
-        display.update(rendered, 0);
+        display.update(frame.lines(), 0);
+        clearBehindTheSelection(frame.lines(), columns);
+        drawLinks(frame.links());
         return screen;
+    }
+
+    /** The selection changes the attributes of a linked word, which is written anew with every frame anyway. */
+    private static boolean samePlaces(List<TuiLayout.PlacedLink> links, List<TuiLayout.PlacedLink> drawn) {
+        return places(links).equals(places(drawn));
+    }
+
+    private static List<List<Object>> places(List<TuiLayout.PlacedLink> links) {
+        return links.stream().map(link -> List.<Object>of(link.line(), link.column(), link.text().toString(), link.url())).toList();
+    }
+
+    /**
+     * Clears the last column behind every inverted line. The layout leaves that column empty, and
+     * {@link Display} goes to the next line with a blank there in the attributes of the line: behind the
+     * selected row it is inverted, and as no line owns it, it stayed when the selection went on (CR2-351).
+     */
+    private void clearBehindTheSelection(List<AttributedString> lines, int columns) {
+        terminal.writer().write("\u001b7");
+        terminal.puts(InfoCmp.Capability.exit_attribute_mode);
+        for (int index = 0; index < lines.size(); index++) {
+            var line = lines.get(index);
+            if (!line.isEmpty() && AttributedStyle.DEFAULT.inverse().equals(line.styleAt(line.length() - 1))) {
+                terminal.puts(InfoCmp.Capability.cursor_address, index, columns - 1);
+                terminal.puts(InfoCmp.Capability.clr_eol);
+            }
+        }
+        terminal.writer().write("\u001b8");
+        terminal.flush();
+    }
+
+    /**
+     * Writes the words that are links once more, as hyperlinks (OSC 8). {@link Display} knows no links and
+     * counts their sequence as text, so they are written beside it, and the cursor returns to where it left it.
+     */
+    private void drawLinks(List<TuiLayout.PlacedLink> links) {
+        drawnLinks = links;
+        if (links.isEmpty() || !layout.linksEnabled()) {
+            return;
+        }
+        var out = terminal.writer();
+        out.write("\u001b7");
+        for (var link : links) {
+            terminal.puts(InfoCmp.Capability.cursor_address, link.line(), link.column());
+            out.write("\u001b]8;;" + link.url() + "\u001b\\" + link.text().toAnsi(terminal) + "\u001b]8;;\u001b\\");
+        }
+        out.write("\u001b8");
+        terminal.flush();
     }
 
     private void enterAlternate() {
