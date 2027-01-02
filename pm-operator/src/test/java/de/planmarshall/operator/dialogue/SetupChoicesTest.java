@@ -138,6 +138,30 @@ class SetupChoicesTest {
         }
 
         @Test
+        @DisplayName("a model the state says is not the proposal is on offer and not marked")
+        void onlyTheProposedModelsAreMarked() throws Exception {
+            var proposed = "a" + Generators.letterStrings(4, 10).next();
+            var offered = "b" + Generators.letterStrings(4, 10).next();
+            var choice = state("catalogue.select");
+            var facts = new LinkedHashMap<>(choice.facts());
+            facts.put("models", List.of(
+                                Map.of("harness_id", "claude", "model_id", proposed, "recommended", true),
+                                Map.of("harness_id", "claude", "model_id", offered, "recommended", false)));
+            var frame = new StateDialogue.Frame(choice.stateId(), choice.kind(), choice.step(), choice.totalSteps(),
+                                choice.summary(), facts, choice.links());
+            var kept = new SetupScreens.Served(frame, READY);
+            var changed = new SetupScreens.Served(frame, READY);
+
+            var screen = run(kept, "en", "\n");
+            run(changed, "en", "2\n\n");
+
+            assertAll(
+                                () -> assertEquals(List.of(Map.of("models", List.of(proposed))), kept.bodies, screen),
+                                () -> assertTrue(screen.contains("2) [ ] " + offered), screen),
+                                () -> assertEquals(List.of(Map.of("models", List.of(proposed, offered))), changed.bodies));
+        }
+
+        @Test
         @DisplayName("a harness that cannot run workers has no number, and the default follows the chosen ones")
         void theDefaultIsOneOfTheChosen() throws Exception {
             var source = new SetupScreens.Served(state("harness.choose"), READY);

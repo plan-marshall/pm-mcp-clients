@@ -339,11 +339,14 @@
       if (address) writeAddress(address, 'replace');
       adoptRouteFromLocation();
     }
+    // The app hears of a step of the browser before the router does (`capture`): a step that is
+    // held back or taken back never reaches the router, which would otherwise swap the page, and
+    // the form with it, before the way back has arrived.
     const onPop = (event: PopStateEvent) => {
-      passesBrowserStep(event, adoptRouteFromLocation);
+      if (!passesBrowserStep(event, adoptRouteFromLocation)) event.stopImmediatePropagation();
     };
-    window.addEventListener('popstate', onPop);
-    onDestroy(() => window.removeEventListener('popstate', onPop));
+    window.addEventListener('popstate', onPop, { capture: true });
+    onDestroy(() => window.removeEventListener('popstate', onPop, { capture: true }));
     onDestroy(
       watchSystemTheme(() => {
         if (currentThemeChoice() === 'system') applyTheme('system');

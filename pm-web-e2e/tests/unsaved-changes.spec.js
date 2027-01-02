@@ -428,3 +428,35 @@ test.describe('the entry a page load opened on (PLAN-UI3-40)', () => {
     });
   }
 });
+
+test.describe('a form opened by a plain link (PLAN-UI3-40)', () => {
+  /** The durations act of the cleanup is a plain link: the router makes the entry, not the app. */
+  const FORM = FORMS.find((form) => form.name === 'the settings');
+
+  test.beforeEach(async ({ page, request }) => {
+    await switchScenario(request, 'reports-and-system');
+    await pair(page, request);
+    await page.goto('/system/cleanup');
+    await page.getByTestId('cleanup-view').locator('a[href="/settings?tab=retention"]').click();
+    await expect(page).toHaveURL(/\/settings\?tab=retention$/);
+    await expect(FORM.shown(page)).toBeVisible();
+  });
+
+  test('asks at Back, keeps the typed value on Stay and moves one step on Leave', async ({
+    page,
+    baseURL,
+  }) => {
+    await FORM.change(page);
+    // A slow machine: the way back of the guard starts late, and the router must not use the time
+    // to swap the page under the form.
+    await page.evaluate(() => {
+      const start = window.setTimeout.bind(window);
+      window.setTimeout = (handler, delay, ...rest) => start(handler, delay || 100, ...rest);
+    });
+
+    await askedAtStep(page, FORM, 'back', new URL('/system/cleanup', baseURL).href);
+
+    await page.evaluate(() => window.history.forward());
+    await expect(FORM.shown(page)).toBeVisible();
+  });
+});

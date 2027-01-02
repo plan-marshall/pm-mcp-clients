@@ -21,6 +21,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -647,17 +648,25 @@ class LaterRunRecordsScenarioTest {
         }
     }
 
+    /** The two forms an answer names a model in that the operator typed, each with the id typed. */
+    static Stream<Arguments> typedModels() {
+        var typed = Generators.letterStrings(4, 10).next().toLowerCase(Locale.ROOT);
+        return Stream.of(
+                Arguments.of(Map.of("models", List.of(
+                        Map.of("harness_id", "claude", "model_id", "opus-5.5", "source", "probe"),
+                        Map.of("harness_id", "opencode", "model_id", typed, "source", "operator"))), typed),
+                Arguments.of(Map.of("allow", "claude:opus-5.5,opencode:" + typed), typed));
+    }
+
     @ParameterizedTest(name = "recorded as {0}")
-    @ValueSource(strings = {"{\"models\":[{\"harness_id\":\"claude\",\"model_id\":\"opus-5.5\",\"source\":\"probe\"},"
-            + "{\"harness_id\":\"opencode\",\"model_id\":\"typed-1\",\"source\":\"operator\"}]}",
-            "{\"allow\":\"claude:opus-5.5,opencode:typed-1\"}"})
+    @MethodSource("typedModels")
     @DisplayName("a second later run of the models proposes the models the first allowed, and keeps them over a set that names none")
-    void shouldProposeTheRecordedModels(String answer) throws Exception {
+    void shouldProposeTheRecordedModels(Map<String, Object> answer, String typed) throws Exception {
         try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
             var client = new UnixSocketHttpClient(runtime.socketPath());
             var auth = "Bearer " + runtime.token();
             runtime.goToState("catalogue.select@later");
-            var body = new LinkedHashMap<String, Object>(JsonTree.asObject(JsonTree.parse(answer)));
+            var body = new LinkedHashMap<>(answer);
             body.put("link", "set");
             step(client, auth, body);
 
@@ -671,12 +680,79 @@ class LaterRunRecordsScenarioTest {
                     Map.of("harness_id", "claude", "model_id", "sonnet-5.5", "source", "probe", "recommended", false),
                     Map.of("harness_id", "opencode", "model_id", "qwen-coder-32b", "source", "operator",
                             "recommended", false),
-                    Map.of("harness_id", "opencode", "model_id", "typed-1", "source", "operator",
+                    Map.of("harness_id", "opencode", "model_id", typed, "source", "operator",
                             "recommended", true));
             assertAll(
                     () -> assertEquals(recorded, second.get("models")),
-                    () -> assertEquals("claude:opus-5.5,opencode:typed-1", second.get("allow")),
+                    () -> assertEquals("claude:opus-5.5,opencode:" + typed, second.get("allow")),
                     () -> assertEquals(recorded, third.get("models")));
+        }
+    }
+
+    @Test
+    @DisplayName("the ids the terminal's dialogue sends are recorded with the harness that offers them, one typed before included")
+    void shouldRecordTheModelsNamedByTheirIds() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            var typed = Generators.letterStrings(4, 10).next().toLowerCase(Locale.ROOT);
+            runtime.goToState("settings.choose");
+            open(client, auth, "models");
+            step(client, auth, Map.of("link", "set", "allow", "opencode:" + typed));
+            open(client, auth, "models");
+
+            step(client, auth, Map.of("link", "set", "models", List.of("sonnet-5.5", typed)));
+
+            assertEquals("claude:sonnet-5.5,opencode:" + typed, open(client, auth, "models").get("allow"));
+        }
+    }
+
+    @Test
+    @DisplayName("the address of a link serves the recorded models as the step route does")
+    void shouldProposeTheRecordedModelsAtTheLinksOwnAddress() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            runtime.goToState("settings.choose");
+            open(client, auth, "models");
+            step(client, auth, Map.of("link", "set", "allow", "claude:sonnet-5.5"));
+
+            var byAddress = client.send(HttpRequest.json("POST", "/api/v1/onboarding/settings/reconfigure/models", "{}")
+                    .withHeader(AUTHORIZATION, auth));
+
+            var facts = Objects.requireNonNull(JsonTree.asObject(object(byAddress).get("facts")), byAddress.bodyText());
+            assertAll(
+                    () -> assertEquals("claude:sonnet-5.5", facts.get("allow")),
+                    () -> assertEquals(state(client, auth).get("models"), facts.get("models")));
+        }
+    }
+
+    @ParameterizedTest(name = "{0}: {1}")
+    @CsvSource(delimiter = ';', value = {
+            "claude:opus-5.5;1 model on 1 harness;1;1",
+            "claude:opus-5.5,claude:sonnet-5.5;2 models on 1 harness;2;1",
+            "claude:opus-5.5,claude:sonnet-5.5,opencode:qwen-coder-32b;3 models on 2 harnesses;3;2"})
+    @DisplayName("the settings count the models a later run recorded, as the configuration does")
+    void shouldCountTheRecordedModelsInTheSettings(String allow, String summary, int models, int harnesses)
+            throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            runtime.goToState("settings.choose");
+            open(client, auth, "models");
+
+            step(client, auth, Map.of("link", "set", "allow", allow));
+
+            var served = object(client.send(HttpRequest.get(SETTINGS).withHeader(AUTHORIZATION, auth)));
+            var aspect = Objects.requireNonNull(JsonTree.asArray(served.get("aspects"))).stream()
+                    .map(row -> Objects.requireNonNull(JsonTree.asObject(row)))
+                    .filter(row -> "catalogue".equals(row.get("aspect"))).findFirst().orElseThrow();
+            var values = Objects.requireNonNull(JsonTree.asObject(aspect.get("values")));
+            assertAll(
+                    () -> assertEquals(summary, aspect.get("summary")),
+                    () -> assertEquals(String.valueOf(models), aspect.get("current")),
+                    () -> assertEquals(models, JsonTree.integer(values, "model_count")),
+                    () -> assertEquals(harnesses, JsonTree.integer(values, "harness_count")));
         }
     }
 

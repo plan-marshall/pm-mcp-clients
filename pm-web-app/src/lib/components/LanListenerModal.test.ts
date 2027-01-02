@@ -57,7 +57,9 @@ describe('LanListenerModal', () => {
   });
 
   it('turns the network listener off and notifies the parent', async () => {
-    vi.spyOn(apiClient, 'getConnectionStatus').mockResolvedValue(openStatus);
+    vi.spyOn(apiClient, 'getConnectionStatus')
+      .mockResolvedValueOnce(openStatus)
+      .mockResolvedValue({ ...openStatus, lan_enabled: false });
     const turnOff = vi.spyOn(apiClient, 'turnOffLanListener').mockResolvedValue(undefined);
     const onChanged = vi.fn();
 
@@ -294,6 +296,21 @@ describe('LanListenerModal', () => {
     expect(notice).not.toHaveTextContent('The network listener is off');
   });
 
+  it('drops the word that the listener is off also where the read right after the act finds it on again (PLAN-UI3-40)', async () => {
+    vi.spyOn(apiClient, 'getConnectionStatus').mockResolvedValue(openStatus);
+    vi.spyOn(apiClient, 'turnOffLanListener').mockResolvedValue(undefined);
+    const onChanged = vi.fn();
+    render(LanListenerModal, { props: { onClose: () => {}, onChanged } });
+
+    await fireEvent.click(await screen.findByTestId('lan-turn-off-button'));
+
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    expect(screen.getByTestId('lan-listener-state')).toHaveTextContent('Network listener: on');
+    expect(screen.getByTestId('lan-listener-notice')).not.toHaveTextContent(
+      'The network listener is off',
+    );
+  });
+
   it('drops the word that turning off failed once the listener is off elsewhere (PLAN-UI3-40)', async () => {
     vi.spyOn(apiClient, 'getConnectionStatus')
       .mockResolvedValueOnce(openStatus)
@@ -366,7 +383,9 @@ describe('LanListenerModal', () => {
   });
 
   it('announces that the listener is off through a region that already stands (WC-157)', async () => {
-    vi.spyOn(apiClient, 'getConnectionStatus').mockResolvedValue(openStatus);
+    vi.spyOn(apiClient, 'getConnectionStatus')
+      .mockResolvedValueOnce(openStatus)
+      .mockResolvedValue({ ...openStatus, lan_enabled: false });
     vi.spyOn(apiClient, 'turnOffLanListener').mockResolvedValue(undefined);
 
     render(LanListenerModal, { props: { onClose: () => {}, onChanged: () => {} } });

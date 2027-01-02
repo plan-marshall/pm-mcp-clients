@@ -1,6 +1,8 @@
 <script lang="ts" module>
   /** Words an instruction left for a plan the draft no longer has. */
   export interface GoneWords {
+    /** The words as the view keeps them: the same object for as long as they wait. */
+    kept: object;
     /** The name the plan had when the words were typed. */
     plan: string;
     /** The words. */
@@ -25,8 +27,8 @@
     words: readonly GoneWords[];
     /** Whether dropping waits for an act of the page that is under way. */
     disabled?: boolean;
-    /** Drops the words at this place of the list. */
-    ondrop: (index: number) => void;
+    /** Drops the words the view keeps as this object. */
+    ondrop: (kept: object) => void;
   }
 
   let { words, disabled = false, ondrop }: Props = $props();
@@ -34,15 +36,15 @@
   /** How long the confirmation of a copy stays. */
   const COPIED_MS = 2000;
 
-  /** The place of the words that were copied last, while the page says so. */
-  let copied = $state<number | null>(null);
+  /** The words that were copied last, as the view keeps them, while the page says so. */
+  let copied = $state.raw<object | null>(null);
   let resetTimer: ReturnType<typeof setTimeout> | undefined;
 
-  /** @param index the place of the words to copy */
-  async function copy(index: number): Promise<void> {
-    const done = await copyToClipboard(words[index]?.words ?? '');
+  /** @param one the words to copy; what became of other rows meanwhile changes nothing */
+  async function copy(one: GoneWords): Promise<void> {
+    const done = await copyToClipboard(one.words);
     clearTimeout(resetTimer);
-    copied = done ? index : null;
+    copied = done ? one.kept : null;
     if (done) {
       resetTimer = setTimeout(() => {
         copied = null;
@@ -50,10 +52,9 @@
     }
   }
 
-  /** @param index the place of the words to drop; the act goes with them, so the focus moves on */
-  async function drop(index: number): Promise<void> {
-    copied = null;
-    ondrop(index);
+  /** @param kept the words to drop; the act goes with them, so the focus moves on */
+  async function drop(kept: object): Promise<void> {
+    ondrop(kept);
     await tick();
     await focusOpenedHeading({ onlyIfLost: true });
   }
@@ -63,7 +64,7 @@
 
 {#if words.length > 0}
   <ul class="words-gone" data-testid="words-gone">
-    {#each words as one, index (index)}
+    {#each words as one, index (one.kept)}
       <li class="words-gone__item">
         <p class="words-gone__line" role="status" id={`words-gone-${index}`}>
           {$t('decomposition.words_gone', { plan: one.plan })}
@@ -74,7 +75,7 @@
             variant="secondary"
             size="sm"
             aria-describedby={`words-gone-${index}`}
-            onclick={() => void copy(index)}
+            onclick={() => void copy(one)}
           >
             {$t('web.common.copy')}
           </Button>
@@ -83,12 +84,12 @@
             size="sm"
             {disabled}
             aria-describedby={`words-gone-${index}`}
-            onclick={() => void drop(index)}
+            onclick={() => void drop(one.kept)}
           >
             {$t('decomposition.words_gone.drop')}
           </Button>
           <span class="words-gone__state" aria-live="polite">
-            {copied === index ? $t('web.common.copied') : ''}
+            {copied === one.kept ? $t('web.common.copied') : ''}
           </span>
         </div>
       </li>

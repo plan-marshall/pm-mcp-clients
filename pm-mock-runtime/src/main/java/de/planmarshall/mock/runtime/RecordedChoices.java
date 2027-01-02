@@ -26,8 +26,9 @@ import de.planmarshall.api.json.JsonTree;
  * them. Until a run recorded some, the scenario's own rows are the proposal. What was answered about
  * the roles is kept by {@link RoleAnswers}.
  * <p>
- * Both clients answer in their own form: the web app sends rows ({@code models}), the terminal the
- * words of its option ({@code allow} as {@code harness:model}), several of them divided by commas.
+ * Each client answers in its own form: the web app sends rows ({@code models}), the terminal's dialogue
+ * the ids of its list under the same name, and the terminal's option words ({@code allow} as
+ * {@code harness:model}), several of them divided by commas.
  */
 final class RecordedChoices {
 
@@ -87,11 +88,17 @@ final class RecordedChoices {
     /**
      * Records the models a later run allowed. An answer that names none keeps what is recorded.
      *
-     * @param body the step's request body
+     * @param body     the step's request body
+     * @param declared the facts the scenario declares for the state, whose rows give a bare id its harness
      */
-    synchronized void recordModels(Map<String, Object> body) {
+    synchronized void recordModels(Map<String, Object> body, Map<String, Object> declared) {
+        var offered = new LinkedHashMap<>(declared);
+        proposeModels(offered);
+        var ids = idsOf(body);
         var named = new ArrayList<AllowedModel>();
         rowsOf(body, FACT_MODELS).stream().map(AllowedModel::of).filter(Objects::nonNull).forEach(named::add);
+        rowsOf(offered, FACT_MODELS).stream().map(AllowedModel::of).filter(Objects::nonNull)
+                .filter(model -> ids.contains(model.id())).forEach(named::add);
         words(body, FACT_ALLOW).stream().map(AllowedModel::ofWord).filter(Objects::nonNull).forEach(named::add);
         if (!named.isEmpty()) {
             models = List.copyOf(named);
@@ -102,9 +109,18 @@ final class RecordedChoices {
      * @param declared the number the scenario's own rows stand for
      * @return the number of models plans may use: of the recorded ones, else the declared
      */
-    synchronized String countModels(String declared) {
+    synchronized int countModels(int declared) {
         var recorded = models;
-        return recorded == null ? declared : String.valueOf(recorded.size());
+        return recorded == null ? declared : recorded.size();
+    }
+
+    /**
+     * @param declared the number the scenario's own rows stand for
+     * @return the number of harnesses that run a model plans may use: of the recorded ones, else the declared
+     */
+    synchronized int countHarnesses(int declared) {
+        var recorded = models;
+        return recorded == null ? declared : (int) recorded.stream().map(AllowedModel::harness).distinct().count();
     }
 
     /**
@@ -170,6 +186,13 @@ final class RecordedChoices {
             }
         }
         return objects;
+    }
+
+    /** The models a body names by their id alone. */
+    private static List<String> idsOf(Map<String, Object> body) {
+        var items = JsonTree.asArray(body.get(FACT_MODELS));
+        return items == null ? List.of()
+                : items.stream().filter(String.class::isInstance).map(String.class::cast).toList();
     }
 
     private static List<String> words(Map<String, Object> body, String member) {

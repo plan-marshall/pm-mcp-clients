@@ -555,9 +555,8 @@
     planName?: string;
   }
 
-  /** @param index the place of the words in the list of those whose plan is gone */
-  function dropGone(index: number): void {
-    const dropped = goneWords[index];
+  /** @param dropped the waiting words to give up */
+  function dropGone(dropped: object): void {
     pendingWords = pendingWords.filter((one) => one !== dropped);
   }
 
@@ -976,6 +975,7 @@
     {/if}
     <WordsGone
       words={goneWords.map((one) => ({
+        kept: one,
         plan: one.planName ?? one.planId ?? '',
         words: one.words,
       }))}

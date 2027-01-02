@@ -517,11 +517,15 @@
     identityDraft = { ...identityDraft, [field]: value };
   }
 
+  /** The number of the newest read of the mark: an older answer never replaces a later one. */
+  let heldMarkSequence = 0;
+
   /**
    * Reads the mark of the project the run is for. A project that is only being added holds none
    * yet, so its fields open on the proposal.
    */
   function readHeldMark(): void {
+    const sequence = ++heldMarkSequence;
     const id = activeProjectId;
     if (currentStep !== 2 || !id) {
       heldMark = currentStep === 2 ? null : undefined;
@@ -531,7 +535,8 @@
     }
     heldMark = undefined;
     heldMarkReading = true;
-    const isShown = (): boolean => activeProjectId === id && currentStep === 2;
+    const isShown = (): boolean =>
+      sequence === heldMarkSequence && activeProjectId === id && currentStep === 2;
     void apiClient
       .getProjectDetail(id)
       .then((detail) => {

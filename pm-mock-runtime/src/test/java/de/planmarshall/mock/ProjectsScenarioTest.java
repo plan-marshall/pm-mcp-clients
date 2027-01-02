@@ -24,6 +24,7 @@ import java.util.Set;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 
@@ -49,6 +50,7 @@ class ProjectsScenarioTest {
     private static final String PROJECTS_STATE = SCENARIO + "#projects.explorer";
 
     @Test
+    @Timeout(value = 30, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
     @DisplayName("a run at its enrolment offers the way back to its identity, which alone can be set again")
     void shouldLeadFromTheEnrolmentBackToTheIdentity() throws Exception {
         var checkout = Generators.letterStrings(4, 10).next().toLowerCase(Locale.ROOT);
@@ -81,7 +83,13 @@ class ProjectsScenarioTest {
             var setEarly = client.send(HttpRequest.json("POST", entry + "/links/set", "{}")
                     .withHeader("Authorization", auth));
 
-            var back = entryState(client, auth, HttpRequest.json("POST", entry + "/links/back", "{}"));
+            Map<String, Object> back;
+            String announced;
+            try (var stream = client.open(HttpRequest.get(entry + "/events").withHeader("Authorization", auth))) {
+                var events = stream.events();
+                back = entryState(client, auth, HttpRequest.json("POST", entry + "/links/back", "{}"));
+                announced = Objects.requireNonNull(events.next()).event();
+            }
 
             var identity = entryState(client, auth, HttpRequest.get(entry));
             var completed = entryState(client, auth, HttpRequest.json("POST", entry + "/links/set", "{}"));
@@ -90,7 +98,9 @@ class ProjectsScenarioTest {
                     () -> assertEquals(3, JsonTree.integer(enrolment, "step")),
                     () -> assertEquals(Set.of("enrol", "back"), linksOf(enrolment)),
                     () -> assertEquals(404, setEarly.status(), setEarly.bodyText()),
-                    () -> assertEquals("project.identity", back.get("state")),
+                    () -> assertEquals(identity, back, "the act answers what a read of the run answers"),
+                    () -> assertEquals(checkout, back.get("id")),
+                    () -> assertEquals("state.entered", announced, "another client that follows the run hears of it"),
                     () -> assertEquals("project.identity", identity.get("state")),
                     () -> assertEquals(2, JsonTree.integer(identity, "step")),
                     () -> assertEquals(Set.of("set"), linksOf(identity)),

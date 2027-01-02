@@ -3330,6 +3330,53 @@ describe('ProjectOnboardingView component', () => {
       );
     });
 
+    it('lets a late answer of an earlier read replace neither the newer mark nor what was typed over it', async () => {
+      vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue({
+        ...RUN,
+        step: 2,
+        state: 'project.identity',
+        summary: 'Identity',
+        links: { set: { href: '/api/v1/projects/pm-mcp-clients/onboarding/step' } },
+      });
+      const detailWith = (letters: string) =>
+        ({
+          project_id: 'pm-mcp-clients',
+          display_name: 'pm-mcp-clients',
+          epics: [],
+          mark: { letters, colour: 'indigo' },
+        }) as never;
+      const answers: ((detail: never) => void)[] = [];
+      const detail = vi.spyOn(apiClient, 'getProjectDetail').mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            answers.push(resolve as (detail: never) => void);
+          }),
+      );
+      vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue(EXPLORER_WITH_MARKS);
+      vi.spyOn(apiClient, 'getIdentityMarkProposal').mockResolvedValue({
+        letters: 'CL',
+        colour: 'lagoon',
+      });
+      // The page leaves the project and comes back, so the mark is read again.
+      const view = render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
+      await waitFor(() => expect(detail).toHaveBeenCalledWith('pm-mcp-clients'));
+      const early = [...answers];
+      await view.rerender({ projectId: 'pm-mcp-core' });
+      await waitFor(() => expect(detail).toHaveBeenCalledWith('pm-mcp-core'));
+      detail.mockClear();
+      await view.rerender({ projectId: 'pm-mcp-clients' });
+      await waitFor(() => expect(detail).toHaveBeenCalledWith('pm-mcp-clients'));
+      answers.at(-1)?.(detailWith('NE'));
+      await waitFor(() => expect(lettersField()).toHaveValue('NE'));
+      await fireEvent.input(lettersField(), { target: { value: 'my' } });
+
+      for (const answer of early) answer(detailWith('OL'));
+      await new Promise<void>((resolve) => queueMicrotask(resolve));
+      await tick();
+
+      expect(lettersField()).toHaveValue('MY');
+    });
+
     it('sends no identity to another project the view was given while its save waited for the proposal', async () => {
       vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue({
         ...RUN,

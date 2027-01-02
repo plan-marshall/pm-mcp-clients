@@ -1657,6 +1657,10 @@ public final class StateDialogue {
 
     private static void addItemCandidates(List<String> candidates, String name, @Nullable Object item) {
         if (item instanceof Map<?, ?> map) {
+            if (Boolean.FALSE.equals(map.get(RECOMMENDED))) {
+                // The row is on offer, and the state says that it is not the proposal.
+                return;
+            }
             for (var field : factKeys(name)) {
                 if (map.get(field) instanceof String text) {
                     candidates.add(text);

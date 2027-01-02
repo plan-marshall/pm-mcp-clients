@@ -1614,7 +1614,7 @@ class OnboardingScenarioTest {
         @Test
         @DisplayName("settings.verify-providers does not record an unready provider as verified")
         void verifyProvidersKeepsUnreadyProviderUnverified() throws Exception {
-            var scenario = withUnreadyProviders(new ScenarioRegistry().resolve(StandardScenarios.ONBOARDING));
+            var scenario = withUnreadyProvider(new ScenarioRegistry().resolve(StandardScenarios.ONBOARDING), "github");
             try (var runtime = MockRuntime.start(MockRuntimeConfig.builder()
                          .initialScenario(scenario).timing(MockTiming.ORDERED).build())) {
                 var client = new UnixSocketHttpClient(runtime.socketPath());
@@ -1629,6 +1629,29 @@ class OnboardingScenarioTest {
                 var body = new String(config.body(), StandardCharsets.UTF_8);
                 assertTrue(body.contains("github"), body);
                 assertFalse(body.contains("github (verified)"), body);
+            }
+        }
+
+        @ParameterizedTest(name = "a declared row: {0}")
+        @CsvSource({"true,sonar", "false,sonar (verified)"})
+        @DisplayName("the check of one credential records what its row says, and ready where the scenario declares no row")
+        void shouldRecordTheDeclaredOutcomeOfOneCredential(boolean declared, String recorded) throws Exception {
+            var scenario = withUnreadyProvider(new ScenarioRegistry().resolve(StandardScenarios.ONBOARDING),
+                    declared ? "sonar" : "github");
+            try (var runtime = MockRuntime.start(MockRuntimeConfig.builder()
+                         .initialScenario(scenario).timing(MockTiming.ORDERED).build())) {
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = Map.of("Authorization", "Bearer " + runtime.token());
+                runtime.goToState("providers.select@later");
+                stepBody(client, auth, Map.of("link", "set", "providers", List.of("sonar")));
+                stepBody(client, auth, Map.of("link", "verify_providers", "key", "sonar"));
+
+                var result = step(client, auth, "yes");
+
+                var config = client.send(HttpRequest.get("/api/v1/config").withHeader("Authorization", "Bearer " + runtime.token())).bodyText();
+                assertAll(
+                        () -> assertEquals("providers.verified", result.get("state")),
+                        () -> assertTrue(config.contains("\"" + recorded + "\""), config));
             }
         }
 
@@ -1815,18 +1838,19 @@ class OnboardingScenarioTest {
     }
 
     /**
-     * Copies a scenario with the providers of its {@code settings.verify-providers} state declared
+     * Copies a scenario with the one provider of its {@code settings.verify-providers} state declared
      * not ready, so the check that state runs finds no ready provider.
      *
-     * @param base the scenario to copy
+     * @param base     the scenario to copy
+     * @param provider the provider of the unready row
      * @return the copy with an unready provider list
      */
-    private static Scenario withUnreadyProviders(Scenario base) {
+    private static Scenario withUnreadyProvider(Scenario base, String provider) {
         var state = Objects.requireNonNull(base.state(STATE_VERIFY_PROVIDERS));
         var representation = new LinkedHashMap<>(Objects.requireNonNull(JsonTree.asObject(state.representation())));
         var facts = new LinkedHashMap<>(Objects.requireNonNull(
                 JsonTree.asObject(representation.get(OperatorStateResource.FIELD_FACTS))));
-        facts.put("providers", List.of(Map.of("provider", "github", "ready", false)));
+        facts.put("providers", List.of(Map.of("provider", provider, "ready", false)));
         representation.put(OperatorStateResource.FIELD_FACTS, facts);
         var states = new LinkedHashMap<>(base.states());
         states.put(STATE_VERIFY_PROVIDERS, new StateDefinition(representation, state.links(), state.events(),

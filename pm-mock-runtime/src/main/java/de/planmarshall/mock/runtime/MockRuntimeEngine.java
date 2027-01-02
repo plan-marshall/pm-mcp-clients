@@ -4028,8 +4028,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             var entered = this.currentStateId.get();
             var next = currentScenario.get().state(entered);
             var declared = next != null ? next.representation() : Map.of();
-            served = declared instanceof Map<?, ?> map ? completed(entered, speechRegistry.represent(entered, map))
-                    : declared;
+            served = declared instanceof Map<?, ?> map ? representedNow(entered, map) : declared;
         }
 
         response.json(linkDef.status(), served);
@@ -6563,16 +6562,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 return false;
             }
             if ("GET".equals(request.method()) && act == null) {
-                var body = new LinkedHashMap<String, Object>();
-                body.put(KEY_STATE, entryStateId(being));
-                body.put(KEY_STEP, being.stepNumber());
-                body.put(KEY_TOTAL_STEPS, being.totalSteps());
-                body.put("id", entryIdentity(being));
-                body.put("name", entryIdentity(being));
-                body.put(KEY_PILOT, false);
-                body.put("build_environment", entryBuildEnvironment(entryId));
-                body.put(KEY_LINKS, entryLinks(being, entryId));
-                response.json(200, body);
+                response.json(200, beingAddedEntryState(being, entryId));
                 return true;
             }
             if (!METHOD_POST.equals(request.method()) || act == null
@@ -6580,10 +6570,15 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 return false;
             }
             if (LINK_BACK.equals(act)) {
-                beingAddedProjects.set(beingAddedProjects.indexOf(being), new BeingAddedProject(
+                var returned = new BeingAddedProject(
                         being.checkoutPath(), STEP_IDENTITY, IDENTITY_STEP, being.totalSteps(),
-                        being.continueLink(), being.abandonLink(), being.mark()));
-                response.json(200, projectOnboardingEntryState(entryId, false));
+                        being.continueLink(), being.abandonLink(), being.mark());
+                beingAddedProjects.set(beingAddedProjects.indexOf(being), returned);
+                response.json(200, beingAddedEntryState(returned, entryId));
+                // Another client that follows the run reads it again.
+                broadcastEvent(EventName.STATE_ENTERED.wire(), CatalogueEvents.members(
+                        KEY_NODE_ID, entryId, "state_id", entryStateId(returned), KEY_KIND, "operator_wait",
+                        EventEnvelope.FIELD_SCOPE, new EventScope(EventScopeKind.ENTRY, entryId, null).toMap()));
                 return true;
             }
             if (LINK_SET.equals(act) || LINK_ENROL.equals(act)) {
@@ -6639,9 +6634,27 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         enrolledProjects.add(enrolled);
         broadcastProjectChanged(enrolled.projectId());
         // The completed run names the project it enrolled, so a client can lead to it.
-        var completedRun = projectOnboardingEntryState(entryId, true);
+        var completedRun = completedEntryState(entryId);
         completedRun.put(KEY_PROJECT_ID, enrolled.projectId());
         response.json(200, completedRun);
+    }
+
+    /**
+     * @param being   a run before its enrolment
+     * @param entryId the entry id
+     * @return the run as its entry serves it
+     */
+    private Map<String, Object> beingAddedEntryState(BeingAddedProject being, String entryId) {
+        var body = new LinkedHashMap<String, Object>();
+        body.put(KEY_STATE, entryStateId(being));
+        body.put(KEY_STEP, being.stepNumber());
+        body.put(KEY_TOTAL_STEPS, being.totalSteps());
+        body.put("id", entryIdentity(being));
+        body.put("name", entryIdentity(being));
+        body.put(KEY_PILOT, false);
+        body.put("build_environment", entryBuildEnvironment(entryId));
+        body.put(KEY_LINKS, entryLinks(being, entryId));
+        return body;
     }
 
     /**
@@ -6702,24 +6715,15 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     /**
      * @param entryId the entry id
-     * @param completed whether the run completed
-     * @return the entry's representation after an act
+     * @return the representation of its completed run
      */
-    private static Map<String, Object> projectOnboardingEntryState(String entryId, boolean completed) {
+    private static Map<String, Object> completedEntryState(String entryId) {
         var body = new LinkedHashMap<String, Object>();
-        body.put(KEY_STATE, completed ? PROJECT_SETUP_COMPLETED : PROJECT_SETUP_IDENTITY);
-        body.put(KEY_STEP, completed ? 10 : 2);
+        body.put(KEY_STATE, PROJECT_SETUP_COMPLETED);
+        body.put(KEY_STEP, 10);
         body.put(KEY_TOTAL_STEPS, 10);
-        if (completed) {
-            body.put(FIXTURE_SUMMARY, entryId + PROJECT_SETUP_READY_SUFFIX);
-            body.put(KEY_LINKS, Map.of());
-            return body;
-        }
-        body.put("id", entryId);
-        body.put("name", entryId);
-        body.put(KEY_PILOT, false);
-        body.put(KEY_LINKS, Map.of("set", Map.of(KEY_HREF,
-                PATH_ENTRIES_PREFIX + entryId + SEGMENT_LINKS + "set", KEY_METHOD, METHOD_POST)));
+        body.put(FIXTURE_SUMMARY, entryId + PROJECT_SETUP_READY_SUFFIX);
+        body.put(KEY_LINKS, Map.of());
         return body;
     }
 
@@ -11794,13 +11798,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private Map<String, Object> mergeRepresentation(@Nullable StateDefinition state, @Nullable String stateId) {
         var body = new LinkedHashMap<String, Object>();
         if (state != null && state.representation() instanceof Map<?, ?> declared) {
-            var rep = speechRegistry.represent(stateId, declared);
-            proposeRecordedLanguage(stateId, rep);
-            proposeRecordedHarnesses(stateId, rep);
-            proposeRecordedProviders(stateId, rep);
-            proposeRecordedDefaults(stateId, rep);
-            proposeRecordedChoices(stateId, rep);
-            completed(stateId, rep);
+            var rep = representedNow(stateId, declared);
             copyOperatorFacts(rep, body);
             copyOperatorScope(rep, body);
             var revision = rep.get(OperatorStateResource.FIELD_REVISION);
@@ -12079,7 +12077,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         return switch (aspect) {
             case LANGUAGE -> languageSummary();
             case HARNESSES -> "Claude Code 2.4.1 (default), OpenCode 1.9.0";
-            case MODELS -> "4 models on 2 harnesses";
+            case MODELS -> modelsSummary();
             case ROLES -> "31 roles assigned";
             case CREDENTIALS -> STORE_NAME_KEYCHAIN;
             case PROVIDERS -> "GitHub (gh)";
@@ -12584,7 +12582,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return;
         }
         if (STATE_MODELS_LATER.equals(state)) {
-            recordedChoices.recordModels(body);
+            recordedChoices.recordModels(body, Objects.requireNonNullElse(stateFacts(state), Map.of()));
         }
     }
 
@@ -12797,7 +12795,21 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
     }
 
-    private Map<Object, Object> completed(@Nullable String stateId, Map<Object, Object> representation) {
+    /**
+     * The one place that puts what the machine recorded into a state, so that the step route, the state
+     * route and a link's own address serve the same.
+     *
+     * @param stateId  the state that is served
+     * @param declared the representation the scenario declares for it
+     * @return the representation to serve
+     */
+    private Map<Object, Object> representedNow(@Nullable String stateId, Map<?, ?> declared) {
+        var representation = speechRegistry.represent(stateId, declared);
+        proposeRecordedLanguage(stateId, representation);
+        proposeRecordedHarnesses(stateId, representation);
+        proposeRecordedProviders(stateId, representation);
+        proposeRecordedDefaults(stateId, representation);
+        proposeRecordedChoices(stateId, representation);
         roleAnswers.represent(stateId, representation);
         proposeRecordedStore(stateId, representation);
         completeStoreFacts(stateId, representation);
@@ -12874,8 +12886,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 if (credential != null && !credential.equals(choice.provider())) {
                     continue;
                 }
-                // The check of one credential other than GitHub's is served as ready (completeProviderCheck).
-                if (credential != null && !CONST_GITHUB.equals(credential)
+                // The check of one credential other than GitHub's is served as ready where the scenario has
+                // no row for it (completeProviderCheck); a declared row says itself how the check ended.
+                if (credential != null && !CONST_GITHUB.equals(credential) && !declaresProvider(stateId, credential)
                         || providerCheckSucceeds(stateId, choice.provider())) {
                     machineVerifiedProviders.add(choice);
                 } else {
@@ -12904,6 +12917,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             }
         }
         return isStatusProviderReady();
+    }
+
+    private boolean declaresProvider(String stateId, String provider) {
+        var facts = stateFacts(stateId);
+        return facts != null && facts.get(KEY_PROVIDERS) instanceof List<?> list && list.stream()
+                .anyMatch(item -> item instanceof Map<?, ?> row && provider.equals(row.get(KEY_PROVIDER)));
     }
 
     private static boolean isListedReady(List<?> list, String provider) {
@@ -13023,7 +13042,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             if (!machineHarnesses.isEmpty()) {
                 values.put("harness.enrolled", String.join(", ", machineHarnesses));
             }
-            values.put("models.allowed", recordedChoices.countModels("4"));
+            values.put("models.allowed", String.valueOf(recordedChoices.countModels(4)));
             values.put("roles.assigned", "31");
             values.put("credentials.store", machineCredentialStore);
             values.put("providers.enabled", machineProviders.stream()
@@ -13125,8 +13144,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                         "Claude Code 2.4.1 (default), OpenCode 1.9.0", CONST_CLAUDE),
                         Map.of(KEY_CHOSEN_HARNESSES, List.of(harnessValue("Claude Code", "2.4.1", true),
                                 harnessValue("OpenCode", "1.9.0", false)))),
-                withValues(aspectSummary(OnboardingAspect.MODELS, "4 models on 2 harnesses", "4"),
-                        Map.of("model_count", 4, "harness_count", 2)),
+                modelsAspect(),
                 withActs(withValues(aspectSummary(OnboardingAspect.ROLES, "31 roles", "31"),
                         Map.of("role_count", 31)), rolesActs()),
                 withValues(aspectSummary(OnboardingAspect.CREDENTIALS, STORE_NAME_KEYCHAIN, machineCredentialStore),
@@ -13134,6 +13152,19 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 providersAspect(),
                 aspectSummary(OnboardingAspect.PLANS, "Pull Request \u00b7 Test first \u00b7 key points",
                         String.valueOf(machinePlanDefaults.get(KEY_LANDING))));
+    }
+
+    private Map<String, Object> modelsAspect() {
+        var models = recordedChoices.countModels(4);
+        return withValues(aspectSummary(OnboardingAspect.MODELS, modelsSummary(), String.valueOf(models)),
+                Map.of("model_count", models, "harness_count", recordedChoices.countHarnesses(2)));
+    }
+
+    private String modelsSummary() {
+        var models = recordedChoices.countModels(4);
+        var harnesses = recordedChoices.countHarnesses(2);
+        return models + (models == 1 ? " model on " : " models on ")
+                + harnesses + (harnesses == 1 ? " harness" : " harnesses");
     }
 
     /**

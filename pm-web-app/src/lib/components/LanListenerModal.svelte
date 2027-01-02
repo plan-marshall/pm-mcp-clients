@@ -63,7 +63,7 @@
     };
   });
 
-  /** Whether the listener was on at the last read that answered; a failed read between keeps it. */
+  /** Whether the listener was on at the last read that answered or act that turned it off. */
   let lastEnabled: boolean | null = null;
 
   async function load(): Promise<void> {
@@ -99,9 +99,10 @@
     try {
       await apiClient.turnOffLanListener();
       notice = $t('devices.listener_off.done');
+      // The act itself says how the listener stands, before any read: one that finds it on again
+      // takes the word back.
+      lastEnabled = false;
       await load();
-      // Where that read failed, the act itself says how the listener stands.
-      if (status === null) lastEnabled = false;
       onChanged();
     } catch (err: unknown) {
       error = actFailureText(err, $t('web.settings.devices.listener_off_failed'));

@@ -674,7 +674,9 @@ function runRestoreStep(): void {
  * kept, so the one question ends at the entry the later step led to; a step pressed during another
  * question is taken back and dropped with that question's target. The restore lets the browser's
  * own queued traversals arrive first and then takes at most one relative step at a time from the
- * entry the browser reached, so two quick presses never queue overlapping steps.
+ * entry the browser reached, so two quick presses never queue overlapping steps. The caller keeps a
+ * step that was not adopted from every other listener: the router of an entry it made itself would
+ * swap the page before the restore arrives.
  *
  * @param event the browser's popstate event, whose state is the entry the browser moved to
  * @param adopt takes the address the browser moved to into the app
