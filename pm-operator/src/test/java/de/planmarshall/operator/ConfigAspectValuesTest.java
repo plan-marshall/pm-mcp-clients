@@ -27,6 +27,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 import org.jline.terminal.impl.DumbTerminal;
 
+import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.onboarding.OnboardingAspect;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 
@@ -125,7 +126,8 @@ class ConfigAspectValuesTest {
         var text = out.toString();
         assertAll(
                             () -> assertEquals(0, code, text + err),
-                            () -> assertTrue(text.contains(key), text),
+                            () -> assertTrue(text.contains(MessageCatalogue.hasKey("en", "operator.config.label." + key)
+                                                ? MessageCatalogue.get("en", "operator.config.label." + key) : key), text),
                             () -> assertTrue(text.contains(value), text),
                             () -> assertTrue(text.contains(origin), text));
     }
@@ -188,9 +190,9 @@ class ConfigAspectValuesTest {
 
         int code = execute("", true, "config", "plan-defaults", "--yes");
 
-        var rows = TestText.plain(out.toString()).lines().filter(line -> line.contains("plan_defaults."))
+        var rows = TestText.plain(out.toString()).lines().filter(line -> line.startsWith("  \u2713"))
                             .map(line -> line.split("(?<=\\S) {3,}")).toList();
-        var lines = TestText.plain(out.toString()).lines().filter(line -> line.contains("plan_defaults.")).toList();
+        var lines = TestText.plain(out.toString()).lines().filter(line -> line.startsWith("  \u2713")).toList();
         assertAll(
                             () -> assertEquals(0, code, out + err.toString()),
                             () -> assertEquals(2, rows.size(), out.toString()),
@@ -336,11 +338,11 @@ class ConfigAspectValuesTest {
         var text = out.toString();
         assertAll(
                             () -> assertNotEquals(0, code, text + err),
-                            () -> assertTrue(err.toString().contains("--interface does not take xx"), err.toString()),
-                            () -> assertTrue(err.toString().contains("en, de"), err.toString()),
+                            () -> assertTrue((text + err).contains("--interface does not take xx"), text + err),
+                            () -> assertTrue((text + err).contains("it takes en, de"), text + err),
                             () -> assertFalse(text.contains("language.interface"), text),
                             () -> assertTrue(server.requests().stream()
-                                                                    .noneMatch(request -> "/api/v1/onboarding/step".equals(request.target())),
+                                                                    .noneMatch(request -> request.bodyText().contains("\"link\":\"set\"")),
                                                 server.requests().toString()));
     }
 

@@ -22,27 +22,21 @@ import org.jspecify.annotations.Nullable;
 import de.planmarshall.api.json.JsonTree;
 
 /**
- * The models and the role assignments a later run of the machine's setup recorded, and what the
- * next later run proposes from them. Until a run recorded something, the scenario's own rows are
- * the proposal.
+ * The models a later run of the machine's setup recorded, and what the next later run proposes from
+ * them. Until a run recorded some, the scenario's own rows are the proposal. What was answered about
+ * the roles is kept by {@link RoleAnswers}.
  * <p>
- * Both clients answer in their own form: the web app sends rows ({@code models}, {@code roles},
- * {@code departures}), the terminal the words of its options ({@code allow} as
- * {@code harness:model}, {@code set} as {@code role=harness:model[:effort]}, {@code reset},
- * {@code reset_all}, {@code defaults}), several of them divided by commas.
+ * Both clients answer in their own form: the web app sends rows ({@code models}), the terminal the
+ * words of its option ({@code allow} as {@code harness:model}), several of them divided by commas.
  */
 final class RecordedChoices {
 
     private static final String FACT_MODELS = "models";
-    private static final String FACT_ROLES = "roles";
     private static final String FACT_ALLOW = "allow";
     private static final String FACT_HARNESSES = "harnesses";
     private static final String MEMBER_HARNESS = "harness_id";
     private static final String MEMBER_MODEL = "model_id";
     private static final String MEMBER_SOURCE = "source";
-    private static final String MEMBER_ROLE = "role";
-    private static final String MEMBER_EFFORT = "effort";
-    private static final String MEMBER_DEFAULT = "default";
 
     /**
      * One allowed model.
@@ -80,37 +74,12 @@ final class RecordedChoices {
         }
     }
 
-    /**
-     * What one role runs on.
-     *
-     * @param harness the harness
-     * @param model   the model's id
-     * @param effort  the effort, or {@code null} where the answer named none
-     */
-    private record Assignment(String harness, String model, @Nullable String effort) {
-
-        static @Nullable Assignment of(@Nullable Map<String, Object> row) {
-            var harness = row == null ? null : JsonTree.string(row, MEMBER_HARNESS);
-            var model = row == null ? null : JsonTree.string(row, MEMBER_MODEL);
-            return harness == null || model == null ? null
-                    : new Assignment(harness, model, JsonTree.string(row, MEMBER_EFFORT));
-        }
-
-        /** An assignment that names no effort leaves the one the role has. */
-        boolean matches(@Nullable Assignment other) {
-            return other != null && harness.equals(other.harness) && model.equals(other.model)
-                    && (effort == null || effort.equals(other.effort));
-        }
-    }
-
     /** The allowed models, or {@code null} until a later run recorded them. */
     private @Nullable List<AllowedModel> models;
-    private final Map<String, Assignment> roles = new LinkedHashMap<>();
 
     /** Forgets every recorded choice, as a new seed of the machine does. */
     synchronized void clear() {
         models = null;
-        roles.clear();
     }
 
     /**
@@ -125,50 +94,6 @@ final class RecordedChoices {
         if (!named.isEmpty()) {
             models = List.copyOf(named);
         }
-    }
-
-    /**
-     * Records the assignments a later run changed: the decided departures of the steward, the changed
-     * roles, and the roles set back to their default.
-     *
-     * @param body  the step's request body
-     * @param facts the facts of the state that was answered, or {@code null}
-     */
-    synchronized void recordRoles(Map<String, Object> body, @Nullable Map<String, Object> facts) {
-        if (isTrue(body, "reset_all") || isTrue(body, "defaults")) {
-            roles.clear();
-        }
-        words(body, "reset").forEach(roles::remove);
-        var rows = facts == null ? List.<Map<String, Object>>of() : rowsOf(facts, FACT_ROLES);
-        rowsOf(body, "departures").forEach(departure -> decide(departure, rows));
-        rowsOf(body, FACT_ROLES).forEach(row -> assign(JsonTree.string(row, MEMBER_ROLE), Assignment.of(row)));
-        words(body, "set").forEach(this::assignWord);
-    }
-
-    private void decide(Map<String, Object> departure, List<Map<String, Object>> rows) {
-        var decided = "accept".equals(departure.get("decision")) ? "departure" : MEMBER_DEFAULT;
-        rows.stream()
-                .filter(row -> Objects.equals(row.get(MEMBER_ROLE), departure.get(MEMBER_ROLE)))
-                .forEach(row -> assign(JsonTree.string(row, MEMBER_ROLE),
-                        Assignment.of(JsonTree.asObject(row.get(decided)))));
-    }
-
-    private void assignWord(String word) {
-        var divider = word.indexOf('=');
-        var parts = word.substring(divider + 1).split(":", 3);
-        if (divider > 0 && parts.length > 1) {
-            assign(word.substring(0, divider),
-                    new Assignment(parts[0], parts[1], parts.length > 2 ? parts[2] : null));
-        }
-    }
-
-    private void assign(@Nullable String role, @Nullable Assignment assignment) {
-        if (role == null || assignment == null) {
-            return;
-        }
-        var before = roles.get(role);
-        // The same model named without an effort keeps the effort that was recorded for it.
-        roles.put(role, before != null && assignment.matches(before) ? before : assignment);
     }
 
     /**
@@ -211,51 +136,16 @@ final class RecordedChoices {
     }
 
     /**
-     * Proposes the recorded assignments in the rows of their roles. A row whose recorded assignment
-     * is not the scenario's default says that the operator chose it, and keeps that default beside it.
-     *
-     * @param facts the facts of the later run's state, completed in place
-     */
-    synchronized void proposeRoles(Map<String, Object> facts) {
-        facts.put(FACT_ROLES, rowsOf(facts, FACT_ROLES).stream().map(this::withRecorded).toList());
-    }
-
-    private Map<String, Object> withRecorded(Map<String, Object> row) {
-        var recorded = roles.get(String.valueOf(row.get(MEMBER_ROLE)));
-        var declared = Assignment.of(row);
-        if (recorded == null || recorded.matches(declared)) {
-            return row;
-        }
-        var proposed = new LinkedHashMap<>(row);
-        if (declared != null) {
-            var standard = new LinkedHashMap<String, Object>();
-            standard.put(MEMBER_HARNESS, declared.harness());
-            standard.put(MEMBER_MODEL, declared.model());
-            if (declared.effort() != null) {
-                standard.put(MEMBER_EFFORT, declared.effort());
-            }
-            proposed.putIfAbsent(MEMBER_DEFAULT, standard);
-        }
-        proposed.put(MEMBER_HARNESS, recorded.harness());
-        proposed.put(MEMBER_MODEL, recorded.model());
-        if (recorded.effort() != null) {
-            proposed.put(MEMBER_EFFORT, recorded.effort());
-        }
-        proposed.put("origin", "changed");
-        return proposed;
-    }
-
-    /**
      * Says in each row of the harnesses how many roles use it ({@code used_by_roles}).
      *
-     * @param facts      the facts of the harnesses' later run, completed in place
-     * @param rolesFacts the facts of the roles' later run, whose rows are counted, or {@code null}
+     * @param facts the facts of the harnesses' later run, completed in place
+     * @param roles the roles as they are assigned now; none where the scenario lists none
      */
-    synchronized void countRoles(Map<String, Object> facts, @Nullable Map<String, Object> rolesFacts) {
-        if (rolesFacts == null) {
+    static void countRoles(Map<String, Object> facts, List<Map<String, Object>> roles) {
+        if (roles.isEmpty()) {
             return;
         }
-        var counts = rowsOf(rolesFacts, FACT_ROLES).stream().map(this::withRecorded)
+        var counts = roles.stream()
                 .collect(Collectors.groupingBy(row -> String.valueOf(row.get(MEMBER_HARNESS)),
                         Collectors.summingInt(_ -> 1)));
         facts.put(FACT_HARNESSES, rowsOf(facts, FACT_HARNESSES).stream().map(row -> {
@@ -263,10 +153,6 @@ final class RecordedChoices {
             counted.put("used_by_roles", counts.getOrDefault(String.valueOf(row.get(MEMBER_HARNESS)), 0));
             return counted;
         }).toList());
-    }
-
-    private static boolean isTrue(Map<String, Object> body, String member) {
-        return Boolean.parseBoolean(String.valueOf(body.get(member)));
     }
 
     private static List<Map<String, Object>> rowsOf(Map<String, Object> holder, String member) {

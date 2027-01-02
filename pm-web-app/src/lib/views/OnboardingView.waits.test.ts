@@ -284,7 +284,7 @@ describe('no sentence of the runtime stands under a heading of the catalogue (WR
     ['harness.probe-consent', 'Prüfen, ob die gewählten Harnesses angemeldet sind?'],
     ['harness.blocked', 'opencode ist nicht bereit'],
     ['harness.add-consent', 'Das Harness ausführen, um diese Einstellungen zu prüfen?'],
-    ['harness.verify-profile', 'Prüfe das Harness'],
+    ['harness.verify-profile', 'Prüfe Aider'],
     ['store.consent', 'Den Speicher für Zugangsdaten mit einem Testeintrag prüfen?'],
   ])(
     'heads %s with the title without its figure on a German page, never with the runtime’s English',

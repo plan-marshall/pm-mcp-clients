@@ -29,6 +29,7 @@ import de.planmarshall.api.onboarding.MachineSettingsUpdateRequest;
 import de.planmarshall.api.onboarding.MachineSettingsUpdateResult;
 import de.planmarshall.api.system.CleanupDurations;
 import de.planmarshall.operator.dialogue.PromptKeys;
+import de.planmarshall.operator.tui.Style;
 
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
@@ -260,10 +261,10 @@ final class ConfigCleanupCommand implements Callable<Integer>, ChecksItsLine {
     }
 
     private void printRows(PrintWriter out, String locale, Map<String, Integer> durations) {
-        out.println(project == null
+        out.println(OperatorStyle.of(context).paint(Style.Role.PLACE, project == null
                             ? MessageCatalogue.format(locale, "operator.cleanup.durations.title", Map.of())
                             : MessageCatalogue.format(locale, "operator.cleanup.durations.title_project",
-                            Map.of("project", OutputSafety.stripControlSequences(project))));
+                            Map.of("project", OutputSafety.stripControlSequences(project)))));
         var kinds = project == null ? MACHINE_KINDS : PROJECT_KINDS;
         // The label is a column as wide as its longest cell, so every value starts at one position.
         var labels = new LinkedHashMap<String, String>();

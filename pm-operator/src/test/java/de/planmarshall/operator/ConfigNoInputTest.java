@@ -213,7 +213,7 @@ class ConfigNoInputTest {
 
         assertAll(
                             () -> assertEquals(0, code, text() + err),
-                            () -> assertTrue(says("\u2713 1 consent withdrawn; it is asked again the next time."), text()),
+                            () -> assertTrue(says("\u2713 1 consent withdrawn."), text()),
                             () -> assertEquals("", questions()),
                             () -> assertEquals(1, writes.size(), writes.toString()));
     }

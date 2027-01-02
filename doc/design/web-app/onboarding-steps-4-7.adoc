@@ -90,7 +90,7 @@ Below the overview, apart from the roles that plan and work, speech transcriptio
 
 [source,text]
 ----
-  Dictation · the speech role                                 Off   ⓘ
+  Dictation · the speech role                   no method allowed   ⓘ
   Turns what you dictate in the web app into text. Your system's
   dictation works without it.
                                                   [ Allow methods… ]

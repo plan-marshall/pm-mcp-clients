@@ -335,6 +335,9 @@ class LaterRunRecordsScenarioTest {
             var verified = client.send(HttpRequest.get("/api/v1/config").withHeader(AUTHORIZATION, auth))
                     .bodyText();
 
+            // The check ends in its result, which is left for the settings.
+            client.send(HttpRequest.json("POST", STEP, "{\"link\":\"done\"}")
+                    .withHeader(AUTHORIZATION, auth));
             client.send(HttpRequest.json("POST", STEP, "{\"link\":\"reconfigure:providers\"}")
                     .withHeader(AUTHORIZATION, auth));
             var saved = client.send(HttpRequest.json("POST", STEP,
@@ -629,6 +632,8 @@ class LaterRunRecordsScenarioTest {
             runtime.goToState(PROVIDERS_LATER);
             step(client, auth, Map.of("link", "set", "verify", "true",
                     "providers", List.of(Map.of("provider", "github", "variant", "gh"))));
+            // The check ends in its result, which is left for the settings.
+            step(client, auth, Map.of("link", "done"));
             step(client, auth, Map.of("link", "reconfigure:providers"));
 
             step(client, auth, Map.of("link", "set", "verify", "false", "providers", JsonTree.parse(providers)));
@@ -675,23 +680,27 @@ class LaterRunRecordsScenarioTest {
         }
     }
 
-    @Test
-    @DisplayName("an assignment that names no effort keeps the one recorded for the same model")
-    void shouldKeepTheRecordedEffortOfTheSameModel() throws Exception {
+    @ParameterizedTest(name = "{0}, then {1}")
+    @CsvSource(delimiter = ';', quoteCharacter = '~', value = {
+            "{\"set\":\"outline=opencode:qwen-coder-32b:low\"};{\"set\":\"outline=opencode:qwen-coder-32b\"};low",
+            "{};{\"set\":\"outline=claude:opus-5.5\"};high",
+            "{\"set\":\"outline=claude:opus-5.5:low\"};{\"set\":\"outline=opencode:qwen-coder-32b\"};~~",
+            "{\"set\":\"outline=claude:opus-5.5:low\"};{\"roles\":[{\"role\":\"outline\",\"harness_id\":\"claude\","
+                    + "\"model_id\":\"opus-5.5\",\"effort\":\"\"}]};~~"})
+    @DisplayName("an assignment that names no effort keeps the one of the same model, and an effort set to none is none")
+    void shouldKeepTheEffortOfTheSameModel(String first, String second, String effort) throws Exception {
         try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
             var client = new UnixSocketHttpClient(runtime.socketPath());
             var auth = "Bearer " + runtime.token();
             runtime.goToState("settings.choose");
             open(client, auth, "roles");
-            step(client, auth, Map.of("link", "set", "set", "outline=opencode:qwen-coder-32b:low"));
+            step(client, auth, setOf(first));
             open(client, auth, "roles");
 
-            step(client, auth, Map.of("link", "set", "set", "outline=opencode:qwen-coder-32b"));
+            step(client, auth, setOf(second));
 
             var row = firstRow(open(client, auth, "roles"), "roles");
-            assertAll(
-                    () -> assertEquals("qwen-coder-32b", row.get("model_id")),
-                    () -> assertEquals("low", row.get("effort")));
+            assertEquals(effort, row.get("effort"), row.toString());
         }
     }
 
@@ -708,9 +717,7 @@ class LaterRunRecordsScenarioTest {
             var countsBefore = usedByRoles(open(client, auth, "harnesses"));
             step(client, auth, Map.of("link", "step_out", "reason", Generators.nonBlankStrings().next()));
             open(client, auth, "roles");
-            var body = new LinkedHashMap<String, Object>(JsonTree.asObject(JsonTree.parse(answer)));
-            body.put("link", "set");
-            step(client, auth, body);
+            step(client, auth, setOf(answer));
 
             var row = firstRow(open(client, auth, "roles"), "roles");
             step(client, auth, Map.of("link", "step_out", "reason", Generators.nonBlankStrings().next()));
@@ -743,8 +750,60 @@ class LaterRunRecordsScenarioTest {
             step(client, auth, Map.of("link", "set", "departures",
                     List.of(Map.of("role", "outline", "decision", decision))));
 
-            assertEquals(model, firstRow(open(client, auth, "roles"), "roles").get("model_id"));
+            var decided = firstRow(open(client, auth, "roles"), "roles");
+            step(client, auth, Map.of("link", "set", "set", "outline=claude:" + model));
+            var assigned = firstRow(open(client, auth, "roles"), "roles");
+            assertAll(
+                    () -> assertEquals(model, decided.get("model_id")),
+                    () -> assertEquals("high", decided.get("effort")),
+                    () -> assertEquals("high", assigned.get("effort"), "the same model named without an effort"));
         }
+    }
+
+    @Test
+    @DisplayName("a check of the providers records for each of them what its result shows")
+    void shouldRecordTheResultTheCheckShows() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            runtime.goToState(PROVIDERS_LATER);
+
+            var result = step(client, auth, Map.of("link", "set", "verify", "true", "providers",
+                    List.of(Map.of("provider", "github", "variant", "gh"), Map.of("provider", "sonar"))));
+
+            var config = client.send(HttpRequest.get("/api/v1/config").withHeader(AUTHORIZATION, auth)).bodyText();
+            var shown = Objects.requireNonNull(JsonTree.asArray(result.get("providers"))).stream()
+                    .map(row -> Objects.requireNonNull(JsonTree.asObject(row)))
+                    .map(row -> row.get("provider") + "=" + row.get("ready")).toList();
+            assertAll(
+                    () -> assertEquals(List.of("github=true", "sonar=true"), shown),
+                    () -> assertTrue(config.contains("github (verified), sonar (verified)"), config));
+        }
+    }
+
+    @Test
+    @DisplayName("leaving a question for consents remembers none of them")
+    void shouldRememberNoConsentWhenTheQuestionIsLeft() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+            runtime.goToState("harness.consent@later");
+            var before = client.send(HttpRequest.get(SETTINGS).withHeader(AUTHORIZATION, auth)).bodyText();
+
+            step(client, auth, Map.of("link", "step_out", "reason", Generators.nonBlankStrings().next(),
+                    "remember", List.of("model_advice")));
+
+            var after = client.send(HttpRequest.get(SETTINGS).withHeader(AUTHORIZATION, auth));
+            assertAll(
+                    () -> assertEquals(200, after.status(), after.bodyText()),
+                    () -> assertEquals(before, after.bodyText()));
+        }
+    }
+
+    private static Map<String, Object> setOf(String answer) throws Exception {
+        var body = new LinkedHashMap<>(Objects.requireNonNull(JsonTree.asObject(JsonTree.parse(answer))));
+        body.put("link", "set");
+        return body;
     }
 
     /** Opens a later run from the settings, past the consent of the scan where it asks one. */

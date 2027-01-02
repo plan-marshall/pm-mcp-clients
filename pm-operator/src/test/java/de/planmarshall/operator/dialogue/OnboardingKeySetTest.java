@@ -102,7 +102,7 @@ class OnboardingKeySetTest {
         // (harness.blocked without choose_another, no store.unavailable, no entry.other-device), so
         // a walk over the mock's states cannot see two relations of one state sharing a key.
         var design = Map.ofEntries(
-                            Map.entry("harness.choose", List.of("add", "recheck", "set_default")),
+                            Map.entry("harness.choose", List.of("add", "recheck")),
                             Map.entry("harness.none", List.of("add", "recheck")),
                             Map.entry("catalogue.select", List.of("add")),
                             Map.entry("harness.blocked", List.of("recheck", "leave_out", "choose_another",
@@ -153,13 +153,11 @@ class OnboardingKeySetTest {
                             Map.entry("back", new String[]{"b", "z"}),
                             Map.entry("add", new String[]{"a", "h"}),
                             Map.entry("recheck", new String[]{"l", "e"}),
-                            Map.entry("set_default", new String[]{"d", "f"}),
                             Map.entry("reset_default", new String[]{"r", "r"}),
                             Map.entry("leave_out", new String[]{"x", "l"}),
                             Map.entry("choose_another", new String[]{"o", "o"}),
                             Map.entry("choose_again", new String[]{"g", "n"}),
                             Map.entry("edit", new String[]{"e", "i"}),
-                            Map.entry("settings", new String[]{"s", "e"}),
                             Map.entry("ask_steward", new String[]{"s", "s"}),
                             Map.entry("fix_credential", new String[]{"t", "t"}),
                             Map.entry("continue_without", new String[]{"w", "o"}),
@@ -179,7 +177,19 @@ class OnboardingKeySetTest {
                             Map.entry("next", new String[]{"Enter", "Enter"}),
                             Map.entry("choose", new String[]{"Enter", "Enter"}),
                             Map.entry("continue", new String[]{"Enter", "Enter"}),
-                            Map.entry("accept", new String[]{"Enter", "Enter"}));
+                            Map.entry("accept", new String[]{"Enter", "Enter"}),
+                            Map.entry("settings", new String[]{"s", "e"}),
+                            Map.entry("known", new String[]{"u", "m"}),
+                            Map.entry("withdraw", new String[]{"w", "w"}),
+                            Map.entry("documents_mode", new String[]{"d", "d"}),
+                            Map.entry("listener_off", new String[]{"n", "n"}),
+                            Map.entry("rename", new String[]{"r", "u"}),
+                            Map.entry("revoke", new String[]{"x", "w"}),
+                            Map.entry("revoke_others", new String[]{"o", "a"}),
+                            Map.entry("qr", new String[]{"c", "c"}),
+                            Map.entry("terminal", new String[]{"h", "h"}),
+                            Map.entry("web", new String[]{"w", "w"}),
+                            Map.entry("restart", new String[]{"r", "n"}));
         var failures = new ArrayList<String>();
         for (var entry : design.entrySet()) {
             var relation = entry.getKey();
@@ -224,7 +234,7 @@ class OnboardingKeySetTest {
         var prompt = new ChoicePrompt(new BufferedReader(new StringReader("b\n")), new PrintWriter(out, true),
                             "en", "onboard.mode");
 
-        assertEquals("begin", prompt.askState("Set up?", choices, null));
+        assertEquals("begin", prompt.askState(choices, null));
         var output = out.toString();
         assertTrue(output.contains("Automatic? [Enter]"), output);
         assertTrue(output.contains("b) Begin"), output);
@@ -245,13 +255,11 @@ class OnboardingKeySetTest {
                                 new ChoicePrompt.StateChoice("yes", "Yes", null, false),
                                 new ChoicePrompt.StateChoice("no", "No", null, false));
             assertThrows(StartPrompt.StartLeftException.class,
-                                () -> prompt.askStateConsent("Allow?", choices));
+                                () -> prompt.askStateConsent(choices));
             var output = out.toString();
             assertTrue(output.contains(leave + ") "), locale + " consent line lacks leave key:\n" + output);
-            var help = output.lines().filter(line -> line.contains("Keys:") || line.contains("Tasten:"))
-                                .findFirst().orElse("");
-            assertTrue(Pattern.compile("(?<!\\S)" + leave + "(?!\\S)").matcher(help).find()
-                                || help.contains(", " + leave), locale + " help lacks leave key: " + help);
+            assertFalse(output.contains("Keys:") || output.contains("Tasten:"),
+                                locale + " help lists the keys the prompt shows:\n" + output);
         }
     }
 
@@ -264,7 +272,7 @@ class OnboardingKeySetTest {
         var choices = List.of(
                             new ChoicePrompt.StateChoice("yes", "Yes", "y", false),
                             new ChoicePrompt.StateChoice("no", "No", "n", false));
-        assertEquals("yes", prompt.askStateConsent("Allow?", choices));
+        assertEquals("yes", prompt.askStateConsent(choices));
     }
 
     private static String keyOf(String locale, ScenarioLink link) {

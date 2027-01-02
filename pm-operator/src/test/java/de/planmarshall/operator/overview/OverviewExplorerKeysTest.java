@@ -36,6 +36,7 @@ import de.planmarshall.operator.ClientEnvironment;
 import de.planmarshall.operator.ConsoleNoticeBuffer;
 import de.planmarshall.operator.OperatorContext;
 import de.planmarshall.operator.OverviewStateStore;
+import de.planmarshall.operator.TestText;
 import de.planmarshall.operator.projects.ProjectsExplorerLevel;
 import de.planmarshall.operator.tui.TuiKeyAction;
 import de.planmarshall.operator.tui.TuiLevel;
@@ -403,11 +404,19 @@ class OverviewExplorerKeysTest {
         }
 
         @Test
-        @DisplayName("n on a released project enrols it again")
+        @DisplayName("n on a released project runs its setup again from the identity")
         void enrolAgain() {
+            bodyOf.put(PROJECTS_PATH + "/" + released + "/setup", "{\"project_id\":\"" + released + "\",\"state\":\"project.identity\","
+                                + "\"step\":2,\"total_steps\":10,\"name\":\"" + released + "\",\"links\":{\"set\":{\"href\":\""
+                                + PROJECTS_PATH + "/" + released + "/setup\",\"method\":\"POST\"}}}");
+
             runEntry(ProjectsExplorerLevel.GROUP_ALL, released, "n");
 
-            assertFalse(sent(released).isEmpty(), calls.toString());
+            var screen = TestText.plain(virtual.rawOutput());
+            assertAll(
+                                () -> assertTrue(calls.contains("GET " + PROJECTS_PATH + "/" + released + "/setup"), calls.toString()),
+                                () -> assertTrue(screen.contains("Record this choice?"), screen),
+                                () -> assertFalse(screen.contains("Nothing was sent"), screen));
         }
 
         @Test

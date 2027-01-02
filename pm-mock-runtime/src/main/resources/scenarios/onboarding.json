@@ -461,7 +461,8 @@
             "rel": "next",
             "method": "POST",
             "href": "/api/v1/onboarding/harness/choose",
-            "preselected": true
+            "preselected": true,
+            "params": {"harnesses": "list<text>", "default": "text"}
           }
         ]
       },
@@ -1123,6 +1124,8 @@
         },
         "facts": {
           "summary": "Looked for claude, opencode, codex, agy in your PATH. Nothing was found.",
+          "looks_for": "claude, opencode, codex, agy",
+          "in": "your PATH, ~/.local/bin, /Applications, /opt/homebrew/bin",
           "known": [
             {
               "harness_id": "claude",
@@ -1556,6 +1559,7 @@
         },
         "facts": {
           "summary": "Verifying Aider",
+          "name": "Aider",
           "verification": {
             "stages": {
               "identity": "passed",
@@ -2298,15 +2302,15 @@
             {
               "role": "qgate",
               "class": "read_only",
-              "from": "OpenCode \u00b7 qwen-coder",
-              "to": "Claude Code \u00b7 sonnet-5.5",
+              "from": "Claude Code \u00b7 sonnet-5.5",
+              "to": "OpenCode \u00b7 qwen-coder-32b",
               "reason": "reads only; a fast model suffices"
             },
             {
               "role": "refine",
               "class": "read_only",
-              "from": "Claude Code \u00b7 opus-5.5",
-              "to": "Claude Code \u00b7 sonnet-5.5",
+              "from": "Claude Code \u00b7 sonnet-5.5",
+              "to": "Claude Code \u00b7 opus-5.5",
               "reason": "refine loops back twice as often on sonnet-5.5."
             }
           ]
@@ -2985,7 +2989,8 @@
             "rel": "next",
             "method": "POST",
             "href": "/api/v1/onboarding/defaults/validate",
-            "preselected": true
+            "preselected": true,
+            "params": {"landing": "text", "method": "text", "asking": "text"}
           }
         ]
       },
@@ -4214,7 +4219,25 @@
             {
               "provider": "github",
               "name": "GitHub",
-              "ready": true
+              "variant": "gh",
+              "ready": true,
+              "verification": {"at": "2026-10-19T08:24:00Z", "ready": true},
+              "checks": [
+                  {"check": "reachable", "result": "ok", "host": "github.com"},
+                  {"check": "token", "result": "ok", "account": "oliver-wolff", "token_kind": "fine-grained"},
+                  {"check": "permissions", "result": "ok", "granted": "contents, pull requests, checks (read and write)"},
+                  {"check": "cli", "result": "ok", "version": "gh 2.71"}
+              ]
+            },
+            {
+              "provider": "sonar",
+              "name": "SonarCloud",
+              "ready": true,
+              "verification": {"at": "2026-10-19T08:24:00Z", "ready": true},
+              "checks": [
+                  {"check": "reachable", "result": "ok", "host": "sonarcloud.io"},
+                  {"check": "token", "result": "ok", "account": "oliver-wolff", "token_kind": "user token"}
+              ]
             }
           ],
           "plans": "fix-relay"
@@ -4311,7 +4334,7 @@
             "href": "/api/v1/onboarding/providers/set",
             "preselected": true,
             "params": {
-              "verify": "enum[true|false]"
+              "providers": "list<text>", "verify": "enum[true|false]"
             }
           }
         ]

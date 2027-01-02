@@ -12,7 +12,7 @@ package de.planmarshall.operator;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,8 +28,10 @@ import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.dialogue.AspectRunSource;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
 import de.planmarshall.operator.dialogue.LineReaders;
+import de.planmarshall.operator.dialogue.RecordedChoices;
 import de.planmarshall.operator.dialogue.StateDialogue;
 import de.planmarshall.operator.dialogue.StoreMove;
+import de.planmarshall.operator.tui.Glyphs;
 
 import picocli.CommandLine.Model.CommandSpec;
 
@@ -76,7 +78,8 @@ final class ConfigAspectRun {
     boolean yes, boolean noInput, Map<String, String> options) {
 
         Answers {
-            facts = Map.copyOf(Objects.requireNonNull(facts, "facts"));
+            // In the order they were given, so that what is refused is named in that order.
+            facts = Collections.unmodifiableMap(new LinkedHashMap<>(Objects.requireNonNull(facts, "facts")));
             consents = List.copyOf(Objects.requireNonNull(consents, "consents"));
             Objects.requireNonNull(options, "options");
         }
@@ -314,6 +317,11 @@ final class ConfigAspectRun {
         } catch (StartPrompt.MissingInputException missing) {
             var stopped = new StateDialogue.Frame(missing.state(), "operator_wait", 1, 1, null,
                                 source.lastFacts(), List.of());
+            var refusal = source.refusal();
+            if (refusal != null) {
+                err.println(OperatorStyle.refused(refusal));
+                err.flush();
+            }
             out.println(MessageCatalogue.format(locale, "operator.config.aspect_stopped", Map.of()));
             var title = StateDialogue.hasTitleOf(locale, stopped) ? StateDialogue.titleOf(locale, stopped)
                                 : missing.state();
@@ -355,7 +363,13 @@ final class ConfigAspectRun {
         var moved = CREDENTIALS.equals(aspect) ? StoreMove.result(locale, source.lastStateId(), source.storeRun()) : null;
         if (moved == null) {
             reportChanges(source, aspect);
-            moved = MessageCatalogue.format(locale, "operator.config.aspect_done", Map.of(ASPECT, aspect));
+            if (ProviderChecks.STATE.equals(source.lastStateId())) {
+                var style = OperatorStyle.of(context);
+                ProviderChecks.printed(locale, source.lastFacts(), context.clock(), style).forEach(out::println);
+                out.println(ProviderChecks.printedSummary(locale, source.lastFacts(), style));
+                return;
+            }
+            moved = MessageCatalogue.format(locale, "operator.config.aspect_done." + aspect, Map.of());
         }
         out.println(OperatorStyle.done(moved, OperatorStyle.of(context)));
     }
@@ -370,7 +384,10 @@ final class ConfigAspectRun {
             if (!AspectOwnedKeys.owningAspect(value.key()).map(aspect::equals).orElse(false)) {
                 continue;
             }
-            var row = new ArrayList<>(List.of(value.key(), ConfigCommand.renderedValue(locale, value),
+            var label = "operator.config.label." + value.key();
+            var row = new ArrayList<>(List.of(MessageCatalogue.hasKey(locale, label)
+                                                    ? MessageCatalogue.format(locale, label, Map.of()) : TerminalSanitizer.sanitizeLine(value.key()),
+                                ConfigCommand.renderedValue(locale, value),
                                 ConfigCommand.levelText(locale, value.origin())));
             var field = fieldOf(value.key());
             if (field != null && answers.facts().containsKey(field) && source.usedField(field)
@@ -383,7 +400,7 @@ final class ConfigAspectRun {
         for (var row : PrintedColumns.padded(out, rows)) {
             var line = MessageCatalogue.format(locale, "operator.config.aspect_value", Map.of(
                                 "key", row.get(0), "value", row.get(1), "origin", row.get(2)));
-            out.println(row.size() > 3 ? line + "   " + row.get(3) : line);
+            out.println(OperatorStyle.done(row.size() > 3 ? line + "   " + row.get(3) : line, OperatorStyle.of(context)));
         }
     }
 
@@ -405,21 +422,21 @@ final class ConfigAspectRun {
         } catch (IOException _) {
             // The values line is informational; a runtime that cannot read them changes no result.
         }
-        var shown = new HashSet<String>();
-        if (values != null) {
-            for (var value : values) {
-                if (AspectOwnedKeys.owningAspect(value.key()).map(aspect::equals).orElse(false)) {
-                    shown.add(fieldOf(value.key()));
-                }
-            }
+        for (var choice : RecordedChoices.of(locale, source.ownFacts(), source.ownAnswer())) {
+            out.println(OperatorStyle.done("  " + Glyphs.CHECK + " " + choice.label() + "   " + choice.value(),
+                                OperatorStyle.of(context)));
+        }
+        if (values != null && values.stream().anyMatch(value ->
+                            AspectOwnedKeys.owningAspect(value.key()).map(aspect::equals).orElse(false))) {
             printValues(source, aspect, values);
+            out.flush();
+            // The recorded values are the whole answer: what the state proposed before is not said beside them.
+            return;
         }
         for (var entry : source.lastFacts().entrySet()) {
-            if (shown.contains(entry.getKey())) {
-                continue;
-            }
             var labelKey = "onboard.field." + entry.getKey();
-            if (entry.getValue() instanceof String text && !text.isBlank()
+            // What was sent is what holds now; the state still says what it proposed.
+            if (source.ownAnswer().getOrDefault(entry.getKey(), entry.getValue()) instanceof String text && !text.isBlank()
                                 && MessageCatalogue.hasKey(locale, labelKey)) {
                 out.println(OperatorStyle.done("  " + MessageCatalogue.format(locale, labelKey, Map.of()) + "   " + text, OperatorStyle.of(context)));
             }
@@ -450,7 +467,8 @@ final class ConfigAspectRun {
     private void reportUnused(AspectRunSource source) {
         for (var unused : source.unusedAnswers()) {
             var argument = optionName(unused);
-            out.println(MessageCatalogue.format(locale, "operator.config.argument_unused",
+            out.println(MessageCatalogue.format(locale, source.wasSetAside(unused)
+                                                    ? "operator.config.argument_set_aside" : "operator.config.argument_unused",
                                 Map.of("argument", argument)));
         }
     }
