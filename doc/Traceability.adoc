@@ -369,7 +369,7 @@ Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/ProjectC
 
 link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-SEC-3[PM-SEC-3]
 
-Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-operator`] (the operator checks), link:../pm-operator/src/main/java/de/planmarshall/operator/WebCommand.java[`WebCommand`] (the paired devices list and its direct acts)
+Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-operator`] (the operator checks), link:../pm-operator/src/main/java/de/planmarshall/operator/WebCommand.java[`WebCommand`] (the paired devices list and its direct acts), link:../pm-operator/src/main/java/de/planmarshall/operator/WebAccess.java[`WebAccess`] (what the runtime says of its two listeners, and what proves an act on them)
 
 Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`], link:../pm-operator/src/test/java/de/planmarshall/operator/WebDevicesCommandTest.java[`WebDevicesCommandTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/WebDevicesD5Test.java[`WebDevicesD5Test`], link:../pm-operator/src/test/java/de/planmarshall/operator/DevicesD8Test.java[`DevicesD8Test`], link:../pm-operator/src/test/java/de/planmarshall/operator/OperatorGateScopeTest.java[`OperatorGateScopeTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/OperatorGateTest.java[`OperatorGateTest`] (the gate, and exit code `4` kept by an act a view sends)
 
