@@ -863,6 +863,9 @@
   function minusFailed(failed: unknown, counts: KindCounts): KindCounts {
     const next = { ...counts };
     if (!Array.isArray(failed)) return next;
+    const loadedPlans = allItems.filter((item) => item.kind === 'plan').length;
+    const loadedEpics = allItems.filter((item) => item.kind === 'epic').length;
+    const loadedProjects = allItems.filter((item) => item.kind === 'unenrolled_project').length;
     let logsUncertain = false;
     let reportsUncertain = false;
     let allUncertain = false;
@@ -878,7 +881,17 @@
           ? candidates
           : candidates.filter((candidate) => candidate.kind === entryKind);
       const item = sameKind.length === 1 ? sameKind[0] : undefined;
-      if (item) {
+      // The answer names no project, so a loaded match is only certain when the whole job's
+      // items of that kind are loaded: otherwise an unloaded sibling can share the kind and id.
+      const matchAcrossWholeJob =
+        entryKind === 'plan'
+          ? loadedPlans === jobCounts.plans
+          : entryKind === 'epic'
+            ? loadedEpics === jobCounts.epics
+            : entryKind === 'unenrolled_project'
+              ? loadedProjects === jobCounts.projects
+              : false;
+      if (item && matchAcrossWholeJob) {
         const own = countsOfItem(item);
         next.plans = Math.max(0, next.plans - own.plans);
         next.epics = Math.max(0, next.epics - own.epics);
