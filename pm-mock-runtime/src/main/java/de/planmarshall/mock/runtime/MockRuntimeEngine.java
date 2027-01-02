@@ -12557,7 +12557,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             String channel) {
         if (state.startsWith(STATE_VERIFY_PROVIDERS)) {
             if ("yes".equals(linkName) || LINK_SET.equals(linkName) || linkName == null) {
-                recordProviderCheck(state, verifiedCredential);
+                recordProviderCheck(verifiedCredential);
             }
             return;
         }
@@ -12575,8 +12575,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (STATE_PROVIDERS_LATER.equals(state)) {
             recordProviders(body, state, channel);
             if (Boolean.parseBoolean(JsonTree.string(body, KEY_VERIFY))) {
-                // The outcome is that of the result the check ends in.
-                recordProviderCheck(STATE_PROVIDERS_VERIFIED, null);
+                recordProviderCheck(null);
             }
             verifiedCredential = null;
             return;
@@ -12875,21 +12874,23 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /**
-     * Records the outcome of a check for each provider it covers.
+     * Records the outcome of a check for each provider it covers: what the result it ends in
+     * ({@code providers.verified}) shows, so that the record never contradicts the answer.
      *
-     * @param stateId    the state that made the check
      * @param credential the credential the check was asked for, or {@code null} for every provider
      */
-    private void recordProviderCheck(String stateId, @Nullable String credential) {
+    private void recordProviderCheck(@Nullable String credential) {
         synchronized (onboardingLock) {
+            // Where the scenario has no row for a provider, the result shows it as ready in the check of one
+            // credential other than GitHub's and in that of the recorded choice (completeProviderCheck); a
+            // declared row says itself how the check ended.
+            var readyWithoutRow = credential == null ? machineProvidersChosen : !CONST_GITHUB.equals(credential);
             for (var choice : machineProviders) {
                 if (credential != null && !credential.equals(choice.provider())) {
                     continue;
                 }
-                // The check of one credential other than GitHub's is served as ready where the scenario has
-                // no row for it (completeProviderCheck); a declared row says itself how the check ended.
-                if (credential != null && !CONST_GITHUB.equals(credential) && !declaresProvider(stateId, credential)
-                        || providerCheckSucceeds(stateId, choice.provider())) {
+                if (readyWithoutRow && !declaresProvider(choice.provider())
+                        || providerCheckSucceeds(choice.provider())) {
                     machineVerifiedProviders.add(choice);
                 } else {
                     machineVerifiedProviders.remove(choice);
@@ -12899,13 +12900,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /**
-     * @param stateId  the state that made the check
      * @param provider the provider that was checked
      * @return whether the scenario declares the provider ready, so a verify that found it not ready
      *         records the failure instead of trusting the request's flag
      */
-    private boolean providerCheckSucceeds(String stateId, String provider) {
-        var facts = stateFacts(stateId);
+    private boolean providerCheckSucceeds(String provider) {
+        var facts = stateFacts(STATE_PROVIDERS_VERIFIED);
         if (facts != null) {
             var providers = facts.get(KEY_PROVIDERS);
             if (providers instanceof List<?> list) {
@@ -12919,8 +12919,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         return isStatusProviderReady();
     }
 
-    private boolean declaresProvider(String stateId, String provider) {
-        var facts = stateFacts(stateId);
+    private boolean declaresProvider(String provider) {
+        var facts = stateFacts(STATE_PROVIDERS_VERIFIED);
         return facts != null && facts.get(KEY_PROVIDERS) instanceof List<?> list && list.stream()
                 .anyMatch(item -> item instanceof Map<?, ?> row && provider.equals(row.get(KEY_PROVIDER)));
     }

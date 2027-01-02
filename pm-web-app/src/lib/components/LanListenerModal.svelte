@@ -105,7 +105,12 @@
       await load();
       onChanged();
     } catch (err: unknown) {
-      error = actFailureText(err, $t('web.settings.devices.listener_off_failed'));
+      if (lastEnabled === false) {
+        // Only the answer was lost: a read found the listener off meanwhile.
+        notice = $t('devices.listener_off.done');
+      } else {
+        error = actFailureText(err, $t('web.settings.devices.listener_off_failed'));
+      }
     } finally {
       turningOff = false;
     }

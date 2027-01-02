@@ -328,6 +328,33 @@ describe('LanListenerModal', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('says no failure where the answer of the act was lost and a read found the listener off already', async () => {
+    vi.spyOn(apiClient, 'getConnectionStatus')
+      .mockResolvedValueOnce(openStatus)
+      .mockResolvedValue({ ...openStatus, lan_enabled: false });
+    let lose: (reason: unknown) => void = () => {};
+    vi.spyOn(apiClient, 'turnOffLanListener').mockReturnValue(
+      new Promise((_resolve, reject) => {
+        lose = reject;
+      }),
+    );
+    render(LanListenerModal, { props: { onClose: () => {}, onChanged: () => {} } });
+    await fireEvent.click(await screen.findByTestId('lan-turn-off-button'));
+    deliver('listener.changed', { listener: 'lan', state: 'closed', port: 7421 });
+    await waitFor(() =>
+      expect(screen.getByTestId('lan-listener-state')).toHaveTextContent('Network listener: off'),
+    );
+
+    lose(new ClientError('timeout'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('lan-listener-notice')).toHaveTextContent(
+        'The network listener is off',
+      ),
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('reads its state again and follows its addresses and act when the listener changes elsewhere', async () => {
     const read = vi
       .spyOn(apiClient, 'getConnectionStatus')

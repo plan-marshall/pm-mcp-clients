@@ -73,6 +73,7 @@ import de.planmarshall.mock.scenario.StateDefinition;
 class OnboardingScenarioTest {
 
     private static final String STATE_VERIFY_PROVIDERS = "settings.verify-providers";
+    private static final String STATE_PROVIDERS_VERIFIED = "providers.verified";
     private static final String LINK_SETTINGS = "settings";
 
     @Test
@@ -1650,7 +1651,9 @@ class OnboardingScenarioTest {
 
                 var config = client.send(HttpRequest.get("/api/v1/config").withHeader("Authorization", "Bearer " + runtime.token())).bodyText();
                 assertAll(
-                        () -> assertEquals("providers.verified", result.get("state")),
+                        () -> assertEquals(STATE_PROVIDERS_VERIFIED, result.get("state")),
+                        () -> assertEquals(!declared, Objects.requireNonNull(JsonTree.asObject(Objects.requireNonNull(
+                                JsonTree.asArray(result.get("providers"))).getFirst())).get("ready"), "the served row"),
                         () -> assertTrue(config.contains("\"" + recorded + "\""), config));
             }
         }
@@ -1838,22 +1841,22 @@ class OnboardingScenarioTest {
     }
 
     /**
-     * Copies a scenario with the one provider of its {@code settings.verify-providers} state declared
-     * not ready, so the check that state runs finds no ready provider.
+     * Copies a scenario with one provider in its {@code providers.verified} state, declared not
+     * ready, so a check ends in a result without a ready provider.
      *
      * @param base     the scenario to copy
      * @param provider the provider of the unready row
      * @return the copy with an unready provider list
      */
     private static Scenario withUnreadyProvider(Scenario base, String provider) {
-        var state = Objects.requireNonNull(base.state(STATE_VERIFY_PROVIDERS));
+        var state = Objects.requireNonNull(base.state(STATE_PROVIDERS_VERIFIED));
         var representation = new LinkedHashMap<>(Objects.requireNonNull(JsonTree.asObject(state.representation())));
         var facts = new LinkedHashMap<>(Objects.requireNonNull(
                 JsonTree.asObject(representation.get(OperatorStateResource.FIELD_FACTS))));
         facts.put("providers", List.of(Map.of("provider", provider, "ready", false)));
         representation.put(OperatorStateResource.FIELD_FACTS, facts);
         var states = new LinkedHashMap<>(base.states());
-        states.put(STATE_VERIFY_PROVIDERS, new StateDefinition(representation, state.links(), state.events(),
+        states.put(STATE_PROVIDERS_VERIFIED, new StateDefinition(representation, state.links(), state.events(),
                 state.auto(), state.chatFailures()));
         return new Scenario(base.formatVersion(), base.name(), base.description(), base.start(), base.pairingCode(),
                 base.routes(), states);

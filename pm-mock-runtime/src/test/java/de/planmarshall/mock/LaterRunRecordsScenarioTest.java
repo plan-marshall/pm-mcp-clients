@@ -845,15 +845,16 @@ class LaterRunRecordsScenarioTest {
             runtime.goToState(PROVIDERS_LATER);
 
             var result = step(client, auth, Map.of("link", "set", "verify", "true", "providers",
-                    List.of(Map.of("provider", "github", "variant", "gh"), Map.of("provider", "sonar"))));
+                    List.of(Map.of("provider", "github", "variant", "gh"), Map.of("provider", "sonar"),
+                            Map.of("provider", "codeberg"))));
 
             var config = client.send(HttpRequest.get("/api/v1/config").withHeader(AUTHORIZATION, auth)).bodyText();
             var shown = Objects.requireNonNull(JsonTree.asArray(result.get("providers"))).stream()
                     .map(row -> Objects.requireNonNull(JsonTree.asObject(row)))
                     .map(row -> row.get("provider") + "=" + row.get("ready")).toList();
             assertAll(
-                    () -> assertEquals(List.of("github=true", "sonar=true"), shown),
-                    () -> assertTrue(config.contains("github (verified), sonar (verified)"), config));
+                    () -> assertEquals(List.of("github=true", "sonar=true", "codeberg=true"), shown),
+                    () -> assertTrue(config.contains("github (verified), sonar (verified), codeberg (verified)"), config));
         }
     }
 
