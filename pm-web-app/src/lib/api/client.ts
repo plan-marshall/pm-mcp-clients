@@ -4753,7 +4753,7 @@ export class ApiClient {
     while (hasMore) {
       const data = await this.request<
         CleanupKeptResponse | { items?: unknown; has_more?: unknown; total?: unknown }
-      >('GET', `/api/v1/system/cleanup/kept?page=${page}`);
+      >('GET', `/api/v1/system/cleanup/kept?page=${page}&page_size=10000`);
       const aRecord = data as { items?: unknown; has_more?: unknown; total?: unknown } | null;
       if (!Array.isArray(data) && typeof aRecord?.total === 'number') {
         // A newer total means another client changed the list while these pages were read; the
