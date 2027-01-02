@@ -700,16 +700,23 @@ public final class OverviewFullScreenApp {
                 if (failed != null) {
                     keepUnreadNeeds(first, items);
                 }
-                cachedNeedsOperator.set(new NeedsOperatorPage(1, 1, false, false, first.total(), items));
+                cachedNeedsOperator.set(new NeedsOperatorPage(1, 1, false, failed != null, first.total(), items));
                 refuseNeeds(failed);
                 return;
             }
-            refuseNeeds(LoadRefusal.of(locale, response, NEEDS_LEVEL));
+            keepNeeds(LoadRefusal.of(locale, response, NEEDS_LEVEL));
         } catch (UnreadableAnswerException | IllegalArgumentException _) {
-            refuseNeeds(LoadRefusal.unreadable(locale, NEEDS_LEVEL));
+            keepNeeds(LoadRefusal.unreadable(locale, NEEDS_LEVEL));
         } catch (IOException _) {
-            refuseNeeds(LoadRefusal.unreachable(locale, NEEDS_LEVEL));
+            keepNeeds(LoadRefusal.unreachable(locale, NEEDS_LEVEL));
         }
+    }
+
+    /** The list the view showed stays, and no longer says that it is the whole one. */
+    private void keepNeeds(LoadRefusal refusal) {
+        cachedNeedsOperator.updateAndGet(shown -> shown == null ? null
+                            : new NeedsOperatorPage(1, 1, false, true, shown.total(), shown.items()));
+        refuseNeeds(refusal);
     }
 
     /**

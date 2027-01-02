@@ -29,6 +29,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
@@ -45,6 +46,7 @@ import de.planmarshall.operator.LoadRefusal;
 import de.planmarshall.operator.OperatorContext;
 import de.planmarshall.operator.OverviewStateStore;
 import de.planmarshall.operator.planview.PlanViewLevel;
+import de.planmarshall.operator.tui.TuiHead;
 import de.planmarshall.operator.tui.TuiKeyAction;
 import de.planmarshall.operator.tui.TuiKeyRegistry;
 import de.planmarshall.operator.tui.TuiLevel;
@@ -445,12 +447,40 @@ class OverviewKeysTest {
         assertEquals("a opens the actions of a plan or epic row.", app.buildScreen().status());
     }
 
-    @Test
-    @DisplayName("the needs of every page of the runtime's list are reached in the view (CR2-003)")
-    void needsOfEveryPage() throws Exception {
+    private void serveTwoPagesOfNeeds() {
         bodyOf.put("/api/v1/machine/needs-operator", needs(decision("Q-1")).replace("\"total_pages\":1", "\"total_pages\":2")
                             .replace("\"has_older\":false", "\"has_older\":true").replace("\"total\":1", "\"total\":2"));
         bodyOf.put("/api/v1/machine/needs-operator?page=2", needs(decision("Q-2")).replace("\"page\":1", "\"page\":2"));
+    }
+
+    @ParameterizedTest(name = "{0} fails")
+    @ValueSource(strings = {"/api/v1/machine/needs-operator", "/api/v1/machine/needs-operator?page=2"})
+    @DisplayName("needs kept in place of a page that cannot be read do not make a question's id unique")
+    void keptNeedsProveNoUniqueId(String path) throws Exception {
+        serveTwoPagesOfNeeds();
+        bodyOf.put("/api/v1/plans/" + PLAN + "/process", process(PLAN).replace("\"phase_state\":\"running\"",
+                            "\"phase_state\":\"waiting_for_you\""));
+        open(120, 30, "en_US.UTF-8", OverviewFullScreenApp.InitialSelection.plan(PLAN));
+        var whole = headCommands();
+        failingPath = path;
+
+        app.refreshActiveLevels();
+        app.refreshActiveLevels();
+
+        assertAll(
+                            () -> assertEquals(List.of("answer Q-1"), whole),
+                            () -> assertEquals(List.of("answer fix-relay/Q-1"), headCommands()));
+    }
+
+    private List<String> headCommands() {
+        return Objects.requireNonNull(app.buildScreen().head()).lines().stream().map(TuiHead.Line::right)
+                            .filter(right -> right.startsWith("answer")).toList();
+    }
+
+    @Test
+    @DisplayName("the needs of every page of the runtime's list are reached in the view (CR2-003)")
+    void needsOfEveryPage() throws Exception {
+        serveTwoPagesOfNeeds();
 
         open(120, 30);
 

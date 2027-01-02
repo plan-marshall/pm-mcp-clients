@@ -77,7 +77,8 @@ public class PlanFactsReader {
      * @param runtime the runtime
      * @param holds   the reader of a plan's hold
      * @param tree    the plan's process
-     * @param needs   what needs the operator, with the number the runtime counts, or {@code null} where it is not known
+     * @param needs   what needs the operator, with the number the runtime counts and whether there are more
+     *                that were not read, or {@code null} where it is not known
      * @param locale  the interface locale
      * @param now     the client's present
      * @return the facts
@@ -165,8 +166,8 @@ public class PlanFactsReader {
         var printedId = OverviewFormatting.printedId(item);
         var id = PlanViewFormatting.clean(printedId);
         // By the id alone where no other item has it, as in the list of needs (04-console.adoc#pushed); items that
-        // were not read may have it.
-        boolean unique = needs.items().size() >= needs.total()
+        // were not read may have it, also where the view keeps older ones in their place.
+        boolean unique = !needs.hasOlder() && needs.items().size() >= needs.total()
                             && !OverviewFormatting.sharedDecisionIds(needs.items()).contains(printedId);
         var command = unique || id.isEmpty() ? OverviewFormatting.formatNeedsItemCommand(item)
                             : byAddress(OverviewFormatting.needsItemCommand(item));
