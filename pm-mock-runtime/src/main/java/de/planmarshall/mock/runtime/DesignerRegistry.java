@@ -446,7 +446,7 @@ final class DesignerRegistry {
         var frontmatter = frontmatterRead.data();
         var headerLine = frontmatterRead.bodyLine();
         while (headerLine < lines.size() && (lines.get(headerLine).isBlank()
-                || lines.get(headerLine).stripStart().startsWith("#"))) {
+                || lines.get(headerLine).stripLeading().startsWith("#"))) {
             headerLine++;
         }
         var header = headerLine < lines.size() ? lines.get(headerLine) : "";
