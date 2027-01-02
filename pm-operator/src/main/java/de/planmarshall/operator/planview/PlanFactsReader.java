@@ -101,9 +101,11 @@ public class PlanFactsReader {
             return heldBy(hold, planId, locale);
         }
         var items = itemsOf(planId, needs);
-        var held = items.stream().filter(item -> HOLDS.contains(item.kind())).toList();
-        if (!held.isEmpty()) {
-            return asked(held, needs, resource, locale);
+        var held = items.stream().filter(item -> HOLDS.contains(item.kind())).findFirst().orElse(null);
+        if (held != null) {
+            var command = OverviewFormatting.commandLine(List.of("plan", "resolve", planId));
+            return new Asked(Asked.What.HOLD, OverviewFormatting.formatNeedsItemKind(held.kind(), locale),
+                                PlanViewFormatting.clean(command), held.since());
         }
         var other = asked(items, needs, resource, locale);
         return other == null ? null : new Asked(other.what(), other.text(), other.command(), null);

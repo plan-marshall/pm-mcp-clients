@@ -37,7 +37,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.EnumSource;
 
 @DisplayName("PlanFactsReader")
 @EnableGeneratorController
@@ -141,20 +140,17 @@ class PlanFactsReaderTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = NeedsOperatorKind.class, names = {"INTEGRITY_HOLD", "CONDITION", "STALLED", "HELD"})
+    @CsvSource({"INTEGRITY_HOLD, integrity hold", "CONDITION, needs a fix", "STALLED, stalled", "HELD, held"})
     @DisplayName("a held plan whose hold cannot be read names its item of the needs list, also behind a decision")
-    void heldByAnItemOfTheNeeds(NeedsOperatorKind kind) throws Exception {
+    void heldByAnItemOfTheNeeds(NeedsOperatorKind kind, String text) throws Exception {
         var question = Generators.letterStrings(8, 16).next();
-        var cause = Generators.letterStrings(8, 16).next();
         var since = NOW.minusSeconds(Generators.integers(60, 600).next());
         var item = new NeedsOperatorItem(kind, "/api/v1/plans/" + planId, null, null, new WorkLocation(planId, planId, null), since,
-                            "plan", cause, null);
+                            "plan", null, null);
 
         var asked = read("held", null, need(planId, "Q-014", question), item).asked();
 
-        assertAll(
-                            () -> assertEquals(cause, asked.text()),
-                            () -> assertEquals(since, asked.since()));
+        assertEquals(new PlanFacts.Asked(PlanFacts.Asked.What.HOLD, text, "plan resolve " + planId, since), asked);
     }
 
     @Test
