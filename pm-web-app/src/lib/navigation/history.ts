@@ -149,11 +149,7 @@ function takeCurrentEntry(): void {
   const state: unknown = window.history.state;
   if (positionOfState(state) === null) {
     const kept = typeof state === 'object' && state !== null ? state : {};
-    window.history.replaceState(
-      { ...kept, [APP_POSITION]: position },
-      '',
-      window.location.href,
-    );
+    window.history.replaceState({ ...kept, [APP_POSITION]: position }, '', window.location.href);
   }
   track(position);
 }
@@ -162,15 +158,12 @@ function takeCurrentEntry(): void {
  * Writes the app's mark and the entry's position into the current entry, without a new entry.
  *
  * @param url the address the entry keeps or takes; a fragment that must go is left out of it
- * @param base the members the entry keeps beside them
+ * @param base the members the entry keeps beside them, those of its own state when left out
  */
-export function markCurrentEntry(
-  url: string,
-  base: Record<string, unknown> = { ...(window.history.state as object | null) },
-): void {
+export function markCurrentEntry(url: string, base?: Record<string, unknown>): void {
   const position = positionOfCurrent();
   const state: MarkedState & Record<string, unknown> = {
-    ...base,
+    ...(base ?? (window.history.state as object | null)),
     path: `${window.location.pathname}${window.location.search}`,
     [APP_MARK]: true,
     [APP_POSITION]: position,
@@ -216,7 +209,11 @@ export function resetHistoryPosition(): void {
  * @returns `true` when the app created the entry
  */
 export function carriesAppMark(state: unknown = history.state): boolean {
-  return typeof state === 'object' && state !== null && (state as Record<string, unknown>)[APP_MARK] === true;
+  return (
+    typeof state === 'object' &&
+    state !== null &&
+    (state as Record<string, unknown>)[APP_MARK] === true
+  );
 }
 
 /**
@@ -255,16 +252,13 @@ function isReloadOrHistoryTraversal(): boolean {
     return false;
   }
   const nav = performance.getEntriesByType('navigation')[0] as
-    | PerformanceNavigationTiming
-    | undefined;
+    PerformanceNavigationTiming | undefined;
   return nav?.type === 'reload' || nav?.type === 'back_forward';
 }
 
 /** The answer of the first `openedFromOutside` of this load. */
 const initialMarked =
-  typeof history !== 'undefined' &&
-  isReloadOrHistoryTraversal() &&
-  carriesAppMark(history.state);
+  typeof history !== 'undefined' && isReloadOrHistoryTraversal() && carriesAppMark(history.state);
 let startMark: boolean | null = initialMarked ? false : null;
 
 /**
@@ -462,9 +456,7 @@ export function readEndedPage(): number | null {
 export function writeEndedPage(page: number | null): void {
   const current = window.history.state;
   const base =
-    typeof current === 'object' && current !== null
-      ? (current as Record<string, unknown>)
-      : {};
+    typeof current === 'object' && current !== null ? (current as Record<string, unknown>) : {};
   const next: Record<string, unknown> = { ...base };
   if (page === null) {
     delete next.endedPage;

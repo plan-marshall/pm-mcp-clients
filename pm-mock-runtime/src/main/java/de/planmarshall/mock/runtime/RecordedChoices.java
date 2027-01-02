@@ -56,9 +56,9 @@ final class RecordedChoices {
         static @Nullable AllowedModel of(Map<String, Object> row) {
             var harness = JsonTree.string(row, MEMBER_HARNESS);
             var model = JsonTree.string(row, MEMBER_MODEL);
+            var source = JsonTree.string(row, MEMBER_SOURCE);
             return harness == null || model == null ? null
-                    : new AllowedModel(harness, model,
-                    Objects.requireNonNullElse(JsonTree.string(row, MEMBER_SOURCE), "probe"));
+                    : new AllowedModel(harness, model, source == null ? "probe" : source);
         }
 
         static @Nullable AllowedModel ofWord(String word) {

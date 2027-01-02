@@ -4020,15 +4020,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             if (target == null) {
                 return true;
             }
-            // The language and the harness choice are part of the machine's settings: they are recorded
-            // before the transition, and after the check as well.
-            if (activeStateId.startsWith("language.")) {
-                recordInterfaceLanguage(answerBody, activeStateId, linkName);
-            }
-            if (activeStateId.startsWith("harness.")
-                    && ("choose".equals(linkName) || LINK_SET.equals(linkName))) {
-                recordHarnessChoice(answerBody);
-            }
+            recordSettingsAnswer(activeStateId, linkName, answerBody);
             recordMoveAndCheck(activeStateId, linkName, answerBody);
             recordAspectAnswer(activeStateId, linkName, answerBody, channelOf(isWeb));
             transitionTo(onboardingTarget(activeStateId, linkName, storeMoveTarget(activeStateId, linkName,
@@ -4042,6 +4034,19 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
         response.json(linkDef.status(), served);
         return true;
+    }
+
+    /**
+     * Records the language and the harness choice, which are part of the machine's settings. It is
+     * called before the transition, and after the check: a refused step records nothing.
+     */
+    private void recordSettingsAnswer(String stateId, String linkName, Map<String, Object> body) {
+        if (stateId.startsWith("language.")) {
+            recordInterfaceLanguage(body, stateId, linkName);
+        }
+        if (stateId.startsWith("harness.") && ("choose".equals(linkName) || LINK_SET.equals(linkName))) {
+            recordHarnessChoice(body);
+        }
     }
 
     /**

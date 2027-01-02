@@ -125,7 +125,8 @@ function streamLine(stream: WorkstreamRecord): string {
   const plans = stream.staged_plans
     .map((plan) => `${plan.title || plan.plan_id} (${plan.status})`)
     .join(', ');
-  return `${stream.name}${description ? ` — ${description}` : ''}: ${plans || '—'}`;
+  const name = description ? `${stream.name} — ${description}` : stream.name;
+  return `${name}: ${plans || '—'}`;
 }
 
 /**
