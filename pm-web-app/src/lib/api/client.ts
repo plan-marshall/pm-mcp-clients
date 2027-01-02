@@ -4749,17 +4749,27 @@ export class ApiClient {
     const items: CleanupKeptItem[] = [];
     let page = 1;
     let hasMore = true;
+    let total: number | null = null;
     while (hasMore) {
       const data = await this.request<
-        CleanupKeptResponse | { items?: unknown; has_more?: unknown; page?: unknown }
+        CleanupKeptResponse | { items?: unknown; has_more?: unknown; total?: unknown }
       >('GET', `/api/v1/system/cleanup/kept?page=${page}`);
-      const aRecord = data as { items?: unknown; has_more?: unknown } | null;
+      const aRecord = data as { items?: unknown; has_more?: unknown; total?: unknown } | null;
+      if (!Array.isArray(data) && typeof aRecord?.total === 'number') {
+        // A newer total means another client changed the list while these pages were read; the
+        // offsets can no longer be trusted, so refuse before a replacement is sent.
+        if (total !== null && aRecord.total !== total) {
+          throw new ClientError('server_failed');
+        }
+        total = aRecord.total;
+      }
       const rawItems = Array.isArray(data) ? data : (aRecord?.items ?? []);
       const list = Array.isArray(rawItems) ? rawItems : [];
       items.push(...list.map(normaliseKeptItem));
       hasMore = !Array.isArray(data) && aRecord?.has_more === true;
       page += 1;
     }
+    if (total !== null && items.length !== total) throw new ClientError('server_failed');
     return { items };
   }
 

@@ -803,8 +803,9 @@
             else if (holdOpen) closeHold();
             else activeHold = null;
           }
-        } catch {
-          // A failed read of the holds keeps the last shown holds and an open confirmation.
+        } catch (err: unknown) {
+          // A failed read keeps the last shown holds and an open confirmation, and says so.
+          setFailure($t('control.hold.read_failed', { reason: reasonOf(err) }));
         }
       }
     } catch (err: unknown) {
@@ -1198,14 +1199,18 @@
     const wantedId = explicit
       ? wanted!.hold_id
       : (activeHold?.hold_id ?? holds[0]?.hold_id ?? null);
-    const loadAtStart = loadGeneration;
     if (subjectKind === 'plan') {
       try {
-        const nextHolds = await apiClient.getPlanHolds(subjectId);
-        if (request !== holdRequest || !ownsSubject(subject)) return;
-        // A newer panel read that happened while this read ran owns the list: use its answer,
-        // so this older response never restores a hold the newer read dropped.
-        if (loadGeneration === loadAtStart) holds = nextHolds;
+        let nextHolds: HoldRecord[] | null = null;
+        // A newer panel read started while this read ran owns the list: read again until no newer
+        // read overtook this one, so an older response never restores a cleared hold.
+        while (nextHolds === null) {
+          const generation = loadGeneration;
+          const answer = await apiClient.getPlanHolds(subjectId);
+          if (request !== holdRequest || !ownsSubject(subject)) return;
+          if (loadGeneration === generation) nextHolds = answer;
+        }
+        holds = nextHolds;
       } catch (err: unknown) {
         if (request !== holdRequest || !ownsSubject(subject)) return;
         setFailure($t('control.hold.act_failed', { reason: reasonOf(err) }));
